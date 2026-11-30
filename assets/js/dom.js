@@ -59,8 +59,36 @@ function append(el, children) {
 }
 
 
-/* Attributes for links that leave the site. */
+/*
+ * The site's own hosts (both addresses: the custom domain and GitHub Pages,
+ * which 301s to it). A link from content.json to one of them is ours, not
+ * external: it becomes a same-site path, so it never points search engines at
+ * the old address and keeps working whichever host is live (tools/site-domain.mjs).
+ */
+const OWN_HOSTS = new Set(['stathanasiosyouthsafaga.social', 'www.stathanasiosyouthsafaga.social', 'stathanasiosyouth.github.io']);
+
+
+/* A same-site path for an absolute link to our own site, else null. */
+export function ownPath(href) {
+
+  const match = /^https?:\/\/([^/?#:]+)(?::\d+)?([/?#].*)?$/i.exec(String(href || ''));
+  if (!match) return null;
+
+  const host = match[1].toLowerCase();
+  const here = typeof location === 'undefined' ? '' : location.hostname.toLowerCase();
+  if (!OWN_HOSTS.has(host) && host !== here) return null;
+
+  const rest = match[2] || '/';
+  return rest.startsWith('/') ? rest : `/${rest}`;
+
+}
+
+
+/* Attributes for links that leave the site (links to our own site stay in the tab). */
 export function external(href) {
+
+  const own = ownPath(href);
+  if (own) return { href: own };
 
   return { href, target: '_blank', rel: 'noopener' };
 
