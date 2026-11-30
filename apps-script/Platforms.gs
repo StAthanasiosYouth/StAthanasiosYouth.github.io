@@ -7,6 +7,7 @@ var PLATFORMS = {
     "scene": "voice",
     "icon": "voice",
     "hosts": [
+      "stathanasiosyouthsafaga.social/your-voice-matters",
       "stathanasiosyouth.github.io/your-voice-matters"
     ],
     "accent": "#d7aa50",

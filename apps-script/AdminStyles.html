@@ -16993,4 +16993,33 @@ html[data-mode="light"] .sa-pp__list { background: #fffdf7; }
 .sa-pp__empty { padding: 14px; text-align: center; color: var(--text-3); }
 .sa-owner-src { margin-top: 8px; }
 .sa-owner-src input { width: 18px; height: 18px; accent-color: var(--gold); }
+/* =========================================================
+   «صوتك يهمنا» (AdminVoice.html, docs/VOICE-MOVE-PLAN.md): the messages, in the panel's own cards
+========================================================= */
+.vm-list { display: grid; gap: 12px; }
+.vm-msg { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: rgb(var(--tint) / .025); scroll-margin-top: 90px; }
+.vm-msg--new { border-color: var(--line-strong); background: rgb(var(--acc-rgb) / .06); }
+.vm-msg--archived { opacity: .78; }
+.vm-msg.is-lit { outline: 2px solid var(--acc); outline-offset: 2px; }
+.vm-msg:focus { outline: none; }
+.vm-msg.is-lit:focus { outline: 2px solid var(--acc); }
+.vm-msg__head { display: flex; align-items: center; gap: 10px; }
+.vm-msg__titles { display: grid; flex: 1; min-width: 0; }
+.vm-msg__titles b { font-weight: 800; }
+.vm-msg__titles small { color: var(--text-3); font-size: .78rem; }
+.vm-msg__text { margin: 0; font-size: .98rem; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.vm-kvs { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 14px; background: rgb(var(--tint) / .03); }
+.vm-kv { display: grid; grid-template-columns: minmax(96px, auto) 1fr; gap: 10px; align-items: baseline; }
+.vm-kv dt { font-size: .8rem; font-weight: 700; color: var(--text-3); }
+.vm-kv dd { margin: 0; font-size: .92rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vm-phone { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.vm-phone bdi { font-weight: 800; letter-spacing: .02em; }
+.vm-msg__note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--line-strong); font-size: .88rem; line-height: 1.7; color: var(--text-2); }
+.vm-msg__note svg { flex: none; width: 16px; height: 16px; margin-top: 4px; }
+.vm-msg__who, .vm-msg__ref { font-size: .75rem; color: var(--text-3); }
+.vm-msg__acts { justify-content: flex-start; }
+.vm-type { width: auto; min-width: 170px; }
+@media (max-width: 520px) {
+  .vm-kv { grid-template-columns: 1fr; gap: 2px; }
+}
 </style>

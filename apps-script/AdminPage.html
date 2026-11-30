@@ -1127,13 +1127,16 @@
     media: 'الصور والفيديو', push: 'الإشعارات', accounts: 'الحسابات والصلاحيات', activity: 'سجل النشاط',
     notifications: 'إعدادات الإشعارات', system: 'النظام',
     // «خبزنا اليومي» (W4): bread.content · bread.stats · bread.reflections
-    bread: 'خبزنا اليومي'
+    bread: 'خبزنا اليومي',
+    // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): voice.view · voice.manage · voice.private
+    voice: 'صوتك يهمنا'
   };
   var PERM_ACTIONS = {
     view: 'يشوف', add: 'يضيف', edit: 'يعدّل', delete: 'يمسح', approve: 'يعتمد', publish: 'ينشر',
     export: 'يصدّر', export_pii: 'يصدّر بأرقام التليفونات', manage: 'يدير', create_cash: 'يسجّل حجز كاش',
     rename: 'يغيّر أسماء الأدمنز',
-    content: 'البرامج', stats: 'الإحصائيات', reflections: 'التأملات'
+    content: 'البرامج', stats: 'الإحصائيات', reflections: 'التأملات',
+    private: 'الشكاوى وطلبات الصلاة'
   };
   var PROTECTED_REASONS = {
     primary: 'ده الحساب الأساسي: صلاحياته كاملة ومينفعش يتغير أو يتشال.',
@@ -1361,18 +1364,19 @@
      itself (change()), and the Worker checks it all again. Apps Script's apiAdmins only gives the names.
   ======================================================= */
 
-  var ROLE_ICONS = { treasurer: 'wallet', servant_bookings: 'ticket', content_editor: 'megaphone', viewer: 'eye', comp_servant: 'trophy', comp_full: 'star', bread: 'bread' };
+  var ROLE_ICONS = { treasurer: 'wallet', servant_bookings: 'ticket', content_editor: 'megaphone', viewer: 'eye', comp_servant: 'trophy', comp_full: 'star', bread: 'bread', voice: 'voice' };
   var ROLE_HINTS = {
     treasurer: 'الحجوزات والفلوس والتصدير', servant_bookings: 'يشوف الحجوزات ويسجّل كاش لنفسه',
     content_editor: 'المحتوى والفعاليات والصور والنشر', viewer: 'يشوف كل حاجة من غير تعديل',
     comp_servant: 'يعمل المسابقات ويظبطها ويصحّحها', comp_full: 'المسابقات والنقاط وتحويلها والمتجر وحسابات الشباب',
     bread: 'البرامج وترشيح الأنبا تكلا والأعياد والإحصائيات',
+    voice: 'يقرا رسايل «صوتك يهمنا» ويرد عليها (الشكاوى والصلاة بصلاحية لوحدها)',
     custom: 'تختار الصلاحيات بنفسك'
   };
   var MODULE_ICONS = {
     content: 'megaphone', publish: 'send', events: 'theatre', bookings: 'ticket', finance: 'wallet', exports: 'download',
     competitions: 'trophy', store: 'gift', points: 'star', participants: 'users', media: 'photos', push: 'bell',
-    accounts: 'shield', activity: 'clock', notifications: 'mail', system: 'gear', bread: 'bread'
+    accounts: 'shield', activity: 'clock', notifications: 'mail', system: 'gear', bread: 'bread', voice: 'voice'
   };
   // a sensitive permission asks «أكّد» before it is given (team-confirm.png), with what it means
   var SENSITIVE = {
@@ -1386,12 +1390,14 @@
     'system.manage': 'هيقدر يشغّل أدوات النظام',
     'publish.publish': 'هيقدر ينشر التغييرات على الموقع',
     // decision 10: the members' own words about their faith
-    'bread.reflections': 'هيقدر يقرا تأملات الشباب الشخصية في «خبزنا اليومي»'
+    'bread.reflections': 'هيقدر يقرا تأملات الشباب الشخصية في «خبزنا اليومي»',
+    // the members' own pain and prayer requests
+    'voice.private': 'هيقدر يقرا الشكاوى وطلبات الصلاة في «صوتك يهمنا»'
   };
   var YOU_VERBS = {
     view: 'تشوف', add: 'تضيف', edit: 'تعدّل', delete: 'تمسح', approve: 'تعتمد', publish: 'تنشر', export: 'تصدّر',
     export_pii: 'تصدّر بأرقام التليفونات', manage: 'تدير', create_cash: 'تسجّل حجز كاش', rename: 'تغيّر أسماء الأدمنز',
-    content: 'تجهّز برامج', stats: 'تشوف إحصائيات', reflections: 'تقرا تأملات'
+    content: 'تجهّز برامج', stats: 'تشوف إحصائيات', reflections: 'تقرا تأملات', private: 'تقرا الشكاوى وطلبات الصلاة'
   };
   var WEEKDAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -2278,7 +2284,7 @@
     content: 'المحتوى', publish: 'النشر', events: 'الفعاليات والخدام', bookings: 'الحجوزات', finance: 'الفلوس',
     exports: 'التصدير', competitions: 'المسابقات', store: 'المتجر', points: 'النقاط', participants: 'المشتركين',
     media: 'الصور', push: 'الإشعارات', accounts: 'الحسابات والصلاحيات', activity: 'سجل النشاط',
-    notifications: 'إعدادات الإشعارات', system: 'النظام', bread: 'خبزنا اليومي'
+    notifications: 'إعدادات الإشعارات', system: 'النظام', bread: 'خبزنا اليومي', voice: 'صوتك يهمنا'
   };
   var NT_SPECIAL = {
     'accounts.add': 'أدمن جديد اتضاف', 'accounts.grants': 'صلاحيات أدمن اتغيرت', 'accounts.remove': 'أدمن اتشال', 'accounts.signout': 'أدمن اتخرّج من كل الأجهزة', 'accounts.ask': 'طلب صلاحية', 'accounts.enforce': 'تشغيل/قفل تطبيق الصلاحيات',
@@ -2293,6 +2299,8 @@
     'payment.refund': 'استرداد', 'handover.add': 'تسليم فلوس للخدمة', 'handover.void': 'إلغاء تسليم فلوس', 'modules.book': 'تشغيل/قفل الحجز',
     'admin.rename': 'اسم أدمن اتغير', 'session.takeover': 'دخول من جهاز تاني',
     'bread.left': 'خبزنا اليومي: البرنامج قرّب يخلص', 'bread.empty': 'خبزنا اليومي: المحتوى خلص',
+    'voice.new': 'رسالة جديدة في صوتك يهمنا', 'voice.private': 'شكوى أو طلب صلاة في صوتك يهمنا', 'voice.update': 'رسالة في صوتك يهمنا اتعلّمت',
+    'voice.delete': 'رسالة في صوتك يهمنا اتمسحت', 'modules.voice': 'تشغيل/قفل صوتك يهمنا',
     'export.pii': 'تصدير بيانات شخصية', 'export.bookings': 'تصدير الحجوزات', 'booking.ageOverride': 'تجاوز شرط السن في حجز',
     'payment.request': 'طلب دفع الباقي', 'payment.requestReject': 'رفض طلب دفع', 'payment.requestWithdraw': 'زائر سحب طلب دفع',
     'member.mail.dead': 'إيميل لعضو مقدرش يتبعت', 'participant.email': 'تغيير إيميل حساب', 'participant.phoneFix': 'تغيير موبايل حساب',

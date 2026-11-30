@@ -73,7 +73,7 @@ window.ADMIN_ICONS = {
 
 /* ---------- AdminPlatforms.html ---------- */
 (function () {
-var PLATFORMS = {"voice":{"scene":"voice","icon":"voice","hosts":["stathanasiosyouth.github.io/your-voice-matters"],"accent":"#d7aa50","label":"صوتك يهمنا","cta":"ابعت صوتك","line":"صوتك مسموع، ومهم","sub":"قول رأيك، اطلب حد يكلمك، أو اطلب صلاة… إحنا سامعينك."},"facebook":{"scene":"facebook","icon":"facebook","hosts":["facebook.com","fb.com","fb.me","fb.watch"],"accent":"#1877f2","label":"فيسبوك","cta":"افتح صفحتنا على فيسبوك","line":"هنا هتتابع أخبارنا وإعلاناتنا","sub":"البوسترات والمواعيد وصور كل اجتماع، أول بأول."},"instagram":{"scene":"instagram","icon":"instagram","hosts":["instagram.com","instagr.am"],"accent":"#e1306c","label":"إنستجرام","cta":"افتح إنستجرام","line":"صور وستوريز من كل اجتماع","sub":"لحظاتنا الحلوة، أول بأول."},"tiktok":{"scene":"tiktok","icon":"tiktok","hosts":["tiktok.com"],"accent":"#fe2c55","label":"تيك توك","cta":"افتح تيك توك","line":"فيديوهات قصيرة ولحظات من الخدمة","sub":"فيديوهات قصيرة"},"whatsapp":{"scene":"whatsapp","icon":"whatsapp","hosts":["chat.whatsapp.com","wa.me","whatsapp.com"],"accent":"#25d366","label":"واتساب","cta":"انضم لجروب الواتساب","line":"أخبارنا توصلك على موبايلك","sub":"المواعيد والتنبيهات أول بأول."},"telegram":{"scene":"chat","icon":"telegram","hosts":["t.me","telegram.me","telegram.org"],"accent":"#229ed9","label":"تيليجرام","cta":"افتح تيليجرام","line":"رسايلنا توصلك أول بأول","sub":"القناة فيها كل الجديد."},"messenger":{"scene":"chat","icon":"messenger","hosts":["m.me","messenger.com"],"accent":"#0084ff","label":"ماسنجر","cta":"افتح ماسنجر","line":"كلمنا على ماسنجر","sub":"هنرد عليك في أقرب وقت."},"discord":{"scene":"chat","icon":"discord","hosts":["discord.gg","discord.com"],"accent":"#5865f2","label":"ديسكورد","cta":"ادخل السيرفر","line":"مكان نتكلم فيه كلنا","sub":"قنوات للأسئلة والأنشطة."},"youtube":{"scene":"player","icon":"youtube","hosts":["youtube.com","youtu.be"],"accent":"#ff0033","label":"يوتيوب","cta":"افتح يوتيوب","line":"العظات والترانيم والفيديوهات","sub":"اتفرج في أي وقت."},"spotify":{"scene":"music","icon":"spotify","hosts":["open.spotify.com","spotify.com","spotify.link"],"accent":"#1db954","label":"سبوتيفاي","cta":"اسمع على سبوتيفاي","line":"ترانيم وبودكاست","sub":"اسمع في أي وقت."},"x":{"scene":"feed","icon":"x","hosts":["x.com","twitter.com"],"accent":"#e7e9ea","label":"إكس","cta":"افتح إكس","line":"تحديثات سريعة","sub":"كل الجديد في سطور."},"threads":{"scene":"feed","icon":"threads","hosts":["threads.net","threads.com"],"accent":"#f5f5f5","label":"ثريدز","cta":"افتح ثريدز","line":"كلام وتحديثات","sub":"تابعنا على ثريدز."},"snapchat":{"scene":"vertical","icon":"snapchat","hosts":["snapchat.com"],"accent":"#fffc00","label":"سناب شات","cta":"افتح سناب شات","line":"لحظات سريعة","sub":"تابعنا على سناب."},"maps":{"scene":"map","icon":"map","hosts":["maps.app.goo.gl","google.com/maps","maps.google.com","goo.gl/maps"],"accent":"#34a853","label":"الخريطة","cta":"افتح الخريطة","line":"الطريق لحد عندنا","sub":"افتح الخريطة وامشي ورا السهم."},"phone":{"scene":"call","icon":"phone","hosts":[],"accent":"#5ad7a0","label":"اتصال","cta":"كلمنا","line":"إحنا على بعد مكالمة","sub":"كلمنا في أي وقت."},"email":{"scene":"mail","icon":"mail","hosts":[],"accent":"#f2d28b","label":"إيميل","cta":"ابعتلنا","line":"ابعتلنا رسالة","sub":"هنرد عليك في أقرب وقت."},"web":{"scene":"browser","icon":"","hosts":[],"accent":"#d7aa50","label":"موقع","cta":"افتح الموقع","line":"","sub":""}};
+var PLATFORMS = {"voice":{"scene":"voice","icon":"voice","hosts":["stathanasiosyouthsafaga.social/your-voice-matters","stathanasiosyouth.github.io/your-voice-matters"],"accent":"#d7aa50","label":"صوتك يهمنا","cta":"ابعت صوتك","line":"صوتك مسموع، ومهم","sub":"قول رأيك، اطلب حد يكلمك، أو اطلب صلاة… إحنا سامعينك."},"facebook":{"scene":"facebook","icon":"facebook","hosts":["facebook.com","fb.com","fb.me","fb.watch"],"accent":"#1877f2","label":"فيسبوك","cta":"افتح صفحتنا على فيسبوك","line":"هنا هتتابع أخبارنا وإعلاناتنا","sub":"البوسترات والمواعيد وصور كل اجتماع، أول بأول."},"instagram":{"scene":"instagram","icon":"instagram","hosts":["instagram.com","instagr.am"],"accent":"#e1306c","label":"إنستجرام","cta":"افتح إنستجرام","line":"صور وستوريز من كل اجتماع","sub":"لحظاتنا الحلوة، أول بأول."},"tiktok":{"scene":"tiktok","icon":"tiktok","hosts":["tiktok.com"],"accent":"#fe2c55","label":"تيك توك","cta":"افتح تيك توك","line":"فيديوهات قصيرة ولحظات من الخدمة","sub":"فيديوهات قصيرة"},"whatsapp":{"scene":"whatsapp","icon":"whatsapp","hosts":["chat.whatsapp.com","wa.me","whatsapp.com"],"accent":"#25d366","label":"واتساب","cta":"انضم لجروب الواتساب","line":"أخبارنا توصلك على موبايلك","sub":"المواعيد والتنبيهات أول بأول."},"telegram":{"scene":"chat","icon":"telegram","hosts":["t.me","telegram.me","telegram.org"],"accent":"#229ed9","label":"تيليجرام","cta":"افتح تيليجرام","line":"رسايلنا توصلك أول بأول","sub":"القناة فيها كل الجديد."},"messenger":{"scene":"chat","icon":"messenger","hosts":["m.me","messenger.com"],"accent":"#0084ff","label":"ماسنجر","cta":"افتح ماسنجر","line":"كلمنا على ماسنجر","sub":"هنرد عليك في أقرب وقت."},"discord":{"scene":"chat","icon":"discord","hosts":["discord.gg","discord.com"],"accent":"#5865f2","label":"ديسكورد","cta":"ادخل السيرفر","line":"مكان نتكلم فيه كلنا","sub":"قنوات للأسئلة والأنشطة."},"youtube":{"scene":"player","icon":"youtube","hosts":["youtube.com","youtu.be"],"accent":"#ff0033","label":"يوتيوب","cta":"افتح يوتيوب","line":"العظات والترانيم والفيديوهات","sub":"اتفرج في أي وقت."},"spotify":{"scene":"music","icon":"spotify","hosts":["open.spotify.com","spotify.com","spotify.link"],"accent":"#1db954","label":"سبوتيفاي","cta":"اسمع على سبوتيفاي","line":"ترانيم وبودكاست","sub":"اسمع في أي وقت."},"x":{"scene":"feed","icon":"x","hosts":["x.com","twitter.com"],"accent":"#e7e9ea","label":"إكس","cta":"افتح إكس","line":"تحديثات سريعة","sub":"كل الجديد في سطور."},"threads":{"scene":"feed","icon":"threads","hosts":["threads.net","threads.com"],"accent":"#f5f5f5","label":"ثريدز","cta":"افتح ثريدز","line":"كلام وتحديثات","sub":"تابعنا على ثريدز."},"snapchat":{"scene":"vertical","icon":"snapchat","hosts":["snapchat.com"],"accent":"#fffc00","label":"سناب شات","cta":"افتح سناب شات","line":"لحظات سريعة","sub":"تابعنا على سناب."},"maps":{"scene":"map","icon":"map","hosts":["maps.app.goo.gl","google.com/maps","maps.google.com","goo.gl/maps"],"accent":"#34a853","label":"الخريطة","cta":"افتح الخريطة","line":"الطريق لحد عندنا","sub":"افتح الخريطة وامشي ورا السهم."},"phone":{"scene":"call","icon":"phone","hosts":[],"accent":"#5ad7a0","label":"اتصال","cta":"كلمنا","line":"إحنا على بعد مكالمة","sub":"كلمنا في أي وقت."},"email":{"scene":"mail","icon":"mail","hosts":[],"accent":"#f2d28b","label":"إيميل","cta":"ابعتلنا","line":"ابعتلنا رسالة","sub":"هنرد عليك في أقرب وقت."},"web":{"scene":"browser","icon":"","hosts":[],"accent":"#d7aa50","label":"موقع","cta":"افتح الموقع","line":"","sub":""}};
 function experienceKey(value) {
 
   var key = String(value == null ? '' : value).trim().toLowerCase();
@@ -7662,13 +7662,16 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     media: 'الصور والفيديو', push: 'الإشعارات', accounts: 'الحسابات والصلاحيات', activity: 'سجل النشاط',
     notifications: 'إعدادات الإشعارات', system: 'النظام',
     // «خبزنا اليومي» (W4): bread.content · bread.stats · bread.reflections
-    bread: 'خبزنا اليومي'
+    bread: 'خبزنا اليومي',
+    // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): voice.view · voice.manage · voice.private
+    voice: 'صوتك يهمنا'
   };
   var PERM_ACTIONS = {
     view: 'يشوف', add: 'يضيف', edit: 'يعدّل', delete: 'يمسح', approve: 'يعتمد', publish: 'ينشر',
     export: 'يصدّر', export_pii: 'يصدّر بأرقام التليفونات', manage: 'يدير', create_cash: 'يسجّل حجز كاش',
     rename: 'يغيّر أسماء الأدمنز',
-    content: 'البرامج', stats: 'الإحصائيات', reflections: 'التأملات'
+    content: 'البرامج', stats: 'الإحصائيات', reflections: 'التأملات',
+    private: 'الشكاوى وطلبات الصلاة'
   };
   var PROTECTED_REASONS = {
     primary: 'ده الحساب الأساسي: صلاحياته كاملة ومينفعش يتغير أو يتشال.',
@@ -7896,18 +7899,19 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
      itself (change()), and the Worker checks it all again. Apps Script's apiAdmins only gives the names.
   ======================================================= */
 
-  var ROLE_ICONS = { treasurer: 'wallet', servant_bookings: 'ticket', content_editor: 'megaphone', viewer: 'eye', comp_servant: 'trophy', comp_full: 'star', bread: 'bread' };
+  var ROLE_ICONS = { treasurer: 'wallet', servant_bookings: 'ticket', content_editor: 'megaphone', viewer: 'eye', comp_servant: 'trophy', comp_full: 'star', bread: 'bread', voice: 'voice' };
   var ROLE_HINTS = {
     treasurer: 'الحجوزات والفلوس والتصدير', servant_bookings: 'يشوف الحجوزات ويسجّل كاش لنفسه',
     content_editor: 'المحتوى والفعاليات والصور والنشر', viewer: 'يشوف كل حاجة من غير تعديل',
     comp_servant: 'يعمل المسابقات ويظبطها ويصحّحها', comp_full: 'المسابقات والنقاط وتحويلها والمتجر وحسابات الشباب',
     bread: 'البرامج وترشيح الأنبا تكلا والأعياد والإحصائيات',
+    voice: 'يقرا رسايل «صوتك يهمنا» ويرد عليها (الشكاوى والصلاة بصلاحية لوحدها)',
     custom: 'تختار الصلاحيات بنفسك'
   };
   var MODULE_ICONS = {
     content: 'megaphone', publish: 'send', events: 'theatre', bookings: 'ticket', finance: 'wallet', exports: 'download',
     competitions: 'trophy', store: 'gift', points: 'star', participants: 'users', media: 'photos', push: 'bell',
-    accounts: 'shield', activity: 'clock', notifications: 'mail', system: 'gear', bread: 'bread'
+    accounts: 'shield', activity: 'clock', notifications: 'mail', system: 'gear', bread: 'bread', voice: 'voice'
   };
   // a sensitive permission asks «أكّد» before it is given (team-confirm.png), with what it means
   var SENSITIVE = {
@@ -7921,12 +7925,14 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     'system.manage': 'هيقدر يشغّل أدوات النظام',
     'publish.publish': 'هيقدر ينشر التغييرات على الموقع',
     // decision 10: the members' own words about their faith
-    'bread.reflections': 'هيقدر يقرا تأملات الشباب الشخصية في «خبزنا اليومي»'
+    'bread.reflections': 'هيقدر يقرا تأملات الشباب الشخصية في «خبزنا اليومي»',
+    // the members' own pain and prayer requests
+    'voice.private': 'هيقدر يقرا الشكاوى وطلبات الصلاة في «صوتك يهمنا»'
   };
   var YOU_VERBS = {
     view: 'تشوف', add: 'تضيف', edit: 'تعدّل', delete: 'تمسح', approve: 'تعتمد', publish: 'تنشر', export: 'تصدّر',
     export_pii: 'تصدّر بأرقام التليفونات', manage: 'تدير', create_cash: 'تسجّل حجز كاش', rename: 'تغيّر أسماء الأدمنز',
-    content: 'تجهّز برامج', stats: 'تشوف إحصائيات', reflections: 'تقرا تأملات'
+    content: 'تجهّز برامج', stats: 'تشوف إحصائيات', reflections: 'تقرا تأملات', private: 'تقرا الشكاوى وطلبات الصلاة'
   };
   var WEEKDAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -8813,7 +8819,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     content: 'المحتوى', publish: 'النشر', events: 'الفعاليات والخدام', bookings: 'الحجوزات', finance: 'الفلوس',
     exports: 'التصدير', competitions: 'المسابقات', store: 'المتجر', points: 'النقاط', participants: 'المشتركين',
     media: 'الصور', push: 'الإشعارات', accounts: 'الحسابات والصلاحيات', activity: 'سجل النشاط',
-    notifications: 'إعدادات الإشعارات', system: 'النظام', bread: 'خبزنا اليومي'
+    notifications: 'إعدادات الإشعارات', system: 'النظام', bread: 'خبزنا اليومي', voice: 'صوتك يهمنا'
   };
   var NT_SPECIAL = {
     'accounts.add': 'أدمن جديد اتضاف', 'accounts.grants': 'صلاحيات أدمن اتغيرت', 'accounts.remove': 'أدمن اتشال', 'accounts.signout': 'أدمن اتخرّج من كل الأجهزة', 'accounts.ask': 'طلب صلاحية', 'accounts.enforce': 'تشغيل/قفل تطبيق الصلاحيات',
@@ -8828,6 +8834,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     'payment.refund': 'استرداد', 'handover.add': 'تسليم فلوس للخدمة', 'handover.void': 'إلغاء تسليم فلوس', 'modules.book': 'تشغيل/قفل الحجز',
     'admin.rename': 'اسم أدمن اتغير', 'session.takeover': 'دخول من جهاز تاني',
     'bread.left': 'خبزنا اليومي: البرنامج قرّب يخلص', 'bread.empty': 'خبزنا اليومي: المحتوى خلص',
+    'voice.new': 'رسالة جديدة في صوتك يهمنا', 'voice.private': 'شكوى أو طلب صلاة في صوتك يهمنا', 'voice.update': 'رسالة في صوتك يهمنا اتعلّمت',
+    'voice.delete': 'رسالة في صوتك يهمنا اتمسحت', 'modules.voice': 'تشغيل/قفل صوتك يهمنا',
     'export.pii': 'تصدير بيانات شخصية', 'export.bookings': 'تصدير الحجوزات', 'booking.ageOverride': 'تجاوز شرط السن في حجز',
     'payment.request': 'طلب دفع الباقي', 'payment.requestReject': 'رفض طلب دفع', 'payment.requestWithdraw': 'زائر سحب طلب دفع',
     'member.mail.dead': 'إيميل لعضو مقدرش يتبعت', 'participant.email': 'تغيير إيميل حساب', 'participant.phoneFix': 'تغيير موبايل حساب',
@@ -31396,7 +31404,448 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
 })();
 
+/* ---------- AdminVoice.html ---------- */
+/*
+ * «صوتك يهمنا» — the admin section (docs/VOICE-MOVE-PLAN.md). The messages the page /your-voice-matters/ sends
+ * (worker/src/voice/), in place of the old Apps Script Sheet. Two tabs:
+ *
+ *   الرسايل     the list, newest first: filters by state (مفتوحة / جديدة / اتعملت / الأرشيف / الكل) and by type;
+ *               each message whole (the sender, the person to visit, the address), a call / WhatsApp for a phone,
+ *               «اتشافت» on open, «اتعملت» + a short note, «أرشفة», «مسح» (voice.manage)
+ *   الإعدادات   the page's switch (VOICE_MODULE, the Primary Admin's) and who sees what
+ *
+ * complaint and prayer need voice.private (the Primary Admin's by default): the Worker leaves them out otherwise.
+ * Everything lives on the Worker through window.AdminWorker; the recovery admin (Apps Script) has no section.
+ * The bell (sub.wait) shows how many are new; the Worker's push / email links open #open/voice[/vm-…].
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+
+  /* the seven types' icons (assets/js/voice/icons.js), in the panel's icon language */
+  var VM_ICONS = {
+    'vm-suggestion': '<path class="duo" d="M12 3a6 6 0 0 0-3.6 10.8c.75.56 1.1 1.35 1.1 2.2v1h5v-1c0-.85.35-1.64 1.1-2.2A6 6 0 0 0 12 3Z"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.75.56 1.1 1.35 1.1 2.2v1h5v-1c0-.85.35-1.64 1.1-2.2A6 6 0 0 0 12 3Z"/><path d="M10 20.5h4"/>',
+    'vm-complaint': '<path class="duo" d="M7 14.5A4 4 0 0 1 8 6.6A5 5 0 0 1 17 7.2A3.7 3.7 0 0 1 17.5 14.5Z"/><path d="M7 14.5A4 4 0 0 1 8 6.6A5 5 0 0 1 17 7.2A3.7 3.7 0 0 1 17.5 14.5Z"/><path d="M8.5 17.5l-.8 2.2M12.5 17.5l-.8 2.2M16.5 17.5l-.8 2.2"/>',
+    'vm-contact': '<path class="duo" d="M6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5v-8A2.5 2.5 0 0 1 6.5 3Z"/><path d="M6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5v-8A2.5 2.5 0 0 1 6.5 3Z"/><path d="M8.5 9.5h.01M12 9.5h.01M15.5 9.5h.01"/>',
+    'vm-followup': '<circle class="duo" cx="9" cy="7.5" r="3.5"/><circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20.5a6.5 6.5 0 0 1 10.6-5"/><path d="M17.5 21s-4-2.4-4-5.1a2.1 2.1 0 0 1 4-1 2.1 2.1 0 0 1 4 1c0 2.7-4 5.1-4 5.1Z"/>',
+    'vm-prayer': '<path d="M6.5 21h11"/><rect class="duo" x="9.5" y="12" width="5" height="9" rx="1"/><rect x="9.5" y="12" width="5" height="9" rx="1"/><path d="M12 10.6V12"/><path d="M12 3c1.8 2.2 2.6 3.6 2.6 5a2.6 2.6 0 0 1-5.2 0c0-1.4.8-2.8 2.6-5Z"/>',
+    'vm-positive': '<path class="duo" d="M11 3c.6 3.6 2.4 5.4 6 6-3.6.6-5.4 2.4-6 6-.6-3.6-2.4-5.4-6-6 3.6-.6 5.4-2.4 6-6Z"/><path d="M11 3c.6 3.6 2.4 5.4 6 6-3.6.6-5.4 2.4-6 6-.6-3.6-2.4-5.4-6-6 3.6-.6 5.4-2.4 6-6Z"/><path d="M18.5 14c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5Z"/>',
+    'vm-participate': '<path class="duo" d="M5.5 7.5h3.5a2 2 0 1 1 4 0h3.5v3.5a2 2 0 1 1 0 4v3.5h-3.5a2 2 0 1 0-4 0h-3.5v-3.5a2 2 0 1 0 0-4Z"/><path d="M5.5 7.5h3.5a2 2 0 1 1 4 0h3.5v3.5a2 2 0 1 1 0 4v3.5h-3.5a2 2 0 1 0-4 0h-3.5v-3.5a2 2 0 1 0 0-4Z"/>',
+    'vm-archive': '<rect class="duo" x="3.5" y="4" width="17" height="5" rx="1.5"/><rect x="3.5" y="4" width="17" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>'
+  };
+  Object.keys(VM_ICONS).forEach(function (name) {
+    if (!Object.prototype.hasOwnProperty.call(A.ICONS, name)) A.ICONS[name] = '<svg class="icon icon--line" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + VM_ICONS[name] + '</svg>';
+  });
+
+  var TITLE = 'صوتك يهمنا';
+  var SUBS = [
+    { key: 'voicemsgs', label: 'الرسايل' },
+    { key: 'voicesettings', label: 'الإعدادات' }
+  ];
+  var TYPES = {
+    suggestion: 'رأي أو اقتراح', complaint: 'حاجة مضايقاني', contact: 'طلب تواصل', followup: 'شخص محتاج افتقاد',
+    prayer: 'صلاة أو مشورة', positive: 'حاجة حلوة', participate: 'حابب يشارك'
+  };
+  var STATUS = {
+    'new': { label: 'جديدة', tone: 'warn' }, seen: { label: 'اتشافت', tone: 'info' },
+    done: { label: 'اتعملت', tone: 'ok' }, archived: { label: 'في الأرشيف', tone: 'acc' }
+  };
+  var FILTERS = [['open', 'مفتوحة'], ['new', 'جديدة'], ['done', 'اتعملت'], ['archived', 'الأرشيف'], ['all', 'الكل']];
+
+  var VM = A.voice = {
+    list: null,               // GET messages → { messages, more, counts, types, private }
+    error: null,
+    status: 'open',
+    type: '',
+    open: '',                 // the message opened from a link (#open/voice/vm-…)
+    settings: null
+  };
+
+  function W() {
+    return window.AdminWorker && window.AdminWorker.available() ? window.AdminWorker : null;
+  }
+
+  function api(method, path, body) {
+    return W().call(method, '/v1/admin/voice/' + path, body, method === 'GET' ? { quiet: true } : undefined);
+  }
+
+  var ar = A.digits;
+
+  function hasPerm(perm) {
+    var a = A.access;
+    if (!a) return true;
+    if (a.primary) return true;
+    if (perm === 'voice.private') return !!(a.perms && a.perms[perm]);
+    return !a.enforce || !!(a.perms && a.perms[perm]);
+  }
+
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+  /* a moment → «٥ أكتوبر · ٤:٣٢ م» (Cairo) */
+  function when(ms) {
+    var parts = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+      .formatToParts(new Date(Number(ms))).forEach(function (p) { parts[p.type] = p.value; });
+    return ar(parts.day) + ' ' + MONTHS[Number(parts.month) - 1] + ' · ' + ar(parts.hour + ':' + parts.minute) + ' ' + (parts.dayPeriod === 'PM' ? 'م' : 'ص');
+  }
+
+  function nameOf(email) {
+    var names = (A.state && A.state.names) || {};
+    return email ? names[email] || String(email).split('@')[0] : '';
+  }
+
+  /* ---------- the panel's pieces (as in AdminBread) ---------- */
+
+  function card(iconName, title, hint, acts, body, cls) {
+    return el('section', { class: 'card p8-card' + (cls ? ' ' + cls : '') },
+      el('div', { class: 'p8-card__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)),
+        el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: title }), hint ? el('p', { class: 'card__hint', text: hint }) : null),
+        acts && acts.length ? el('div', { class: 'p8-card__acts' }, acts) : null),
+      body);
+  }
+
+  function btn(label, iconName, kind, attrs) {
+    var a = { class: 'btn' + (kind ? ' ' + kind : ''), type: 'button' };
+    Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+    return el('button', a, iconName ? icon(iconName) : null, label);
+  }
+
+  function tag(text, tone) {
+    return el('span', { class: 'p8-tag p8-tag--' + (tone || 'info'), text: text });
+  }
+
+  function empty(iconName, title, text) {
+    return el('div', { class: 'p8-empty empty-state' },
+      el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)),
+      el('b', { text: title }), el('small', { text: text }));
+  }
+
+  function failed(error, retry) {
+    var box = A.errorBox();
+    A.fail(error, box);
+    return el('div', { class: 'ba-stack' }, box, el('div', {}, btn('جرّب تاني', 'retry', 'btn--primary', { onclick: retry })));
+  }
+
+  function skeleton() {
+    return el('div', { class: 'ba-stack' }, el('div', { class: 'skeleton skeleton--card' }), el('div', { class: 'skeleton skeleton--card' }));
+  }
+
+  function onTab(key) {
+    return A.area === 'voice' && A.sub.voice === key;
+  }
+
+  function redraw(key) {
+    if (onTab(key) && !(document.getElementById('sheet') || {}).open) A.render();
+  }
+
+  /* ---------- the section's place: «الشغل», after «خبزنا اليومي» ---------- */
+
+  function addArea() {
+    if (!W() || A.AREAS.some(function (a) { return a.key === 'voice'; })) return;
+    var keys = A.AREAS.map(function (a) { return a.key; });
+    var at = keys.indexOf('bread') >= 0 ? keys.indexOf('bread') : keys.indexOf('pages');
+    A.AREAS.splice(at < 0 ? A.AREAS.length - 1 : at + 1, 0, {
+      key: 'voice', label: TITLE, short: 'صوتك', icon: 'voice', title: TITLE, crumb: TITLE, group: 'main', more: true,
+      subs: SUBS.map(function (s) { return { key: s.key, label: s.label }; })
+    });
+    A.sub.voice = A.sub.voice || 'voicemsgs';
+    if (A.AREA_NEEDS) A.AREA_NEEDS.voice = ['voice.view'];
+    if (A.SUB_NEEDS) { A.SUB_NEEDS.voicemsgs = ['voice.view']; A.SUB_NEEDS.voicesettings = ['voice.view']; }
+    A.renderNav();
+  }
+
+  function subOf(key) {
+    var area = A.AREAS.filter(function (a) { return a.key === 'voice'; })[0];
+    return area ? area.subs.filter(function (s) { return s.key === key; })[0] : null;
+  }
+
+  var start = A.start;
+  A.start = function () {
+    var drawn = start.apply(this, arguments);
+    Promise.resolve(drawn).then(function () {
+      if (!W()) return;
+      addArea();
+      setTimeout(function () { if (hasPerm('voice.view')) refresh(); }, 600);
+    });
+    return drawn;
+  };
+
+  // the Worker's push / email links: /admin/#open/voice[/vm-…] (worker/src/notify/catalog.js linkOf)
+  var openLink = A.openLink;
+  A.openLink = function (hash) {
+    var m = /^#?open\/voice(?:\/(vm-[0-9a-f]{8,32}))?$/.exec(String(hash || ''));
+    if (!m) return openLink ? openLink.apply(this, arguments) : Promise.resolve(false);
+    if (!W()) return Promise.resolve(false);
+    addArea();
+    VM.open = m[1] || '';
+    if (VM.open) { VM.status = 'all'; VM.type = ''; }
+    VM.list = null;
+    refresh();
+    return A.go('voice', 'voicemsgs');
+  };
+
+  setInterval(function () {
+    if (W() && document.visibilityState === 'visible' && VM.list && hasPerm('voice.view')) refresh();
+  }, 120000);
+
+  /* ---------- the data, and the bell ---------- */
+
+  var loading = null;
+
+  function query() {
+    var q = 'messages?status=' + encodeURIComponent(VM.status);
+    if (VM.type) q += '&type=' + encodeURIComponent(VM.type);
+    return q;
+  }
+
+  function refresh() {
+    if (!W()) return Promise.resolve(null);
+    if (loading) return loading;
+    loading = api('GET', query()).then(function (reply) {
+      VM.list = reply;
+      VM.error = null;
+    }, function (error) {
+      VM.error = error;
+    }).then(function () {
+      loading = null;
+      paintWaits();
+      redraw('voicemsgs');
+      return VM.list;
+    });
+    return loading;
+  }
+  VM.refresh = refresh;
+
+  function more() {
+    if (!VM.list || !VM.list.more) return Promise.resolve();
+    return api('GET', query() + '&before=' + VM.list.more).then(function (reply) {
+      VM.list.messages = VM.list.messages.concat(reply.messages);
+      VM.list.more = reply.more;
+      A.render();
+    }).catch(function (error) { A.fail(error); });
+  }
+
+  function paintWaits() {
+    var s = subOf('voicemsgs');
+    if (!s) return;
+    var n = VM.list && VM.list.counts ? VM.list.counts.status['new'] || 0 : 0;
+    s.wait = n > 0 ? { label: n === 1 ? 'رسالة جديدة في صوتك يهمنا' : ar(n) + ' رسايل جديدة في صوتك يهمنا', where: 'صوتك يهمنا · الرسايل', icon: 'voice' } : null;
+    A.renderNav();
+  }
+
+  /* ---------- a change to one message ---------- */
+
+  function replace(m) {
+    if (!VM.list) return;
+    VM.list.messages = VM.list.messages.map(function (x) { return x.id === m.id ? m : x; });
+  }
+
+  function update(m, body, control) {
+    var was = m.status;
+    var go = api('POST', 'messages/' + m.id, body).then(function (reply) {
+      replace(reply.message);
+      if (VM.list && body.status && body.status !== was) {
+        var c = VM.list.counts.status;
+        c[was] = Math.max(0, (c[was] || 0) - 1);
+        c[body.status] = (c[body.status] || 0) + 1;
+      }
+      paintWaits();
+      if (!control || body.status !== 'seen') A.toast('اتحفظ ✓');
+      A.render();
+    });
+    return (control ? A.withBusy(control, go) : go).catch(function (error) { A.fail(error); A.render(); });
+  }
+
+  function noteSheet(m) {
+    var area = el('textarea', { class: 'input', rows: 4, maxlength: 1000, 'aria-label': 'ملاحظة', placeholder: 'مثلًا: كلمناه يوم الجمعة، ومستني ميعاد زيارة' });
+    area.value = m.note || '';
+    return A.modal({
+      icon: 'edit', title: 'ملاحظة على الرسالة', message: 'بتظهر للخدام اللي بيشوفوا الرسايل بس.',
+      body: el('label', { class: 'field' }, area),
+      setup: function () { area.focus(); },
+      actions: [{ label: 'احفظ', value: true, kind: 'primary' }, { label: 'رجوع', value: false, kind: 'ghost' }]
+    }).then(function (ok) {
+      if (ok) return update(m, { note: area.value });
+    });
+  }
+
+  function remove(m, control) {
+    return A.confirm({ tone: 'danger', typed: 'امسح', title: 'تمسح الرسالة دي نهائي؟', message: 'مش هترجع تاني. لو عايز تشيلها من القايمة بس، استخدم «أرشفة».', confirmLabel: 'امسح نهائي' }).then(function (ok) {
+      if (!ok) return;
+      return A.withBusy(control, api('POST', 'messages/' + m.id + '/delete', {})).then(function () {
+        if (VM.list) {
+          VM.list.messages = VM.list.messages.filter(function (x) { return x.id !== m.id; });
+          VM.list.counts.status[m.status] = Math.max(0, (VM.list.counts.status[m.status] || 0) - 1);
+        }
+        paintWaits();
+        A.toast('اتمسحت');
+        A.render();
+      }).catch(function (error) { A.fail(error); });
+    });
+  }
+
+  /* ---------- one message ---------- */
+
+  function phoneLinks(phone) {
+    var intl = '2' + phone;
+    return el('span', { class: 'vm-phone' },
+      el('bdi', { dir: 'ltr', text: phone }),
+      el('a', { class: 'btn btn--sm', href: 'tel:' + phone }, icon('phone'), 'اتصل'),
+      el('a', { class: 'btn btn--sm', href: 'https://wa.me/' + intl, target: '_blank', rel: 'noopener noreferrer' }, icon('whatsapp'), 'واتساب'));
+  }
+
+  function row(label, value) {
+    if (value === '' || value === null || value === undefined) return null;
+    return el('div', { class: 'vm-kv' }, el('dt', { text: label }), el('dd', {}, value));
+  }
+
+  function messageCard(m) {
+    var st = STATUS[m.status] || STATUS['new'];
+    var manage = hasPerm('voice.manage');
+    var details = [
+      row('مين بعت', m.anonymous ? 'من غير اسم' : m.name),
+      m.phone ? row('رقمه', phoneLinks(m.phone)) : null,
+      m.type === 'complaint' || m.type === 'prayer' ? row('عايز حد يتواصل معاه؟', m.wantsContact === 'yes' ? 'أيوه' : 'لأ') : null,
+      row('طريقة التواصل', m.contactMethodLabel),
+      row('العنوان', m.contactAddress),
+      row('اسم الشخص', m.personName),
+      m.personPhone ? row('رقم الشخص', phoneLinks(m.personPhone)) : null,
+      row('المنطقة', m.personArea),
+      row('تفاصيل', m.personDetails),
+      m.type === 'followup' ? row('الشخص عارف؟', m.personConsent === 'yes' ? 'أيوه' : 'مش متأكد (كلّم اللي بعت الأول)') : null,
+      row('حابب يشارك في', m.participationLabel)
+    ].filter(Boolean);
+    var acts = manage ? [
+      m.status !== 'done' ? btn('اتعملت', 'check', 'btn--sm btn--primary', { onclick: function (e) { update(m, { status: 'done' }, e.currentTarget); } }) : null,
+      btn(m.note ? 'عدّل الملاحظة' : 'ملاحظة', 'edit', 'btn--sm', { onclick: function () { noteSheet(m); } }),
+      m.status !== 'archived' ? btn('أرشفة', 'vm-archive', 'btn--sm', { onclick: function (e) { update(m, { status: 'archived' }, e.currentTarget); } })
+        : btn('رجّعها', 'retry', 'btn--sm', { onclick: function (e) { update(m, { status: 'seen' }, e.currentTarget); } }),
+      btn('مسح', 'trash', 'btn--sm btn--ghost', { 'aria-label': 'مسح الرسالة', onclick: function (e) { remove(m, e.currentTarget); } })
+    ].filter(Boolean) : [];
+    var node = el('article', { class: 'vm-msg vm-msg--' + m.status, id: 'voice-' + m.id, tabindex: '-1' },
+      el('header', { class: 'vm-msg__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('vm-' + m.type)),
+        el('div', { class: 'vm-msg__titles' },
+          el('b', { text: m.label }),
+          el('small', { text: when(m.createdMs) + (m.source === 'sheet' ? ' · من الشيت القديم' : '') })),
+        tag(st.label, st.tone)),
+      m.message ? el('p', { class: 'vm-msg__text', text: m.message }) : null,
+      details.length ? el('dl', { class: 'vm-kvs' }, details) : null,
+      m.note ? el('p', { class: 'vm-msg__note' }, icon('edit'), el('span', {}, m.note)) : null,
+      m.status === 'done' && m.handledBy ? el('small', { class: 'vm-msg__who', text: 'علّمها «اتعملت»: ' + nameOf(m.handledBy) + (m.handledMs ? ' · ' + when(m.handledMs) : '') }) : null,
+      el('small', { class: 'vm-msg__ref' }, el('bdi', { dir: 'ltr', text: m.ref })),
+      acts.length ? el('div', { class: 'ba-actions vm-msg__acts' }, acts) : null);
+    return node;
+  }
+
+  /* opening the tab marks what shows as «اتشافت» (one call each, quietly) */
+  var seenAsked = {};
+
+  function markSeen(list) {
+    if (!hasPerm('voice.manage')) return;
+    list.filter(function (m) { return m.status === 'new' && !seenAsked[m.id]; }).slice(0, 10).forEach(function (m) {
+      seenAsked[m.id] = true;
+      update(m, { status: 'seen' });
+    });
+  }
+
+  /* ---------- الرسايل ---------- */
+
+  var seenTimer = 0;
+
+  A.views.voicemsgs = function () {
+    var r = el('div', { class: 'ba vm-admin' });
+    if (!hasPerm('voice.view') || (VM.error && VM.error.code === 'denied')) {
+      r.append(card('lock', TITLE, '', null, empty('lock', 'الرسايل محتاجة صلاحية «صوتك يهمنا»', 'اطلبها من الأدمن الأساسي في «الفريق والصلاحيات».')));
+      return [r];
+    }
+    if (!VM.list) {
+      if (VM.error) r.append(failed(VM.error, function () { VM.error = null; A.render(); refresh(); }));
+      else { r.append(skeleton()); refresh(); }
+      return [r];
+    }
+    var L = VM.list;
+    var c = L.counts.status;
+    var privacy = el('p', { class: 'ba-private' }, icon('shield'), el('span', {},
+      el('b', { text: 'الرسايل دي خاصة. ' }),
+      L['private'] ? 'إنت شايف كل الأنواع، ومنها الشكاوى وطلبات الصلاة.' : 'الشكاوى وطلبات الصلاة بتتشاف بصلاحية لوحدها، ومش ظاهرة هنا.',
+      ' اللي بيبعت من غير اسم مش بنعرف عنه أي حاجة.'));
+    var chip = function (key, label, n) {
+      return el('button', { class: 'filter-chip seg__btn', type: 'button', 'aria-pressed': String(VM.status === key),
+        onclick: function () { VM.status = key; VM.open = ''; VM.list = null; A.render(); refresh(); } }, label + (n ? ' (' + ar(n) + ')' : ''));
+    };
+    var typeSel = el('select', { class: 'input vm-type', 'aria-label': 'النوع', onchange: function (e) { VM.type = e.target.value; VM.open = ''; VM.list = null; A.render(); refresh(); } },
+      el('option', { value: '', text: 'كل الأنواع' }),
+      L.types.map(function (t) { return el('option', { value: t, text: TYPES[t] + (L.counts.type[t] ? ' (' + ar(L.counts.type[t]) + ')' : ''), selected: VM.type === t }); }));
+    var open = (c['new'] || 0) + (c.seen || 0) + (c.done || 0);
+    var items = L.messages.map(messageCard);
+    if (!items.length) items.push(empty('voice', 'مفيش رسايل هنا', VM.status === 'open' && !VM.type ? 'أول ما حد يبعت من صفحة «صوتك يهمنا» هتلاقيها هنا، ويوصلك إشعار.' : 'غيّر الفلتر علشان تشوف رسايل تانية.'));
+    if (L.more) items.push(el('div', { class: 'ba-actions ba-actions--center' }, btn('حمّل أقدم', 'arrow', 'btn--sm', { onclick: function (e) { A.withBusy(e.currentTarget, more()); } })));
+    r.append(privacy, card('voice', 'الرسايل', ar(c['new'] || 0) + ' جديدة · ' + ar(open) + ' مفتوحة', null, [
+      el('div', { class: 'p8-card__filters' },
+        el('div', { class: 'seg p8-filter filter-chips', role: 'group', 'aria-label': 'الحالة' },
+          FILTERS.map(function (f) { return chip(f[0], f[1], f[0] === 'new' ? c['new'] : 0); })),
+        typeSel),
+      el('div', { class: 'vm-list' }, items)
+    ]));
+    clearTimeout(seenTimer);
+    seenTimer = setTimeout(function () { if (onTab('voicemsgs')) markSeen(L.messages); }, 2500);
+    if (VM.open) {
+      var id = VM.open;
+      VM.open = '';
+      setTimeout(function () { var n = document.getElementById('voice-' + id); if (n) { n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); n.classList.add('is-lit'); } }, 60);
+    }
+    return [r];
+  };
+
+  /* ---------- الإعدادات ---------- */
+
+  function loadSettings() {
+    return api('GET', 'settings').then(function (s) { VM.settings = s; redraw('voicesettings'); }, function (e) { VM.settings = { error: e }; redraw('voicesettings'); });
+  }
+
+  A.views.voicesettings = function () {
+    var r = el('div', { class: 'ba vm-admin' });
+    if (!VM.settings) { r.append(skeleton()); loadSettings(); return [r]; }
+    if (VM.settings.error) { r.append(failed(VM.settings.error, function () { VM.settings = null; A.render(); })); return [r]; }
+    var primary = A.access ? !!A.access.primary : true;
+    var on = !!VM.settings.module;
+    var toggle = el('label', { class: 'switch switch--bare' },
+      el('input', { type: 'checkbox', checked: on, disabled: !primary, 'aria-label': 'صفحة صوتك يهمنا',
+        onchange: function (e) {
+          var box = e.currentTarget;
+          A.withBusy(box, api('POST', 'settings', { module: box.checked })).then(function (s) {
+            VM.settings = s; A.toast(s.module ? 'الصفحة اتفتحت ✓' : 'الصفحة اتقفلت'); A.render();
+          }).catch(function (error) { box.checked = !box.checked; A.fail(error); });
+        } }),
+      el('span', { class: 'switch__track', 'aria-hidden': 'true' }));
+    r.append(
+      el('section', { class: 'card setcard' },
+        el('div', { class: 'setcard__head' },
+          el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('voice')),
+          el('div', { class: 'setcard__titles' }, el('h2', { class: 'card__title', text: 'صفحة «صوتك يهمنا» في الموقع' }),
+            el('p', { class: 'card__hint', text: on ? 'مفتوحة: أي حد يقدر يبعت من /your-voice-matters/' : 'مقفولة: الصفحة بتقول إن الخدمة بتتجهز' }))),
+        el('div', { class: 'setrow' },
+          el('div', { class: 'setrow__text' }, el('b', { class: 'setrow__label', text: 'الصفحة شغالة' }),
+            el('small', { class: 'setrow__hint', text: primary ? 'لو قفلتها، الرسايل اللي وصلت بتفضل هنا.' : 'تشغيلها وقفلها للأدمن الأساسي بس.' })),
+          el('div', { class: 'setrow__ctl' }, toggle))),
+      card('shield', 'مين بيشوف إيه', '', null, el('ul', { class: 'ba-rules' },
+        [['«صوتك يهمنا – يشوف»: ', 'الاقتراحات وطلبات التواصل والافتقاد والحاجات الحلوة والمشاركة.'],
+          ['«صوتك يهمنا – يدير»: ', 'يعلّم «اتعملت»، يكتب ملاحظة، يأرشف ويمسح.'],
+          ['«صوتك يهمنا – خاص»: ', 'الشكاوى وطلبات الصلاة. للأدمن الأساسي بس، إلا لو اديتها لحد في «الفريق والصلاحيات».'],
+          ['الإشعارات: ', 'كل رسالة جديدة بتوصل إشعار (وإيميل) لأصحاب الصلاحية، من غير نص الرسالة ولا اسم ولا رقم.']]
+          .map(function (x) { return el('li', {}, icon('check'), el('span', {}, el('b', { text: x[0] }), x[1])); }))));
+    return [r];
+  };
+
+})();
+
 /* ---------- the permission tables (generated from worker/src/lib/perms.js and apps-script/Grants.gs) ---------- */
-A.ROUTE_PERMS = {"DELETE /v1/admin/book/bookings/:id/lock":"bookings.edit","DELETE /v1/admin/proofs/:id":"bookings.manage","GET /v1/admin/accounts":"accounts.view","GET /v1/admin/activity":"activity.view","GET /v1/admin/activity/manage":"activity.manage","GET /v1/admin/activity/manage/archive/:id":"activity.manage","GET /v1/admin/avatars":"*","GET /v1/admin/book/bookings":"bookings.view","GET /v1/admin/book/bookings/:id":"bookings.view","GET /v1/admin/book/events":"bookings.view","GET /v1/admin/book/events/:id/handovers":"finance.view","GET /v1/admin/book/events/:id/reminders":"bookings.view","GET /v1/admin/book/export":"exports.export","GET /v1/admin/book/finance":"finance.view","GET /v1/admin/book/module":"bookings.view","GET /v1/admin/book/report":"exports.export","GET /v1/admin/book/summary":"bookings.view","GET /v1/admin/bread/feasts":"bread.content","GET /v1/admin/bread/programs":"bread.content","GET /v1/admin/bread/programs/:id/topics":"bread.content","GET /v1/admin/bread/reflections":"bread.reflections","GET /v1/admin/bread/saints":"bread.saints","GET /v1/admin/bread/saints/feasts":"bread.content","GET /v1/admin/bread/saints/history":"bread.saints","GET /v1/admin/bread/saints/review":"bread.saints","GET /v1/admin/bread/settings":"bread.content","GET /v1/admin/bread/stats":"bread.stats","GET /v1/admin/bread/suggest":"bread.content","GET /v1/admin/comp":"competitions.view","GET /v1/admin/comp/:id/submissions":"competitions.view","GET /v1/admin/comp/badges":"*","GET /v1/admin/comp/seasons":"competitions.view","GET /v1/admin/comp/submissions/:id":"competitions.view","GET /v1/admin/content/drafts":"content.view","GET /v1/admin/content/export":"system.manage","GET /v1/admin/content/media-status":"system.view","GET /v1/admin/content/media/:id/file":"media.view","GET /v1/admin/content/review-input":"content.view","GET /v1/admin/content/status":"system.view","GET /v1/admin/diag/book-news":"system.view","GET /v1/admin/me":"*","GET /v1/admin/notify/me":"*","GET /v1/admin/notify/settings":"notifications.view","GET /v1/admin/notify/status":"notifications.view","GET /v1/admin/participants":"participants.view","GET /v1/admin/participants/:id":"participants.view","GET /v1/admin/participants/:id/avatar":"participants.view","GET /v1/admin/participants/export":["participants.view","exports.export_pii"],"GET /v1/admin/participants/review":"participants.view","GET /v1/admin/participants/settings":"participants.view","GET /v1/admin/points/seasons":"points.view","GET /v1/admin/points/seasons/:id/preview":"points.view","GET /v1/admin/proofs/:id":"bookings.view","GET /v1/admin/publish/revisions":"publish.publish","GET /v1/admin/publish/status":"system.view","GET /v1/admin/store/items":"store.view","GET /v1/admin/store/redemptions":"store.view","GET /v1/admin/store/schedule":"store.view","GET /v1/admin/whoami":"*","POST /v1/admin/accounts":"accounts.manage","POST /v1/admin/accounts/:email":"accounts.manage","POST /v1/admin/accounts/:email/name":"*","POST /v1/admin/accounts/:email/remove":"accounts.manage","POST /v1/admin/accounts/:email/signout":"accounts.manage","POST /v1/admin/accounts/enforce":"accounts.manage","POST /v1/admin/activity/manage/archive":"activity.manage","POST /v1/admin/activity/manage/delete":"activity.manage","POST /v1/admin/activity/manage/preview":"activity.manage","POST /v1/admin/book/bookings":"bookings.create_cash","POST /v1/admin/book/bookings/:id/cancel":"bookings.manage","POST /v1/admin/book/bookings/:id/confirm":"bookings.approve","POST /v1/admin/book/bookings/:id/link":"bookings.manage","POST /v1/admin/book/bookings/:id/lock":"bookings.edit","POST /v1/admin/book/bookings/:id/payments":["bookings.approve","finance.manage"],"POST /v1/admin/book/bookings/:id/reject":"bookings.approve","POST /v1/admin/book/bookings/:id/reopen":"bookings.manage","POST /v1/admin/book/bookings/:id/update":"bookings.edit","POST /v1/admin/book/claims/:id/reject":["bookings.approve","finance.manage"],"POST /v1/admin/book/events/:id/cancel-all":"bookings.manage","POST /v1/admin/book/events/:id/handovers":"finance.manage","POST /v1/admin/book/events/:id/notify":"bookings.manage","POST /v1/admin/book/events/:id/purge":"bookings.manage","POST /v1/admin/book/events/:id/reminders":"bookings.edit","POST /v1/admin/book/events/:slug/refresh":"bookings.edit","POST /v1/admin/book/handovers/:id/void":"finance.manage","POST /v1/admin/book/module":"bookings.manage","POST /v1/admin/book/payments/:id/void":"finance.manage","POST /v1/admin/book/servants/:id/purge":"bookings.manage","POST /v1/admin/bread/feasts":"bread.content","POST /v1/admin/bread/programs":"bread.content","POST /v1/admin/bread/programs/:id/activate":"bread.content","POST /v1/admin/bread/programs/:id/delete":"bread.content","POST /v1/admin/bread/programs/:id/stop":"bread.content","POST /v1/admin/bread/programs/:id/topics":"bread.content","POST /v1/admin/bread/saints/item":"bread.saints","POST /v1/admin/bread/saints/item/delete":"bread.saints","POST /v1/admin/bread/saints/item/restore":"bread.saints","POST /v1/admin/bread/saints/item/revert":"bread.saints","POST /v1/admin/bread/saints/publish":"bread.saints","POST /v1/admin/bread/saints/restore":"bread.saints","POST /v1/admin/bread/settings":"bread.content","POST /v1/admin/comp/:id/regrade":"competitions.approve","POST /v1/admin/comp/submissions/:id/grade":"competitions.edit","POST /v1/admin/comp/submissions/:id/void":"competitions.approve","POST /v1/admin/content/call":"*","POST /v1/admin/devices/forget":"*","POST /v1/admin/devices/trust":"*","POST /v1/admin/diag/echo":"system.manage","POST /v1/admin/diag/event-fixture":"system.manage","POST /v1/admin/diag/gmail-health":"system.manage","POST /v1/admin/diag/housekeeping":"system.manage","POST /v1/admin/diag/mail-sample":"system.manage","POST /v1/admin/diag/retention":"system.manage","POST /v1/admin/me/ask-access":"*","POST /v1/admin/me/avatar":"*","POST /v1/admin/me/avatar/delete":"*","POST /v1/admin/me/prefs":"*","POST /v1/admin/media/upload":"*","POST /v1/admin/notify/me":"*","POST /v1/admin/notify/outbox/:id/dismiss":"notifications.manage","POST /v1/admin/notify/settings":"notifications.manage","POST /v1/admin/participants":"participants.add","POST /v1/admin/participants/:id/avatar/delete":"participants.edit","POST /v1/admin/participants/:id/block":"participants.edit","POST /v1/admin/participants/:id/dob":"participants.manage","POST /v1/admin/participants/:id/eligibility":"participants.manage","POST /v1/admin/participants/:id/email":"participants.manage","POST /v1/admin/participants/:id/phone":"participants.manage","POST /v1/admin/participants/:id/points":"points.edit","POST /v1/admin/participants/:id/profile":"participants.edit","POST /v1/admin/participants/:id/resend":"participants.view","POST /v1/admin/participants/:id/reset-password":"participants.manage","POST /v1/admin/participants/:id/sessions/revoke":"participants.manage","POST /v1/admin/participants/:id/transfer":"points.approve","POST /v1/admin/participants/:id/unblock":"participants.manage","POST /v1/admin/participants/:id/view-password":"participants.view","POST /v1/admin/participants/settings":"participants.manage","POST /v1/admin/points/seasons":"points.approve","POST /v1/admin/points/seasons/:id/close":"points.approve","POST /v1/admin/proofs":"bookings.edit","POST /v1/admin/publish/restore":"publish.publish","POST /v1/admin/publish/shadow-check":"system.manage","POST /v1/admin/push/auto":"push.view","POST /v1/admin/push/check":"push.view","POST /v1/admin/push/devices":"*","POST /v1/admin/push/remove":"*","POST /v1/admin/push/schedule":"push.view","POST /v1/admin/push/schedule/cancel":"push.manage","POST /v1/admin/push/send":"push.manage","POST /v1/admin/push/state":"push.view","POST /v1/admin/push/subscribe":"*","POST /v1/admin/push/test":"*","POST /v1/admin/push/unsubscribe":"*","POST /v1/admin/session/end":"*","POST /v1/admin/session/heartbeat":"*","POST /v1/admin/session/renew":"*","POST /v1/admin/session/resume":"*","POST /v1/admin/session/start":"*","POST /v1/admin/store/items":"store.edit","POST /v1/admin/store/items/:id/delete":"store.delete","POST /v1/admin/store/redemptions/:id/status":"store.approve","POST /v1/admin/store/schedule":"store.edit","POST /v1/admin/tools/admins":"accounts.view","POST /v1/admin/tools/fetch-media":"media.add","POST /v1/admin/tools/github":"system.view","POST /v1/admin/tools/live-stage":"content.edit","POST /v1/admin/tools/maps":"content.edit","POST /v1/admin/tools/media":"media.view","POST /v1/admin/tools/migrate":"system.manage","POST /v1/admin/tools/migration":"system.manage"};
+A.ROUTE_PERMS = {"DELETE /v1/admin/book/bookings/:id/lock":"bookings.edit","DELETE /v1/admin/proofs/:id":"bookings.manage","GET /v1/admin/accounts":"accounts.view","GET /v1/admin/activity":"activity.view","GET /v1/admin/activity/manage":"activity.manage","GET /v1/admin/activity/manage/archive/:id":"activity.manage","GET /v1/admin/avatars":"*","GET /v1/admin/book/bookings":"bookings.view","GET /v1/admin/book/bookings/:id":"bookings.view","GET /v1/admin/book/events":"bookings.view","GET /v1/admin/book/events/:id/handovers":"finance.view","GET /v1/admin/book/events/:id/reminders":"bookings.view","GET /v1/admin/book/export":"exports.export","GET /v1/admin/book/finance":"finance.view","GET /v1/admin/book/module":"bookings.view","GET /v1/admin/book/report":"exports.export","GET /v1/admin/book/summary":"bookings.view","GET /v1/admin/bread/feasts":"bread.content","GET /v1/admin/bread/programs":"bread.content","GET /v1/admin/bread/programs/:id/topics":"bread.content","GET /v1/admin/bread/reflections":"bread.reflections","GET /v1/admin/bread/saints":"bread.saints","GET /v1/admin/bread/saints/feasts":"bread.content","GET /v1/admin/bread/saints/history":"bread.saints","GET /v1/admin/bread/saints/review":"bread.saints","GET /v1/admin/bread/settings":"bread.content","GET /v1/admin/bread/stats":"bread.stats","GET /v1/admin/bread/suggest":"bread.content","GET /v1/admin/comp":"competitions.view","GET /v1/admin/comp/:id/submissions":"competitions.view","GET /v1/admin/comp/badges":"*","GET /v1/admin/comp/seasons":"competitions.view","GET /v1/admin/comp/submissions/:id":"competitions.view","GET /v1/admin/content/drafts":"content.view","GET /v1/admin/content/export":"system.manage","GET /v1/admin/content/media-status":"system.view","GET /v1/admin/content/media/:id/file":"media.view","GET /v1/admin/content/review-input":"content.view","GET /v1/admin/content/status":"system.view","GET /v1/admin/diag/book-news":"system.view","GET /v1/admin/me":"*","GET /v1/admin/notify/me":"*","GET /v1/admin/notify/settings":"notifications.view","GET /v1/admin/notify/status":"notifications.view","GET /v1/admin/participants":"participants.view","GET /v1/admin/participants/:id":"participants.view","GET /v1/admin/participants/:id/avatar":"participants.view","GET /v1/admin/participants/export":["participants.view","exports.export_pii"],"GET /v1/admin/participants/review":"participants.view","GET /v1/admin/participants/settings":"participants.view","GET /v1/admin/points/seasons":"points.view","GET /v1/admin/points/seasons/:id/preview":"points.view","GET /v1/admin/proofs/:id":"bookings.view","GET /v1/admin/publish/revisions":"publish.publish","GET /v1/admin/publish/status":"system.view","GET /v1/admin/store/items":"store.view","GET /v1/admin/store/redemptions":"store.view","GET /v1/admin/store/schedule":"store.view","GET /v1/admin/voice/messages":"voice.view","GET /v1/admin/voice/settings":"voice.view","GET /v1/admin/whoami":"*","POST /v1/admin/accounts":"accounts.manage","POST /v1/admin/accounts/:email":"accounts.manage","POST /v1/admin/accounts/:email/name":"*","POST /v1/admin/accounts/:email/remove":"accounts.manage","POST /v1/admin/accounts/:email/signout":"accounts.manage","POST /v1/admin/accounts/enforce":"accounts.manage","POST /v1/admin/activity/manage/archive":"activity.manage","POST /v1/admin/activity/manage/delete":"activity.manage","POST /v1/admin/activity/manage/preview":"activity.manage","POST /v1/admin/book/bookings":"bookings.create_cash","POST /v1/admin/book/bookings/:id/cancel":"bookings.manage","POST /v1/admin/book/bookings/:id/confirm":"bookings.approve","POST /v1/admin/book/bookings/:id/link":"bookings.manage","POST /v1/admin/book/bookings/:id/lock":"bookings.edit","POST /v1/admin/book/bookings/:id/payments":["bookings.approve","finance.manage"],"POST /v1/admin/book/bookings/:id/reject":"bookings.approve","POST /v1/admin/book/bookings/:id/reopen":"bookings.manage","POST /v1/admin/book/bookings/:id/update":"bookings.edit","POST /v1/admin/book/claims/:id/reject":["bookings.approve","finance.manage"],"POST /v1/admin/book/events/:id/cancel-all":"bookings.manage","POST /v1/admin/book/events/:id/handovers":"finance.manage","POST /v1/admin/book/events/:id/notify":"bookings.manage","POST /v1/admin/book/events/:id/purge":"bookings.manage","POST /v1/admin/book/events/:id/reminders":"bookings.edit","POST /v1/admin/book/events/:slug/refresh":"bookings.edit","POST /v1/admin/book/handovers/:id/void":"finance.manage","POST /v1/admin/book/module":"bookings.manage","POST /v1/admin/book/payments/:id/void":"finance.manage","POST /v1/admin/book/servants/:id/purge":"bookings.manage","POST /v1/admin/bread/feasts":"bread.content","POST /v1/admin/bread/programs":"bread.content","POST /v1/admin/bread/programs/:id/activate":"bread.content","POST /v1/admin/bread/programs/:id/delete":"bread.content","POST /v1/admin/bread/programs/:id/stop":"bread.content","POST /v1/admin/bread/programs/:id/topics":"bread.content","POST /v1/admin/bread/saints/item":"bread.saints","POST /v1/admin/bread/saints/item/delete":"bread.saints","POST /v1/admin/bread/saints/item/restore":"bread.saints","POST /v1/admin/bread/saints/item/revert":"bread.saints","POST /v1/admin/bread/saints/publish":"bread.saints","POST /v1/admin/bread/saints/restore":"bread.saints","POST /v1/admin/bread/settings":"bread.content","POST /v1/admin/comp/:id/regrade":"competitions.approve","POST /v1/admin/comp/submissions/:id/grade":"competitions.edit","POST /v1/admin/comp/submissions/:id/void":"competitions.approve","POST /v1/admin/content/call":"*","POST /v1/admin/devices/forget":"*","POST /v1/admin/devices/trust":"*","POST /v1/admin/diag/echo":"system.manage","POST /v1/admin/diag/event-fixture":"system.manage","POST /v1/admin/diag/gmail-health":"system.manage","POST /v1/admin/diag/housekeeping":"system.manage","POST /v1/admin/diag/mail-sample":"system.manage","POST /v1/admin/diag/retention":"system.manage","POST /v1/admin/me/ask-access":"*","POST /v1/admin/me/avatar":"*","POST /v1/admin/me/avatar/delete":"*","POST /v1/admin/me/prefs":"*","POST /v1/admin/media/upload":"*","POST /v1/admin/notify/me":"*","POST /v1/admin/notify/outbox/:id/dismiss":"notifications.manage","POST /v1/admin/notify/settings":"notifications.manage","POST /v1/admin/participants":"participants.add","POST /v1/admin/participants/:id/avatar/delete":"participants.edit","POST /v1/admin/participants/:id/block":"participants.edit","POST /v1/admin/participants/:id/dob":"participants.manage","POST /v1/admin/participants/:id/eligibility":"participants.manage","POST /v1/admin/participants/:id/email":"participants.manage","POST /v1/admin/participants/:id/phone":"participants.manage","POST /v1/admin/participants/:id/points":"points.edit","POST /v1/admin/participants/:id/profile":"participants.edit","POST /v1/admin/participants/:id/resend":"participants.view","POST /v1/admin/participants/:id/reset-password":"participants.manage","POST /v1/admin/participants/:id/sessions/revoke":"participants.manage","POST /v1/admin/participants/:id/transfer":"points.approve","POST /v1/admin/participants/:id/unblock":"participants.manage","POST /v1/admin/participants/:id/view-password":"participants.view","POST /v1/admin/participants/settings":"participants.manage","POST /v1/admin/points/seasons":"points.approve","POST /v1/admin/points/seasons/:id/close":"points.approve","POST /v1/admin/proofs":"bookings.edit","POST /v1/admin/publish/restore":"publish.publish","POST /v1/admin/publish/shadow-check":"system.manage","POST /v1/admin/push/auto":"push.view","POST /v1/admin/push/check":"push.view","POST /v1/admin/push/devices":"*","POST /v1/admin/push/remove":"*","POST /v1/admin/push/schedule":"push.view","POST /v1/admin/push/schedule/cancel":"push.manage","POST /v1/admin/push/send":"push.manage","POST /v1/admin/push/state":"push.view","POST /v1/admin/push/subscribe":"*","POST /v1/admin/push/test":"*","POST /v1/admin/push/unsubscribe":"*","POST /v1/admin/session/end":"*","POST /v1/admin/session/heartbeat":"*","POST /v1/admin/session/renew":"*","POST /v1/admin/session/resume":"*","POST /v1/admin/session/start":"*","POST /v1/admin/store/items":"store.edit","POST /v1/admin/store/items/:id/delete":"store.delete","POST /v1/admin/store/redemptions/:id/status":"store.approve","POST /v1/admin/store/schedule":"store.edit","POST /v1/admin/tools/admins":"accounts.view","POST /v1/admin/tools/fetch-media":"media.add","POST /v1/admin/tools/github":"system.view","POST /v1/admin/tools/live-stage":"content.edit","POST /v1/admin/tools/maps":"content.edit","POST /v1/admin/tools/media":"media.view","POST /v1/admin/tools/migrate":"system.manage","POST /v1/admin/tools/migration":"system.manage","POST /v1/admin/voice/messages/:id":"voice.manage","POST /v1/admin/voice/messages/:id/delete":"voice.manage","POST /v1/admin/voice/settings":"voice.manage"};
 A.FN_PERMS = {"apiActivity":"activity.view","apiAddAdmin":"accounts.manage","apiAdminPushDevices":"*","apiAdminPushRemoveDevice":"*","apiAdminPushSubscribe":"*","apiAdminPushUnsubscribe":"*","apiAdmins":"accounts.view","apiAgeRules":"competitions.view","apiAgeRulesSave":"competitions.edit","apiBadges":"*","apiCheckGithub":"system.view","apiCheckMedia":"media.view","apiComp":"competitions.view","apiCompArchive":"competitions.edit","apiCompClose":"competitions.edit","apiCompCreate":"competitions.add","apiCompDelete":"competitions.delete","apiCompDuplicate":"competitions.add","apiCompExport":"exports.export","apiCompFinalize":"competitions.approve","apiCompGrade":"competitions.approve","apiCompGradeGroup":"competitions.approve","apiCompImportApply":"competitions.edit","apiCompImportPreview":"competitions.edit","apiCompPreviewDefinition":"competitions.view","apiCompPreviewGrade":"competitions.view","apiCompQuestionDelete":"competitions.delete","apiCompQuestionDuplicate":"competitions.edit","apiCompQuestionSave":"competitions.edit","apiCompQuestionsReorder":"competitions.edit","apiCompRegrade":"competitions.approve","apiCompResults":"competitions.view","apiCompReviewQueue":"competitions.view","apiCompSave":"competitions.edit","apiCompSettings":"competitions.edit","apiCompSubmission":"competitions.view","apiCompSubmissions":"competitions.view","apiCompVoid":"competitions.approve","apiComps":"competitions.view","apiDeleteContact":"content.delete","apiDeleteItem":"content.delete","apiDeleteLink":"content.delete","apiDeleteMedia":"media.delete","apiDeleteSection":"content.delete","apiDuplicateItem":"content.edit","apiEvent":"events.view","apiEventArchive":"events.edit","apiEventDelete":"events.delete","apiEventSave":"events.edit","apiEventSetEnabled":"events.edit","apiEvents":"events.view","apiFetchMediaUrl":"media.add","apiForgetDevice":"*","apiHeartbeat":"*","apiHomeOrder":"content.edit","apiImportApply":"content.edit","apiImportPreview":"content.edit","apiMediaLibrary":"media.view","apiMediaPreview":"media.view","apiMigrate":"system.manage","apiMoveContact":"content.edit","apiMoveLink":"content.edit","apiMoveSection":"content.edit","apiPage":"content.view","apiPageArchive":"content.edit","apiPageDelete":"content.delete","apiPageMediaDelete":"content.delete","apiPageMediaOrder":"content.edit","apiPageMediaSave":"content.edit","apiPagePreview":"content.view","apiPageSave":"content.edit","apiPageSetEnabled":"content.edit","apiPages":"content.view","apiParticipant":"participants.view","apiParticipantCode":"participants.edit","apiParticipantCodes":"participants.edit","apiParticipantResetCode":"participants.edit","apiParticipantSave":"participants.edit","apiParticipantSetActive":"participants.edit","apiParticipants":"participants.view","apiParticipantsAssign":"participants.edit","apiParticipantsImportApply":"participants.add","apiParticipantsImportPreview":"participants.add","apiParticipantsResetCodes":"participants.edit","apiParticipantsUndoImport":"participants.add","apiPayMethodsSave":"finance.manage","apiPlanMigration":"system.manage","apiPreview":"content.view","apiPublish":"publish.publish","apiPublishRefresh":"content.view","apiPurgeMedia":"media.delete","apiPushAuto":"push.manage","apiPushCheck":"push.view","apiPushSchedule":"push.view","apiPushScheduleCancel":"push.manage","apiPushState":"push.view","apiRemoveAdmin":"accounts.manage","apiResolveMapsUrl":"content.edit","apiRestoreMedia":"media.add","apiReview":"content.view","apiSaveContact":"content.edit","apiSaveItem":"content.edit","apiSaveLink":"content.edit","apiSaveSection":"content.edit","apiSaveSettings":"content.edit","apiSeasonClose":"competitions.approve","apiSeasonClosePreview":"competitions.view","apiSeasonSave":"competitions.edit","apiSeasons":"competitions.view","apiSendPush":"push.manage","apiServantDelete":"events.delete","apiServantPayApprove":"finance.manage","apiServantSave":"finance.manage","apiServantSetActive":"events.edit","apiServants":"events.view","apiSessionEnd":"*","apiSessionResume":"*","apiSessionStart":"*","apiSetAdminName":"*","apiSetItemArchived":"content.edit","apiSetItemEnabled":"content.edit","apiSetLinkEnabled":"content.edit","apiSetLiveStage":"content.edit","apiSetMediaAlt":"media.add","apiSetSectionEnabled":"content.edit","apiShopItemDelete":"store.delete","apiShopItemSave":"store.edit","apiShopItems":"store.view","apiShopRedemptionStatus":"store.approve","apiShopRedemptions":"store.view","apiShopSchedule":"store.view","apiShopScheduleSave":"store.edit","apiState":"*","apiTrustDevice":"*","apiUpdateMedia":"media.add","apiUploadMedia":"media.add","apiWallet":"points.view","apiWalletAdjust":"points.edit","apiWalletParticipant":"points.view","apiWalletSync":"points.edit","apiWorkerSession":"*"};
 A.OWN_SCOPE_ROUTES = ["POST /v1/admin/book/bookings"];

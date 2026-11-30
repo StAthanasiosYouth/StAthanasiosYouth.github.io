@@ -55,6 +55,17 @@
         "4344"
       ],
       "port": 4344
+    },
+    {
+      "name": "voice-api-local",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--experimental-sqlite",
+        "--no-warnings",
+        "worker/scripts/voice-local.mjs",
+        "8788"
+      ],
+      "port": 8788
     }
   ]
 }

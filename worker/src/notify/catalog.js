@@ -73,6 +73,12 @@ const SPECIAL = {
   // «خبزنا اليومي» (bread/alerts.js): the live program ends in 7 / 3 / 1 days, the content is finished
   'bread.left': ['important', 'bread.content', { email: false }],
   'bread.empty': ['important', 'bread.content', { email: false }],
+  // «صوتك يهمنا» (voice/public.js): a new message; complaint + prayer only to voice.private (a Primary default)
+  'voice.new': ['important', 'voice.view', { group: 10 * MIN, by: 'entity' }],
+  'voice.private': ['important', 'voice.private', { group: 10 * MIN, by: 'entity' }],
+  'voice.update': ['routine', 'voice.view'],
+  'voice.delete': ['routine', 'voice.manage'],
+  'modules.voice': ['important', 'voice.manage'],
   'admin.rename': ['routine', 'accounts.view'],
   'session.takeover': ['routine', 'accounts.view']
 };
@@ -131,7 +137,8 @@ const ACTION_TEXT = {
   'modules.book': 'غيّر حالة الحجز', 'job.failed': 'مهمة في الخلفية فشلت', 'notify.failed': 'إشعار مقدرش يتبعت',
   'gmail.token': 'إرسال الإيميلات واقف: صلاحية جيميل محتاجة تتجدد',
   'bread.left': 'خبزنا اليومي: البرنامج قرّب يخلص',
-  'bread.empty': 'خبزنا اليومي: المحتوى خلص'
+  'bread.empty': 'خبزنا اليومي: المحتوى خلص',
+  'modules.voice': 'غيّر حالة صوتك يهمنا'
 };
 const clip = (s, n) => (String(s || '').length > n ? String(s).slice(0, n - 1) + '…' : String(s || ''));
 const arabicDigits = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -166,6 +173,9 @@ function linkOf(key, rows) {
   if (/^(accounts|admin)\./.test(String(last.action)) && last.entity_type === 'admin' && last.entity_id) return '/admin/#open/account/' + accountKey(last.entity_id);
   // «خبزنا اليومي» (W4): the alerts open the section's programs tab
   if (/^bread\./.test(String(last.action))) return '/admin/#open/bread';
+  // «صوتك يهمنا»: the messages tab (a single new one opens itself)
+  if (/^voice\.(new|private)$/.test(String(last.action))) return '/admin/#open/voice' + (rows.length === 1 && /^vm-[0-9a-f]{8,32}$/.test(String(last.ref || '')) ? '/' + last.ref : '');
+  if (/^(voice\.|modules\.voice)/.test(String(last.action))) return '/admin/#open/voice';
   return '/admin/#activity/' + last.id;
 }
 
@@ -181,7 +191,11 @@ export function messageOf(type, rows, names = {}) {
   let title;
   let body = '';
   const event = last.event_title || (last.action === 'booking.new' ? String(last.summary || '').split(' · ')[0] : '') || '';
-  if (type.key === 'booking.new' || type.key === 'booking.create') {
+  if (type.key === 'voice.new' || type.key === 'voice.private') {
+    const n = rows.length;
+    title = n === 1 ? 'رسالة جديدة في صوتك يهمنا' : arabicDigits(n) + ' رسايل جديدة في صوتك يهمنا';
+    body = [...new Set(rows.map(r => r.entity_title).filter(Boolean))].join('، ');
+  } else if (type.key === 'booking.new' || type.key === 'booking.create') {
     const n = rows.length;
     const cash = type.key === 'booking.create';
     title = (n === 1 ? (cash ? 'حجز كاش جديد' : 'حجز جديد') : arabicDigits(n) + (cash ? ' حجوزات كاش جديدة' : ' حجوزات جديدة')) + (event ? ' – ' + event : '');

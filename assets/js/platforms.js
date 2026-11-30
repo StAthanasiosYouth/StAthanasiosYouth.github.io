@@ -28,7 +28,7 @@ export const SCENES = ['voice', 'facebook', 'instagram', 'tiktok', 'whatsapp', '
 
 export const PLATFORMS = {
   voice: {
-    scene: 'voice', icon: 'voice', hosts: ['stathanasiosyouth.github.io/your-voice-matters'], accent: '#d7aa50',
+    scene: 'voice', icon: 'voice', hosts: ['stathanasiosyouthsafaga.social/your-voice-matters', 'stathanasiosyouth.github.io/your-voice-matters'], accent: '#d7aa50',
     label: 'صوتك يهمنا', cta: 'ابعت صوتك',
     line: 'صوتك مسموع، ومهم', sub: 'قول رأيك، اطلب حد يكلمك، أو اطلب صلاة… إحنا سامعينك.'
   },

@@ -64,6 +64,8 @@ import {
   adminBreadSettings, adminBreadSettingsSave, adminBreadSuggest, adminBreadFeasts, adminBreadFeastsGet, UPLOAD_MAX_BYTES as BREAD_UPLOAD_MAX_BYTES
 } from './bread/admin.js';
 import { breadDaily } from './bread/alerts.js';
+import { voiceState, voiceSubmit } from './voice/public.js';
+import { adminVoiceList, adminVoiceUpdate, adminVoiceDelete, adminVoiceSettings, adminVoiceSettingsSave } from './voice/admin.js';
 import {
   adminSaintsList, adminSaintsSave, adminSaintsDelete, adminSaintsRestoreItem, adminSaintsRevert, adminSaintsReview, adminSaintsPublish,
   adminSaintsHistory, adminSaintsRestore, adminSaintsFeasts, SAINTS_ITEM_MAX_BYTES
@@ -472,6 +474,15 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/push/subscribe', auth: 'public', maxBytes: 2048, handler: pushSubscribe },
   { method: 'POST', path: '/v1/push/unsubscribe', auth: 'public', maxBytes: 1024, handler: pushUnsubscribe },
   { method: 'POST', path: '/v1/push/remind', auth: 'public', maxBytes: 1024, handler: pushRemind },
+  // «صوتك يهمنا» (voice/public.js; docs/VOICE-MOVE-PLAN.md): off until VOICE_MODULE = '1'
+  { method: 'GET', path: '/v1/voice/state', auth: 'public', handler: voiceState },
+  { method: 'POST', path: '/v1/voice/submit', auth: 'public', maxBytes: 24 * 1024, handler: voiceSubmit },
+  // «صوتك يهمنا» in the admin (voice/admin.js; permissions in lib/perms.js)
+  { method: 'GET', path: '/v1/admin/voice/messages', auth: 'admin', handler: adminVoiceList },
+  { method: 'POST', path: '/v1/admin/voice/messages/:id', auth: 'admin', maxBytes: 4 * 1024, handler: adminVoiceUpdate },
+  { method: 'POST', path: '/v1/admin/voice/messages/:id/delete', auth: 'admin', maxBytes: 256, handler: adminVoiceDelete },
+  { method: 'GET', path: '/v1/admin/voice/settings', auth: 'admin', handler: adminVoiceSettings },
+  { method: 'POST', path: '/v1/admin/voice/settings', auth: 'admin', maxBytes: 256, handler: adminVoiceSettingsSave },
   // «خبزنا اليومي» (bread/public.js): off until BREAD_MODULE = '1'
   { method: 'GET', path: '/v1/bread/file/index', auth: 'public', handler: breadFileIndex },
   { method: 'GET', path: '/v1/bread/file/feasts/:month', auth: 'public', handler: breadFileFeasts },

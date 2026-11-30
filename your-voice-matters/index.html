@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+
+<head>
+
+  <meta charset="utf-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+  <!-- CSP: the service pages' policy (black-theatre/index.html): the site's files, the Worker, Turnstile -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://athanasios-api.menazak-lab.workers.dev https://athanasios-api-staging.menazak-lab.workers.dev; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
+  <!-- «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): the old Apps Script app, now a page of the site.
+       The page: assets/js/voice/page.js; the Worker: worker/src/voice/. Closed while VOICE_MODULE = 0. -->
+
+  <meta name="theme-color" content="#020914">
+  <meta name="color-scheme" content="dark">
+  <meta name="format-detection" content="telephone=no">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/img/favicon-192.png">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+
+  <link rel="manifest" href="../manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="أسرة البابا أثناسيوس - سفاجا">
+
+  <link rel="preload" href="../assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+
+  <script src="../assets/js/look.js"></script>
+  <link rel="stylesheet" href="../assets/css/page.css">
+  <link rel="stylesheet" href="../assets/css/voice.css">
+
+  <link rel="modulepreload" href="../assets/js/voice/icons.js">
+  <link rel="modulepreload" href="../assets/js/voice/fx.js">
+  <script type="module" src="../assets/js/voice/page.js"></script>
+
+  <title>صوتك يهمنا | أسرة البابا أثناسيوس – سفاجا</title>
+  <meta name="description" content="«صوتك يهمنا»: قول رأيك أو اقتراحك، اطلب حد من الخدمة يكلمك، اطلب صلاة، أو قولنا على حد محتاج نفتقده — أسرة البابا أثناسيوس الرسولي للشباب، سفاجا.">
+  <link rel="canonical" href="https://stathanasiosyouthsafaga.social/your-voice-matters/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_EG">
+  <meta property="og:site_name" content="أسرة البابا أثناسيوس – سفاجا">
+  <meta property="og:title" content="صوتك يهمنا">
+  <meta property="og:description" content="قول رأيك، اطلب حد يكلمك، أو اطلب صلاة. من غير اسم لو حابب.">
+  <meta property="og:url" content="https://stathanasiosyouthsafaga.social/your-voice-matters/">
+  <meta property="og:image" content="https://stathanasiosyouthsafaga.social/assets/img/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="شعار أسرة البابا أثناسيوس الرسولي مع اسم الخدمة">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="صوتك يهمنا">
+  <meta name="twitter:description" content="قول رأيك، اطلب حد يكلمك، أو اطلب صلاة. من غير اسم لو حابب.">
+  <meta name="twitter:image" content="https://stathanasiosyouthsafaga.social/assets/img/og-image.png">
+
+</head>
+
+<body class="vm-body">
+
+  <a class="skip-link" href="#vm-app">انتقل للمحتوى</a>
+
+  <!-- the old app's welcome (page.js lifts it; CSS lifts it after 4 s anyway) -->
+  <div class="vm-intro" id="vm-intro" aria-hidden="true">
+    <span class="vm-intro__medal"><img src="../assets/img/logo-256.webp" width="120" height="120" alt=""></span>
+    <span class="vm-intro__title">صوتك يهمنا</span>
+    <span class="vm-intro__sub">إحنا عايزين نسمعك</span>
+  </div>
+
+  <header class="pbar">
+    <p class="pbar__brand">
+      <img src="../assets/img/logo-128.webp" width="34" height="34" alt="">
+      <span class="pbar__name">أسرة البابا أثناسيوس</span>
+    </p>
+    <a class="pbar__home" href="../">ارجع للموقع</a>
+  </header>
+
+  <main id="vm-app" class="pg vm" data-state="loading" tabindex="-1">
+    <p class="pg-note vm-loading">لحظة واحدة…</p>
+    <noscript>
+      <p class="pg-note">الصفحة دي محتاجة جافاسكريبت يكون شغال في المتصفح. شغّله وافتح الصفحة تاني.</p>
+    </noscript>
+  </main>
+
+  <p class="visually-hidden" id="vm-live" aria-live="polite"></p>
+
+</body>
+
+</html>

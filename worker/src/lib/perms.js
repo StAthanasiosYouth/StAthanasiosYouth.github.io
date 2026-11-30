@@ -35,7 +35,9 @@ const CATALOG = {
   system: ['view', 'manage'],
   // «خبزنا اليومي» (docs/daily-bread/PLAN.md W3): the programs, the numbers, the members' reflections (sensitive)
   // saints (P3, 2026-11-24): the saints and church people registry — edit and publish
-  bread: ['content', 'stats', 'reflections', 'saints']
+  bread: ['content', 'stats', 'reflections', 'saints'],
+  // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): read, handle; private = complaint + prayer (a Primary default)
+  voice: ['view', 'manage', 'private']
 };
 
 export const PERMS = Object.freeze(Object.entries(CATALOG).flatMap(([m, actions]) => actions.map(a => m + '.' + a)));
@@ -43,7 +45,7 @@ const KNOWN = new Set(PERMS);
 
 /* Never granted by default: the Primary Admin's, until they grant them (§4.3; YOUTH-ACCOUNTS-PLAN §12.2). */
 // bread.reflections: decision 10 (2026-11-14) — the reflections are the Primary Admin's until they grant them
-export const PRIMARY_DEFAULT = Object.freeze(['accounts.manage', 'notifications.manage', 'participants.manage', 'activity.manage', 'accounts.rename', 'bread.reflections']);
+export const PRIMARY_DEFAULT = Object.freeze(['accounts.manage', 'notifications.manage', 'participants.manage', 'activity.manage', 'accounts.rename', 'bread.reflections', 'voice.private']);
 
 /* «الصلاحيات» presets: they only pre-fill the checkboxes (§4.3). perm → scope. */
 const views = PERMS.filter(p => p.endsWith('.view') && p !== 'accounts.view' && p !== 'notifications.view');
@@ -62,6 +64,8 @@ export const PRESETS = Object.freeze({
   // The youth's reflections (bread.reflections) stay a Primary default (decision 10): ticked by hand if wanted.
   // P3 (2026-11-24): and the saints registry (people, days, albums, occasions, publish)
   bread: { label: 'مسؤول خبزنا اليومي', grants: allOf(['bread.content', 'bread.stats', 'bread.saints']) },
+  // «صوتك يهمنا»: the servants who answer the messages (the private ones are ticked by hand)
+  voice: { label: 'مسؤول صوتك يهمنا', grants: allOf(['voice.view', 'voice.manage']) },
   comp_full: { label: 'خادم مسابقات شاملة', grants: allOf(['competitions.view', 'competitions.add', 'competitions.edit', 'competitions.delete', 'competitions.approve', 'points.view', 'points.edit', 'points.approve', 'store.view', 'store.add', 'store.edit', 'store.delete', 'store.approve', 'participants.view', 'participants.add', 'participants.edit', 'media.view', 'media.add', 'exports.export', 'activity.view']) }
 });
 
@@ -197,6 +201,11 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/bread/programs/:id/delete': 'bread.content',
   'GET /v1/admin/bread/stats': 'bread.stats',
   'GET /v1/admin/bread/reflections': 'bread.reflections',
+  'GET /v1/admin/voice/messages': 'voice.view',
+  'POST /v1/admin/voice/messages/:id': 'voice.manage',
+  'POST /v1/admin/voice/messages/:id/delete': 'voice.manage',
+  'GET /v1/admin/voice/settings': 'voice.view',
+  'POST /v1/admin/voice/settings': 'voice.manage',
   'GET /v1/admin/bread/suggest': 'bread.content',
   'GET /v1/admin/bread/feasts': 'bread.content',
   'POST /v1/admin/bread/feasts': 'bread.content',

@@ -1,183 +1,100 @@
-# «صوتك يهمنا» moves into the main site — plan
+# «صوتك يهمنا» moves into the main site
 
-Status: **proposal, waiting for the owner's decisions (§4).** Nothing is built yet.
+Status 2026-12-01: **built and tested on the branch; the cutover (§5) waits for the owner's go.**
+On 2026-12-01 the owner asked for it all to be done in one go, with the old app's own setup as the reference
+(the Sheet «صوتك يهمنا - اقتراحات ومتابعة الشباب», tab «رسائل الشباب», and the Apps Script project of the
+same name). The choices in §3 follow from that.
 
-Goal: `/your-voice-matters/` becomes a page of this repo (like the plays'
-pages and the fun days' pages), sending to the Cloudflare Worker with
-Turnstile; the messages show in the admin and notify the servants; the
-featured card points at `/your-voice-matters/`; the old Apps Script app
-closes only after the owner says so.
+## 1. The old app
 
-## 1. What the old app is (read in full)
+- Repo `StAthanasiosYouth/your-voice-matters` (GitHub Pages project site at `/your-voice-matters/`): `index.html`
+  is a full-screen iframe on the Apps Script web app; `apps-script/Index.html` is the whole page (HTML Service).
+- Apps Script `Code.gs` (only in the Apps Script project, never in git): `CONFIG.SHEET_NAME = 'رسائل الشباب'`,
+  `NOTIFICATION_EMAILS` = two servants' addresses (an email on every message), `submitMessages` validates
+  (`validateItem_`, `normalizeEgyptPhone_`) and appends one row per item with an ID `VOICE-YYYYMMDD-HHMMSS-XXXXXXXX`.
+- The Sheet's columns: Submission ID, تاريخ ووقت الإرسال, نوع الرسالة, الرسالة / التفاصيل, اسم المرسل, رقم المرسل,
+  يريد تواصل؟, طريقة التواصل, اسم الشخص المقترح للافتقاد, رقم الشخص, المنطقة / مكان السكن, تفاصيل تساعد في التواصل,
+  هل الشخص عارف؟, اسم صاحب الترشيح, رقم صاحب الترشيح, الحالة. On 2026-12-01 it held 4 messages, all «جديد».
+- 7 types: suggestion, complaint, contact, followup, prayer, positive, participate. No bot check, no rate limit.
 
-Source: `D:\private_projects\your-voice-matters-main`
-(`StAthanasiosYouth/your-voice-matters`).
+## 2. What was built
 
-- `index.html` (GitHub Pages) is only a full-screen iframe on the Apps Script
-  web app `/exec`. The project site is served at `/your-voice-matters/` on the
-  family domain (GitHub serves an org's project sites under the org site's
-  custom domain).
-- `apps-script/Index.html` (9,516 lines, ~117 KB) is the whole front end: an
-  HTML Service template (`<?= pageTitle ?>`, `<?= serviceName ?>`), Cairo from
-  Google Fonts, images from `raw.githubusercontent.com`, a welcome screen, 7
-  single-choice cards, a "your details once" profile card, one form per type,
-  Egyptian mobile validation (Arabic/Persian digits converted), a
-  per-type celebration popup (canvas confetti / hearts / stars / ripples /
-  candle / calm lights, with sound; skipped on reduced motion), "send
-  another?" → thank-you screen.
-- It sends `google.script.run.submitMessages({ profile: { name, phone },
-  items: [ one item ] })`. Item fields: `type, message, identity
-  (anonymous|named), wantsContact (yes|no), contactMethod
-  (whatsapp|call|visit|any), contactAddress, personName, personPhone,
-  personArea, personDetails, personConsent (yes|not-sure), participationArea
-  (organization|activities|media|acting|music|followup|other)`.
-- Types: `suggestion, complaint, contact, followup, prayer, positive,
-  participate` (the README lists 7; the task brief named 6 — `participate`
-  is the 7th).
-- **The server side (`.gs`: `doGet`, `submitMessages`) is not in any repo.**
-  The README says so ("not in this repository yet"). So where the messages
-  are kept today (almost certainly a Google Sheet bound to that script) and
-  who is told (an email? nobody?) can only be read in the Apps Script editor
-  under the owner's Google account. → question D0.
-- No bot protection, no rate limit: anyone can post any number of messages.
+| Part | Files |
+| --- | --- |
+| Page `/your-voice-matters/` | `your-voice-matters/index.html`, `assets/js/voice/{page,fx,icons}.js`, `assets/css/voice.css` |
+| Worker | `worker/migrations/0041_voice.sql`, `worker/src/voice/{model,public,admin}.js`, routes, `lib/perms.js`, `notify/catalog.js` |
+| Admin «صوتك يهمنا» | `apps-script/AdminVoice.html` (+ `AdminPage.html` labels, `AdminStyles.html`), built into `admin/` |
+| Old messages | `worker/scripts/voice-import-sheet.mjs` (the rows file stays outside the repo) |
+| Local check | `worker/scripts/voice-local.mjs` (launch config `voice-api-local`: the real Worker over in-memory SQLite + the site) |
+| Tests | `worker/test/voice.test.mjs`; `tests/seo.test.mjs`, `tests/legal-s8.test.mjs` updated |
+| Also | sitemap (`sitemap.xml`, `Pages.gs` fixed paths), reserved page slug, `platforms.js` host, privacy §٦, `content.json` mirror |
 
-## 2. The new version
+- The page keeps the old flow and words: welcome → «حابب تقولنا إيه؟» and the 7 cards → «بياناتك» only when
+  needed → the type's form → Turnstile → «إرسال» → the type's celebration (same effects as the home scene) →
+  «عندك حاجة تانية؟». In the site's look (page.css bar, buttons, fields; navy and gold; the scene's icons).
+- `POST /v1/voice/submit`: switch `VOICE_MODULE` → IP budget (6/min, 40/day) → requestKey replay → the old app's
+  rules again on the server → Turnstile → one batch (message + activity row with the type only).
+- The featured card: `experience: "voice"` already picks the scene. Its URL is an absolute https address (the
+  content rules require one); with commit 8979f1a (`ownPath` in `assets/js/dom.js`) either own host renders as
+  `/your-voice-matters/`. The repo mirror now says `https://stathanasiosyouthsafaga.social/your-voice-matters/`.
 
-### 2.1 Page
+## 3. Decisions (taken 2026-12-01 under the owner's "do it all at once")
 
-- `your-voice-matters/index.html`: a hand-written shell in the same frame as
-  the plays' pages (`black-theatre/`): same CSP, `look.js`, the `pbar` header
-  («ارجع للموقع»), local Cairo font, own icons (`icons.js` `voice`), the
-  family navy + gold (DESIGN.md already calls these "shared with صوتك
-  يهمنا"). Canonical/OG built by the page tools, never a hard-coded host in
-  the code.
-- `assets/js/voice/*.js` + `assets/css/voice.css`: the same flow as today
-  (cards → profile → one form → send → celebration → again / thanks), the
-  same words and the same 7 types, redrawn in the site's current style
-  (DESIGN.md + the strict design-match rule: shots go to the owner before
-  the build is called done). The celebration canvas effects come over;
-  sounds follow the site's sound switch.
-- Logo/banner from `assets/img/` (copied once, webp), no
-  `raw.githubusercontent.com`, no Google Fonts.
-- Turnstile widget like the booking page (`assets/js/page/turnstile.js`),
-  token fetched fresh after any error.
-- Works without an account. If a youth account is signed in, name/phone
-  fill in (still editable) — only when the item is "named"/needs contact.
+1. **Storage**: D1 `voice_messages`; the Sheet is no longer written. Messages stay until a servant archives or
+   deletes them (no automatic deletion; the privacy page says so).
+2. **Who sees them**: `voice.view` (read), `voice.manage` (done / note / archive / delete), `voice.private`
+   (complaint + prayer). `voice.private` is a Primary default, like the youth's reflections. New role
+   «مسؤول صوتك يهمنا» = view + manage.
+3. **Notifications**: instead of the two fixed emails, the router's «important» type `voice.new` (and
+   `voice.private` for complaint / prayer) to every holder of the permission, push + email, grouped per 10 min,
+   opening `/admin/#open/voice/<id>`. The message carries the type only. **The second servant who got the old
+   emails gets them now only once they are an admin with the «مسؤول صوتك يهمنا» role** (and `voice.private` if
+   they should read complaints and prayers, as they did before).
+4. **Anonymous**: an anonymous item stores no name, no phone; the IP is used for the budget only (hashed in
+   `rate_limits`), never with the message. The page and the privacy page say so.
+5. **Old messages**: imported once into D1 with their own IDs, `source = 'sheet'`, status «جديدة», no
+   notification. The Sheet is left as it is (read-only history), not deleted.
+6. **Old app**: closed only after the new page is confirmed live (§5): GitHub Pages off for the old repo, the
+   repo archived (read-only), the Apps Script deployment archived — kept, not deleted, for a rollback.
 
-### 2.2 Worker
+## 4. GitHub Pages: the folder clash
 
-- Migration `0041_voice.sql`: table `voice_messages`
-  (`id, ref, type, created_ms, identity, name, phone, wants_contact,
-  contact_method, address, person_name, person_phone, person_area,
-  person_details, person_consent, participation_area, message,
-  status (new|seen|handled|archived), handled_by, handled_ms, note,
-  delete_after_ms`) + settings `VOICE_MODULE` (switch, default `0`).
-- `worker/src/voice/public.js`: `GET /v1/voice/state` (switch + Turnstile
-  site key), `POST /v1/voice/submit`. Order like booking: switch → IP budget
-  (`ratelimit.js`) → shape → requestKey replay (`idempotency.js`) →
-  validation (same rules as today, server side) → Turnstile → one INSERT +
-  activity row. **An anonymous item stores no name and no phone at all**
-  (they are dropped on the server even if sent), and the IP is never stored
-  with the message.
-- `worker/src/voice/admin.js`: list (filter by type/status), read one, mark
-  seen/handled + a short note, archive, delete (perm-gated), CSV export
-  (`exports.export_pii` when it holds phones).
-- Permissions: new module `voice: ['view', 'manage', 'sensitive']`
-  (see D2). Mapped in `ROUTE_PERMS`; `perms.test.mjs` covers it.
-- Notifications: activity `voice.new` in `notify/catalog.js`,
-  `important`, grouped (10 min), recipients = holders of the permission for
-  that type. The message says only "رسالة جديدة في صوتك يهمنا: <type
-  label>" + a deep link to the admin tab — never the text, a name or a
-  phone (the catalog's rule).
+This repo is the org site. A published project site with the same name (`your-voice-matters`) takes the path
+before a folder of the org site. So while the old repo's Pages is on, the domain keeps showing the old iframe
+and our new folder is hidden (on the domain and on the github.io address, which 301s to it). That makes the
+order safe: merge first, switch the old Pages off last.
 
-### 2.3 Admin
+## 5. Cutover (each step: done when …)
 
-- A «صوتك يهمنا» tab in the current admin (existing components, the
-  Phase 8B look): list with type chips and status, a reading pane, "تم
-  التواصل / تم" + note, archive. A badge with the count of new ones.
-- `apps-script/Admin*.html` → `npm run build-admin` as usual.
+1. **Merge to `main`** (with 8979f1a). CI `worker.yml` applies 0041 and deploys staging then production;
+   Pages publishes the site. *Done when*: `GET /v1/voice/state` on production answers `{"on":false,…}`; the
+   admin shows «صوتك يهمنا»; `/your-voice-matters/` on the domain **still** shows the old iframe (the clash).
+2. **Import the old messages**: `node worker/scripts/voice-import-sheet.mjs <rows.json> <out.sql>`, then from
+   `worker/`: `npx wrangler d1 execute athanasios-prod --remote --file <out.sql>`. *Done when*: the admin lists 4
+   messages marked «من الشيت القديم».
+3. **Switch on**: the admin → «صوتك يهمنا» → «الإعدادات» → «الصفحة شغالة» (Primary Admin). *Done when*:
+   `/v1/voice/state` says `on: true`.
+4. **Old Pages off**: `StAthanasiosYouth/your-voice-matters` → Settings → Pages → Unpublish (or
+   `gh api -X DELETE repos/StAthanasiosYouth/your-voice-matters/pages`). *Done when* (≈ 1–10 min):
+   `https://stathanasiosyouthsafaga.social/your-voice-matters/` serves the new page (no iframe), the github.io
+   address 301s there, one real test message reaches the admin and the notification arrives; then the test
+   message is deleted.
+5. **Close the old app**: in the Apps Script project, Deploy → Manage deployments → Archive the web app; the
+   old repo gets a README line («moved into the main site») and is archived. *Done when*: the old `/exec`
+   answers that the app is unavailable.
 
-### 2.4 Content
+## 6. Rollback
 
-- Featured card `url` → `/your-voice-matters/` (same-site path; with
-  `ownPath` from 8979f1a an old absolute link also renders as a path).
-  `experience: "voice"` already picks the scene, so the `platforms.js`
-  host stays only as a fallback (add nothing host-specific).
-- `about/index.html`, the walkthrough card and `privacy/` get one line each
-  (privacy wording → owner, like the pending privacy text).
+- Before step 4: nothing visible changed for visitors (the old app still answers); `VOICE_MODULE = 0`.
+- After step 4: re-enable Pages on the old repo (branch `main`, root) → it shadows the folder again within
+  minutes, the iframe app answers as long as step 5 was not done; set `VOICE_MODULE = 0`.
+- After step 5: restore the archived Apps Script deployment first (Manage deployments → the archived one), then
+  as above. Messages sent to the new page stay in D1.
+- Worker: the routes are additive; `VOICE_MODULE = 0` closes them. The migration only adds a table and a setting.
 
-## 3. GitHub Pages: does `your-voice-matters/` in this repo clash?
+## 7. Not in this move
 
-**Yes.** This repo is the org site (`StAthanasiosYouth.github.io`). The
-project site `StAthanasiosYouth/your-voice-matters` is served at the same
-path, and a published project site takes precedence over a same-named
-folder in the org site. While the old repo's Pages is on, our new folder is
-invisible on the domain (and on the github.io 301). That is useful: the new
-page can be merged and live-hidden first.
-
-Order (each step has a "done when"):
-
-1. Build + tests, Worker deployed with `VOICE_MODULE=0`, migration applied.
-   *Done when:* `/v1/voice/state` answers `on:false`; the admin tab shows
-   (empty).
-2. Merge the page to `main`. *Done when:* `/your-voice-matters/` on the
-   domain **still** shows the old iframe (proves the shadowing) and the new
-   page is checked where it can be seen (a query string cannot reach a
-   shadowed folder, so: a local build against the Worker staging, or the
-   temporary path of D5).
-3. Owner tests on staging: sends each of the 7 types, sees them in the admin,
-   gets the notification. Owner approves the shots.
-4. Switch on: `VOICE_MODULE=1`, featured card URL → `/your-voice-matters/`,
-   publish. Then **disable Pages on the old repo** (Settings → Pages →
-   Source: None). *Done when:* within ~10 min the domain path shows the new
-   page; `stathanasiosyouth.github.io/your-voice-matters/` still 301s to it;
-   one real test message arrives.
-5. Old app: the old `/exec` keeps answering for anyone who saved it until the
-   owner closes it (D4). The old repo gets a README note and is archived
-   (read-only), not deleted.
-
-Rollback (any time after step 4): re-enable Pages on the old repo (branch
-`main`, root) → it shadows the folder again within minutes, the iframe app
-still works as long as the Apps Script deployment was not removed; set
-`VOICE_MODULE=0`; revert the featured card URL with a publish restore. Keep
-the Apps Script deployment alive until the owner closes it, so this rollback
-stays possible.
-
-## 4. Decisions for the owner
-
-- **D0 — the old backend.** Open the Apps Script project behind the `/exec`
-  and tell us (or share read access to) the `.gs`: which Sheet, who gets
-  an email. Needed for D3 and to match today's notifications.
-- **D1 — where messages are kept.** Recommended: D1 (`voice_messages`), like
-  bookings, nothing in Sheets. Kept 12 months, then deleted automatically
-  (handled + anonymous ones could be shorter). Alternative: keep forever.
-- **D2 — who sees them.** Recommended: new permission `voice.view` for
-  suggestion / positive / participate / contact / followup; a separate
-  `voice.sensitive` for **complaint and prayer** (only the Primary Admin by
-  default, plus who the owner ticks). `voice.manage` to mark/archive/delete.
-  Alternative: one permission for all types.
-- **D3 — privacy and anonymous sending.** Recommended: anonymous items keep
-  no name, phone or IP in the database (cannot be traced back even by the
-  admin); a line under the form says so plainly. Named ones keep name +
-  phone only. Notifications carry no text. Followup: the other person's
-  data is kept only with the same retention.
-- **D4 — the old messages.** Options: (a) leave them in the Sheet, read-only,
-  nothing moved (recommended: no copying of personal data); (b) import into
-  D1 once (needs the Sheet's columns, D0); (c) export and delete the Sheet
-  after N months. And when to remove the Apps Script deployment (suggested:
-  30 days after the switch, with no rollback needed).
-- **D5 — testing before the switch.** Recommended: test on the Worker
-  staging + a local build (the folder is shadowed on the domain until the
-  old Pages is off). Alternative: a temporary hidden path
-  `/your-voice-matters-new/` with `noindex`, removed after the switch.
-- **D6 — design.** Recommended: keep the old app's flow and words, redraw in
-  the site's current look (navy + gold, the site's cards and buttons), keep
-  the welcome screen and the per-type celebrations. Shots go to the owner
-  before step 3.
-
-## 5. Not in this move
-
-- The promo video in the old repo (`video/`) stays there; its QR/link
-  already points at the path, which keeps working.
-- Push notifications to the sender ("we read your message") — later, only on
-  request.
+- The promo video (`video/` in the old repo) stays there; its link is the path, which keeps working.
+- A reply to the sender from the admin, or a «we read it» push — later, only on request.
+- `apps-script/Grants.gs` GRANTS_PRIMARY_DEFAULT (the retired Apps Script's copy) already lacks
+  `bread.reflections`; `tests/grants.test.mjs` fails on that before this change. Not touched here.
