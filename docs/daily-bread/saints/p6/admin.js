@@ -116,7 +116,7 @@ const KINDS = {
 };
 function kindCard(k) {
   const K = KINDS[k];
-  const chosen = k === 'occ' ? `<p class="ba-note" style="margin:8px 0 0">${ic('info')}<span><b>الميعاد ده لسه بتختاره انت</b> (الخطة §٣): ٩:٠٠ ص هو المقترح. اختيارات تانية: ١٠:٠٠ ص، ١٢:٠٠ م، ٧:٠٠ م.</span></p>` : '';
+  const chosen = '';
   return setcard(K.icon, K.name, K.when,
     setrow('شغال', S.kinds[k] ? 'بيتبعت في ميعاده' : 'مقفول: محدش هيوصله النوع ده', sw(S.kinds[k], K.name, `data-kind="${k}"`))
     + setrow(k === 'bread' ? 'الميعاد الافتراضي' : 'الميعاد', k === 'bread' ? 'لأي حد مختارش مواعيد. نفس ميعاد «الإعدادات»' : k === 'feast' ? 'يوم «نحب نفكّرك» مفيهوش خبزنا، فمفيش تعارض' : 'الشاب اللي ميعاد خبزنا بتاعه قريب، المناسبة بتتأخر عنده بالفاصل', timeIn(k, S.time[k]))
