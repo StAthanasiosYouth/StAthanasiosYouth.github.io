@@ -101,7 +101,7 @@ function confirmBox(id) {
   d.className = 'modal modal--danger';
   d.innerHTML = `<span class="modal__icon" aria-hidden="true">${ic('trash')}</span><h2 class="modal__title">تمسح تعليق ${esc(c.name)}؟</h2>
     <p class="modal__text">هيختفي من عند الكل على طول، ومش هيرجع. صاحبه مش بيوصله إشعار.</p>
-    <blockquote style="margin:0 0 12px;padding:10px 14px;border-inline-start:3px solid var(--line-strong);border-radius:10px;background:rgb(var(--tint) / .04);color:var(--text-2)">${esc(c.text)}</blockquote>
+    <blockquote style="margin:0 0 12px;padding:10px 14px;border:1px solid var(--line-strong);border-radius:12px;background:rgb(var(--tint) / .04);color:var(--text-2)">${esc(c.text)}</blockquote>
     <label class="field"><span class="field__label">السبب (للخدام بس)</span><select class="input"><option>مش مناسب</option><option>إعلان أو spam</option><option>بيانات شخصية (رقم، عنوان…)</option><option>تاني</option></select></label>
     <div class="modal__actions"><button class="btn" type="button" data-x>لأ</button><button class="btn btn--danger-solid" type="button" data-yes="${id}">${ic('trash')}امسح</button></div>`;
   document.body.append(d);
