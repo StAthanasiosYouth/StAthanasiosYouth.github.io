@@ -290,8 +290,10 @@ export async function publicSend(env, { notifId, sendKey, by = '', message, ttl,
   const [same, item, last, today] = await retry(() => db.batch([
     db.prepare('SELECT * FROM push_sends WHERE send_key = ?').bind(sendKey),
     db.prepare("SELECT * FROM push_sends WHERE audience = 'public' AND ref = ? ORDER BY started_ms DESC").bind(notifId),
-    db.prepare("SELECT MAX(started_ms) AS at FROM push_sends WHERE audience = 'public'"),
-    db.prepare("SELECT COUNT(*) AS n FROM push_sends WHERE audience = 'public' AND started_ms >= ?").bind(dayStart)
+    // P6: the minute between sends and the day's cap count the bell's own sends only. «خبزنا اليومي», «نحب نفكّرك»,
+    // «مناسبات كنيستنا», «فكّرني» and the bookings' reminders are automatic: their ref has ':' ('bread:', 'note:', …)
+    db.prepare("SELECT MAX(started_ms) AS at FROM push_sends WHERE audience = 'public' AND instr(ref, ':') = 0"),
+    db.prepare("SELECT COUNT(*) AS n FROM push_sends WHERE audience = 'public' AND instr(ref, ':') = 0 AND started_ms >= ?").bind(dayStart)
   ]));
   if (same.results[0]) return { replay: true, send: same.results[0] };
   const done = item.results.find(x => x.status === 'sent');

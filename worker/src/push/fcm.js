@@ -101,6 +101,8 @@ export function model(m) {
     tag: /^[\w-]{1,80}$/.test(String(m.tag || '')) ? m.tag : 'athanasios'
   };
   if (IMAGE.test(String(m.image || ''))) out.image = m.image;
+  // P6: a note's own small picture (the saint of «نحب نفكّرك»)
+  if (IMAGE.test(String(m.icon || ''))) out.icon = m.icon;
   if (Number.isInteger(m.badge) && m.badge >= 0 && m.badge <= 999) out.badge = m.badge;
   if (/^[\w-]{1,40}$/.test(String(m.group || ''))) out.group = m.group;
   if (m.urgent === true) out.urgent = true;

@@ -66,6 +66,7 @@ import {
 import { talkFeed, talkComments, talkFace, talkReact, talkMine, talkComment, talkCommentDelete } from './bread/talk.js';
 import { adminTalk, adminTalkDelete, adminTalkClear, adminTalkLock, adminTalkStay } from './bread/talk-admin.js';
 import { breadDaily } from './bread/alerts.js';
+import { notesRecent, notesOptout, adminNotify, adminNotifySave, adminNotifyRule, adminNotifyTest } from './bread/notes.js';
 import { voiceState, voiceSubmit } from './voice/public.js';
 import { adminVoiceList, adminVoiceUpdate, adminVoiceDelete, adminVoiceSettings, adminVoiceSettingsSave } from './voice/admin.js';
 import {
@@ -506,6 +507,9 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/bread/talk/mine', auth: 'public', maxBytes: 512, handler: talkMine },
   { method: 'POST', path: '/v1/bread/talk/comment', auth: 'public', maxBytes: 2048, handler: talkComment },
   { method: 'POST', path: '/v1/bread/talk/comment/delete', auth: 'public', maxBytes: 256, handler: talkCommentDelete },
+  // P6: «نحب نفكّرك» and «مناسبات كنيستنا» notifications (bread/notes.js): off until BREAD_NOTIFY = '1'
+  { method: 'GET', path: '/v1/bread/notes/recent', auth: 'public', handler: notesRecent },
+  { method: 'POST', path: '/v1/bread/notes/optout', auth: 'public', maxBytes: 1024, handler: notesOptout },
   // «خبزنا اليومي» in the admin (bread/admin.js; permissions in lib/perms.js)
   { method: 'GET', path: '/v1/admin/bread/programs', auth: 'admin', handler: adminBreadPrograms },
   { method: 'POST', path: '/v1/admin/bread/programs', auth: 'admin', maxBytes: 2048, handler: adminBreadCreate },
@@ -522,6 +526,11 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/admin/bread/talk/clear', auth: 'admin', maxBytes: 256, handler: adminTalkClear },
   { method: 'POST', path: '/v1/admin/bread/talk/lock', auth: 'admin', maxBytes: 256, handler: adminTalkLock },
   { method: 'POST', path: '/v1/admin/bread/talk/stay', auth: 'admin', maxBytes: 256, handler: adminTalkStay },
+  // P6: «الإشعارات» (bread/notes.js)
+  { method: 'GET', path: '/v1/admin/bread/notify', auth: 'admin', handler: adminNotify },
+  { method: 'POST', path: '/v1/admin/bread/notify', auth: 'admin', maxBytes: 1024, handler: adminNotifySave },
+  { method: 'POST', path: '/v1/admin/bread/notify/rule', auth: 'admin', maxBytes: 512, handler: adminNotifyRule },
+  { method: 'POST', path: '/v1/admin/bread/notify/test', auth: 'admin', maxBytes: 256, handler: adminNotifyTest },
   { method: 'GET', path: '/v1/admin/bread/suggest', auth: 'admin', handler: adminBreadSuggest },
   { method: 'GET', path: '/v1/admin/bread/feasts', auth: 'admin', handler: adminBreadFeastsGet },
   { method: 'POST', path: '/v1/admin/bread/feasts', auth: 'admin', maxBytes: 96 * 1024, handler: adminBreadFeasts },
