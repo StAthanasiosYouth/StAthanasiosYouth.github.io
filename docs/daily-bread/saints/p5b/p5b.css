@@ -1,0 +1,131 @@
+/*
+ * «خبزنا اليومي» P5b — التفاعل مع «مناسبات كنيستنا»: the preview layer (→ assets/css/bread.css «P5b — TALK» in the build).
+ * On top of the live main.css + nav.css + bread.css, unchanged. Prefix ot- («occasion talk»). Nothing else is restyled.
+ */
+
+/* ---------- the bar at the foot of the card ---------- */
+.ot { grid-column: 1 / -1; margin-top: 6px; padding-top: 14px; border-top: 1px solid rgba(var(--gold-hi-rgb), .18); }
+.oc--patron .ot { border-top-color: rgba(255, 214, 150, .22); }
+.ot__bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ot-react, .ot-pill {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 42px; padding: 4px 14px;
+  border-radius: 99px; border: 1px solid rgba(var(--gold-hi-rgb), .26);
+  background: rgba(255, 255, 255, .045);
+  color: var(--text); font: inherit; font-weight: 800; font-size: .95rem; line-height: 1;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background .2s, border-color .2s, color .2s, transform .15s;
+}
+.ot-react:active, .ot-pill:active { transform: scale(.96); }
+.ot-react__e { font-size: 1.2rem; line-height: 1; filter: grayscale(.55) opacity(.8); transition: filter .2s; }
+.ot-react__n, .ot-pill__n { font-variant-numeric: tabular-nums; }
+.ot-react__w { font-size: .8rem; font-weight: 700; color: var(--text-3); }
+.ot-react[aria-pressed="true"] .ot-react__e { filter: none; }
+.ot-react[aria-pressed="true"] .ot-react__w { color: inherit; }
+.ot-react--heart[aria-pressed="true"] { color: #ffc2cc; border-color: rgba(255, 132, 156, .7); background: rgba(255, 92, 122, .16); }
+.ot-react--pray[aria-pressed="true"] { color: var(--gold-hi); border-color: var(--gold-hi); background: rgba(var(--gold-hi-rgb), .16); }
+.ot-react.is-pop .ot-react__e { animation: ot-pop .42s var(--spring, cubic-bezier(.34, 1.56, .64, 1)); }
+@keyframes ot-pop { 0% { transform: scale(1); } 40% { transform: scale(1.45) rotate(-8deg); } 100% { transform: scale(1); } }
+.ot-burst { position: absolute; inset-inline-start: 10px; top: 0; pointer-events: none; font-size: 1.1rem; animation: ot-rise .9s ease-out forwards; }
+@keyframes ot-rise { 0% { opacity: 0; translate: 0 0; scale: .6; } 15% { opacity: 1; } 100% { opacity: 0; translate: var(--dx, 0) -54px; scale: 1.25; } }
+.ot-pill .icon { width: 18px; height: 18px; color: var(--gold); }
+.ot-pill--share { margin-inline-start: auto; }
+.ot-react[disabled] { cursor: default; opacity: .75; }
+.ot-react[disabled]:active { transform: none; }
+
+/* ---------- the latest comments in the card ---------- */
+.ot-list { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.ot-c { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; }
+.ot-c__face {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  font-weight: 800; font-size: .92rem; color: #2a1a05;
+  background: linear-gradient(160deg, var(--gold-hi), var(--gold));
+  box-shadow: 0 0 0 2px rgba(var(--gold-hi-rgb), .18);
+}
+.ot-c__face--2 { background: linear-gradient(160deg, #cfe3ff, #7fa6d9); color: #0b2140; }
+.ot-c__face--3 { background: linear-gradient(160deg, #ffd9e0, #e7909f); color: #3b0c16; }
+.ot-c__face--4 { background: linear-gradient(160deg, #d9f3e4, #7fc6a0); color: #08311c; }
+.ot-c__bubble { min-width: 0; padding: 8px 12px 9px; border-radius: 16px; border-start-start-radius: 5px; background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .06); }
+.oc--patron .ot-c__bubble { background: rgba(0, 0, 0, .16); border-color: rgba(255, 214, 150, .1); }
+.ot-c__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.ot-c__name { font-weight: 800; font-size: .9rem; color: var(--text); }
+.ot-c__me { padding: 0 8px; border-radius: 99px; font-size: .7rem; font-weight: 800; color: var(--gold-hi); background: rgba(var(--gold-hi-rgb), .14); }
+.ot-c__time { font-size: .76rem; color: var(--text-3); }
+.ot-c__text { margin: 2px 0 0; font-size: .95rem; line-height: 1.75; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.oc--patron .ot-c__text { color: #f6e4cc; }
+.ot-list .ot-c__text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ot-c__del { margin-inline-start: auto; padding: 0 4px; border: 0; background: none; font: inherit; font-size: .76rem; font-weight: 700; color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ot-c__ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: .84rem; color: var(--text-2); }
+.ot-c__ask .btn { min-height: 34px; padding: 4px 14px; font-size: .84rem; }
+.ot-c.is-new .ot-c__bubble { animation: ot-in .5s ease-out; }
+@keyframes ot-in { from { opacity: 0; translate: 0 8px; } }
+
+.ot__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
+.ot__all { padding: 0; border: 0; background: none; font: inherit; font-weight: 800; font-size: .9rem; color: var(--gold-hi); cursor: pointer; text-decoration: underline; text-decoration-color: rgba(var(--gold-hi-rgb), .5); text-underline-offset: 4px; }
+/* «اكتب تعليق…»: looks like a field, opens the sheet with the field ready */
+.ot-write {
+  flex: 1 1 220px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 8px 5px 16px;
+  border-radius: 99px; border: 1px solid rgba(var(--gold-hi-rgb), .22); background: rgba(2, 9, 20, .28);
+  font: inherit; font-size: .92rem; color: var(--text-3); text-align: start; cursor: text;
+}
+.ot-write .ot-c__face { width: 30px; height: 30px; font-size: .82rem; }
+.ot-write .icon { width: 18px; height: 18px; margin-inline-start: auto; color: var(--gold); }
+.ot__empty { margin-top: 12px; font-size: .9rem; color: var(--text-2); }
+.ot__closed { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 12px; border-radius: 12px; font-size: .86rem; color: var(--text-2); background: rgba(255, 255, 255, .04); }
+.ot__closed .icon { flex: none; width: 18px; height: 18px; color: var(--gold); }
+
+/* ---------- the comments sheet (br-sheet, taller) ---------- */
+.br-sheet.ot-sheet { display: flex; flex-direction: column; max-height: min(88vh, 760px); padding-bottom: 0; }
+@media (min-width: 700px) { .br-sheet.ot-sheet { width: 600px; max-height: min(86vh, 780px); padding-bottom: 0; overflow: hidden; } }
+.ot-sheet__head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.ot-sheet__head h2 { margin: 0; flex: 1; min-width: 0; }
+.ot-sheet__head h2 small { display: block; font-size: .8rem; font-weight: 700; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ot-sheet__sum { display: flex; gap: 8px; padding: 10px 0; }
+.ot-sheet__sum .ot-react { min-height: 36px; padding: 2px 12px; font-size: .88rem; }
+.ot-sheet__list { flex: 1; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 12px; margin: 0 -18px; padding: 6px 18px 14px; list-style: none; }
+.ot-sheet__more { justify-self: center; }
+.ot-compose { position: relative; margin: 0 -18px; padding: 10px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(var(--gold-hi-rgb), .16); background: var(--navy-900); }
+.ot-compose__row { display: flex; align-items: flex-end; gap: 8px; }
+.ot-compose textarea {
+  flex: 1; min-height: 46px; max-height: 140px; resize: none; padding: 11px 16px;
+  border-radius: 22px; border: 1px solid rgba(var(--gold-hi-rgb), .3); background: rgba(2, 9, 20, .4);
+  font: inherit; font-size: 1rem; line-height: 1.6; color: var(--text);
+}
+.ot-compose textarea:focus { outline: none; border-color: var(--gold-hi); box-shadow: 0 0 0 3px rgba(var(--gold-hi-rgb), .16); }
+.ot-send { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 0; color: #2a1a05; background: linear-gradient(160deg, var(--gold-hi), var(--gold)); cursor: pointer; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .9); }
+.ot-send .icon { width: 20px; height: 20px; }
+.ot-send[disabled] { opacity: .45; cursor: default; }
+.ot-compose__meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: .76rem; color: var(--text-3); }
+.ot-compose__meta span:last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.ot-compose__err { margin-top: 6px; font-size: .84rem; font-weight: 700; color: #ffb4a8; }
+.ot-compose--out { text-align: center; }
+.ot-compose--out p { margin-bottom: 10px; font-size: .9rem; color: var(--text-2); }
+.ot-compose--out .btn { width: 100%; }
+
+/* ---------- the share sheet ---------- */
+.ot-share { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; margin-bottom: 14px; padding: 12px; border-radius: 18px; border: 1px solid rgba(var(--gold-hi-rgb), .26); background: rgba(255, 255, 255, .035); }
+.ot-share img { width: 64px; height: 80px; object-fit: cover; border-radius: 32px 32px 10px 10px; border: 1px solid var(--gold-hi); }
+.ot-share b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.15rem; color: var(--gold-hi); line-height: 1.4; }
+.ot-share small { display: block; font-size: .8rem; color: var(--text-2); }
+.ot-share code { display: block; margin-top: 4px; direction: ltr; text-align: start; font-size: .72rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- phones ---------- */
+@media (max-width: 640px) {
+  .ot { padding-top: 12px; }
+  .ot__bar { gap: 6px; }
+  .ot-react, .ot-pill { min-height: 40px; padding: 4px 11px; font-size: .9rem; gap: 5px; }
+  .ot-react__w { display: none; }
+  .ot-pill--share span { display: none; }
+  .ot-pill--share { padding: 4px 12px; }
+  .ot-write { flex-basis: 100%; }
+}
+
+/* the light look («الفجر») */
+html[data-look="dawn"] .ot-c__bubble { background: rgba(255, 255, 255, .5); border-color: rgba(120, 80, 20, .12); }
+html[data-look="dawn"] .ot-write { background: rgba(255, 255, 255, .5); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-react.is-pop .ot-react__e, .ot-burst, .ot-c.is-new .ot-c__bubble { animation: none; }
+  .ot-burst { display: none; }
+}
