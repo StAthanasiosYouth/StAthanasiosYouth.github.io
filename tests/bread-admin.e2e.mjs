@@ -212,7 +212,7 @@ test('the section: «الشغل» after «الفعاليات والصفحات»,
   const rail = await d.page.$$eval('#rail-nav .navlink', nodes => nodes.map(n => n.dataset.area));
   assert.equal(rail[rail.indexOf('pages') + 1], 'bread', rail.join(','));
   await go(d.page, 'breadprograms');
-  assert.deepEqual(await tabs(d.page), ['البرامج', 'برنامج جديد', 'الأعياد', 'الإحصائيات', 'التأملات', 'الإعدادات']);
+  assert.deepEqual(await tabs(d.page), ['البرامج', 'برنامج جديد', 'الأعياد', 'الإحصائيات', 'التأملات', 'الإشعارات', 'الإعدادات'], 'P6: «الإشعارات» before «الإعدادات»');
   assert.equal(await d.page.$eval('#page-title', n => n.textContent), 'الآيات والقراءات اليومية');
   assert.equal(await d.page.$eval('#crumb', n => n.textContent), 'خبزنا اليومي');
   const text = await viewText(d.page);

@@ -294,14 +294,18 @@ async function requireNotes(db) {
   return s;
 }
 
-/* GET /v1/bread/notes/recent → { notes: [{ id, kind, day, title, body, url, image, at }] } (the bell) */
+/*
+ * GET /v1/bread/notes/recent → { on, notes: [{ id, kind, day, title, body, url, image, at, stamp }] } (the bell).
+ * Off → 200 { on: false, notes: [] }, never an error: the home page asks it, and a 4xx is a console error there.
+ */
 export async function notesRecent(ctx) {
   const db = ctx.env.DB;
-  const s = await requireNotes(db);
+  const s = await readSettings(db);
+  if (!s.on || !s.module) return { on: false, notes: [] };
   const today = cairoDay();
   const { results } = await retry(() => db.prepare(`SELECT id, kind, day, title, body, url, image, sent_ms FROM bread_notes
     WHERE day >= ? AND status = 'sent' AND targets > 0 ORDER BY sent_ms DESC LIMIT 8`).bind(dayAdd(today, -(RECENT_DAYS - 1))).all());
-  return { notes: results.filter(r => r.kind !== 'occ' || s.occasions).map(r => ({ id: r.id.replace(/:/g, '-'), kind: r.kind, day: r.day, title: r.title, body: r.body, url: r.url, image: r.image, at: r.sent_ms, stamp: cairoText(r.sent_ms).replace(' ', 'T') })) };
+  return { on: true, notes: results.filter(r => r.kind !== 'occ' || s.occasions).map(r => ({ id: r.id.replace(/:/g, '-'), kind: r.kind, day: r.day, title: r.title, body: r.body, url: r.url, image: r.image, at: r.sent_ms, stamp: cairoText(r.sent_ms).replace(' ', 'T') })) };
 }
 
 /* POST /v1/bread/notes/optout { token, kind?, on? } → { occ: bool, feast: bool } (true = this device gets it) */

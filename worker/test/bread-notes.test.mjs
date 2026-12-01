@@ -164,7 +164,7 @@ test('a device\'s two switches; the routes answer `disabled` while BREAD_NOTIFY 
   const w = await world();
   const d = await w.device(1);
   assert.equal((await w.h.call('/v1/bread/notes/optout', { method: 'POST', body: { token: d.token } })).body.code, 'disabled');
-  assert.equal((await w.h.call('/v1/bread/notes/recent')).body.code, 'disabled');
+  assert.deepEqual((({ on, notes }) => ({ on, notes }))((await w.h.call('/v1/bread/notes/recent')).body), { on: false, notes: [] }, 'the bell route: 200, empty (no console error on the home page)');
   await w.setting('BREAD_NOTIFY', '1');
   const call = body => w.h.call('/v1/bread/notes/optout', { method: 'POST', body: { token: d.token, ...body } });
   assert.deepEqual((await call({})).body.occ, true, 'on by default');

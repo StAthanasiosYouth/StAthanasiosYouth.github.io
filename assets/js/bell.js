@@ -52,9 +52,14 @@ function noteItem(n) {
 function askNotes(content, nowStamp) {
   if (notesAsked || document.documentElement.hasAttribute('data-preview')) return;
   notesAsked = true;
-  // the Worker's address as the site's other calls have it (page/book-config.js)
-  import('./page/book-config.js')
-    .then(({ bookApiUrl }) => { const api = bookApiUrl(); return api ? fetch(api + '/v1/bread/notes/recent', { credentials: 'omit' }) : null; })
+  // after the page has loaded (never in the way of the first paint), the Worker's address as the site's other calls
+  // have it (page/book-config.js)
+  new Promise(resolve => (document.readyState === 'complete' ? setTimeout(resolve, 1500) : addEventListener('load', () => setTimeout(resolve, 1500), { once: true })))
+    // only while «خبزنا اليومي» is open on the site (the home card's own answer, cached for the tab: bread/gate.js)
+    .then(() => import('./bread/gate.js'))
+    .then(({ breadGate }) => breadGate())
+    .then(gate => (gate && gate.on ? import('./page/book-config.js') : null))
+    .then(mod => { const api = mod && mod.bookApiUrl(); return api ? fetch(api + '/v1/bread/notes/recent', { credentials: 'omit' }) : null; })
     .then(r => (r && r.ok ? r.json() : null))
     .then(body => {
       if (!body || !Array.isArray(body.notes)) return;

@@ -73,8 +73,8 @@ export async function loadIndex() {
 export async function notesOn() {
   try {
     const r = await getJson(api() + '/v1/bread/notes/recent', WORKER_MAX_MS);
-    if (r.status === 200 && r.body && Array.isArray(r.body.notes)) return true;
-    return r.body && r.body.code === 'disabled' ? false : null;
+    if (r.status === 200 && r.body && typeof r.body.on === 'boolean') return r.body.on;
+    return null;
   }
   catch { return null; }
 }

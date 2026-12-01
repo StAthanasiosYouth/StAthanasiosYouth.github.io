@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P6 — المعاينة جنب المبني</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../../../../assets/css/main.css">
+<link rel="stylesheet" href="../../w1/review.css">
+<style>body { background: var(--ink); color: var(--text); } .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .cmp figure { margin: 0; } .cmp figcaption { font-size: .8rem; color: var(--text-2); margin-bottom: 4px; } .cmp img { width: 100%; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); }</style>
+</head>
+<body>
+<main class="rv">
+  <header>
+    <h1>P6 — المعاينة المعتمدة جنب المبني</h1>
+    <p class="rv-lead">يمين: المعاينة اللي اتوافق عليها (<code>shots/</code>). شمال: المبني (<code>built/</code>). الموقع على كود الـWorker الحقيقي (<code>tests/bread-notify-site.e2e.mjs</code>)، والأدمن من <code>tests/bread-notify-admin.e2e.mjs</code> (<code>NOTIFY_SHOTS=1</code>). <b>شكل الإشعار على الموبايل نفسه</b> (01–03) بيتشاف على أجهزتك في تجربة Staging، مش هنا. الفروق المقصودة: في الأدمن المبني القايمة حالتها «المفتاح مقفول» زي Production دلوقتي، والجرس في الصفحة الرئيسية الحقيقية.</p>
+  </header>
+  <div id="list" style="display:grid;gap:18px"></div>
+</main>
+<script type="module">
+const P = [['04-bell', '04-bell', 'الجرس', 'webp', 'md'], ['06-member-off', '06-member-off', '«إعداداتي» (إشعارات الموقع مقفولة)', 'webp', 'md']];
+const A = [['10-admin-tab', 'الأدمن: «الإشعارات»', 'dm'], ['11-admin-occ', 'فلتر المناسبات', 'dm'], ['12-admin-time', '«غيّر الميعاد»', 'd'], ['13-admin-stop', '«وقّف»', 'd'], ['14-admin-test', '«ابعت تجربة لجهازي»', 'd'], ['15-admin-off', 'المفتاح مقفول', 'dm'], ['16-admin-settings', '«الإعدادات»', 'dm'], ['17-admin-occasion', 'شباك المناسبة', 'd']];
+const pair = (a, b, t) => `<section class="widget rv-fig"><header><b>${t}</b></header><div class="cmp"><figure><figcaption>المعاينة</figcaption><img src="${a}" loading="lazy" alt=""></figure><figure><figcaption>المبني</figcaption><img src="${b}" loading="lazy" alt=""></figure></div></section>`;
+const word = k => (k === 'm' ? 'موبايل' : 'كمبيوتر');
+let h = '';
+for (const [s, b, t, ext, ks] of P) for (const k of ks) h += pair(`shots/${s}-${k}.webp`, `built/${b}-${k}.${ext}`, `${t} · ${word(k)}`);
+for (const [id, t, ks] of A) for (const k of ks) h += pair(`shots/${id}-${k}.webp`, `built/${id}-${k}.png`, `${t} · ${word(k)}`);
+document.getElementById('list').innerHTML = h;
+</script>
+</body>
+</html>
