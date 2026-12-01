@@ -55,6 +55,23 @@ const intros = page => page.evaluate(() => window.__intros);
 const introGone = page => page.waitForFunction(() => !document.querySelector('.br-intro'), { timeout: 8000 });
 const text = (page, sel) => page.$eval(sel, n => n.textContent.replace(/\s+/g, ' ').trim());
 const lastCall = path => [...w.calls].reverse().find(c => c.path === path);
+/*
+ * types into the reflection field. The page still renders once after it shows (the reminders' state, the season's
+ * praise); a render between puppeteer finding the field and focusing it sends the keys to <body>. A user's field keeps
+ * its focus and text across renders (render() and the draft), so only the test's first keystrokes can miss: type
+ * again on a field that settled.
+ */
+async function write(page, value) {
+  const sel = '.br-field textarea';
+  for (let i = 0; i < 4; i++) {
+    await page.waitForSelector(sel);
+    await page.$eval(sel, n => { n.value = ''; n.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.type(sel, value);
+    if (await page.evaluate((sel, value) => document.activeElement === document.querySelector(sel) && document.activeElement.value === value, sel, value)) return;
+    await sleep(250);
+  }
+  assert.fail('the reflection field did not take the text');
+}
 
 test('closed (BREAD_MODULE = 0): the page says it is not open, no intro, no reminders; the home card and the menu link stay away', async () => {
   await w.setting('BREAD_MODULE', '0');
@@ -114,7 +131,7 @@ test('no account: today\'s own topic, the intro plays once on load, the open bea
   await page.waitForSelector('.br-h1');
   await page.click('.tabbar__tab[data-tab="today"]');
   await ready(page);
-  await page.type('.br-field textarea', 'سطر');
+  await write(page, 'سطر');
   await sleep(600);
   assert.equal(await intros(page), 1, 'still one intro after the in-page moves');
   // «قريت»
@@ -129,7 +146,7 @@ test('no account: today\'s own topic, the intro plays once on load, the open bea
 test('no account → «ادخل بحسابك وابعت»: the draft is kept, back with ?from=signin: no intro, the draft is there, send → 20 minutes to edit / delete', async () => {
   const { page, ctx, errors } = await open('/daily-bread/?intro=0');
   await ready(page);
-  await page.type('.br-field textarea', 'تأمل تجربة من الصفحة');
+  await write(page, 'تأمل تجربة من الصفحة');
   await page.click('[data-act="signin"]');
   await page.waitForSelector('.br-sheet[aria-label="ادخل بحسابك"]');
   await Promise.all([page.waitForNavigation(), page.click('[data-act="go-signin"]')]);
@@ -174,7 +191,7 @@ test('delete within the 20 minutes; guest: the welcome says «ضيف»', async (
   await ready(page);
   await page.waitForSelector('.br-tag--guest', { timeout: 10000 });
   assert.match(await text(page, '.br-hello'), /أهلاً بيك يا مارك 🤍 ضيف/);
-  await page.type('.br-field textarea', 'تأمل ضيف');
+  await write(page, 'تأمل ضيف');
   await page.click('[data-act="send"]');
   await page.waitForSelector('[data-act="delete"]', { timeout: 10000 });
   assert.equal((await w.h.db.prepare('SELECT state FROM bread_reflections WHERE participant_id = ?').bind(g.id).first()).state, 'guest');
