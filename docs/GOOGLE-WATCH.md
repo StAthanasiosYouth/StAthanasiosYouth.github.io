@@ -6,7 +6,7 @@
 
 <!-- zatona:start -->
 - **الحالة:** ⏳ لسه
-- **آخر فحص:** 2026-12-01 (بإيد Claude)
+- **آخر فحص:** 2026-12-01 (أوتوماتيك من GitHub)
 - **المطلوب منك:** مفيش. استنى.
 <!-- state: {"canonical":"https://stathanasiosyouth.github.io/","coverage":"Duplicate, Google chose different canonical than user"} -->
 <!-- zatona:end -->
@@ -51,6 +51,13 @@
 ## السجل (الأحدث فوق)
 
 <!-- log:start -->
+
+### 2026-12-01
+- **الحالة:** ⏳ لسه
+- الرئيسية الجديدة: مش متأرشفة («Duplicate, Google chose different canonical than user»). العنوان الأصلي حسب جوجل: `https://stathanasiosyouth.github.io/`. آخر زيارة من جوجل: 2026-11-30.
+- صفحة «عن الأسرة»: «Duplicate, Google chose different canonical than user»، الأصل: `https://stathanasiosyouth.github.io/about/`.
+- الموقع: الرئيسية سليم ✅، التحويل من القديم سليم ✅، «صوتك يهمنا» سليم ✅، robots سليم ✅.
+- الجديد: مفيش تغيير عن الأسبوع اللي فات.
 
 ### 2026-12-01 — البداية (بإيد Claude)
 - الصفحة الرئيسية الجديدة: مش متأرشفة. الأصل حسب جوجل: `https://stathanasiosyouth.github.io/`.
