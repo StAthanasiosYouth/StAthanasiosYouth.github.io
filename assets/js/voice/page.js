@@ -532,14 +532,66 @@ function closed(text) {
 }
 
 /* the old app's welcome: the medallion, the title and the heart, then the page (a tap skips it) */
+/*
+ * The welcome, then the page (owner 2026-12-01: no jump):
+ *   the medallion, «صوتك يهمنا ♥» and «إحنا عايزين نسمعك» come in (CSS) →
+ *   the words leave one by one → the medallion flies into the bar's logo (top right), the dark fades under it →
+ *   the bar's logo takes over, and the page's parts come in one after another (CSS, body:not(.vm-intro-on)).
+ * A tap skips the wait. Reduced motion: no welcome at all.
+ */
+const EASE = 'cubic-bezier(.65, 0, .35, 1)';
+
 function welcome() {
   const intro = document.getElementById('vm-intro');
+  const body = document.body;
   if (!intro) return;
   if (quiet()) { intro.remove(); return; }
-  const done = () => { if (!intro.isConnected) return; intro.classList.add('is-out'); setTimeout(() => intro.remove(), 450); };
+  body.classList.add('vm-intro-on');
+  intro.style.animation = 'none';
   sounds.intro();
-  intro.addEventListener('click', done);
-  setTimeout(done, 2600);
+  let leaving = false;
+  const finish = () => {
+    body.classList.remove('vm-intro-on');
+    intro.remove();
+  };
+  const leave = () => {
+    if (leaving) return;
+    leaving = true;
+    clearTimeout(timer);
+    intro.classList.add('is-flying');
+    const words = [...intro.querySelectorAll('.vm-w')].reverse();
+    words.forEach((w, i) => w.animate(
+      [{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'translateY(-10px) scale(.9)', filter: 'blur(4px)' }],
+      { duration: 280, delay: i * 85, easing: 'ease-in', fill: 'forwards' }));
+    intro.querySelectorAll('.vm-intro__ring').forEach(r => r.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }));
+    const wordsDone = words.length * 85 + 200;
+    const medal = intro.querySelector('.vm-intro__medal');
+    const img = medal.querySelector('img');
+    const target = document.querySelector('.pbar__brand img');
+    setTimeout(() => {
+      const from = img.getBoundingClientRect();
+      const to = target ? target.getBoundingClientRect() : null;
+      intro.querySelector('.vm-intro__bg').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 750, delay: 150, easing: 'ease-out', fill: 'forwards' });
+      if (!to || !to.width) { setTimeout(finish, 800); return; }
+      const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+      const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+      const k = to.width / from.width;
+      medal.getAnimations().forEach(x => x.cancel());
+      const fly = medal.animate([
+        { transform: 'translate(0, 0) scale(1)' },
+        { transform: 'translate(' + dx * 0.55 + 'px, ' + dy * 0.35 + 'px) scale(' + (1 + k) / 2 + ') rotate(-8deg)', offset: 0.55 },
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + k + ')' }
+      ], { duration: 820, easing: EASE, fill: 'forwards' });
+      fly.onfinish = () => {
+        // the bar's logo is the medallion now: a small landing pulse, then the page
+        finish();
+        target.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(.3, 1.55, .55, 1)' });
+        sounds.option();
+      };
+    }, wordsDone);
+  };
+  intro.addEventListener('click', leave);
+  const timer = setTimeout(leave, 2300);
 }
 
 async function start() {

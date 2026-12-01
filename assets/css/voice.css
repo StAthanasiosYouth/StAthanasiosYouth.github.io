@@ -108,11 +108,46 @@
   gap: 10px;
   padding: 24px;
   text-align: center;
+  cursor: pointer;
+  animation: vm-intro-out .45s ease 6s forwards;
+}
+
+/* the dark backdrop on its own layer: it fades while the logo flies over the page */
+.vm-intro__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background:
     radial-gradient(circle at 50% 40%, rgba(var(--gold-rgb), .14), transparent 55%),
     var(--ink);
-  cursor: pointer;
-  animation: vm-intro-out .45s ease 4s forwards;
+}
+
+.vm-intro.is-flying {
+  pointer-events: none;
+}
+
+.vm-w {
+  display: inline-block;
+}
+
+/* the page waits under the welcome: its parts come in one by one once it leaves (page.js) */
+.vm-intro-on .vm-hero,
+.vm-intro-on .vm-work,
+.vm-intro-on .vm-thanks,
+.vm-intro-on .pbar__brand img {
+  visibility: hidden;
+}
+
+body:not(.vm-intro-on) .vm-hero__sub {
+  animation: vm-rise-in .5s cubic-bezier(.2, .7, .3, 1) .35s backwards;
+}
+
+body:not(.vm-intro-on) .vm-work {
+  animation: vm-rise-in .55s cubic-bezier(.2, .7, .3, 1) .5s backwards;
+}
+
+body:not(.vm-intro-on) .vm-thanks {
+  animation: vm-rise-in .55s cubic-bezier(.2, .7, .3, 1) .35s backwards;
 }
 
 .vm-intro.is-out {
@@ -228,7 +263,6 @@
   isolation: isolate;
   border-radius: var(--radius-lg);
   box-shadow: 0 0 0 1px rgba(var(--gold-hi-rgb), .38), 0 22px 46px -24px rgba(0, 0, 0, .9);
-  animation: vm-cover-in .9s cubic-bezier(.2, .7, .3, 1) both;
 }
 
 .vm-cover__img {
@@ -238,7 +272,6 @@
   aspect-ratio: 1600 / 583;
   background: var(--navy-900);
   transform-origin: 50% 40%;
-  animation: vm-cover-zoom 9s ease-out both;
 }
 
 /* a slow light passing over the gold, now and then */
@@ -261,6 +294,18 @@
   border-radius: inherit;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -40px 60px -40px rgba(2, 9, 20, .6);
   pointer-events: none;
+}
+
+body:not(.vm-intro-on) .vm-cover {
+  animation: vm-cover-in .9s cubic-bezier(.2, .7, .3, 1) both;
+}
+
+body:not(.vm-intro-on) .vm-cover__img {
+  animation: vm-cover-zoom 9s ease-out both;
+}
+
+body:not(.vm-intro-on) .vm-card {
+  animation: vm-card-in .5s cubic-bezier(.2, .7, .3, 1) calc(.7s + var(--i, 0) * 80ms) backwards;
 }
 
 @keyframes vm-cover-in {
@@ -690,7 +735,6 @@
 /* ---------- motion: the cards come in one by one, the chosen one lives, the forms rise ---------- */
 
 .vm-card {
-  animation: vm-card-in .5s cubic-bezier(.2, .7, .3, 1) calc(.25s + var(--i, 0) * 70ms) backwards;
 }
 
 .vm-card:hover {

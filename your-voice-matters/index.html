@@ -63,11 +63,13 @@
 
   <a class="skip-link" href="#vm-app">انتقل للمحتوى</a>
 
-  <!-- the old app's welcome (page.js lifts it; CSS lifts it after 4 s anyway) -->
+  <!-- the welcome (page.js): the words leave one by one, the logo flies to the bar's logo, then the page comes in.
+       Without the script, CSS lifts it after 6 s. -->
   <div class="vm-intro" id="vm-intro" aria-hidden="true">
+    <span class="vm-intro__bg"></span>
     <span class="vm-intro__medal"><span class="vm-intro__ring"></span><span class="vm-intro__ring vm-intro__ring--2"></span><img src="../assets/img/logo-256.webp" width="120" height="120" alt=""></span>
-    <span class="vm-intro__title">صوتك يهمنا <svg class="vm-intro__heart" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-7.2-4.45-9.55-8.6C.45 8.86 2.2 4.5 6.45 4.5c2.27 0 4.03 1.24 5.55 3.1 1.52-1.86 3.28-3.1 5.55-3.1 4.25 0 6 4.36 4 7.9C19.2 16.55 12 21 12 21Z"/></svg></span>
-    <span class="vm-intro__sub">إحنا عايزين نسمعك</span>
+    <span class="vm-intro__title"><span class="vm-w">صوتك</span> <span class="vm-w">يهمنا</span> <svg class="vm-intro__heart vm-w" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-7.2-4.45-9.55-8.6C.45 8.86 2.2 4.5 6.45 4.5c2.27 0 4.03 1.24 5.55 3.1 1.52-1.86 3.28-3.1 5.55-3.1 4.25 0 6 4.36 4 7.9C19.2 16.55 12 21 12 21Z"/></svg></span>
+    <span class="vm-intro__sub"><span class="vm-w">إحنا</span> <span class="vm-w">عايزين</span> <span class="vm-w">نسمعك</span></span>
   </div>
 
   <header class="pbar">
