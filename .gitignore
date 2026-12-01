@@ -46,3 +46,6 @@ apps-script/*.local.gs
 
 # P4 review: screenshots with the owner pictures stay on this machine until the owner approves (like P3)
 docs/daily-bread/saints/p4/shots-local/
+
+# P7 preview: local-only pictures and film sample (docs/daily-bread/saints/p7/tools/local-assets.mjs)
+docs/daily-bread/saints/p7/local/

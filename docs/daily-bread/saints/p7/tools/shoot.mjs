@@ -1,0 +1,71 @@
+// P7: the preview's screenshots, desktop 1440 and phone 390, from the clickable preview served by the study server
+// (docs/daily-bread/tools/static.mjs, launch config «bread-docs»). Fails if any screen scrolls sideways or throws.
+// The pictures and film frames come from p7/local/ (git-ignored): run tools/local-assets.mjs first.
+// Usage: node docs/daily-bread/saints/p7/tools/shoot.mjs [port=4341] [ids,comma,separated]   → p7/shots/<id>-d.webp, <id>-m.webp
+import { mkdirSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..', '..', '..', '..', '..');
+const OUT = join(HERE, '..', 'shots');
+mkdirSync(OUT, { recursive: true });
+const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);   // as tests/bread-world.mjs
+// the worktree has no node_modules of its own: the main checkout's tools (never a junction here)
+const puppeteer = createRequire('D:/private_projects/athanasios-links/tools/package.json')('puppeteer-core');
+const PORT = process.argv[2] || '4341';
+const BASE = `http://localhost:${PORT}/docs/daily-bread/saints/p7/`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// [id, page, full page?, scroll to (selector)]
+export const SHOTS = [
+  ['01-church', 'church.html', true],
+  ['02-church-top', 'church.html', false],
+  ['03-story', 'church.html', false, '#story'],
+  ['04-years', 'church.html', false, '#years'],
+  ['05-theophilus', 'church.html?open=1', false, '#theophilus'],
+  ['06-fathers', 'church.html', false, '#fathers'],
+  ['07-patrons', 'church.html', false, '#patrons'],
+  ['08-tab', 'tab.html', true],
+  ['10-film', 'church.html', false, '#film'],
+  ['11-film-resume', 'church.html?film=resume', false, '#film'],
+  ['12-film-playing', 'church.html?film=playing&t=1477', false, '#film'],
+  ['13-film-quality', 'church.html?film=quality&t=1477', false, '#film'],
+  ['14-film-speed', 'church.html?film=speed&t=1477', false, '#film'],
+  ['15-film-full', 'church.html?film=full&t=1477', false],
+  ['16-film-chapters', 'church.html?film=playing&t=1477', false, '.fp-chapters'],
+  ['20-admin-films', 'admin.html', true],
+  ['21-admin-film', 'admin.html?m=film', true],
+  ['22-admin-chapters', 'admin.html?m=chapters', true],
+  ['23-admin-files', 'admin.html?m=files', true],
+  ['24-admin-where', 'admin.html?m=where', true],
+  ['25-admin-page', 'admin.html?m=page', true],
+  ['26-admin-launch', 'admin.html?m=launch', true],
+  ['30-launch', 'launch.html', true]
+];
+
+const only = process.argv[3] ? new Set(process.argv[3].split(',')) : null;
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--hide-scrollbars', '--autoplay-policy=no-user-gesture-required'] });
+const bad = [];
+for (const [k, vp] of [['d', { width: 1440, height: 900 }], ['m', { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
+  for (const [id, url, full, at] of SHOTS) {
+    if (only && !only.has(id)) continue;
+    const page = await browser.newPage();
+    await page.setViewport(id === '15-film-full' && k === 'm' ? { width: 844, height: 390, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : full && k === 'm' ? { ...vp, deviceScaleFactor: 1 } : vp);
+    page.on('pageerror', e => bad.push(id + '-' + k + ': ' + e.message));
+    await page.goto(BASE + url + (url.includes('?') ? '&' : '?') + 'w=' + (k === 'd' ? 'desktop' : 'phone'), { waitUntil: 'networkidle0' });
+    await page.waitForFunction(() => document.documentElement.dataset.ready === '1', { timeout: 15000 }).catch(() => bad.push(id + '-' + k + ': not ready'));
+    if (at) await page.evaluate(sel => { const el = document.querySelector(sel); if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 70); }, at);
+    await sleep(900);
+    const side = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (side > 0) bad.push(`${id}-${k}: scrolls sideways ${side}px`);
+    // a full page only when it is taller than the screen (a full shot of a short admin page loses the rail)
+    const tall = await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 4);
+    await page.screenshot({ path: join(OUT, `${id}-${k}.webp`), type: 'webp', quality: 84, fullPage: full && tall });
+    await page.close();
+  }
+}
+await browser.close();
+if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
+console.log('ok');
