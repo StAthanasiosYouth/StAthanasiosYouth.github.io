@@ -77,8 +77,9 @@ order safe: merge first, switch the old Pages off last.
    messages marked «من الشيت القديم».
 3. **Switch on**: the admin → «صوتك يهمنا» → «الإعدادات» → «الصفحة شغالة» (Primary Admin). *Done when*:
    `/v1/voice/state` says `on: true`.
-4. **Old Pages off**: `StAthanasiosYouth/your-voice-matters` → Settings → Pages → Unpublish (or
-   `gh api -X DELETE repos/StAthanasiosYouth/your-voice-matters/pages`). *Done when* (≈ 1–10 min):
+4. **Old Pages off**: `StAthanasiosYouth/your-voice-matters` → Settings → Pages → Branch **None** → Save
+   («Unpublish» alone keeps the path routed to the old site: 404), then rebuild this site (an empty commit to
+   `main`). *Done when* (≈ 1–10 min after the rebuild):
    `https://stathanasiosyouthsafaga.social/your-voice-matters/` serves the new page (no iframe), the github.io
    address 301s there, one real test message reaches the admin and the notification arrives; then the test
    message is deleted.
