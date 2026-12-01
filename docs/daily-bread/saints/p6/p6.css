@@ -1,0 +1,5 @@
+/* «خبزنا اليومي» P6 — the automatic notifications: the new card in «إعداداتي» (→ assets/css/bread.css «P6 — NOTIFY») */
+.p6-kind + .p6-kind { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(var(--gold-hi-rgb), .16); }
+.p6-kind > div { flex: 1; min-width: 0; }
+.p6-kind__ic img { width: 30px; height: 30px; object-fit: contain; }
+.p6-kind__ic--occ { background: rgba(var(--gold-rgb), .1); }
