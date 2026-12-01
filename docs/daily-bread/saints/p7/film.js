@@ -9,7 +9,7 @@
  * PREVIEW ONLY: the media is P1's 2-minute test (21:30–23:30, HLS 4 qualities, p7/local/, not in git). The bar still
  * shows the whole film (58:56); a jump outside the sample says so. In the build the same code plays the whole film.
  */
-const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const AR = n => String(n);   // owner 2026-12-02: English digits on «حول كنيستنا»
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return AR(h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`); };
 
@@ -55,14 +55,11 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
       <div class="fp-poster" data-poster>
         <img class="fp-poster__img" src="${esc(film.poster)}" alt="">
         <div class="fp-poster__shade"></div>
-        <div class="fp-poster__words">
-          <small class="fp-poster__k">فيلم تسجيلي · ${clock(film.duration)}</small>
-          <b class="fp-poster__t">${esc(film.title)}</b>
-          <span class="fp-poster__s">${esc(film.subtitle)}</span>
-        </div>
+        <span class="fp-poster__k">فيلم تسجيلي · ${clock(film.duration)}</span>
         <button class="fp-big" type="button" data-play aria-label="شغّل الفيلم">${fi('play')}</button>
         <div class="fp-resume" data-resume hidden></div>
       </div>
+      <img class="fp-mark" src="${esc(film.logos.family)}" alt="أسرة البابا أثناسيوس">
       <div class="fp-toast" data-toast hidden></div>
       <div class="fp-chip" data-chip hidden></div>
     </div>
@@ -75,12 +72,12 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
       </div>
       <div class="fp-row">
         <button class="fp-btn fp-btn--main" type="button" data-play aria-label="شغّل">${fi('play')}</button>
-        <button class="fp-btn" type="button" data-skip="10" aria-label="قدّم ١٠ ثواني">${fi('fwd')}</button>
-        <button class="fp-btn" type="button" data-skip="-10" aria-label="رجّع ١٠ ثواني">${fi('back')}</button>
+        <button class="fp-btn" type="button" data-skip="10" aria-label="قدّم 10 ثواني">${fi('fwd')}</button>
+        <button class="fp-btn" type="button" data-skip="-10" aria-label="رجّع 10 ثواني">${fi('back')}</button>
         <span class="fp-time" data-time></span>
         <span class="fp-now" data-now></span>
         <span class="fp-gap"></span>
-        <button class="fp-btn fp-btn--txt" type="button" data-menu="s" aria-label="سرعة التشغيل" aria-haspopup="menu"><b data-speed>١×</b></button>
+        <button class="fp-btn fp-btn--txt" type="button" data-menu="s" aria-label="سرعة التشغيل" aria-haspopup="menu"><b data-speed>1×</b></button>
         <button class="fp-btn" type="button" data-menu="q" aria-label="الجودة" aria-haspopup="menu">${fi('gear')}<span class="fp-hd" data-hd>تلقائي</span></button>
         <button class="fp-btn" type="button" disabled aria-label="الترجمة (قريب)" title="الترجمة العربية قريب">${fi('cc')}</button>
         <button class="fp-btn fp-btn--wide" type="button" data-pip aria-label="صورة جوه صورة">${fi('pip')}</button>
@@ -125,7 +122,7 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
     box.hidden = !S.menu;
     for (const b of root.querySelectorAll('[data-menu]')) b.setAttribute('aria-expanded', String(S.menu === b.dataset.menu));
     if (S.menu === 's') box.innerHTML = `<p class="fp-menu__h">سرعة التشغيل</p>` + SPEEDS.map(v => `<button type="button" role="menuitemradio" aria-checked="${S.speed === v}" data-speedv="${v}">${S.speed === v ? fi('check') : '<i></i>'}${v === 1 ? 'عادي' : AR(String(v)) + '×'}</button>`).join('');
-    if (S.menu === 'q') box.innerHTML = `<p class="fp-menu__h">الجودة</p>` + QUALITIES.map(([v, w, n]) => `<button type="button" role="menuitemradio" aria-checked="${S.q === v}" data-qv="${v}">${S.q === v ? fi('check') : '<i></i>'}${AR(w)}${v === 'auto' ? ' <small>حسب سرعة النت · دلوقتي ٧٢٠</small>' : n ? ` <small>${n}</small>` : ''}</button>`).join('') + (native && !S.hlsjs ? '<p class="fp-menu__note">على الآيفون الجودة بتتظبط لوحدها حسب النت.</p>' : '');
+    if (S.menu === 'q') box.innerHTML = `<p class="fp-menu__h">الجودة</p>` + QUALITIES.map(([v, w, n]) => `<button type="button" role="menuitemradio" aria-checked="${S.q === v}" data-qv="${v}">${S.q === v ? fi('check') : '<i></i>'}${AR(w)}${v === 'auto' ? ' <small>حسب سرعة النت · دلوقتي 720p</small>' : n ? ` <small>${n}</small>` : ''}</button>`).join('') + (native && !S.hlsjs ? '<p class="fp-menu__note">على الآيفون الجودة بتتظبط لوحدها حسب النت.</p>' : '');
   }
   let toastT = 0;
   function toast(msg) { const el = $('[data-toast]'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }

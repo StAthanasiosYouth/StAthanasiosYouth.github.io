@@ -83,11 +83,11 @@ function viewFilm() {
   return filmHead('film') + `<div class="ba-cols ba-cols--even"><div class="ba-stack">
     ${card('edit', 'البيانات', '', '', `<div style="display:grid;gap:12px">${field('اسم الفيلم', FILM.title)}${field('تحت الاسم', FILM.subtitle)}
       ${field('الرابط', 'hekayet-ab', 'disabled dir="ltr"', 'بيتقفل بعد أول نشر')}${field('المدة', clock(FILM.duration), 'disabled', 'من الملفات اللي اترفعت')}
-      ${field('الأصل (اختياري)', FILM.credit.youtube, 'dir="ltr"', 'بيظهر رابط صغير «الفيلم على يوتيوب»')}</div>`)}
-    ${card('photos', 'البوستر', 'من مكتبة الصور. من غير لوجو فوقه', btn('غيّر', 'photos', 'btn--sm'), `<img src="${FILM.poster}" alt="" style="width:100%;max-width:420px;aspect-ratio:16/9;object-fit:cover;border-radius:12px">`)}</div>
-    <div class="ba-stack">${setcard('heart', 'الإنتاج والشكر', 'تحت المشغّل في سطر واحد',
-      logo('على الشمال', FILM.logos.left, 'قناة ME Sat') + logo('على اليمين', FILM.logos.right, 'أسرة البابا أثناسيوس')
-      + `<div style="display:grid;gap:12px;margin-top:8px">${field('الإنتاج', FILM.credit.made)}${field('التترات', FILM.credit.by)}${field('سطر الشكر', FILM.credit.thanks)}</div>`
+      ${field('رابط يوتيوب', FILM.credit.youtube, 'dir="ltr"', 'زرار «شوفه على يوتيوب» تحت الفيلم')}</div>`)}
+    ${card('photos', 'الغلاف', 'غلاف الفيلم نفسه (من مكتبة الصور)', btn('غيّر', 'photos', 'btn--sm'), `<img src="${FILM.poster}" alt="" style="width:100%;max-width:420px;aspect-ratio:16/9;object-fit:cover;border-radius:12px">`)}</div>
+    <div class="ba-stack">${setcard('heart', 'اللوجوهات والشكر', 'لوجو الأسرة جوه الفيديو، وتحته سطر الشكر وزرار «شوفه على يوتيوب»',
+      logo('جوه الفيديو', FILM.logos.family, 'لوجو الأسرة فوق في ركن الفيديو') + logo('في سطر الشكر', FILM.logos.mesat, 'قناة ME Sat')
+      + `<div style="display:grid;gap:12px;margin-top:8px">${field('سطر الشكر', FILM.credit.thanks)}</div>`
       + note('مفيش طلب إذن: شكر عام، واللوجو زي ما هو في الفيلم (قرار P1).'))}
     ${setcard('layers', 'فين بيظهر', '', setrow('«حول كنيستنا»', 'قسم «حكاية أب»', tag('ظاهر', 'ok')) + setrow('كارت ذكرى نياحة الأنبا ثاؤفيلس', '«اتفرّج على الفيلم» من الفصل ١٧', tag('رابط', 'info')))}</div></div>`;
 }
@@ -116,17 +116,17 @@ function viewSubs() {
 }
 
 /* ---------- «حول كنيستنا» ← «الأقسام» ---------- */
-const SEC = [['story', 'حكاية', 'حكاية كنيستنا', `${AR(STORY.length)} مراحل · ${AR(4)} صور`], ['film', 'فيلم', 'حكاية أب', 'الفيلم «حكاية أب» · من الفصل الأول'], ['years', 'خط زمني', 'إيبارشيتنا وكنيستنا عبر السنين', `${AR(YEARS.length)} سطر · ${AR(11)} من السجل`], ['theophilus', 'شخص', 'مثلث الرحمات الأنبا ثاؤفيلس', 'من السجل: ١٢ محطة'], ['fathers', 'آباء', 'آباء كنيستنا', 'من السجل: ٥ + اللي سبقونا ٢'], ['patrons', 'شفعاء', 'شفيع كنيستنا وشفيع أسرتنا', 'من «مناسبات كنيستنا»'], ['sources', 'مصادر', 'المصادر', 'بتتجمع لوحدها من الأقسام']];
+const SEC = [['intro', 'دخلة', 'الدخلة بصوت المديح', 'افتتاحية مديح أبي سيفين · الكلام بينور مع الصوت'], ['patrons', 'شفعاء', 'شفيع كنيستنا وشفيع أسرتنا', 'من «مناسبات كنيستنا» · المديح كامل بصوته'], ['story', 'حكاية', 'تلات كنايس على نفس الاسم', '3 مراحل + تدشين المذبح · 4 صور'], ['shepherds', 'رعاة', 'آباؤنا الأساقفة والكهنة', 'من السجل: البابا + 3 أساقفة + 4 آباء'], ['years', 'خط زمني', 'إيبارشيتنا وكنيستنا', YEARS.length + ' سطر في 3 فترات · من السجل'], ['film', 'فيلم', 'حكاية أب', 'الفيلم «حكاية أب» · 18 فصل']];
 function viewPage() {
   const tabs = `<div class="seg p8-filter filter-chips" role="tablist" style="margin-bottom:14px">${['البيانات', 'البانر', 'الأقسام', 'النشر'].map(w => `<button class="filter-chip seg__btn" type="button" aria-pressed="${w === 'الأقسام'}">${w}</button>`).join('')}</div>`;
   const rows = SEC.map(([k, type, title, sub]) => `<li class="p8-item${k === 'years' ? ' is-open' : ''}"><span class="p8-iconbtn" aria-hidden="true">${ic('grip')}</span>
-    <div class="p8-item__main"><b>${title}</b><small>${sub}</small><div class="p8-item__tags">${tag(type, 'acc')}${k === 'years' || k === 'theophilus' || k === 'fathers' ? tag('بيتحدّث من السجل', 'info') : ''}</div></div>
+    <div class="p8-item__main"><b>${title}</b><small>${sub}</small><div class="p8-item__tags">${tag(type, 'acc')}${k === 'years' || k === 'shepherds' ? tag('بيتحدّث من السجل', 'info') : ''}</div></div>
     <div class="p8-item__acts">${btn('عدّل', 'edit', 'btn--sm', k === 'years' ? 'aria-expanded="true"' : '')}${btn('', 'eye-off', 'btn--sm btn--ghost', 'aria-label="خبّي"')}</div></li>`
     + (k === 'years' ? `<li class="p8-item" style="display:block;background:rgba(255,255,255,.03)"><ul class="p8-list" style="margin:0">${YEARS.map(y => `<li class="p8-item" style="padding-block:6px"><div class="p8-item__main"><b style="font-size:.88rem">${gDate(y.d)}</b><small>${esc(y.t)}</small></div><div class="p8-item__acts">${y.who ? tag('من السجل', 'info') : tag('مكتوب هنا', 'warn')}</div></li>`).join('')}</ul>
       <div style="display:flex;gap:8px;margin-top:8px">${btn('اسحب من السجل', 'retry', 'btn--sm')}${btn('سطر بإيدك', 'plus', 'btn--sm btn--ghost')}</div></li>` : '')).join('');
   const head = `<div class="p8-card__head" style="margin-bottom:6px">${btn('صفحات الخدمة', 'arrow', 'btn--sm btn--ghost')}<div class="p8-card__titles"><h2 class="card__title">حول كنيستنا</h2><p class="card__hint"><span dir="ltr">/our-church/</span> · مسودة: لسه متنشرتش</p></div><div class="p8-card__acts">${btn('معاينة', 'eye', 'btn--small')}${btn('انشر', 'upload', 'btn--primary btn--small')}</div></div>`;
   return head + tabs + `<div class="ba-cols" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)"><div class="ba-stack">${card('layers', 'الأقسام', 'بالترتيب اللي بيظهر في الصفحة. اسحب علشان ترتّب', btn('ضيف قسم', 'plus', 'btn--small', 'data-add'), `<ul class="p8-list">${rows}</ul>`)}</div>
-    <div class="ba-stack">${card('info', 'أنواع الأقسام', 'أي صفحة تقدر تاخدهم', '', `<ul class="p8-list">${[['حكاية', 'عنوان وكلام وصور، ومرحلة من غير سنة لو مفيش'], ['خط زمني', 'سطور بتاريخ (من السجل أو بإيدك) ومصدر'], ['فيلم', 'أي فيلم من «الأفلام»، ومن أي فصل'], ['صور', 'ألبوم من مكتبة الصور بوصف'], ['آباء / شخص', 'من سجل الشخصيات بصورهم ومحطاتهم'], ['شفعاء', 'من «مناسبات كنيستنا»'], ['مصادر', 'بتتجمع لوحدها']].map(([t, d]) => `<li class="p8-item"><div class="p8-item__main"><b>${t}</b><small>${d}</small></div></li>`).join('')}</ul>`)}
+    <div class="ba-stack">${card('info', 'أنواع الأقسام', 'أي صفحة تقدر تاخدهم', '', `<ul class="p8-list">${[['حكاية', 'عنوان وكلام وصور، ومرحلة من غير سنة لو مفيش'], ['خط زمني', 'سطور بتاريخ (من السجل أو بإيدك) ومصدر'], ['فيلم', 'أي فيلم من «الأفلام»، ومن أي فصل'], ['صور', 'ألبوم من مكتبة الصور بوصف'], ['رعاة / شخص', 'من سجل الشخصيات بصورهم ومحطاتهم'], ['شفعاء', 'من «مناسبات كنيستنا»، والمديح بصوته'], ['دخلة', 'صوت وكلام بينور']].map(([t, d]) => `<li class="p8-item"><div class="p8-item__main"><b>${t}</b><small>${d}</small></div></li>`).join('')}</ul>`)}
     ${note('<b>من السجل:</b> لو تاريخ اتصلح في «الشخصيات» واتعمل «راجع وانشر»، الصفحة بتتنشر تاني لوحدها بالتاريخ الجديد.')}${note('<b>الصور اللي فيها ناس عاديين</b> (صور الفرح والصور الجماعية) مش في الصفحة. تقدر تضيفها من «صور» لو حبيت.', 'alert')}</div></div>`;
 }
 

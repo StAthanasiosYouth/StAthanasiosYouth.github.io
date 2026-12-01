@@ -1,0 +1,59 @@
+/*
+ * P7 rev. 2 — the full hymn with its voice (owner 2026-12-02: «صوت التمجيد… مع الكلمة البتتقال الكلمة تروح تنور»).
+ * A full-screen sheet over the saint's icon: every stanza; the stanza being sung comes to the middle, its words light up
+ * one by one with the voice (times from the recording itself: faster-whisper large-v3, local, aligned to the approved text
+ * by tools/hymn-sync.mjs). A tap on a stanza jumps there. Sound only after a tap; «الكلام كامل» opens it silent.
+ *   openHymn(id, { autoplay, hold })   hold = seconds: frozen there (screenshots)
+ * The sync file: local/<id>-sync.json = { title, by, audio, dur, stanzas: [[ { w: [[word, start], …] }, … ], …] }
+ */
+import { fi, clock } from './film.js';
+
+const ICON = { mercurius: '../../../../media/2026/img-f6438158.webp', athanasius: '../../../../media/2026/img-d6052d80.webp' };
+
+export async function openHymn(id, { autoplay = false, hold = null } = {}) {
+  const S = await fetch(`local/${id}-sync.json`).then(r => r.json());
+  const d = document.createElement('dialog');
+  d.className = `ak-hymn ak-hymn--${id}`;
+  const words = [];
+  d.innerHTML = `<img class="ak-hymn__bg" src="${ICON[id]}" alt="" aria-hidden="true">
+    <header class="ak-hymn__top"><button class="ak-hymn__x" type="button" data-x aria-label="اقفل">✕</button>
+      <div><b>${S.title}</b><small>${S.by}</small></div><img class="ak-hymn__pic" src="${ICON[id]}" alt=""></header>
+    <div class="ak-hymn__body" data-body>${S.stanzas.map((st, i) => `<section class="ak-st" data-st="${i}" data-s="${st[0].w[0][1]}">${st.map(l => `<p>${l.w.map(([w, s]) => `<span data-s="${s}">${w}</span>`).join(' ')}</p>`).join('')}</section>`).join('')}
+      <p class="ak-hymn__end">✠</p></div>
+    <footer class="ak-hymn__bar"><button class="ak-hymn__play" type="button" data-play aria-label="شغّل">${fi('play')}</button>
+      <div class="ak-hymn__track" data-track><span data-fill></span></div><span class="ak-hymn__time" data-time>0:00 / ${clock(S.dur)}</span></footer>`;
+  document.body.append(d); d.showModal(); document.documentElement.classList.add('ak-locked');
+  words.push(...d.querySelectorAll('.ak-st span'));
+  const sts = [...d.querySelectorAll('.ak-st')];
+  const body = d.querySelector('[data-body]');
+  const audio = new Audio(S.audio);
+  let cur = -1, raf = 0;
+  function paint(t) {
+    for (const w of words) { const s = Number(w.dataset.s); w.classList.toggle('is-sung', t >= s); }
+    // the word being sung: the last one started
+    let now = null; for (const w of words) if (Number(w.dataset.s) <= t) now = w;
+    words.forEach(w => w.classList.toggle('is-now', w === now && t - Number(w.dataset.s) < 2.2));
+    let k = 0; sts.forEach((s, i) => { if (Number(s.dataset.s) <= t + 0.4) k = i; });
+    if (k !== cur) { cur = k; sts.forEach((s, i) => { s.classList.toggle('is-on', i === k); s.classList.toggle('is-past', i < k); }); const s = sts[k]; body.scrollTo({ top: s.offsetTop - body.clientHeight / 2 + s.clientHeight / 2, behavior: hold == null ? 'smooth' : 'instant' }); }
+    d.querySelector('[data-fill]').style.width = (t / S.dur * 100) + '%';
+    d.querySelector('[data-time]').textContent = `${clock(t)} / ${clock(S.dur)}`;
+  }
+  const btn = d.querySelector('[data-play]');
+  const setBtn = () => { btn.innerHTML = fi(audio.paused ? 'play' : 'pause'); btn.setAttribute('aria-label', audio.paused ? 'شغّل' : 'وقّف'); d.classList.toggle('is-playing', !audio.paused); };
+  const loop = () => { paint(audio.currentTime); raf = requestAnimationFrame(loop); };
+  audio.addEventListener('play', () => { setBtn(); loop(); });
+  audio.addEventListener('pause', () => { setBtn(); cancelAnimationFrame(raf); });
+  function close() { audio.pause(); cancelAnimationFrame(raf); d.close(); d.remove(); document.documentElement.classList.remove('ak-locked'); }
+  d.addEventListener('click', e => {
+    if (e.target.closest('[data-x]')) return close();
+    if (e.target.closest('[data-play]')) return audio.paused ? audio.play() : audio.pause();
+    const tr = e.target.closest('[data-track]');
+    if (tr) { const r = tr.getBoundingClientRect(); audio.currentTime = (r.right - e.clientX) / r.width * S.dur; paint(audio.currentTime); return; }
+    const st = e.target.closest('[data-st]');
+    if (st) { audio.currentTime = Math.max(0, Number(st.dataset.s) - 0.3); paint(audio.currentTime); if (audio.paused) audio.play(); }
+  });
+  d.addEventListener('cancel', close);
+  paint(hold ?? 0);
+  if (hold != null) { d.classList.add('is-playing'); btn.innerHTML = fi('pause'); return; }
+  if (autoplay) audio.play().catch(() => {});
+}

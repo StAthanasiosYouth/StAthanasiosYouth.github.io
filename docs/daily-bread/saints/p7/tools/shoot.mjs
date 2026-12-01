@@ -20,21 +20,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // [id, page, full page?, scroll to (selector)]
 export const SHOTS = [
-  ['01-church', 'church.html', true],
-  ['02-church-top', 'church.html', false],
-  ['03-story', 'church.html', false, '#story'],
-  ['04-years', 'church.html', false, '#years'],
-  ['05-theophilus', 'church.html?open=1', false, '#theophilus'],
-  ['06-fathers', 'church.html', false, '#fathers'],
-  ['07-patrons', 'church.html', false, '#patrons'],
-  ['08-tab', 'tab.html', true],
-  ['10-film', 'church.html', false, '#film'],
-  ['11-film-resume', 'church.html?film=resume', false, '#film'],
-  ['12-film-playing', 'church.html?film=playing&t=1477', false, '#film'],
-  ['13-film-quality', 'church.html?film=quality&t=1477', false, '#film'],
-  ['14-film-speed', 'church.html?film=speed&t=1477', false, '#film'],
+  ['00-gate', 'church.html', false],
+  ['00-gate-hymn', 'church.html?gate=hold&gt=9', false],
+  ['01-church', 'church.html?gate=0', true],
+  ['02-church-top', 'church.html?gate=0', false],
+  ['03-patrons', 'church.html?at=patrons', false],
+  ['04-hymn', 'church.html?hymn=mercurius&ht=95', false],
+  ['05-hymn-athanasius', 'church.html?hymn=athanasius&ht=40', false],
+  ['06-story', 'church.html?at=story', false],
+  ['07-shepherds', 'church.html?at=shepherds', false],
+  ['08-bio', 'church.html?bio=theophilus', false],
+  ['09-years', 'church.html?at=years', false],
+  ['09-years-qena', 'church.html?at=years&era=qena', false],
+  ['10-film', 'church.html?at=film', false],
+  ['11-film-resume', 'church.html?film=resume&at=film', false],
+  ['12-film-playing', 'church.html?film=playing&t=1477&at=film', false],
+  ['13-film-quality', 'church.html?film=quality&t=1477&at=film', false],
   ['15-film-full', 'church.html?film=full&t=1477', false],
-  ['16-film-chapters', 'church.html?film=playing&t=1477', false, '.fp-chapters'],
+  ['16-film-chapters', 'church.html?film=playing&t=1477&at=film', false, '.ak-strip'],
+  ['08-tab', 'tab.html', true],
   ['20-admin-films', 'admin.html', true],
   ['21-admin-film', 'admin.html?m=film', true],
   ['22-admin-chapters', 'admin.html?m=chapters', true],
@@ -56,6 +60,7 @@ for (const [k, vp] of [['d', { width: 1440, height: 900 }], ['m', { width: 390, 
     page.on('pageerror', e => bad.push(id + '-' + k + ': ' + e.message));
     await page.goto(BASE + url + (url.includes('?') ? '&' : '?') + 'w=' + (k === 'd' ? 'desktop' : 'phone'), { waitUntil: 'networkidle0' });
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1', { timeout: 15000 }).catch(() => bad.push(id + '-' + k + ': not ready'));
+    if (id.startsWith('00-gate')) await page.evaluate(() => { try { localStorage.removeItem('ak:gate'); } catch {} });
     if (at) await page.evaluate(sel => { const el = document.querySelector(sel); if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 70); }, at);
     await sleep(900);
     const side = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
