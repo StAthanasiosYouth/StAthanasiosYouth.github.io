@@ -104,6 +104,7 @@ test('the bar: a tap = 👍, a long press = the five, ❤️ kept after a reload
 });
 
 test('comments: signed out → the sign-in sheet; signed in → write (the shown name), the bar shows it, delete', async () => {
+  await w.setting('BREAD_TALK', '1');
   const out = await open('2026-12-04');
   await out.page.waitForSelector('.ot-write');
   await out.page.click('.ot-write');
@@ -130,9 +131,10 @@ test('comments: signed out → the sign-in sheet; signed in → write (the shown
   await page.click('[data-ot-close]');
   assert.match(await text(page, '.oc--patron .ot-list'), /مارك سامي/);
   assert.match(await text(page, '.ot__sum'), /تعليق واحد/);
-  await page.click('.ot-list [data-ot-ask]');
+  // DOM clicks: the page draws again once the account answers, and a click by coordinates may land beside
+  await page.$eval('.ot-list [data-ot-ask]', b => b.click());
   await page.waitForSelector('.ot-list [data-ot-del]');
-  await page.click('.ot-list [data-ot-del]');
+  await page.$eval('.ot-list [data-ot-del]', b => b.click());
   await page.waitForFunction(() => !document.querySelector('.oc--patron .ot-list'));
   assert.equal(await w.h.db.prepare("SELECT COUNT(*) AS n FROM bread_talk_comments WHERE text != ''").first('n'), 0);
   assert.ok(await noScroll(page) <= 0);
@@ -141,6 +143,7 @@ test('comments: signed out → the sign-in sheet; signed in → write (the shown
 });
 
 test('a card that stays after its day: «خلصت امبارح», still open; two cards the newest on top (desktop too)', async () => {
+  await w.setting('BREAD_TALK', '1');
   const { page, ctx, errors } = await open('2026-12-05');
   await page.waitForSelector('.ot-was .ot');
   assert.match(await text(page, '.ot-was .ot-past'), /خلصت امبارح/);
@@ -165,6 +168,7 @@ test('a card that stays after its day: «خلصت امبارح», still open; tw
 });
 
 test('a shared link after its time: the card opens, its reactions and comments read only', async () => {
+  await w.setting('BREAD_TALK', '1');
   const { page, ctx, errors } = await open('2026-12-10', { path: '/daily-bread/?s=church&o=abusefeinmartyrdom&y=2026' });
   await page.waitForSelector('dialog.ch-sheet .oc[data-key="' + ABU + '"]');
   await page.waitForSelector('dialog.ch-sheet .ot');
