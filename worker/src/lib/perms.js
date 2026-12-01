@@ -35,7 +35,8 @@ const CATALOG = {
   system: ['view', 'manage'],
   // «خبزنا اليومي» (docs/daily-bread/PLAN.md W3): the programs, the numbers, the members' reflections (sensitive)
   // saints (P3, 2026-11-24): the saints and church people registry — edit and publish
-  bread: ['content', 'stats', 'reflections', 'saints'],
+  // comments (P5b, 2026-12-01): the comments on «مناسبات كنيستنا» — read with full names, delete, lock, how long a card stays
+  bread: ['content', 'stats', 'reflections', 'saints', 'comments'],
   // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): read, handle; private = complaint + prayer (a Primary default)
   voice: ['view', 'manage', 'private']
 };
@@ -63,7 +64,7 @@ export const PRESETS = Object.freeze({
   // owner 2026-11-19: the one who runs «خبزنا اليومي»: programs (St-Takla's month, Excel), the feasts, the numbers.
   // The youth's reflections (bread.reflections) stay a Primary default (decision 10): ticked by hand if wanted.
   // P3 (2026-11-24): and the saints registry (people, days, albums, occasions, publish)
-  bread: { label: 'مسؤول خبزنا اليومي', grants: allOf(['bread.content', 'bread.stats', 'bread.saints']) },
+  bread: { label: 'مسؤول خبزنا اليومي', grants: allOf(['bread.content', 'bread.stats', 'bread.saints', 'bread.comments']) },
   // «صوتك يهمنا»: the servants who answer the messages (the private ones are ticked by hand)
   voice: { label: 'مسؤول صوتك يهمنا', grants: allOf(['voice.view', 'voice.manage']) },
   comp_full: { label: 'خادم مسابقات شاملة', grants: allOf(['competitions.view', 'competitions.add', 'competitions.edit', 'competitions.delete', 'competitions.approve', 'points.view', 'points.edit', 'points.approve', 'store.view', 'store.add', 'store.edit', 'store.delete', 'store.approve', 'participants.view', 'participants.add', 'participants.edit', 'media.view', 'media.add', 'exports.export', 'activity.view']) }
@@ -201,6 +202,11 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/bread/programs/:id/delete': 'bread.content',
   'GET /v1/admin/bread/stats': 'bread.stats',
   'GET /v1/admin/bread/reflections': 'bread.reflections',
+  'GET /v1/admin/bread/talk': 'bread.comments',
+  'POST /v1/admin/bread/talk/delete': 'bread.comments',
+  'POST /v1/admin/bread/talk/clear': 'bread.comments',
+  'POST /v1/admin/bread/talk/lock': 'bread.comments',
+  'POST /v1/admin/bread/talk/stay': 'bread.comments',
   'GET /v1/admin/voice/messages': 'voice.view',
   'POST /v1/admin/voice/messages/:id': 'voice.manage',
   'POST /v1/admin/voice/messages/:id/delete': 'voice.manage',

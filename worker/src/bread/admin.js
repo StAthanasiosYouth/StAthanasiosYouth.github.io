@@ -28,6 +28,8 @@ import { activityStmt } from '../lib/activity.js';
 import { checkProgram, checkTopic, checkFeasts, topicFile, cairoDay, dayAdd, dayDiff, currentOf, nextOf, liveOn, PROGRAM_ID, minuteOf } from './model.js';
 import { breadSettings, settingStmt, datedPrograms, publishStmts, fileStmts, mirrorSoon } from './store.js';
 import { purgeStmts } from './alerts.js';
+import { STAYS } from './talk.js';
+import { defaultStayStmt } from './talk-admin.js';
 
 export const TOPICS_PER_CALL = 20;
 export const UPLOAD_MAX_BYTES = 320 * 1024;
@@ -340,7 +342,16 @@ export async function adminBreadSettingsSave(ctx) {
     if (typeof b.emptyMuted !== 'boolean') throw bad('الطلب مش مفهوم.');
     stmts.push(settingStmt(db, 'BREAD_EMPTY_MUTED', b.emptyMuted ? '1' : '0', by, now)); changed.push('emptyMuted');
   }
-  for (const [k, key] of [['module', 'BREAD_MODULE'], ['push', 'BREAD_PUSH'], ['saints', 'BREAD_SAINTS'], ['occasions', 'BREAD_OCCASIONS']]) {
+  // P5b: how long a card stays after its day (the default), and the reserve «reactions for accounts only»
+  if (b.talkStay !== undefined) {
+    if (!STAYS.includes(b.talkStay)) throw bad('اختار المدة.');
+    stmts.push(settingStmt(db, 'bread_talk_stay', String(b.talkStay), by, now), defaultStayStmt(db, b.talkStay)); changed.push('talkStay');
+  }
+  if (b.talkAccountsOnly !== undefined) {
+    if (typeof b.talkAccountsOnly !== 'boolean') throw bad('الطلب مش مفهوم.');
+    stmts.push(settingStmt(db, 'bread_talk_accounts_only', b.talkAccountsOnly ? '1' : '0', by, now)); changed.push('talkAccountsOnly');
+  }
+  for (const [k, key] of [['module', 'BREAD_MODULE'], ['push', 'BREAD_PUSH'], ['saints', 'BREAD_SAINTS'], ['occasions', 'BREAD_OCCASIONS'], ['talk', 'BREAD_TALK']]) {
     if (b[k] === undefined) continue;
     if (typeof b[k] !== 'boolean') throw bad('الطلب مش مفهوم.');
     if (ctx.env.ENVIRONMENT !== 'staging' && ctx.env.ENVIRONMENT !== 'test' && ctx.actor.role !== 'primary') throw new ApiError('denied', 'primary only', { perm: 'primary' });

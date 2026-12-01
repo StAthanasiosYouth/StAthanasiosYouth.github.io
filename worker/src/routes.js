@@ -63,6 +63,8 @@ import {
   adminBreadPrograms, adminBreadCreate, adminBreadTopics, adminBreadTopicList, adminBreadActivate, adminBreadStop, adminBreadDelete, adminBreadStats, adminBreadReflections,
   adminBreadSettings, adminBreadSettingsSave, adminBreadSuggest, adminBreadFeasts, adminBreadFeastsGet, UPLOAD_MAX_BYTES as BREAD_UPLOAD_MAX_BYTES
 } from './bread/admin.js';
+import { talkFeed, talkComments, talkFace, talkReact, talkMine, talkComment, talkCommentDelete } from './bread/talk.js';
+import { adminTalk, adminTalkDelete, adminTalkClear, adminTalkLock, adminTalkStay } from './bread/talk-admin.js';
 import { breadDaily } from './bread/alerts.js';
 import { voiceState, voiceSubmit } from './voice/public.js';
 import { adminVoiceList, adminVoiceUpdate, adminVoiceDelete, adminVoiceSettings, adminVoiceSettingsSave } from './voice/admin.js';
@@ -496,6 +498,14 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/bread/reflection', auth: 'public', maxBytes: 8 * 1024, handler: breadReflect },
   { method: 'POST', path: '/v1/bread/reflection/edit', auth: 'public', maxBytes: 8 * 1024, handler: breadReflectEdit },
   { method: 'POST', path: '/v1/bread/reflection/delete', auth: 'public', maxBytes: 1024, handler: breadReflectDelete },
+  // P5b: reactions and comments on «مناسبات كنيستنا» (bread/talk.js): off until BREAD_TALK = '1'
+  { method: 'GET', path: '/v1/bread/talk/feed', auth: 'public', handler: talkFeed },
+  { method: 'GET', path: '/v1/bread/talk/face/:id', auth: 'public', handler: talkFace },
+  { method: 'GET', path: '/v1/bread/talk/:key/comments', auth: 'public', handler: talkComments },
+  { method: 'POST', path: '/v1/bread/talk/react', auth: 'public', maxBytes: 512, handler: talkReact },
+  { method: 'POST', path: '/v1/bread/talk/mine', auth: 'public', maxBytes: 512, handler: talkMine },
+  { method: 'POST', path: '/v1/bread/talk/comment', auth: 'public', maxBytes: 2048, handler: talkComment },
+  { method: 'POST', path: '/v1/bread/talk/comment/delete', auth: 'public', maxBytes: 256, handler: talkCommentDelete },
   // «خبزنا اليومي» in the admin (bread/admin.js; permissions in lib/perms.js)
   { method: 'GET', path: '/v1/admin/bread/programs', auth: 'admin', handler: adminBreadPrograms },
   { method: 'POST', path: '/v1/admin/bread/programs', auth: 'admin', maxBytes: 2048, handler: adminBreadCreate },
@@ -506,6 +516,12 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/admin/bread/programs/:id/delete', auth: 'admin', maxBytes: 256, handler: adminBreadDelete },
   { method: 'GET', path: '/v1/admin/bread/stats', auth: 'admin', handler: adminBreadStats },
   { method: 'GET', path: '/v1/admin/bread/reflections', auth: 'admin', handler: adminBreadReflections },
+  // P5b: «التعليقات» (bread/talk-admin.js)
+  { method: 'GET', path: '/v1/admin/bread/talk', auth: 'admin', handler: adminTalk },
+  { method: 'POST', path: '/v1/admin/bread/talk/delete', auth: 'admin', maxBytes: 256, handler: adminTalkDelete },
+  { method: 'POST', path: '/v1/admin/bread/talk/clear', auth: 'admin', maxBytes: 256, handler: adminTalkClear },
+  { method: 'POST', path: '/v1/admin/bread/talk/lock', auth: 'admin', maxBytes: 256, handler: adminTalkLock },
+  { method: 'POST', path: '/v1/admin/bread/talk/stay', auth: 'admin', maxBytes: 256, handler: adminTalkStay },
   { method: 'GET', path: '/v1/admin/bread/suggest', auth: 'admin', handler: adminBreadSuggest },
   { method: 'GET', path: '/v1/admin/bread/feasts', auth: 'admin', handler: adminBreadFeastsGet },
   { method: 'POST', path: '/v1/admin/bread/feasts', auth: 'admin', maxBytes: 96 * 1024, handler: adminBreadFeasts },

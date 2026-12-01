@@ -24,6 +24,7 @@ import { autoBellTick } from './push/autobell.js';
 import { remindTick, oldRemindersStmt } from './push/remind.js';
 import { breadTick } from './bread/tick.js';
 import { breadDaily } from './bread/alerts.js';
+import { talkSweep } from './bread/talk.js';
 
 const DAY = 24 * 3600 * 1000;
 export const RETENTION = {
@@ -151,6 +152,8 @@ export async function scheduled(controller, env) {
   await housekeeping(env, now);
   // «خبزنا اليومي»: the admin alerts (7/3/1, content finished) and the retention
   await breadDaily(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'bread', err: String(err && err.message).slice(0, 200) }));
+  // P5b: reactions of cards no longer shown, comments' words a year on (bread/talk.js)
+  await talkSweep(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'bread.talk', err: String(err && err.message).slice(0, 200) }));
   await blankPhones(env, now);
   // proofs past their retention date, and R2 objects no row names (> 24 h)
   const proofs = await sweepProofs(env, { now });

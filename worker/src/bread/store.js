@@ -14,7 +14,7 @@ import { logLine } from '../lib/log.js';
 import { makeJob } from '../jobs.js';
 import { indexFile, filePath } from './model.js';
 
-export const SETTING_KEYS = ['BREAD_MODULE', 'BREAD_PUSH', 'BREAD_EMPTY_MUTED', 'bread_default_time', 'bread_max_slots', 'BREAD_SAINTS', 'BREAD_OCCASIONS'];
+export const SETTING_KEYS = ['BREAD_MODULE', 'BREAD_PUSH', 'BREAD_EMPTY_MUTED', 'bread_default_time', 'bread_max_slots', 'BREAD_SAINTS', 'BREAD_OCCASIONS', 'BREAD_TALK', 'bread_talk_stay', 'bread_talk_accounts_only'];
 
 export async function breadSettings(db) {
   const { results } = await retry(() => db.prepare(`SELECT key, value FROM settings WHERE key IN (${SETTING_KEYS.map(() => '?').join(',')})`).bind(...SETTING_KEYS).all());
@@ -25,6 +25,9 @@ export async function breadSettings(db) {
     emptyMuted: s.BREAD_EMPTY_MUTED === '1',
     saints: s.BREAD_SAINTS === '1',   // P3: the saints registry in the admin
     occasions: s.BREAD_OCCASIONS === '1',   // P5: «مناسبات كنيستنا» on the member page (the card, the «كنيستنا» tab)
+    talk: s.BREAD_TALK === '1',   // P5b: reactions, comments, sharing on the occasion cards
+    talkStay: s.bread_talk_stay != null && [0, 1, 3, 7, 14].includes(Number(s.bread_talk_stay)) ? Number(s.bread_talk_stay) : 1,
+    talkAccountsOnly: s.bread_talk_accounts_only === '1',
     defaultTime: /^\d{2}:\d{2}$/.test(s.bread_default_time || '') ? s.bread_default_time : '08:00',
     maxSlots: Math.max(1, Math.min(3, Number(s.bread_max_slots) || 3))
   };
