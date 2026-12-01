@@ -24,6 +24,7 @@ import { occasionCard, churchScreen, nextSheet, praiseSheet, viewerHtml, paintFr
 import { readFace, RETURN_KEY, FROM_KEY } from '../account/link.js';
 import { entrance as churchEntrance, reveal as churchReveal } from './church-fx.js';
 import { soundEnabled, setSoundEnabled } from '../sound.js';
+import { talkStart, talkMount, talkMountClosed, talkPast, talkShown, pastPill, talkResume } from './talk.js';
 
 const ROOT = new URL('../../../', import.meta.url);
 const html = document.documentElement;
@@ -192,7 +193,15 @@ function patronWord(list) {
 }
 function occTop() {
   const list = occToday();
-  return list.length ? occasionCard(list, S.day, { file: S.occ, word: patronWord(list), medText }) : '';
+  return (list.length ? occasionCard(list, S.day, { file: S.occ, word: patronWord(list), medText }) : '') + pastCards();
+}
+/* P5b (owner 2026-12-01): the cards that stay after their day, under today's (the newest on top), with «خلصت من …» */
+function pastCards() {
+  if (!S.occ) return '';
+  return talkPast().map(p => {
+    const list = occasionsOnDay(S.occ, p.day);
+    return list.length && list[0].id === p.occasion ? pastPill(occasionCard(list, p.day, { file: S.occ, medText, sheet: true }), p.day, S.day) : '';
+  }).join('');
 }
 
 function feast() {
@@ -309,7 +318,7 @@ function renderToday() {
 
 function renderChurch() {
   const list = occToday();
-  const today = list.length ? occasionCard(list, S.day, { file: S.occ, word: patronWord(list), medText }) : '';
+  const today = (list.length ? occasionCard(list, S.day, { file: S.occ, word: patronWord(list), medText }) : '') + pastCards();
   return `${topbar()}${churchScreen(S.occ, S.day, { todayCard: today })}${tabbar('church')}`;
 }
 function dialog(cls, label, inner) {
@@ -407,6 +416,8 @@ function openOccasion(id, at) {
   if (!o) return;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(at || '') ? at : nextDate(o, S.day);
   const d = dialog('ch-sheet', o.headline, `<button class="oc-view__btn ch-sheet__x" type="button" data-sheet-close aria-label="اقفل">${si('close')}</button><p class="ch-sheet__when">${esc(dateText(day))}</p>${occasionCard([o], day, { file: S.occ, medText, sheet: day !== S.day })}`);
+  // P5b: a card that already happened (a shared link): its reactions and comments, read only
+  if (day < S.day) talkMountClosed(d, `occ:${o.id}:${day.slice(0, 4)}`);
   d.addEventListener('click', e => {
     const v = e.target.closest('[data-view]'); if (v) { openViewer(o.id, +v.dataset.view); return; }
     const pr = e.target.closest('[data-praise]'); if (pr) { openPraise(pr.dataset.praise); return; }
@@ -506,6 +517,8 @@ function render() {
   app.innerHTML = `<div class="backdrop" aria-hidden="true"><div class="backdrop__glow"></div><div class="backdrop__lattice"></div></div>${view()}${S.sheet === 'share' ? shareSheet() : ''}${S.sheet === 'signin' ? signinSheet() : ''}<p class="br-toast" id="toast" role="status"></p>`;
   paintRings();
   paintFrames(app);
+  // P5b: the reactions and comments bar on each card shown today (nothing while BREAD_TALK is off)
+  talkMount(app);
   // P5 identity (owner 2026-11-25): each occasion card appears by its nature, once a day
   if (S.occ) churchReveal(app, S.day);
   requestAnimationFrame(placeLens);
@@ -852,11 +865,35 @@ async function boot() {
   render();
   fillFeastPraise();
   fillSeason();
+  if (S.occ) startTalk();
   if (location.hash === '#reflect') requestAnimationFrame(() => document.getElementById('reflect')?.scrollIntoView({ block: 'start' }));
   if (S.view === 'today') beacon(S.seed, 'open', S.day);
   loadReminders();
   registerOffline();
   if (s) account(s);
+}
+
+/*
+ * P5b: the reactions and comments (their own switch, BREAD_TALK); a card that stays after its day adds itself under
+ * today's. Then a shared link (?s=church&o=<id>&y=<year>) opens its card, and a return from signing in its comments.
+ */
+async function startTalk() {
+  const on = await talkStart({ seed: deviceSeed, app, today: S.day });
+  if (on && talkPast().length) render(); else if (on) talkMount(app);
+  openLink();
+  if (on) talkResume(q0.get('talk'));
+}
+function openLink() {
+  // the address as it came (the page tidies it while it boots)
+  const id = q0.get('o'), y = q0.get('y');
+  if (!id || !/^20\d\d$/.test(y || '') || !S.occ) return;
+  const o = S.occ.occasions.find(x => x.id === id);
+  const day = o && nextDate(o, y + '-01-01');
+  if (!day || day.slice(0, 4) !== y) return;
+  const key = `occ:${id}:${y}`;
+  const card = app.querySelector(`.oc[data-key="${key}"]`);
+  if (card && (day === S.day || talkShown(key))) { card.scrollIntoView({ block: 'start' }); return; }
+  openOccasion(id, day);
 }
 
 /* signed in: the account's kept seed (its topic), eligible/guest, the look, today's reflection */

@@ -38,8 +38,8 @@ export function createBreadWorker({ origin, today = cairoDay(), admin = 'admin@t
     daily: [],                         // { day, program_id, opens, reads, sent, reflections }
     reflections: [],                   // { id, program_id, n, day, text, state, name, created_ms, edited_ms }
     slots: [],                         // { device_id, minute }
-    settings: { module: false, push: false, emptyMuted: false, defaultTime: '08:00', maxSlots: 3, saints: false, occasions: false },
-    perms: { content: true, stats: true, reflections: true, saints: true },
+    settings: { module: false, push: false, emptyMuted: false, defaultTime: '08:00', maxSlots: 3, saints: false, occasions: false, talk: false, talkStay: 1, talkAccountsOnly: false },
+    perms: { content: true, stats: true, reflections: true, saints: true, comments: true },
     // P3: the draft (like D1 saints_items, seeded from P2), the publishes, the published file
     saints: {
       items: [
@@ -238,6 +238,7 @@ export function createBreadWorker({ origin, today = cairoDay(), admin = 'admin@t
     }],
     ['POST', /^\/v1\/admin\/bread\/feasts$/, (m, b) => { need('content'); (state.feasts ||= {})[b.month] = b.feasts; return { month: b.month, feasts: b.feasts.length, publish: 'brd-pub-x' }; }],
     ...saintsRoutes(),
+    ...talkRoutes(),
     ['GET', /^\/v1\/admin\/bread\/settings$/, () => { need('content'); return { settings: clone(state.settings) }; }],
     ['POST', /^\/v1\/admin\/bread\/settings$/, (m, b) => {
       need('content');
@@ -248,10 +249,68 @@ export function createBreadWorker({ origin, today = cairoDay(), admin = 'admin@t
       for (const k of ['module', 'push']) if (b[k] !== undefined) throw new Fail('denied', 'primary only');
       if (b.saints !== undefined) { state.settings.saints = !!b.saints; changed++; }
       if (b.occasions !== undefined) { state.settings.occasions = !!b.occasions; changed++; }   // P5
+      if (b.talk !== undefined) { state.settings.talk = !!b.talk; changed++; }   // P5b
+      if (b.talkStay !== undefined) { if (![0, 1, 3, 7, 14].includes(b.talkStay)) throw new Fail('invalid', 'اختار المدة.'); state.settings.talkStay = b.talkStay; changed++; }
       if (!changed) throw new Fail('invalid', 'مفيش حاجة اتغيرت.');
       return { settings: clone(state.settings) };
     }]
   ];
+
+  /* ---------- P5b: «التعليقات» (worker/src/bread/talk-admin.js), a small world: one card shown, one over ---------- */
+  function talkRoutes() {
+    const T = state.talk ||= {
+      ahead: [
+        { key: 'occ:abusefeinmartyrdom:2026', occasion: 'abusefeinmartyrdom', day: '2026-12-04', headline: 'عيد استشهاد شفيع كنيستنا', stay: 1, own: false, until: '2026-12-05', shown: true, meets: [] },
+        { key: 'occ:makariosrepose:2027', occasion: 'makariosrepose', day: '2027-02-03', headline: 'تذكار نياحة الأنبا مكاريوس', stay: 1, own: false, until: '2027-02-04', shown: false, meets: [] },
+        { key: 'occ:theophilusrepose:2027', occasion: 'theophilusrepose', day: '2027-02-12', headline: 'تذكار نياحة مثلث الرحمات الأنبا ثاؤفيلس', stay: 1, own: false, until: '2027-02-13', shown: false, meets: [] }
+      ],
+      posts: [
+        { key: 'occ:abusefeinmartyrdom:2026', occasion: 'abusefeinmartyrdom', day: '2026-12-04', headline: 'عيد استشهاد شفيع كنيستنا', until: '2026-12-05', over: false, locked: false, cleared: false, counts: { like: 71, love: 96, care: 18, pray: 52, sad: 3 }, comments: 2 },
+        { key: 'occ:tawadrosenthronement:2026', occasion: 'tawadrosenthronement', day: '2026-11-18', headline: 'عيد جلوس قداسة البابا تواضروس الثاني', until: '2026-11-19', over: true, locked: false, cleared: false, counts: { like: 112, love: 140, care: 0, pray: 99, sad: 0 }, comments: 1 }
+      ],
+      comments: [
+        { id: 'tc-000000000001', key: 'occ:abusefeinmartyrdom:2026', name: 'مارينا عادل سمير', shown: 'مارينا عادل', guest: false, text: 'كل سنة وكنيستنا طيبة', at: Date.now() - 300000 },
+        { id: 'tc-000000000002', key: 'occ:abusefeinmartyrdom:2026', name: 'جون ماهر عزيز', shown: 'جون ماهر', guest: true, text: 'ادخلوا على صفحتي', at: Date.now() - 600000 },
+        { id: 'tc-000000000003', key: 'occ:tawadrosenthronement:2026', name: 'أبانوب فادي', shown: 'أبانوب فادي', guest: false, text: 'ربنا يحفظ لنا حياة قداسة البابا', at: Date.now() - 14 * 864e5 }
+      ]
+    };
+    const post = key => T.posts.find(p => p.key === key);
+    return [
+      ['GET', /^\/v1\/admin\/bread\/talk$/, (m, b, q) => {
+        need('comments');
+        const f = q.get('filter') || 'all';
+        const list = T.comments.filter(c => (f === 'deleted' ? !!c.deleted : !c.deleted));
+        return { settings: { on: state.settings.talk, stay: state.settings.talkStay, accountsOnly: false }, today: '2026-12-04', ahead: T.ahead, posts: T.posts, comments: list, more: false };
+      }],
+      ['POST', /^\/v1\/admin\/bread\/talk\/delete$/, (m, b) => {
+        need('comments');
+        const c = T.comments.find(x => x.id === b.id && !x.deleted);
+        if (!c) throw new Fail('not_found', 'التعليق ده اتمسح خلاص.');
+        c.deleted = { at: Date.now(), by: admin, why: b.why }; c.text = '';
+        post(c.key).comments--;
+        return { deleted: b.id };
+      }],
+      ['POST', /^\/v1\/admin\/bread\/talk\/clear$/, (m, b) => {
+        need('comments');
+        const p = post(b.key);
+        if (!p.over) throw new Fail('closed', 'المناسبة لسه ظاهرة.');
+        let n = 0;
+        for (const c of T.comments) if (c.key === b.key && !c.deleted) { c.deleted = { at: Date.now(), by: admin, why: 'cleared' }; c.text = ''; n++; }
+        p.comments = 0; p.cleared = true;
+        return { key: b.key, cleared: n };
+      }],
+      ['POST', /^\/v1\/admin\/bread\/talk\/lock$/, (m, b) => { need('comments'); post(b.key).locked = b.locked; return { key: b.key, locked: b.locked }; }],
+      ['POST', /^\/v1\/admin\/bread\/talk\/stay$/, (m, b) => {
+        need('comments');
+        if (![0, 1, 3, 7, 14].includes(b.days)) throw new Fail('invalid', 'اختار المدة.');
+        const o = T.ahead.find(x => x.key === b.key);
+        const until = new Date(Date.parse(o.day + 'T00:00:00Z') + b.days * 864e5).toISOString().slice(0, 10);
+        Object.assign(o, { stay: b.days, until, own: true });
+        o.meets = T.ahead.filter(x => x !== o && x.day > o.day && x.day <= until).map(x => ({ key: x.key, day: x.day, headline: x.headline }));
+        return { key: o.key, stay: b.days, until, meets: o.meets };
+      }]
+    ];
+  }
 
   /* ---------- P3: the saints registry ---------- */
   function saintsRoutes() {

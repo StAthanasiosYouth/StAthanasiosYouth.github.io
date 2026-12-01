@@ -1376,3 +1376,173 @@ html[data-look="dawn"] .oc.oc--bishop, html[data-look="dawn"] .oc.oc--memorial {
 
 /* owner 2026-12-01: the tab is never seen before its entrance */
 html.ch-entering #main { visibility: hidden; }
+
+/* ======================================================================
+   P5b — TALK: reactions and comments on «مناسبات كنيستنا» (docs/daily-bread/saints/P5b-PLAN.md),
+   the approved preview's layer docs/daily-bread/saints/p5b/p5b.css as it is (ot-*)
+   ====================================================================== */
+
+/* ---------- the foot of the card ---------- */
+.ot { grid-column: 1 / -1; margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(var(--gold-hi-rgb), .18); }
+.oc--patron .ot { border-top-color: rgba(255, 214, 150, .22); }
+
+/* the counts line: the three most given reactions + how many, and the comments on the other side */
+.ot__sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
+.ot-sum { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: .88rem; font-weight: 700; color: var(--text-2); cursor: pointer; }
+.ot-sum:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ot-sum__icons { display: inline-flex; }
+.ot-sum__e { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: .82rem; line-height: 1; background: #0b1c33; box-shadow: 0 0 0 2px #0b1c33; }
+.oc--patron .ot-sum__e { background: #3a0e16; box-shadow: 0 0 0 2px #3a0e16; }
+.ot-sum__e + .ot-sum__e { margin-inline-start: -5px; }
+
+/* «أعجبني · علّق · شارك»: three equal buttons between two thin lines */
+.ot__acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; padding: 4px 0; border-block: 1px solid rgba(255, 255, 255, .08); }
+.ot-act {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%;
+  min-height: 42px; padding: 4px 8px; border: 0; border-radius: 10px; background: none;
+  font: inherit; font-weight: 800; font-size: .95rem; color: var(--text-2); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+  transition: background .15s, color .15s;
+}
+.ot-act:hover { background: rgba(255, 255, 255, .06); }
+.ot-act:active { transform: scale(.97); }
+.ot-act .icon { width: 20px; height: 20px; }
+.ot-act__e { font-size: 1.15rem; line-height: 1; }
+.ot-act__e--off { filter: grayscale(1) brightness(1.6) opacity(.75); }
+.ot-act[disabled] { cursor: default; opacity: .6; }
+.ot-act[disabled]:hover { background: none; }
+/* the chosen reaction's colour on «أعجبني» */
+.ot-act.is-like { color: #8ab8ff; }
+.ot-act.is-love { color: #ff8fa3; }
+.ot-act.is-care, .ot-act.is-sad { color: #f7cf6a; }
+.ot-act.is-pray { color: var(--gold-hi); }
+.ot-act.is-pop .ot-act__e { animation: ot-pop .42s var(--spring, cubic-bezier(.34, 1.56, .64, 1)); }
+@keyframes ot-pop { 0% { transform: scale(.6); } 45% { transform: scale(1.5) rotate(-10deg); } 100% { transform: scale(1); } }
+.ot-burst { position: absolute; top: 2px; inset-inline-start: calc(50% - 30px); pointer-events: none; font-size: 1.2rem; animation: ot-rise .9s ease-out forwards; }
+@keyframes ot-rise { 0% { opacity: 0; translate: 0 0; scale: .6; } 15% { opacity: 1; } 100% { opacity: 0; translate: 0 -48px; scale: 1.4; } }
+
+/* the picker: a pill of the seven over «أعجبني» (long press on phones, resting the mouse on computers) */
+.ot-likewrap { position: relative; }
+.ot-pick {
+  position: absolute; z-index: 20; bottom: calc(100% + 8px); inset-inline-start: -4px;
+  display: flex; gap: 2px; padding: 6px 8px; border-radius: 99px;
+  background: #112640; border: 1px solid rgba(var(--gold-hi-rgb), .28);
+  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .85);
+  animation: ot-pick-in .22s var(--spring, cubic-bezier(.34, 1.56, .64, 1));
+  transform-origin: 85% 100%;
+}
+@keyframes ot-pick-in { from { opacity: 0; scale: .7; translate: 0 10px; } }
+.ot-pick__b { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.ot-pick__e { font-size: 1.85rem; line-height: 1; transition: transform .15s var(--spring, ease); }
+.ot-pick__b:nth-child(1) .ot-pick__e { animation: ot-pick-e .3s .02s both; }
+.ot-pick__b:nth-child(2) .ot-pick__e { animation: ot-pick-e .3s .05s both; }
+.ot-pick__b:nth-child(3) .ot-pick__e { animation: ot-pick-e .3s .08s both; }
+.ot-pick__b:nth-child(4) .ot-pick__e { animation: ot-pick-e .3s .11s both; }
+.ot-pick__b:nth-child(5) .ot-pick__e { animation: ot-pick-e .3s .14s both; }
+@keyframes ot-pick-e { from { opacity: 0; transform: translateY(10px) scale(.5); } }
+.ot-pick__b:hover .ot-pick__e, .ot-pick__b:focus-visible .ot-pick__e { transform: scale(1.32) translateY(-6px); }
+.ot-pick__b.is-on::after { content: ""; position: absolute; bottom: -3px; width: 5px; height: 5px; border-radius: 50%; background: var(--gold-hi); }
+.ot-pick__w {
+  position: absolute; bottom: calc(100% + 6px); padding: 2px 9px; border-radius: 99px; white-space: nowrap;
+  font-size: .74rem; font-weight: 800; color: #fff; background: rgba(2, 9, 20, .88); opacity: 0; pointer-events: none; transition: opacity .12s;
+}
+.ot-pick__b:hover .ot-pick__w, .ot-pick__b:focus-visible .ot-pick__w { opacity: 1; }
+
+/* ---------- the comments (Facebook's bubble: name + text, the time under it) ---------- */
+.ot-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.ot-c { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: start; }
+.ot-c__face {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  font-weight: 800; font-size: .92rem; color: #2a1a05;
+  background: linear-gradient(160deg, var(--gold-hi), var(--gold));
+}
+.ot-c__face--img { display: block; object-fit: cover; background: #0b1c33; }
+.ot-c__main { min-width: 0; }
+.ot-c__bubble { display: inline-block; max-width: 100%; padding: 7px 13px 9px; border-radius: 18px; background: rgba(255, 255, 255, .07); }
+.oc--patron .ot-c__bubble { background: rgba(0, 0, 0, .2); }
+.ot-c__name { font-weight: 800; font-size: .88rem; color: var(--text); }
+.ot-c__me { margin-inline-start: 6px; padding: 0 8px; border-radius: 99px; font-size: .7rem; font-weight: 800; color: var(--gold-hi); background: rgba(var(--gold-hi-rgb), .14); }
+.ot-c__text { margin: 1px 0 0; font-size: .95rem; line-height: 1.7; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.oc--patron .ot-c__text { color: #f6e4cc; }
+.ot-list .ot-c__text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ot-c__under { display: flex; align-items: center; gap: 12px; margin: 3px 12px 0; font-size: .76rem; }
+.ot-c__time { color: var(--text-3); }
+.ot-c__del { padding: 0; border: 0; background: none; font: inherit; font-weight: 800; color: var(--text-2); cursor: pointer; }
+.ot-c__del:hover { text-decoration: underline; }
+.ot-c__ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: .84rem; color: var(--text-2); }
+.ot-c__ask .btn { min-height: 34px; padding: 4px 14px; font-size: .84rem; }
+.ot-c.is-new .ot-c__bubble { animation: ot-in .5s ease-out; }
+@keyframes ot-in { from { opacity: 0; translate: 0 8px; } }
+
+.ot__all { display: block; margin-top: 8px; padding: 0; border: 0; background: none; font: inherit; font-weight: 800; font-size: .88rem; color: var(--text-2); cursor: pointer; }
+.ot__all:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* «اكتب تعليق…»: looks like the field, opens the sheet with the field ready */
+.ot-write {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 10px; padding: 4px 6px 4px 16px;
+  border-radius: 99px; border: 1px solid rgba(var(--gold-hi-rgb), .2); background: rgba(2, 9, 20, .28);
+  font: inherit; font-size: .92rem; color: var(--text-3); text-align: start; cursor: text;
+}
+.ot-write .ot-c__face { width: 32px; height: 32px; font-size: .82rem; }
+.ot-write .icon { width: 18px; height: 18px; margin-inline-start: auto; color: var(--gold); }
+.ot__empty { margin-top: 12px; font-size: .9rem; color: var(--text-2); }
+.ot__closed { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 12px; border-radius: 12px; font-size: .86rem; color: var(--text-2); background: rgba(255, 255, 255, .04); }
+.ot__closed .icon { flex: none; width: 18px; height: 18px; color: var(--gold); }
+
+/* ---------- a card that stays after its day (the newest stays on top) ---------- */
+.ot-past { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 99px; font-size: .76rem; font-weight: 800; color: var(--text-2); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); }
+.ot-past .icon { width: 14px; height: 14px; color: var(--text-3); }
+
+/* ---------- the comments sheet (br-sheet, taller) ---------- */
+.br-sheet.ot-sheet { display: flex; flex-direction: column; max-height: min(88vh, 760px); padding-bottom: 0; }
+@media (min-width: 700px) { .br-sheet.ot-sheet { width: 600px; max-height: min(86vh, 780px); padding-bottom: 0; overflow: hidden; } }
+.ot-sheet__head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.ot-sheet__head h2 { margin: 0; flex: 1; min-width: 0; }
+.ot-sheet__head h2 small { display: block; font-size: .8rem; font-weight: 700; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ot-sheet__sum { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; }
+.ot-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 11px; border-radius: 99px; font-size: .86rem; font-weight: 800; color: var(--text-2); background: rgba(255, 255, 255, .06); }
+.ot-chip.is-mine { color: var(--gold-hi); background: rgba(var(--gold-hi-rgb), .14); }
+.ot-sheet__list { flex: 1; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 12px; margin: 0 -18px; padding: 6px 18px 14px; list-style: none; }
+.ot-sheet__more { justify-self: center; }
+.ot-compose { position: relative; margin: 0 -18px; padding: 10px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(var(--gold-hi-rgb), .16); background: var(--navy-900); }
+.ot-compose__row { display: flex; align-items: flex-end; gap: 8px; }
+.ot-compose__row > .ot-c__face { flex: none; margin-bottom: 5px; }
+.ot-compose textarea {
+  flex: 1; min-height: 46px; max-height: 140px; resize: none; padding: 11px 16px;
+  border-radius: 22px; border: 1px solid rgba(var(--gold-hi-rgb), .3); background: rgba(2, 9, 20, .4);
+  font: inherit; font-size: 1rem; line-height: 1.6; color: var(--text);
+}
+.ot-compose textarea:focus { outline: none; border-color: var(--gold-hi); box-shadow: 0 0 0 3px rgba(var(--gold-hi-rgb), .16); }
+.ot-send { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 0; color: #2a1a05; background: linear-gradient(160deg, var(--gold-hi), var(--gold)); cursor: pointer; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .9); }
+.ot-send .icon { width: 20px; height: 20px; }
+.ot-send[disabled] { opacity: .45; cursor: default; }
+.ot-compose__meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: .76rem; color: var(--text-3); }
+.ot-compose__meta span:last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.ot-compose__err { margin-top: 6px; font-size: .84rem; font-weight: 700; color: #ffb4a8; }
+.ot-compose--out { text-align: center; }
+.ot-compose--out p { margin-bottom: 10px; font-size: .9rem; color: var(--text-2); }
+.ot-compose--out .btn { width: 100%; }
+
+/* ---------- the share sheet ---------- */
+.ot-share { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; margin-bottom: 14px; padding: 12px; border-radius: 18px; border: 1px solid rgba(var(--gold-hi-rgb), .26); background: rgba(255, 255, 255, .035); }
+.ot-share img { width: 64px; height: 80px; object-fit: cover; border-radius: 32px 32px 10px 10px; border: 1px solid var(--gold-hi); }
+.ot-share b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.15rem; color: var(--gold-hi); line-height: 1.4; }
+.ot-share small { display: block; font-size: .8rem; color: var(--text-2); }
+.ot-share code { display: block; margin-top: 4px; direction: ltr; text-align: start; font-size: .72rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- phones ---------- */
+@media (max-width: 640px) {
+  .ot-act { font-size: .9rem; gap: 6px; padding: 4px; }
+  .ot-pick { inset-inline-start: -6px; padding: 5px 6px; gap: 0; }
+  .ot-pick__b { width: 40px; height: 40px; }
+  .ot-pick__e { font-size: 1.65rem; }
+}
+
+/* the light look («الفجر») */
+html[data-look="dawn"] .ot-c__bubble { background: rgba(255, 255, 255, .55); }
+html[data-look="dawn"] .ot-write { background: rgba(255, 255, 255, .5); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-act.is-pop .ot-act__e, .ot-burst, .ot-c.is-new .ot-c__bubble, .ot-pick, .ot-pick__e { animation: none !important; }
+  .ot-burst { display: none; }
+}
+html.ot-open { overflow: hidden; }

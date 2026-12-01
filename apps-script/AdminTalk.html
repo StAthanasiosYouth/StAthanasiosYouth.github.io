@@ -1,0 +1,263 @@
+<script>
+/*
+ * «خبزنا اليومي» P5b — «التعليقات» (docs/daily-bread/saints/P5b-PLAN.md, rev. 2), built on the approved preview
+ * (docs/daily-bread/saints/p5b/admin.js, shots 20–26). A tab of «الآيات والقراءات اليومية» beside «التأملات», shown
+ * while «مناسبات كنيستنا» or the reactions are on. Only the panel's own pieces (AdminBread's kit): cards, filter chips,
+ * the reflections' item, notes, tags, the modal, setcard / setrow / switch. Permission bread.comments.
+ *
+ *   «الكارت بيفضل ظاهر لحد امتى»   each card shown now or ahead: how long it stays after its day, and a calm note when
+ *                                   it would still be there on another occasion's day (two on the page, the newest on top)
+ *   the cards                       counts, state, «شوف الكارت», «اقفل التعليقات» (shown), «امسح كل التعليقات» (over)
+ *   the comments                    the photo, the full name, what the youth see, «ضيف», «امسح» with a reason
+ *   «الإعدادات»                     the card «التفاعل على مناسبات كنيستنا» (the switch is the Primary Admin's)
+ *
+ * Everything on the Worker (worker/src/bread/talk-admin.js) through window.AdminWorker.
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+  var BR = A.bread;
+  if (!BR || !BR.kit) return;
+  var K = BR.kit;
+  var ar = A.digits;
+
+  var KEY = 'breadtalk';
+  var STAYS = [[0, 'يومها بس'], [1, '٢٤ ساعة بعدها'], [3, '٣ أيام'], [7, 'أسبوع'], [14, 'أسبوعين']];
+  var WHY = [['unsuitable', 'مش مناسب'], ['spam', 'إعلان أو spam'], ['private', 'بيانات شخصية (رقم، عنوان…)'], ['other', 'تاني']];
+  var EMO = { like: '👍', love: '❤️', care: '🥰', pray: '🙏', sad: '😢' };
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var WD = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+
+  var TK = BR.talk = { data: null, error: null, filter: 'all', asked: false, loading: null, faces: {} };
+
+  function api(method, path, body) { return K.api(method, 'talk' + (path ? path : ''), body); }
+  function dText(iso, wd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if (!m) return '';
+    var w = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay();
+    return (wd ? WD[w] + ' ' : '') + ar(+m[3]) + ' ' + MONTHS[+m[2] - 1];
+  }
+  function stayWord(n) { for (var i = 0; i < STAYS.length; i++) if (STAYS[i][0] === n) return STAYS[i][1]; return ar(n) + ' يوم'; }
+
+  /* ---------- the tab follows the occasions / reactions switches ---------- */
+  function area() { return A.AREAS.filter(function (a) { return a.key === 'bread'; })[0] || null; }
+  function setSub(on) {
+    var a = area();
+    if (!a) return;
+    var has = a.subs.some(function (s) { return s.key === KEY; });
+    if (on && !has) {
+      var at = a.subs.map(function (s) { return s.key; }).indexOf('breadrefl');
+      a.subs.splice(at < 0 ? a.subs.length - 1 : at + 1, 0, { key: KEY, label: 'التعليقات' });
+    }
+    if (!on && has) {
+      a.subs = a.subs.filter(function (s) { return s.key !== KEY; });
+      if (A.area === 'bread' && A.sub.bread === KEY) { A.sub.bread = 'breadprograms'; A.render(); }
+    }
+    A.renderNav();
+  }
+  var shown = function (s) { return !!(s && (s.occasions || s.talk)); };
+  var prevSettings = BR.onSettings;
+  BR.onSettings = function (s) { if (prevSettings) prevSettings(s); setSub(shown(s)); };
+  if (A.SUB_NEEDS) A.SUB_NEEDS[KEY] = ['bread.comments'];
+  if (A.AREA_NEEDS && A.AREA_NEEDS.bread && A.AREA_NEEDS.bread.indexOf('bread.comments') < 0) A.AREA_NEEDS.bread.push('bread.comments');
+  var start = A.start;
+  A.start = function () {
+    var drawn = start.apply(this, arguments);
+    Promise.resolve(drawn).then(function () { setTimeout(function () { setSub(shown(BR.programs && BR.programs.settings)); }, 0); });
+    return drawn;
+  };
+  // a new visit to the tab reads again (and is logged again, like the reflections); a redraw inside it does not
+  var go = A.go;
+  A.go = function (a, sub) {
+    if (a === 'bread' && sub === KEY && !(A.area === 'bread' && A.sub.bread === KEY)) TK.asked = false;
+    return go.apply(this, arguments);
+  };
+
+  /* ---------- the data ---------- */
+  function load(more) {
+    if (TK.loading) return TK.loading;
+    var before = more && TK.data && TK.data.comments.length ? '&before=' + TK.data.comments[TK.data.comments.length - 1].at : '';
+    TK.loading = api('GET', '?filter=' + TK.filter + before).then(function (d) {
+      if (more && TK.data) { TK.data.comments = TK.data.comments.concat(d.comments); TK.data.more = d.more; }
+      else TK.data = d;
+      TK.error = null;
+    }, function (e) { TK.error = e; }).then(function () {
+      TK.loading = null;
+      K.redraw(KEY);
+    });
+    return TK.loading;
+  }
+
+  /* the author's photo (the Worker's public route, as a blob: the panel's img-src stays as it is) */
+  function arch(c) {
+    if (c.face == null || c.deleted) return el('span', { class: 'ba-arch', 'aria-hidden': 'true', text: String(c.name || '؟').charAt(0) });
+    var k = c.id + ':' + c.face;
+    var box = el('span', { class: 'ba-arch ba-arch--img', 'aria-hidden': 'true' });
+    var put = function (url) { box.textContent = ''; box.append(el('img', { src: url, alt: '' })); };
+    if (TK.faces[k]) put(TK.faces[k]);
+    else {
+      box.textContent = String(c.name || '؟').charAt(0);
+      K.W().blob('/v1/bread/talk/face/' + c.id + '?v=' + c.face).then(function (b) {
+        if (!b || !/^image\//.test(b.type || '')) return;
+        TK.faces[k] = URL.createObjectURL(b);
+        put(TK.faces[k]);
+      }).catch(function () { /* the letter stays */ });
+    }
+    return box;
+  }
+
+  /* ---------- «الكارت بيفضل ظاهر لحد امتى» ---------- */
+  function stayCard(d) {
+    var rows = d.ahead.map(function (o) {
+      var pick = el('select', { class: 'input', 'aria-label': 'يفضل ظاهر قد إيه: ' + o.headline, 'data-act': 'talk-stay',
+        onchange: function (event) {
+          var days = Number(event.target.value);
+          A.withBusy(event.target, api('POST', '/stay', { key: o.key, days: days })).then(function (r) {
+            o.stay = r.stay; o.until = r.until; o.meets = r.meets; o.own = true;
+            A.toast('اتحفظ ✓');
+            A.render();
+          }).catch(function (e) { A.fail(e); A.render(); });
+        } }, STAYS.map(function (s) { return el('option', { value: String(s[0]), selected: s[0] === o.stay, text: s[1] + (s[0] === d.settings.stay ? ' (الأصل)' : '') }); }));
+      var hint = (o.shown && o.day === d.today ? 'النهارده · ' : o.shown ? 'ظاهرة دلوقتي · ' : '') + dText(o.day) + ' · ظاهر لحد آخر يوم ' + dText(o.until);
+      var row = el('div', { class: 'setrow ba-talk-stay' },
+        el('div', { class: 'setrow__text' }, el('b', { class: 'setrow__label', text: o.headline }), el('small', { class: 'setrow__hint', text: hint })),
+        el('div', { class: 'setrow__ctl' }, pick));
+      if (o.meets && o.meets.length) {
+        var m = o.meets[0];
+        row.append(K.note('info', 'خلي بالك: كده الكارت ده هيفضل ظاهر لحد ' + dText(o.until) + '، فيوم ' + dText(m.day) + ' (' + m.headline + ') الصفحة هيبقى فيها مناسبتين: الجديدة فوق، ودي تحتها وعليها «خلصت».'));
+      }
+      return row;
+    });
+    if (!rows.length) rows = [el('p', { class: 'ba-no', text: 'مفيش مناسبات جاية في الشهور الجاية.' })];
+    return K.card('clock', 'الكارت بيفضل ظاهر لحد امتى', 'بعد يوم المناسبة، الكارت بيفضل في الصفحة وعليه «خلصت»، والتعليقات مفتوحة. الأحدث دايمًا فوق.', null, rows);
+  }
+
+  /* ---------- the comments by card ---------- */
+  function item(c) {
+    var del = c.deleted;
+    var whyText = del ? ({ unsuitable: 'مش مناسب', spam: 'إعلان أو spam', private: 'بيانات شخصية', other: 'تاني', cleared: 'المسح بعد المناسبة', expired: 'عدّت سنة' })[del.why] || '' : '';
+    var by = del ? (del.by === 'self' ? 'صاحبه' : del.by === 'system' ? 'الموقع' : del.by) : '';
+    return el('article', { class: 'ba-refl-item' + (del ? ' ba-talk--gone' : '') },
+      arch(c),
+      el('header', {},
+        el('b', { text: c.name }), el('small', { text: 'بيظهر «' + c.shown + '»' + (c.face != null && !del ? ' بصورته' : '') }),
+        c.guest ? K.tag('ضيف', 'acc') : null,
+        el('small', { text: K.clock(c.at) + ' · ' + K.dayWords(new Date(c.at + 2 * 3600000).toISOString().slice(0, 10)) }),
+        del ? K.tag('اتمسح', 'warn') : el('span', { class: 'ba-talk-del' }, K.btn('امسح', 'trash', 'btn--sm btn--danger', { 'data-act': 'talk-delete', onclick: function () { askDelete(c); } }))),
+      el('p', {}, del ? el('small', { class: 'ba-talk-why', text: 'مسحه ' + by + (whyText ? ' · السبب: ' + whyText : '') + '. الكلام نفسه مش متحفظ.' }) : c.text));
+  }
+  function postCard(p, list) {
+    var counts = Object.keys(EMO).filter(function (k) { return p.counts[k]; }).sort(function (a, b) { return p.counts[b] - p.counts[a]; }).map(function (k) { return EMO[k] + ' ' + ar(p.counts[k]); });
+    var state = p.over ? 'خلصت · كانت ظاهرة لحد ' + dText(p.until) : 'ظاهرة لحد آخر يوم ' + dText(p.until);
+    var acts = [K.btn('شوف الكارت', 'eye', 'btn--sm', { onclick: function () { window.open('../daily-bread/?s=church&o=' + encodeURIComponent(p.occasion) + '&y=' + p.day.slice(0, 4), '_blank', 'noopener'); } })];
+    if (p.over) { if (p.comments) acts.push(K.btn('امسح كل التعليقات', 'trash', 'btn--sm btn--danger', { 'data-act': 'talk-clear', onclick: function () { askClear(p); } })); }
+    else if (p.locked) acts.push(K.btn('افتح التعليقات', 'lock', 'btn--sm', { onclick: function (event) { lock(p, false, event.currentTarget); } }), K.tag('مقفولة', 'off'));
+    else acts.push(K.btn('اقفل التعليقات', 'lock', 'btn--sm', { 'data-act': 'talk-lock', onclick: function (event) { lock(p, true, event.currentTarget); } }));
+    var c = K.card('church', p.headline, dText(p.day, true) + ' · ' + state, acts,
+      list.length ? el('div', { class: 'ba-refl' }, list.map(item)) : el('p', { class: 'ba-no', text: p.cleared ? 'التعليقات اتمسحت كلها. الأرقام فاضلة.' : 'مفيش تعليقات بالفلتر ده.' }));
+    var titles = c.querySelector('.p8-card__titles');
+    if (titles) titles.append(el('p', { class: 'card__hint', text: (counts.length ? counts.join(' · ') + ' · ' : '') + '💬 ' + ar(p.comments) }));
+    return c;
+  }
+
+  /* ---------- the actions ---------- */
+  function askDelete(c) {
+    var why = el('select', { class: 'input', 'aria-label': 'السبب' }, WHY.map(function (w) { return el('option', { value: w[0], text: w[1] }); }));
+    A.modal({
+      tone: 'danger', icon: 'trash', title: 'تمسح تعليق ' + c.name + '؟',
+      message: 'هيختفي من عند الكل على طول، ومش هيرجع. صاحبه مش بيوصله إشعار.',
+      body: el('div', {}, el('blockquote', { class: 'ba-talk-quote', text: c.text }), el('label', { class: 'field' }, el('span', { class: 'field__label', text: 'السبب (للخدام بس)' }), why)),
+      actions: [{ label: 'لأ', value: null }, { label: 'امسح', value: true, kind: 'danger-solid' }]
+    }).then(function (ok) {
+      if (!ok) return;
+      api('POST', '/delete', { id: c.id, why: why.value }).then(function () { A.toast('اتمسح التعليق'); load(false); }, function (e) { A.fail(e); });
+    });
+  }
+  function askClear(p) {
+    A.modal({
+      tone: 'danger', icon: 'trash', title: 'تمسح كل التعليقات على «' + p.headline + '»؟',
+      message: ar(p.comments) + (p.comments > 10 ? ' تعليق' : ' تعليقات') + ' هيتمسحوا من عند الكل مرة واحدة، ومش هيرجعوا. الأرقام (التفاعل وعدد التعليقات) بتفضل. المناسبة خلصت، فمحدش هيقدر يكتب تاني.',
+      actions: [{ label: 'لأ', value: null }, { label: 'امسحهم كلهم', value: true, kind: 'danger-solid' }]
+    }).then(function (ok) {
+      if (!ok) return;
+      api('POST', '/clear', { key: p.key }).then(function (r) { A.toast('اتمسحوا ' + ar(r.cleared)); load(false); }, function (e) { A.fail(e); });
+    });
+  }
+  function lock(p, on, button) {
+    A.withBusy(button, api('POST', '/lock', { key: p.key, locked: on })).then(function () { A.toast(on ? 'اتقفلت التعليقات' : 'اتفتحت التعليقات'); load(false); }).catch(function (e) { A.fail(e); });
+  }
+
+  /* ---------- the tab ---------- */
+  A.views[KEY] = function () {
+    var r = K.root();
+    if (!K.hasPerm('bread.comments') || (TK.error && TK.error.code === 'denied')) {
+      r.append(K.locked('التعليقات', 'تعليقات المناسبات', 'اطلبها من الأدمن الأساسي في «الفريق والصلاحيات». هي جزء من «مسؤول خبزنا اليومي».'));
+      return [r];
+    }
+    if (!TK.asked) { TK.asked = true; if (!TK.error) load(false); }
+    var privacy = K.note('shield', [el('b', { text: 'التعليقات دي ظاهرة للكل على الموقع، بالاسم الأول واسم الأب، وصورة الحساب لو صاحبه حاطط صورة.' }), ' هنا بتشوف الاسم كامل علشان تعرف مين كتب. أي مسح بيختفي من عند الكل على طول، وبيتسجل في «سجل النشاط» (مين مسح وإمتى، من غير الكلام).'], 'ba-private');
+    if (!TK.data) {
+      r.append(privacy, TK.error ? K.failed(A.errorBox(), TK.error, function () { TK.error = null; TK.asked = false; A.render(); }) : K.skeleton());
+      return [r];
+    }
+    var d = TK.data;
+    var chip = function (k, label) {
+      return el('button', { class: 'filter-chip seg__btn', type: 'button', 'aria-pressed': String(TK.filter === k), onclick: function () { if (TK.filter === k) return; TK.filter = k; TK.data = null; load(false); A.render(); } }, label);
+    };
+    var byKey = {};
+    d.comments.forEach(function (c) { (byKey[c.key] = byKey[c.key] || []).push(c); });
+    var posts = d.posts.filter(function (p) { return byKey[p.key] || (TK.filter === 'all' && (p.comments || p.cleared)); }).map(function (p) { return postCard(p, byKey[p.key] || []); });
+    if (!posts.length) posts = [K.card('heartchat', 'التعليقات', '', null, el('p', { class: 'ba-no', text: TK.filter === 'all' ? 'لسه مفيش تعليقات. أول ما الشباب يكتبوا على كارت مناسبة، هتلاقيها هنا.' : 'مفيش تعليقات بالفلتر ده.' }))];
+    if (d.more) posts.push(el('div', { class: 'ba-actions ba-actions--center' }, K.btn('حمّل أقدم', 'arrow', 'btn--sm', { onclick: function (event) { A.withBusy(event.currentTarget, load(true)); } })));
+    r.append.apply(r, [privacy, stayCard(d),
+      el('div', { class: 'p8-card__filters ba-talk-filters' }, el('div', { class: 'seg p8-filter filter-chips', role: 'group', 'aria-label': 'التعليقات' }, chip('all', 'الكل'), chip('today', 'النهارده'), chip('deleted', 'اتمسحت')))].concat(posts));
+    return [r];
+  };
+
+  /* ---------- «الإعدادات»: the card «التفاعل على مناسبات كنيستنا» ---------- */
+  var settingsView = A.views.breadsettings;
+  A.views.breadsettings = function () {
+    var out = settingsView.apply(this, arguments);
+    var s = BR.programs && BR.programs.settings;
+    if (!s || !out || !out[0]) return out;
+    var save = function (body, control) {
+      return A.withBusy(control, K.api('POST', 'settings', body)).then(function (reply) {
+        if (BR.programs && reply && reply.settings) BR.programs.settings = reply.settings;
+        if (BR.onSettings && reply && reply.settings) BR.onSettings(reply.settings);
+        A.toast('اتحفظ ✓');
+        A.render();
+      }).catch(function (error) { A.fail(error); A.render(); });
+    };
+    var stay = el('select', { class: 'input', 'aria-label': 'الأصل', 'data-act': 'talk-default-stay', onchange: function (event) { save({ talkStay: Number(event.target.value) }, event.target); } },
+      STAYS.map(function (x) { return el('option', { value: String(x[0]), selected: x[0] === s.talkStay, text: x[1] }); }));
+    var row = function (label, hint, ctl, attrs) {
+      return el('div', Object.assign({ class: 'setrow' }, attrs || {}),
+        el('div', { class: 'setrow__text' }, el('b', { class: 'setrow__label', text: label }), hint ? el('small', { class: 'setrow__hint', text: hint }) : null),
+        el('div', { class: 'setrow__ctl' }, ctl));
+    };
+    var chip = function (t) { return el('span', { class: 'chip chip--info', text: t }); };
+    var mayTeam = A.access && (A.access.primary || (A.access.perms && A.access.perms['accounts.manage']));
+    var card = el('section', { class: 'card setcard', 'data-act': 'talk-settings' },
+      el('div', { class: 'setcard__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('heartchat')),
+        el('div', { class: 'setcard__titles' }, el('h2', { class: 'card__title', text: 'التفاعل على مناسبات كنيستنا' }), el('p', { class: 'card__hint', text: 'التفاعل والتعليقات والمشاركة على كارت المناسبة' }))),
+      [
+        row('التفاعل على الموقع', s.talk ? 'مفتوح: التفاعل والتعليقات والمشاركة على كروت المناسبات' : 'مقفول: الكارت زي ما هو من غير تفاعل. افتحه لما تكون جاهز',
+          K.sw(!!s.talk, 'التفاعل على الموقع', function (event) { save({ talk: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-talk-switch' }),
+        row('التفاعل', 'زي الفيسبوك: تفاعل واحد للشخص على الكارت، يغيّره أو يشيله. أعجبني، أحببته، أدعمه، صلاة، أحزنني. أي حد بيفتح الكارت، على الجهاز أو على الحساب لو داخل', chip(s.talkAccountsOnly ? 'بالحساب' : 'الكل')),
+        row('مين يكتب تعليق', 'اللي داخل بحسابه بس (المخدوم والضيف)، والحساب الموقوف لأ. بيظهر اسمه واسم والده، وصورة حسابه لو حاطط صورة', chip('بالحساب')),
+        row('الكارت بيفضل ظاهر بعد يومه', 'الأصل لكل مناسبة. وكل مناسبة تقدر تغيّرها لوحدها في «التعليقات». التفاعل والتعليقات مفتوحين طول ما الكارت ظاهر', stay),
+        row('بتتحفظ لحد امتى', 'التعليقات بتتمسح لوحدها بعد سنة من المناسبة، أو انت تمسحها كلها مرة واحدة بعد ما المناسبة تخلص. الأرقام بتفضل', chip('سنة')),
+        row('مين يمسح التعليقات', 'صلاحية «تعليقات المناسبات» (جزء من «مسؤول خبزنا اليومي»)', K.btn('الفريق والصلاحيات', 'users', 'btn--small', { disabled: !mayTeam, onclick: function () { A.go('settings', 'team'); } }))
+      ]);
+    var stacks = out[0].querySelectorAll('.ba-stack');
+    (stacks[stacks.length - 1] || out[0]).append(card);
+    return out;
+  };
+
+})();
+</script>

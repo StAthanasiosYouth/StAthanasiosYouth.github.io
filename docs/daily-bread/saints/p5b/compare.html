@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P5b — المعاينة جنب المبني</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../../../../assets/css/main.css">
+<link rel="stylesheet" href="../../w1/review.css">
+<style>body { background: var(--ink); color: var(--text); } .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .cmp figure { margin: 0; } .cmp figcaption { font-size: .8rem; color: var(--text-2); margin-bottom: 4px; } .cmp img { width: 100%; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); }</style>
+</head>
+<body>
+<main class="rv">
+  <header>
+    <h1>P5b — المعاينة المعتمدة جنب الصفحة المبنية</h1>
+    <p class="rv-lead">يمين: المعاينة اللي اتوافق عليها (<code>shots/</code>). شمال: الصفحة والأدمن المبنيين (<code>built/</code>)، الموقع على كود الـWorker الحقيقي (<code>tools/shoot-built.mjs</code>)، والأدمن من <code>tests/bread-talk-admin.e2e.mjs</code> (<code>TALK_SHOTS=1</code>). الفرق الوحيد المقصود: حسابات التجربة ملهاش صورة، فبيظهر أول حرف.</p>
+  </header>
+  <div id="list" style="display:grid;gap:18px"></div>
+</main>
+<script type="module">
+const P = [
+  ['01-bar', '01-bar', 'الشريط تحت كارت أبي سيفين'], ['03-pick', '03-pick', 'اختيار التفاعل (دوسة طويلة)'], ['04-comments', '04-comments', 'شباك التعليقات (داخل بحسابه)'],
+  ['05-comments-out', '05-comments-out', 'من غير حساب'], ['07-share', '07-share', 'شارك'], ['10-both', '11-past', 'كارت بعد يومه («خلصت»)'], ['12-church-tab', '12-church-tab', 'تبويب «كنيستنا»']
+];
+const A = [['20-admin-list', 'الأدمن: «التعليقات»', 'dm'], ['21-admin-stay', 'المدة والملحوظة', 'd'], ['22-admin-confirm', '«امسح»', 'd'], ['23-admin-clear', '«امسح كل التعليقات»', 'd'], ['24-admin-deleted', 'اتمسحت', 'd'], ['25-admin-settings', 'الإعدادات', 'dm']];
+const pair = (a, b, t) => `<section class="widget rv-fig"><header><b>${t}</b></header><div class="cmp"><figure><figcaption>المعاينة</figcaption><img src="${a}" loading="lazy" alt=""></figure><figure><figcaption>المبني</figcaption><img src="${b}" loading="lazy" alt=""></figure></div></section>`;
+let h = '';
+for (const [s, b, t] of P) for (const k of ['m', 'd']) h += pair(`shots/${s}-${k}.webp`, `built/${b}-${k}.webp`, `${t} · ${k === 'm' ? 'موبايل' : 'كمبيوتر'}`);
+for (const [id, t, ks] of A) for (const k of ks) h += pair(`shots/${id}-${k}.webp`, `built/${id}-${k}.png`, `${t} · ${k === 'm' ? 'موبايل' : 'كمبيوتر'}`);
+document.getElementById('list').innerHTML = h;
+</script>
+</body>
+</html>
