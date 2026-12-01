@@ -1,0 +1,74 @@
+# «مراقبة جوجل»: every Monday 11:00 Cairo, asks Google (Search Console URL
+# Inspection, read-only) whether the family home is shown on the new domain or
+# still on github.io, checks the live redirects, updates docs/GOOGLE-WATCH.md and
+# comments on the «مراقبة جوجل» issue with @MenaZak, so GitHub emails the summary.
+#
+# Google access needs no secret: GitHub's OIDC token is exchanged (Workload
+# Identity pool "github" in project athanasios-admin, limited to this repo) for
+# the service account gsc-watch, a Restricted (read-only) user in Search Console.
+#
+# Stop it: Actions → google-watch → Disable workflow. Run now: Run workflow.
+name: google-watch
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: google-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Google access (read-only, no key)
+        id: google
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/246924773718/locations/global/workloadIdentityPools/github/providers/github
+          service_account: gsc-watch@athanasios-admin.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/webmasters.readonly
+
+      - name: Check
+        env:
+          ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          SUMMARY_FILE: ${{ runner.temp }}/summary.md
+        run: node tools/google-watch.mjs
+
+      - name: Save the report
+        run: |
+          git config user.name 'google-watch'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/GOOGLE-WATCH.md
+          git diff --cached --quiet && exit 0
+          git commit -m "chore(google-watch): weekly report $(date -u +%F)"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0; sleep 10; done
+          exit 1
+
+      - name: Email the summary (issue comment)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title='مراقبة جوجل'
+          n=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -z "$n" ]; then
+            url=$(gh issue create --title "$title" --body "تقرير أسبوعي من .github/workflows/google-watch.yml عن ظهور الموقع في جوجل. الملف: docs/GOOGLE-WATCH.md")
+            n=${url##*/}
+          fi
+          gh issue comment "$n" --body-file "$RUNNER_TEMP/summary.md"
