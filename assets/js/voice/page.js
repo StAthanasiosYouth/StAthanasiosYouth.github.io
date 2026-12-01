@@ -171,7 +171,7 @@ const bind = (el, key) => { el.value = values[key] || ''; el.addEventListener('i
 function buildForm(type) {
   const t = TYPES.find(x => x.type === type);
   const parts = [];
-  const notice = text => h('p', { class: 'vm-notice' }, svg('<path class="duo" d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6Z"/><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6Z"/>', 'vm-notice__icon'), h('span', {}, text));
+  const notice = text => h('p', { class: 'vm-notice' }, svg('<path class="duo" d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6Z"/><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6Z"/>', 'vm-icon vm-notice__icon'), h('span', {}, text));
   if (type === 'suggestion' || type === 'positive') {
     parts.push(field(type === 'suggestion' ? 'إيه الحاجة اللي حابب نضيفها أو نطورها؟' : 'قولنا الحاجة الحلوة اللي حابب تشاركنا بيها',
       bind(textarea({ maxlength: LIMITS.message, placeholder: type === 'suggestion' ? 'اكتب رأيك أو اقتراحك...' : 'حاجة عجبتك، موقف، كلمة تشجيع...' }), 'message'), { required: true, id: 'vm-message' }));
@@ -235,7 +235,7 @@ function buildProfile() {
   phone.addEventListener('input', () => { state.profile.phone = phone.value; clearErr('vm-profilePhone'); });
   const phoneField = field('رقم تليفونك', phone, { required: true, id: 'vm-profilePhone' });
   profileBox = h('section', { class: 'vm-profile', 'aria-labelledby': 'vm-profile-title' },
-    h('p', { class: 'vm-badge' }, svg('<circle class="duo" cx="12" cy="8" r="4"/><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>', 'vm-badge__icon'), 'بياناتك'),
+    h('p', { class: 'vm-badge' }, svg('<circle class="duo" cx="12" cy="8" r="4"/><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>', 'vm-icon vm-badge__icon'), 'بياناتك'),
     h('h2', { class: 'vm-profile__title', id: 'vm-profile-title' }, 'اكتب بياناتك مرة واحدة بس'),
     h('p', { class: 'vm-profile__text' }, 'هنستخدمها علشان نتواصل معاك في الحاجة اللي اخترتها، وبتفضل مكتوبة لو بعت حاجة تانية في نفس الزيارة.'),
     h('div', { class: 'vm-row' }, field('اسمك', name, { required: true, id: 'vm-profileName' }), phoneField));
