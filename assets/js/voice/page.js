@@ -14,7 +14,7 @@
 import { h } from '../dom.js';
 import { bookApiUrl } from '../page/book-config.js';
 import { mountTurnstile, SITE_KEY } from '../page/turnstile.js';
-import { play } from '../sound.js';
+import { sounds } from './sounds.js';
 import { soundToggle, uiSounds } from '../ui-sound.js';
 import { ICONS, HEART } from './icons.js';
 import { celebrate, quiet } from './fx.js';
@@ -33,13 +33,13 @@ const TYPES = [
 
 /* the old app's popups (CELEBRATIONS): the effect, the sound and the words fit what was sent */
 const DONE = {
-  suggestion: { effect: 'confetti', sound: 'success', title: 'فكرتك وصلتنا!', text: 'شكرًا على اقتراحك. هنقعد عليه سوا ونشوف إزاي نطوّر بيه الاجتماع.' },
-  complaint: { effect: 'calm', sound: 'ready', title: 'كلامك وصلنا', text: 'آسفين إن في حاجة ضايقتك. كلامك هيتسمع باهتمام وخصوصية، وإنت مش لوحدك.' },
-  contact: { effect: 'ripple', sound: 'success', title: 'طلبك وصلنا', text: 'حد من الخدمة هيتواصل معاك في أقرب وقت.' },
-  followup: { effect: 'hearts', sound: 'ready', title: 'شكرًا إنك فاكر إخواتك', text: 'هنطمن عليه ونحاول نتواصل معاه قريب.' },
-  prayer: { effect: 'embers', sound: 'ready', title: 'طلبك وصلنا', text: 'إحنا بنصلي معاك ومن أجلك. ربنا يسمع ويستجيب.' },
-  positive: { effect: 'heartBurst', sound: 'success', title: 'كلامك فرّحنا!', text: 'شكرًا على كلامك الحلو، ده بيشجعنا نكمل ونعمل أحسن.' },
-  participate: { effect: 'stars', sound: 'success', title: 'أهلًا بيك معانا!', text: 'مبسوطين إنك عايز تشارك. هنتواصل معاك قريب علشان نرتب سوا.' }
+  suggestion: { effect: 'confetti', sound: 'joy', title: 'فكرتك وصلتنا!', text: 'شكرًا على اقتراحك. هنقعد عليه سوا ونشوف إزاي نطوّر بيه الاجتماع.' },
+  complaint: { effect: 'calm', sound: 'gentle', title: 'كلامك وصلنا', text: 'آسفين إن في حاجة ضايقتك. كلامك هيتسمع باهتمام وخصوصية، وإنت مش لوحدك.' },
+  contact: { effect: 'ripple', sound: 'joy', title: 'طلبك وصلنا', text: 'حد من الخدمة هيتواصل معاك في أقرب وقت.' },
+  followup: { effect: 'hearts', sound: 'gentle', title: 'شكرًا إنك فاكر إخواتك', text: 'هنطمن عليه ونحاول نتواصل معاه قريب.' },
+  prayer: { effect: 'embers', sound: 'gentle', title: 'طلبك وصلنا', text: 'إحنا بنصلي معاك ومن أجلك. ربنا يسمع ويستجيب.' },
+  positive: { effect: 'heartBurst', sound: 'joy', title: 'كلامك فرّحنا!', text: 'شكرًا على كلامك الحلو، ده بيشجعنا نكمل ونعمل أحسن.' },
+  participate: { effect: 'stars', sound: 'joy', title: 'أهلًا بيك معانا!', text: 'مبسوطين إنك عايز تشارك. هنتواصل معاك قريب علشان نرتب سوا.' }
 };
 
 const METHODS = [['whatsapp', 'واتساب'], ['call', 'مكالمة'], ['visit', 'زيارة'], ['any', 'أي طريقة مناسبة']];
@@ -128,14 +128,17 @@ function field(label, control, { required = false, hint = '', id } = {}) {
 
 const input = (attrs = {}) => h('input', { class: 'bk-input', type: 'text', ...attrs });
 const textarea = (attrs = {}) => h('textarea', { class: 'bk-input bk-textarea', ...attrs });
-function select(options, placeholder) {
-  return h('select', { class: 'bk-input vm-select' }, h('option', { value: '' }, placeholder), ...options.map(([v, l]) => h('option', { value: v }, l)));
+/* a short list as chips (radios): one tap, everything in sight (the old app's custom drop-downs, simpler on a phone) */
+function chips(name, list, value, onChange) {
+  return h('div', { class: 'vm-chips', role: 'radiogroup' }, ...list.map(([v, l]) => h('label', { class: 'vm-chip' },
+    h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => { sounds.option(); onChange(v); } }),
+    h('span', {}, l))));
 }
 
 /* a pair of choices as the site's pick cards (radios) */
 function choices(name, list, value, onChange) {
   return h('div', { class: 'vm-choices', role: 'radiogroup' }, ...list.map(([v, l]) => h('label', { class: 'bk-pick vm-choice' },
-    h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => onChange(v) }),
+    h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => { sounds.option(); onChange(v); } }),
     h('span', { class: 'vm-choice__dot', 'aria-hidden': 'true' }),
     h('span', { class: 'vm-choice__label' }, l))));
 }
@@ -183,11 +186,9 @@ function buildForm(type) {
   }
   if (type === 'contact') {
     parts.push(notice('هنستخدم بياناتك المكتوبة فوق للتواصل معاك.'));
-    const method = select(METHODS, 'اختار طريقة التواصل');
-    method.value = values.contactMethod;
     const address = field('عنوانك', bind(textarea({ class: 'bk-input bk-textarea vm-short', maxlength: LIMITS.address, autocomplete: 'street-address', placeholder: 'المنطقة، الشارع، رقم العمارة والدور، أو أي علامة مميزة...' }), 'contactAddress'), { required: true, id: 'vm-contactAddress' });
     address.hidden = values.contactMethod !== 'visit';
-    method.addEventListener('change', () => { values.contactMethod = method.value; address.hidden = method.value !== 'visit'; clearErr('vm-contactMethod'); });
+    const method = chips('contactMethod', METHODS, values.contactMethod, v => { values.contactMethod = v; address.hidden = v !== 'visit'; if (v === 'visit') address.classList.add('vm-in'); clearErr('vm-contactMethod'); });
     parts.push(field('تحب نتواصل معاك إزاي؟', method, { required: true, id: 'vm-contactMethod' }), address);
     parts.push(field('في حاجة تحب تقولها قبل ما نتواصل معاك؟', bind(textarea({ maxlength: LIMITS.message, placeholder: 'اختياري...' }), 'message'), { id: 'vm-message' }));
   }
@@ -211,16 +212,14 @@ function buildForm(type) {
   }
   if (type === 'participate') {
     parts.push(notice('لو عندك موهبة أو نفسك تدخل معانا في حاجة، قولنا. وهنستخدم بياناتك اللي فوق علشان نتواصل معاك.'));
-    const area = select(AREAS, 'اختار المجال');
-    area.value = values.participationArea;
-    area.addEventListener('change', () => { values.participationArea = area.value; clearErr('vm-participationArea'); });
+    const area = chips('participationArea', AREAS, values.participationArea, v => { values.participationArea = v; clearErr('vm-participationArea'); });
     parts.push(field('حابب تشارك في إيه؟', area, { required: true, id: 'vm-participationArea' }));
     parts.push(field('حابب تقولنا حاجة عن اللي تقدر تساعد فيه؟', bind(textarea({ maxlength: LIMITS.message, placeholder: 'اختياري...' }), 'message'), { id: 'vm-message' }));
   }
   return h('section', { class: 'vm-form', 'aria-labelledby': 'vm-form-title' },
     h('div', { class: 'vm-form__head' },
       h('h2', { class: 'vm-form__title', id: 'vm-form-title' }, h('span', { class: 'vm-form__icon' }, svg(ICONS[type])), t.title),
-      h('button', { class: 'vm-link', type: 'button', onclick: () => choose('') }, 'إلغاء الاختيار')),
+      h('button', { class: 'vm-link', type: 'button', 'data-quiet': '', onclick: () => { sounds.remove(); choose(''); } }, 'إلغاء الاختيار')),
     ...parts);
 }
 
@@ -231,7 +230,7 @@ function buildProfile() {
   const name = input({ maxlength: LIMITS.name, autocomplete: 'name', placeholder: 'اكتب اسمك' });
   name.value = state.profile.name;
   name.addEventListener('input', () => { state.profile.name = name.value; clearErr('vm-profileName'); });
-  const phone = input({ type: 'tel', inputmode: 'tel', dir: 'ltr', class: 'bk-input bk-input--ltr', autocomplete: 'tel', placeholder: '01XXXXXXXXX أو +201XXXXXXXXX' });
+  const phone = input({ type: 'tel', inputmode: 'tel', dir: 'ltr', class: 'bk-input bk-input--ltr', autocomplete: 'tel', placeholder: '01XXXXXXXXX' });
   phone.value = state.profile.phone;
   phone.addEventListener('input', () => { state.profile.phone = phone.value; clearErr('vm-profilePhone'); });
   const phoneField = field('رقم تليفونك', phone, { required: true, id: 'vm-profilePhone' });
@@ -322,6 +321,7 @@ let captchaBox = null;
 let countEl = null;
 
 function choose(type) {
+  if (type && type !== state.type) sounds.card(type, true);
   state.type = type;
   state.key = '';
   alertBox('');
@@ -330,6 +330,7 @@ function choose(type) {
     card.setAttribute('aria-checked', String(on));
     card.tabIndex = on || (!type && card === cardsBox.firstElementChild) ? 0 : -1;
   }
+  cardsBox.closest('.vm-work').toggleAttribute('data-chosen', !!type);
   countEl.textContent = type ? 'اخترت: ' + TYPES.find(t => t.type === type).title : 'لسه مخترتش حاجة';
   formSlot.replaceChildren(type ? buildForm(type) : '');
   sendBox.hidden = !type;
@@ -344,7 +345,7 @@ function choose(type) {
 function buildCards() {
   cardsBox = h('div', { class: 'vm-cards', role: 'radiogroup', 'aria-label': 'حابب تقولنا إيه؟' },
     ...TYPES.map((t, i) => h('button', {
-      class: 'vm-card', type: 'button', role: 'radio', 'aria-checked': 'false', 'aria-label': t.title + '. ' + t.line, tabindex: i ? '-1' : '0', dataset: { type: t.type },
+      class: 'vm-card', type: 'button', role: 'radio', 'aria-checked': 'false', 'aria-label': t.title + '. ' + t.line, tabindex: i ? '-1' : '0', dataset: { type: t.type, quiet: '' },
       onclick: () => choose(t.type),
       onkeydown: event => {
         const keys = { ArrowDown: 1, ArrowLeft: 1, ArrowUp: -1, ArrowRight: -1 };
@@ -359,6 +360,7 @@ function buildCards() {
       h('span', { class: 'vm-card__check', 'aria-hidden': 'true' }),
       h('span', { class: 'vm-card__icon' }, svg(ICONS[t.type])),
       h('span', { class: 'vm-card__text' }, h('b', { class: 'vm-card__title' }, t.title), h('span', { class: 'vm-card__line' }, t.line)))));
+  [...cardsBox.children].forEach((card, i) => card.style.setProperty('--i', String(i)));
   return cardsBox;
 }
 
@@ -395,13 +397,14 @@ async function send() {
   if (state.sending || !state.type) return;
   alertBox('');
   const problem = check();
-  if (problem) { play('nope'); showErr(problem[0], problem[1]); return; }
+  if (problem) { sounds.nope(); showErr(problem[0], problem[1]); return; }
   if (state.siteKey && state.captcha && !state.captcha.token()) {
     alertBox('كمّل علامة «مش روبوت» الأول، وبعدين دوس «إرسال».', 'info');
     captchaBox.scrollIntoView({ behavior: quiet() ? 'auto' : 'smooth', block: 'center' });
     return;
   }
   if (!state.key) state.key = randomKey();
+  sounds.submit();
   state.sending = true;
   sendBtn.disabled = true;
   sendBtn.textContent = 'جاري الإرسال...';
@@ -420,7 +423,7 @@ async function send() {
     turnstile: 'محتاجين نتأكد إنك مش روبوت. كمّل العلامة وابعت تاني.',
     disabled: 'صوتك يهمنا مقفول دلوقتي. جرّب تاني بعد شوية.'
   };
-  play('nope');
+  sounds.nope();
   alertBox(words[reply.code] || reply.message || 'حصل خطأ أثناء الإرسال. جرّب تاني.');
 }
 
@@ -444,7 +447,7 @@ function celebrateSent(type) {
   dialog.addEventListener('close', () => dialog.remove());
   dialog.addEventListener('cancel', event => { event.preventDefault(); again(); });
   dialog.showModal();
-  play(d.sound);
+  sounds[d.sound]();
   announce(d.title + '. ' + d.text);
   requestAnimationFrame(() => {
     const r = icon.getBoundingClientRect();
@@ -480,12 +483,18 @@ function thanks() {
 
 /* ---------- the whole page ---------- */
 
+/* the cover: the service's own banner (the old app's), framed, a slow light sweeping over it */
 function hero() {
   return h('header', { class: 'vm-hero' },
-    h('span', { class: 'vm-hero__medal' }, h('img', { src: '../assets/img/logo-256.webp', width: '96', height: '96', alt: '' })),
-    h('h1', { class: 'vm-hero__title' }, 'صوتك يهمنا', h('span', { class: 'vm-hero__heart' }, svg(HEART, 'vm-icon vm-icon--heart'))),
-    h('p', { class: 'vm-hero__sub' }, 'إحنا عايزين نسمعك'),
-    h('p', { class: 'vm-hero__service' }, SERVICE));
+    h('h1', { class: 'visually-hidden' }, 'صوتك يهمنا'),
+    h('figure', { class: 'vm-cover' },
+      h('img', {
+        class: 'vm-cover__img', src: '../assets/img/voice/banner-1600.webp', width: '1600', height: '583', fetchpriority: 'high',
+        srcset: '../assets/img/voice/banner-800.webp 800w, ../assets/img/voice/banner-1600.webp 1600w', sizes: '(max-width: 800px) 100vw, 760px',
+        alt: 'صوتك يهمنا: شاركنا شكواك واقتراحاتك وطلبات الافتقاد. مساحة آمنة نسمع فيها رأيك ونطوّر بيها اجتماعنا. ' + SERVICE
+      }),
+      h('span', { class: 'vm-cover__shine', 'aria-hidden': 'true' })),
+    h('p', { class: 'vm-hero__sub' }, h('span', { class: 'vm-hero__heart' }, svg(HEART, 'vm-icon vm-icon--heart')), 'إحنا عايزين نسمعك'));
 }
 
 function render() {
@@ -496,16 +505,18 @@ function render() {
   formSlot = h('div', { class: 'vm-slot' });
   captchaBox = h('div', { class: 'bk-turnstile vm-turnstile', hidden: true });
   alertEl = h('p', { class: 'bk-alert', role: 'alert', hidden: true });
-  sendBtn = h('button', { class: 'btn btn--primary vm-send', type: 'button', onclick: send }, 'إرسال');
+  sendBtn = h('button', { class: 'btn btn--primary vm-send', type: 'button', 'data-quiet': '', onclick: send }, 'إرسال');
   sendBox = h('div', { class: 'vm-sendbox', hidden: true },
     h('p', { class: 'vm-privacy' }, 'رسالتك بتوصل لخدام الاجتماع المسؤولين بس. ولو بعتها من غير اسم، مش بنحفظ اسمك ولا رقمك ولا أي حاجة تعرّف مين بعتها.'),
     captchaBox, alertEl, sendBtn);
   app.replaceChildren(
     hero(),
     h('section', { class: 'vm-work', 'aria-labelledby': 'vm-work-title' },
-      h('h2', { class: 'vm-work__title', id: 'vm-work-title' }, 'حابب تقولنا إيه؟'),
-      h('p', { class: 'vm-work__text' }, 'اختار حاجة واحدة، وبعد ما تبعتها تقدر تبعت حاجة تانية.'),
-      countEl,
+      h('div', { class: 'vm-work__head' },
+        h('div', {},
+          h('h2', { class: 'vm-work__title', id: 'vm-work-title' }, 'حابب تقولنا إيه؟'),
+          h('p', { class: 'vm-work__text' }, 'اختار حاجة واحدة، وبعد ما تبعتها تقدر تبعت حاجة تانية.')),
+        countEl),
       buildCards()),
     buildProfile(),
     formSlot,
@@ -526,8 +537,9 @@ function welcome() {
   if (!intro) return;
   if (quiet()) { intro.remove(); return; }
   const done = () => { if (!intro.isConnected) return; intro.classList.add('is-out'); setTimeout(() => intro.remove(), 450); };
+  sounds.intro();
   intro.addEventListener('click', done);
-  setTimeout(done, 2300);
+  setTimeout(done, 2600);
 }
 
 async function start() {

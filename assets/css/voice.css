@@ -112,7 +112,7 @@
     radial-gradient(circle at 50% 40%, rgba(var(--gold-rgb), .14), transparent 55%),
     var(--ink);
   cursor: pointer;
-  animation: vm-intro-out .45s ease 3.6s forwards;
+  animation: vm-intro-out .45s ease 4s forwards;
 }
 
 .vm-intro.is-out {
@@ -142,9 +142,9 @@
 }
 
 .vm-intro__title {
-  font-family: var(--font-display);
+  font-family: "Cairo", sans-serif;
   font-size: clamp(2.2rem, 9vw, 3.4rem);
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.3;
   color: var(--gold-hi);
   animation: vm-rise .6s .5s cubic-bezier(.2, .7, .3, 1) both;
@@ -155,6 +155,41 @@
   font-weight: 700;
   color: var(--text-2);
   animation: vm-rise .6s .9s cubic-bezier(.2, .7, .3, 1) both;
+}
+
+.vm-intro__medal {
+  position: relative;
+}
+
+.vm-intro__ring {
+  position: absolute;
+  inset: -2px;
+  border: 1.5px solid rgba(var(--gold-hi-rgb), .55);
+  border-radius: 50%;
+  animation: vm-ring 2s ease-out .9s infinite;
+}
+
+.vm-intro__ring--2 {
+  animation-delay: 1.9s;
+}
+
+.vm-intro__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vm-intro__heart {
+  width: .55em;
+  height: .55em;
+  fill: #fff;
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, .45));
+  animation: vm-pop-in .45s cubic-bezier(.3, 1.55, .55, 1) 1.2s both, vm-beat 1.2s ease-in-out 1.7s infinite;
+}
+
+@keyframes vm-ring {
+  from { transform: scale(.96); opacity: .8; }
+  to { transform: scale(1.7); opacity: 0; }
 }
 
 @keyframes vm-medal {
@@ -175,61 +210,126 @@
   .vm-intro { display: none; }
 }
 
-/* ---------- the head of the page ---------- */
+/* ---------- the cover (the service's banner, the old app's best part) ---------- */
 
 .vm-hero {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 18px 0 4px;
+  gap: 12px;
+  padding: 14px 0 2px;
   text-align: center;
 }
 
-.vm-hero__medal {
-  width: 96px;
-  height: 96px;
-  margin-bottom: 4px;
-}
-
-.vm-hero__title {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+.vm-cover {
+  position: relative;
+  width: 100%;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 8vw, 2.8rem);
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--gold-hi);
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px rgba(var(--gold-hi-rgb), .38), 0 22px 46px -24px rgba(0, 0, 0, .9);
+  animation: vm-cover-in .9s cubic-bezier(.2, .7, .3, 1) both;
 }
 
-.vm-hero__heart {
-  width: .62em;
-  height: .62em;
-  animation: vm-beat 1.4s ease-in-out infinite;
+.vm-cover__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1600 / 583;
+  background: var(--navy-900);
+  transform-origin: 50% 40%;
+  animation: vm-cover-zoom 9s ease-out both;
+}
+
+/* a slow light passing over the gold, now and then */
+.vm-cover__shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 240, 200, .22) 48%, rgba(255, 240, 200, .05) 54%, transparent 62%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  mix-blend-mode: screen;
+  animation: vm-shine 7s ease-in-out 1.4s infinite;
+}
+
+/* the frame's inner edge */
+.vm-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -40px 60px -40px rgba(2, 9, 20, .6);
+  pointer-events: none;
+}
+
+@keyframes vm-cover-in {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes vm-cover-zoom {
+  from { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+
+@keyframes vm-shine {
+  0% { background-position: 130% 0; }
+  45%, 100% { background-position: -30% 0; }
 }
 
 .vm-hero__sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.12rem;
   font-weight: 800;
   color: var(--text);
 }
 
-.vm-hero__service {
-  margin: 0;
-  font-size: .9rem;
-  color: var(--text-3);
+.vm-hero__heart {
+  width: 18px;
+  height: 18px;
+  animation: vm-beat 1.4s ease-in-out infinite;
 }
 
-/* ---------- «حابب تقولنا إيه؟» and the 7 cards ---------- */
+/* ---------- «حابب تقولنا إيه؟»: the glass panel and the 7 cards ---------- */
 
 .vm-work {
   display: grid;
-  gap: 10px;
+  gap: 14px;
+  padding: 20px 16px;
+  border: 1px solid rgba(255, 255, 255, .075);
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(31, 94, 151, .22), transparent 46%),
+    rgba(8, 28, 52, .72);
+  box-shadow: 0 30px 60px -40px rgba(0, 0, 0, .9);
 }
 
-.vm-work__title,
+@media (min-width: 640px) {
+  .vm-work {
+    padding: 26px 24px;
+  }
+}
+
+.vm-work__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.vm-work__title {
+  margin: 0;
+  font-size: clamp(1.45rem, 6vw, 1.9rem);
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--text);
+}
+
 .vm-profile__title {
   margin: 0;
   font-size: 1.35rem;
@@ -239,15 +339,29 @@
 
 .vm-work__text,
 .vm-profile__text {
-  margin: 0;
+  margin: 4px 0 0;
   color: var(--text-2);
 }
 
+/* the chosen one, as a gold pill (the old app's «لم تختار حاجة») */
 .vm-count {
   margin: 0;
-  font-size: .88rem;
-  font-weight: 700;
-  color: var(--text-3);
+  max-width: 100%;
+  padding: 5px 14px;
+  border: 1px solid var(--gold-line-strong);
+  border-radius: 999px;
+  font-size: .84rem;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--gold-hi);
+  background: rgba(var(--gold-rgb), .08);
+  transition: background-color .25s, color .25s;
+}
+
+.vm-work[data-chosen] .vm-count {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: transparent;
 }
 
 .vm-cards {
@@ -471,15 +585,6 @@
   min-height: 72px;
 }
 
-.vm-select {
-  appearance: none;
-  padding-inline-start: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2d28b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-position: left 14px center;
-  background-size: 18px 18px;
-  background-repeat: no-repeat;
-}
-
 .vm-choices {
   display: grid;
   gap: 10px;
@@ -527,6 +632,148 @@
 .vm-send:disabled {
   opacity: .7;
   cursor: progress;
+}
+
+/* ---------- the chips (contact method, participation area) ---------- */
+
+.vm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vm-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--text-2);
+  background: rgba(6, 26, 49, .6);
+  cursor: pointer;
+  transition: border-color .2s, background-color .2s, color .2s, transform .2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vm-chip input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.vm-chip:hover {
+  border-color: var(--gold-line-strong);
+  color: var(--text);
+}
+
+.vm-chip:active {
+  transform: scale(.96);
+}
+
+.vm-chip:has(input:checked) {
+  border-color: transparent;
+  color: var(--accent-ink);
+  background: var(--accent);
+  animation: vm-pop-in .3s cubic-bezier(.3, 1.55, .55, 1);
+}
+
+.vm-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent-hi);
+  outline-offset: 3px;
+}
+
+/* ---------- motion: the cards come in one by one, the chosen one lives, the forms rise ---------- */
+
+.vm-card {
+  animation: vm-card-in .5s cubic-bezier(.2, .7, .3, 1) calc(.25s + var(--i, 0) * 70ms) backwards;
+}
+
+.vm-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -20px rgba(0, 0, 0, .9);
+}
+
+.vm-card__icon {
+  transition: transform .35s cubic-bezier(.3, 1.55, .55, 1), background-color .25s, box-shadow .25s;
+}
+
+.vm-card:hover .vm-card__icon {
+  transform: rotate(-4deg) scale(1.05);
+}
+
+.vm-card[aria-checked="true"] .vm-card__icon {
+  transform: scale(1.08);
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow: 0 10px 24px -10px var(--accent-glow);
+}
+
+.vm-card[aria-checked="true"] .vm-card__check {
+  animation: vm-pop-in .35s cubic-bezier(.3, 1.55, .55, 1);
+}
+
+/* the icons' living details play on hover too */
+.vm-card:hover .vm-icon .rays { animation: vm-rays 1s ease-in-out infinite; }
+.vm-card:hover .vm-icon .drop { animation: vm-drop 1s ease-in infinite; }
+.vm-card:hover .vm-icon .dot { animation: vm-type 1s ease-in-out infinite; }
+.vm-card:hover .vm-icon .beat { animation: vm-beat 1s ease-in-out infinite; }
+.vm-card:hover .vm-icon .flame { animation: vm-flame 1.2s ease-in-out infinite; }
+.vm-card:hover .vm-icon .twinkle { animation: vm-twinkle 1s ease-in-out infinite; }
+.vm-card:hover .vm-icon .piece { animation: vm-piece 1s ease-in-out infinite; }
+
+.vm-form,
+.vm-profile:not([hidden]),
+.vm-sendbox:not([hidden]),
+.vm-in {
+  animation: vm-rise-in .45s cubic-bezier(.2, .7, .3, 1) both;
+}
+
+/* the send button: a light passes over it while it waits */
+.vm-send {
+  position: relative;
+  overflow: hidden;
+}
+
+.vm-send::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .35) 50%, transparent 65%);
+  background-size: 250% 100%;
+  background-position: 130% 0;
+  animation: vm-shine 4.5s ease-in-out 1s infinite;
+  pointer-events: none;
+}
+
+.vm-send:disabled::after {
+  animation-duration: 1.1s;
+}
+
+@keyframes vm-card-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes vm-rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes vm-pop-in {
+  0% { transform: scale(.8); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vm-cover, .vm-cover__img, .vm-cover__shine, .vm-card, .vm-form, .vm-profile, .vm-sendbox, .vm-in, .vm-send::after, .vm-chip {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* ---------- after sending: the popup ---------- */
