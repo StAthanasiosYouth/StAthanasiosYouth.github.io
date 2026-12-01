@@ -135,7 +135,11 @@ test('sw.js: pictures only from the site\'s own media; links only to the site\'s
   assert.equal(await url('/#notifications'), '/index.html#notifications');
   assert.equal(await url('/index.html#meeting'), '/index.html#meeting');
   // «خبزنا اليومي» (W5): the section's page itself (its intro plays on that load), never as a service page
-  assert.equal(await url('/daily-bread/?from=push'), '/daily-bread/');
+  // P6: its own query stays (an occasion's card: ?s=church&o=<id>&y=<year>); anything else in it → the page alone
+  assert.equal(await url('/daily-bread/?from=push'), '/daily-bread/?from=push');
+  assert.equal(await url('/daily-bread/?s=church&o=abusefeinmartyrdom&y=2026&from=push'), '/daily-bread/?s=church&o=abusefeinmartyrdom&y=2026&from=push');
+  assert.equal(await url('/daily-bread/?x=<script>'), '/daily-bread/');
+  assert.equal(await url('/daily-bread/?u=https://evil.example/'), '/daily-bread/');
   assert.equal(await url('/#page/daily-bread'), '/index.html');
   for (const bad of ['https://evil.example/#meeting', 'javascript:alert(1)', '/admin/#meeting', '/#news/', '/#news/<x>', '/?x=1#settings', 42, null]) {
     assert.equal(await url(bad), '/index.html', String(bad));

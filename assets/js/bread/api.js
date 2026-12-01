@@ -69,6 +69,16 @@ export async function loadIndex() {
   return out;
 }
 
+/* P6: are «نحب نفكّرك» / «مناسبات كنيستنا» on at the Worker (BREAD_NOTIFY)? → true | false | null (unreachable) */
+export async function notesOn() {
+  try {
+    const r = await getJson(api() + '/v1/bread/notes/recent', WORKER_MAX_MS);
+    if (r.status === 200 && r.body && Array.isArray(r.body.notes)) return true;
+    return r.body && r.body.code === 'disabled' ? false : null;
+  }
+  catch { return null; }
+}
+
 /*
  * P5 «مناسبات كنيستنا» → the clean file | null. Its own switch (BREAD_OCCASIONS): the Worker says `disabled` → null
  * (no card, no «كنيستنا» tab). The static copy only when the Worker is unreachable and this device saw it on.

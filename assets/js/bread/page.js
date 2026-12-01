@@ -17,7 +17,7 @@ import { playIntro, logoSvg } from './intro.js';
 import { stripTashkeel, agpeyaPsalm } from './text.js';
 import { parseRef, taklaUrl } from './refs.js';
 import { AR, cairoDay, programsOn, dayOf, dateText, clock, bareName, mmss, newSeed, SEED, dayDiff, feastOn, TAKLA_URL as TAKLA } from './model.js';
-import { loadIndex, loadDay, loadFeasts, loadOccasions, loadPraises, beacon, session, me, reflect, reflectEdit, reflectDelete, saveLook } from './api.js';
+import { loadIndex, loadDay, loadFeasts, loadOccasions, loadPraises, beacon, session, me, reflect, reflectEdit, reflectDelete, saveLook, notesOn } from './api.js';
 import { occasionsOnDay, feastHidden, nextDate, cleanOccasions, praiseOf, seasonPraise } from './occasions.js';
 import { seasonsOn, SEASON_NAME } from './coptic.js';
 import { occasionCard, churchScreen, nextSheet, praiseSheet, viewerHtml, paintFrames, PRAISE_TYPE } from './occasions-view.js';
@@ -31,7 +31,7 @@ const html = document.documentElement;
 const app = document.getElementById('app');
 const q0 = new URLSearchParams(location.search);
 const ASSET = p => new URL(p, ROOT).href;
-const IMG = { mark: ASSET('assets/img/bread/mark-128.webp'), mark192: ASSET('assets/img/bread/mark-192.png'), logo: ASSET('assets/img/bread/logo-b-512.webp'), logoSvg: ASSET('assets/img/bread/logo-b.svg') };
+const IMG = { mark: ASSET('assets/img/bread/mark-128.webp'), mark192: ASSET('assets/img/bread/mark-192.png'), logo: ASSET('assets/img/bread/logo-b-512.webp'), logoSvg: ASSET('assets/img/bread/logo-b.svg'), church128: ASSET('assets/img/bread/church-logo-128.webp') };
 const SOUND = [ASSET('assets/media/bread/intro-a.m4a'), ASSET('assets/media/bread/intro-a.opus')];
 const LIMIT = 1000;
 const EDIT_MS = 20 * 60000;
@@ -72,6 +72,8 @@ const S = {
   editing: false,
   sheet: null,             // share | signin
   rem: { status: null, times: null, max: 3, defaultTime: '08:00', busy: false },
+  // P6: «مناسبات كنيستنا» and «نحب نفكّرك» on this device (svc: the Worker has them on; null = not known yet)
+  notes: { svc: null, occ: true, feast: true, busy: false },
   clockSkew: 0
 };
 const face = () => { try { return readFace(localStorage, sessionStorage); } catch { return null; } };
@@ -476,9 +478,23 @@ function renderReminders() {
         ${times.length < S.rem.max ? `<label class="br-add">${bi('plus')}ضيف ميعاد (لحد ${AR(S.rem.max)})<input class="br-add__time" type="time" step="900" aria-label="ميعاد جديد" data-act="add"></label>` : ''}</div>` : ''}
       ${!on && !denied && !ios ? `<p class="br-hint br-gap14">${si('info')}<span>لما تشغّلها، المتصفح هيسألك مرة واحدة تسمح بالإشعارات. الافتراضي ${esc(clock(S.rem.defaultTime).join(' ').replace(' ص', ' الصبح'))} بتوقيت مصر.</span></p>` : ''}
     </section>
+    ${othersCard(on)}
     ${lookCard()}
     ${notif ? `<section class="widget br-card"><h2 class="br-kicker">${bi('remind')}شكل الإشعار</h2>${notif}<p class="br-hint br-gap">${si('info')}<span>كل يوم: عنوان موضوعك إنت وأول الآية. لو قريت قبل الميعاد التاني، مش هنفكّرك تاني في نفس اليوم.</span></p></section>` : ''}
   </main>${tabbar('reminders')}`;
+}
+/* P6 (docs/daily-bread/saints/P6-PLAN.md, preview p6/member.html): the two other notifications, each on its own switch */
+function othersCard(on) {
+  const n = S.notes;
+  if (!n.svc) return '';
+  const off = !on;
+  const row = (k, ic, name, hint, v) => `<div class="br-remind p6-kind"><span class="br-remind__ic p6-kind__ic${k === 'occ' ? ' p6-kind__ic--occ' : ''}">${ic}</span><div><b>${name}</b><small>${hint}</small></div>
+    <button class="br-switch" role="switch" aria-checked="${v && !off}" aria-label="${name}" data-act="note-${k}" ${off ? 'disabled' : ''} ${n.busy === k ? 'aria-busy="true"' : ''}></button></div>`;
+  const t = x => clock(x).join(' ').replace(' ص', ' الصبح').replace(' م', ' بالليل');
+  return `<section class="widget br-card p6-others"><h2 class="br-kicker">${si('bell')}إشعارات تانية</h2>
+    ${S.occ ? row('occ', `<img src="${IMG.church128}" alt="">`, 'مناسبات كنيستنا', `عيد شفيع كنيستنا، وأعياد البابا أثناسيوس، وأعياد آبائنا. الساعة ${t(n.occTime || '09:00')} يوم المناسبة`, n.occ) : ''}
+    ${row('feast', bi('sun'), 'نحب نفكّرك', `تذكار قديس اليوم، في الأيام اللي مفيهاش آية. الساعة ${t(n.feastTime || S.rem.defaultTime || '08:00')}`, n.feast)}
+    <p class="br-hint br-gap">${si('info')}<span>${off ? '<b>إشعارات الموقع مقفولة على الجهاز ده.</b> شغّل «فكّرني» فوق الأول، وبعدها تقدر تختار هنا.' : 'كل واحد مستقل عن «فكّرني». ومفيش اتنين بيوصلوا ورا بعض: بينهم نص ساعة على الأقل، وخبزنا دايمًا الأول.'}</span></p></section>`;
 }
 function lookCard() {
   const dawnOn = html.dataset.look === 'dawn';
@@ -709,7 +725,32 @@ async function loadReminders() {
     else S.rem.times = [];
   }
   catch { S.rem.status = { support: 'unsupported', permission: 'default', on: false }; S.rem.times = []; }
+  await loadNotes();
   if (S.view !== 'boot') render();
+}
+/* P6: the device's two switches (with its token), or only whether the Worker has them on (the bell's route) */
+async function loadNotes() {
+  try {
+    const p = await push();
+    if (S.rem.status && S.rem.status.on) {
+      const r = await p.breadNotes();
+      if (r.ok) Object.assign(S.notes, { svc: true, occ: r.occ, feast: r.feast, occTime: r.occTime, feastTime: r.feastTime });
+      else S.notes.svc = r.reason === 'disabled' ? false : S.notes.svc;
+    }
+    else S.notes.svc = (await notesOn()) || false;
+  }
+  catch { /* the card stays as it was */ }
+}
+async function toggleNote(kind) {
+  if (S.notes.busy) return;
+  S.notes.busy = kind;
+  render();
+  const p = await push().catch(() => null);
+  const r = p ? await p.breadNotes(kind, !S.notes[kind]) : { ok: false, text: 'المتصفح ده مبيدعمش الإشعارات.' };
+  S.notes.busy = false;
+  if (r.ok) { Object.assign(S.notes, { occ: r.occ, feast: r.feast }); render(); toast(r[kind] ? 'هتوصلك ✓' : 'قفلناه على الجهاز ده'); return; }
+  render();
+  toast(r.text);
 }
 async function saveTimes(times, okText) {
   if (S.rem.busy) return;
@@ -767,6 +808,7 @@ app.addEventListener('click', e => {
   else if (act === 'delete') remove();
   else if (act === 'read') markRead();
   else if (act === 'remind') toggleRemind();
+  else if (act === 'note-occ' || act === 'note-feast') toggleNote(act.slice(5));
   else if (act === 'drop') { const k = +a.dataset.k; if (S.rem.times.length < 2) return; saveTimes(S.rem.times.filter((_, i) => i !== k), 'شيلنا الميعاد'); }
 });
 app.addEventListener('keydown', e => {

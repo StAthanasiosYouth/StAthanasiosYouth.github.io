@@ -26,11 +26,51 @@ const TYPE = {
   news: { icon: 'megaphone', label: 'خبر' },
   game: { icon: 'star', label: 'تحدي' },
   important: { icon: 'alert', label: 'مهم' },
+  // P6: «خبزنا اليومي»'s automatic notifications, from the Worker (not content.json)
+  occasion: { icon: 'church', label: 'مناسبات كنيستنا' },
+  feast: { icon: 'sparkle', label: 'نحب نفكّرك' },
   competition: { icon: 'trophy', label: 'مسابقة' },
   activity: { icon: 'calendar', label: 'فعالية' }
 };
 
 let inbox = null;
+
+/* P6 (docs/daily-bread/saints/P6-PLAN.md): «مناسبات كنيستنا» and «نحب نفكّرك» sent in the last 3 days, asked once a page */
+let notes = [];
+let notesAsked = false;
+const MEDIA = /^\/media\/[\w./-]{1,200}\.webp$/;
+const SAFE_LINK = /^\/daily-bread\/(?:\?(?:s|o|y|from)=[\w-]{1,60}(?:&(?:s|o|y|from)=[\w-]{1,60}){0,3})?$/;
+function noteItem(n) {
+  if (!n || typeof n.id !== 'string' || typeof n.title !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(n.stamp || '')) return null;
+  const img = MEDIA.test(n.image || '') ? n.image : '';
+  return {
+    id: n.id.slice(0, 80), type: n.kind === 'occ' ? 'occasion' : 'feast', title: n.title.slice(0, 120), message: String(n.body || '').slice(0, 200),
+    publishAt: n.stamp, link: SAFE_LINK.test(n.url || '') ? n.url : '/daily-bread/',
+    image: img ? { src: img, thumb: img.replace(/\.webp$/, '-480.webp'), w: 480, h: 600, alt: '' } : null
+  };
+}
+function askNotes(content, nowStamp) {
+  if (notesAsked || document.documentElement.hasAttribute('data-preview')) return;
+  notesAsked = true;
+  // the Worker's address as the site's other calls have it (page/book-config.js)
+  import('./page/book-config.js')
+    .then(({ bookApiUrl }) => { const api = bookApiUrl(); return api ? fetch(api + '/v1/bread/notes/recent', { credentials: 'omit' }) : null; })
+    .then(r => (r && r.ok ? r.json() : null))
+    .then(body => {
+      if (!body || !Array.isArray(body.notes)) return;
+      notes = body.notes.map(noteItem).filter(Boolean);
+      if (!notes.length) return;
+      updateBell(content, nowStamp);
+      refreshOpenBell(content, nowStamp);
+    })
+    .catch(() => { /* the bell stays as content.json has it */ });
+}
+/* the bell's list: content.json's notifications and the Worker's notes, newest first */
+function allNotifications(content, nowStamp) {
+  const items = visibleNotifications(content, nowStamp);
+  if (!notes.length) return items;
+  return items.concat(notes.filter(n => n.publishAt <= nowStamp)).sort((a, b) => (a.publishAt < b.publishAt ? 1 : a.publishAt > b.publishAt ? -1 : 0));
+}
 let lastCount = -1;
 let seenIds = null;
 
@@ -72,9 +112,10 @@ export function updateBell(content, nowStamp) {
 
   if (!button) return;
 
-  const items = visibleNotifications(content, nowStamp);
+  askNotes(content, nowStamp);
+  const items = allNotifications(content, nowStamp);
 
-  inbox = pruneInbox(inbox || loadInbox(nowStamp), content.notifications);
+  inbox = pruneInbox(inbox || loadInbox(nowStamp), content.notifications.concat(notes));
 
   const count = unreadCount(inbox, items);
   const badge = button.querySelector('.bell__badge');
@@ -106,7 +147,7 @@ let openList = null;
 
 function inboxList(content, nowStamp) {
 
-  const items = visibleNotifications(content, nowStamp);
+  const items = allNotifications(content, nowStamp);
   const groups = [];
 
   for (const item of items) {
@@ -194,7 +235,8 @@ function notificationRow(item, nowStamp) {
   const external = target && target.kind === 'url';
   // a competition: the engine's own page; «نقاطي»: points/; a service page / an event:
   // <slug>/ / events/<slug>/ (same tab, relative to the site root)
-  const page = target && target.kind === 'competition' ? competitionPage(target.slug)
+  // P6: a note of «خبزنا اليومي» opens its own page (same tab)
+  const page = item.link ? item.link.replace(/^\//, '') : target && target.kind === 'competition' ? competitionPage(target.slug)
     : target && target.kind === 'points' ? 'points/'
       : target && target.kind === 'page' ? pageHref(target.slug)
         : target && target.kind === 'event' ? eventHref(target.slug) : '';
@@ -205,8 +247,8 @@ function notificationRow(item, nowStamp) {
     href: external ? target.url : page || null,
     target: external ? '_blank' : null,
     rel: external ? 'noopener' : null,
-    'data-competition': page && target.kind === 'competition' ? target.slug : null,
-    'data-points': page && target.kind === 'points' ? '' : null,
+    'data-competition': page && target && target.kind === 'competition' ? target.slug : null,
+    'data-points': page && target && target.kind === 'points' ? '' : null,
     onclick: event => {
       inbox = markRead(inbox, item.id);
       saveInbox(inbox);
@@ -217,7 +259,7 @@ function notificationRow(item, nowStamp) {
       else go(target.kind, target.id);
     }
   },
-  h('span', { class: 'note-item__icon', 'aria-hidden': 'true' }, iconNode(type.icon)),
+  h('span', { class: 'note-item__icon', 'aria-hidden': 'true' }, item.type === 'occasion' ? h('img', { class: 'note-item__logo', src: 'assets/img/bread/church-logo-128.webp', alt: '', width: 30, height: 30 }) : iconNode(type.icon)),
   h('span', { class: 'note-item__text' },
     h('span', { class: 'note-item__title' }, item.title),
     item.message ? h('span', { class: 'note-item__message' }, item.message) : null,

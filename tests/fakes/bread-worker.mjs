@@ -12,6 +12,10 @@ const REGISTRY = JSON.parse(readFileSync(new URL('../../daily-bread/saints/regis
 // P5: the occasions 0037 adds (the diocese in its P5 form, then the 15 new ones), as D1 has them after the migrations
 const SEED = JSON.parse(readFileSync(new URL('../../daily-bread/saints/occasions-seed.json', import.meta.url), 'utf8'));
 // P5b: the praises as 0038 seeds them (candidates, and the four the owner named)
+// P6: «الإشعارات» with the Worker's own day rule (buildDay) over the files published in the repo
+import { buildDay, noteSettings, timeOfMinute } from '../../worker/src/bread/notes.js';
+const OCC_FILE = JSON.parse(readFileSync(new URL('../../daily-bread/data/occasions.json', import.meta.url), 'utf8'));
+const FEASTS_DEC = JSON.parse(readFileSync(new URL('../../daily-bread/data/feasts/2026-12.json', import.meta.url), 'utf8')).feasts;
 const PRAISES = JSON.parse(readFileSync(new URL('../../daily-bread/saints/praises-seed.json', import.meta.url), 'utf8')).praises;
 
 export const WORKER_URL = 'https://athanasios-api.menazak-lab.workers.dev';
@@ -239,6 +243,7 @@ export function createBreadWorker({ origin, today = cairoDay(), admin = 'admin@t
     ['POST', /^\/v1\/admin\/bread\/feasts$/, (m, b) => { need('content'); (state.feasts ||= {})[b.month] = b.feasts; return { month: b.month, feasts: b.feasts.length, publish: 'brd-pub-x' }; }],
     ...saintsRoutes(),
     ...talkRoutes(),
+    ...notifyRoutes(),
     ['GET', /^\/v1\/admin\/bread\/settings$/, () => { need('content'); return { settings: clone(state.settings) }; }],
     ['POST', /^\/v1\/admin\/bread\/settings$/, (m, b) => {
       need('content');
@@ -255,6 +260,50 @@ export function createBreadWorker({ origin, today = cairoDay(), admin = 'admin@t
       return { settings: clone(state.settings) };
     }]
   ];
+
+  /* ---------- P6: «الإشعارات» (worker/src/bread/notes.js): today 1 Dec 2026 10:00, no program, the published files ---------- */
+  function notifyRoutes() {
+    const N = state.notify ||= { s: { BREAD_NOTIFY: '0', BREAD_MODULE: '0', BREAD_OCCASIONS: '1', BREAD_PUSH: '0', PUSH_SENDER: 'worker', bread_default_time: '08:00', bread_note_occ_on: '1', bread_note_feast_on: '1', bread_note_occ_time: '09:00', bread_note_feast_time: '', bread_note_gap: '30' }, rules: new Map(), today: '2026-12-01', tests: [] };
+    const view = s => ({ on: s.on, module: s.module, occasions: s.occasions, sender: s.sender, occOn: s.occOn, feastOn: s.feastOn, breadTime: s.breadTime, occTime: s.occTime, feastTime: s.feastTime, feastOwn: s.feastOwn, gap: s.gap });
+    const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const list = () => {
+      const s = noteSettings({ ...N.s, bread_default_time: state.settings.defaultTime });
+      const out = [];
+      for (let k = 0; k <= 150; k++) {
+        const day = dayAdd(N.today, k);
+        for (const n of buildDay(day, { occasions: OCC_FILE.occasions, feasts: day.startsWith('2026-12') ? FEASTS_DEC : null, rules: N.rules, verseDay: false, s })) {
+          const sent = n.status === 'due' && day === N.today && n.minute <= 600 && s.on;
+          out.push({ id: n.id, kind: n.kind, day, ref: n.ref, time: timeOfMinute(n.minute), own: !!n.own, title: n.kind === 'feast' ? n.body.replace(/\..*$/, '') : n.title, push: { title: n.title, body: n.body, image: n.image }, more: n.more, state: sent ? 'sent' : n.status, why: n.why, ...(sent ? { targets: 124, waits: 0 } : {}) });
+        }
+      }
+      return { s, out };
+    };
+    return [
+      ['GET', /^\/v1\/admin\/bread\/notify$/, () => {
+        need('content');
+        const { s, out } = list();
+        return { settings: view(s), today: N.today, devices: 124, upcoming: out, sent: out.filter(n => n.state === 'sent'), missingMonths: ['2027-01', '2027-02', '2027-03', '2027-04'], incomplete: ['أبونا عبد المسيح الحبشي', 'مار إسحق السرياني'] };
+      }],
+      ['POST', /^\/v1\/admin\/bread\/notify$/, (m, b) => {
+        need('content');
+        if (b.on !== undefined) N.s.BREAD_NOTIFY = b.on ? '1' : '0';
+        for (const [k, key] of [['occOn', 'bread_note_occ_on'], ['feastOn', 'bread_note_feast_on']]) if (b[k] !== undefined) N.s[key] = b[k] ? '1' : '0';
+        if (b.occTime !== undefined) { if (!TIME.test(b.occTime)) throw new Fail('invalid', 'الميعاد مش مفهوم.'); N.s.bread_note_occ_time = b.occTime; }
+        if (b.feastTime !== undefined) N.s.bread_note_feast_time = b.feastTime;
+        if (b.gap !== undefined) { if (![15, 30, 45, 60].includes(b.gap)) throw new Fail('invalid', 'الفاصل.'); N.s.bread_note_gap = String(b.gap); }
+        return { settings: view(list().s) };
+      }],
+      ['POST', /^\/v1\/admin\/bread\/notify\/rule$/, (m, b) => {
+        need('content');
+        const cur = N.rules.get(b.occasion) || {};
+        const time = b.time === undefined ? cur.time || null : b.time;
+        const off = b.off === undefined ? cur.off || null : b.off === 'year' ? N.today.slice(0, 4) : b.off;
+        if (time || off) N.rules.set(b.occasion, { time, off }); else N.rules.delete(b.occasion);
+        return { occasion: b.occasion, time, off };
+      }],
+      ['POST', /^\/v1\/admin\/bread\/notify\/test$/, (m, b) => { need('content'); N.tests.push(b.kind); return { devices: 2, send: 'ps-test' }; }]
+    ];
+  }
 
   /* ---------- P5b: «التعليقات» (worker/src/bread/talk-admin.js), a small world: one card shown, one over ---------- */
   function talkRoutes() {

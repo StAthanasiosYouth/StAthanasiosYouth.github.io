@@ -1422,6 +1422,8 @@
       field('الكلام', lead, 'معايدة وصلاة على حسب الشخص، والوقائع بمصدرها بس. لحد ٧٠٠ حرف'),
       type === 'patron' || type === 'family' ? K.note('info', 'كلمة السنكسار بتيجي لوحدها من «الأعياد» (نفس كلمة الأنبا تكلا)، والتمجيد كامل من صفحة الشخص.') : null,
       field('الصور', picBox, 'من ألبومات الأشخاص أو من مكتبة الصور. الرقم = الترتيب: الأولى قدام، والباقي ورا بعض، ودوسة بتفتحهم كلهم. صورة واحدة لكل أب لو اتنين.'),
+      // P6: the occasion's notification (AdminNotify.html), saved at once
+      it && BR.notify && BR.notify.occRow ? BR.notify.occRow(o.id) : null,
       it ? el('div', {}, K.btn('شيل المناسبة', 'trash', 'btn--sm btn--ghost sa-danger', { onclick: function (e) {
         e.target.closest('dialog').querySelector('.modal__actions .btn').click();
         api('POST', 'item/delete', { kind: 'occasion', id: it.id, rev: it.rev }).then(function () { A.toast('اتشالت من المسودة'); return load(true); }).catch(fail);

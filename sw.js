@@ -29,6 +29,8 @@ const SITE_NAME = 'أسرة البابا أثناسيوس - سفاجا';
 const ICON = '/assets/img/icon-192.png';
 const BADGE = '/assets/img/push-badge.png';
 const BREAD_ICON = '/assets/img/bread/mark-192.png';
+// P6: «مناسبات كنيستنا» carries its own logo; «نحب نفكّرك» the saint's picture (data.icon)
+const OCC_ICON = '/assets/img/bread/church-logo-192.png';
 const BREAD_IMAGE = '/assets/img/bread/push-image.webp';
 const HOME = '/index.html';
 const ROUTE = /^#(?:notifications|meeting|points|(?:news|game|activity)\/[\w-]{1,60}|competition\/[a-z0-9-]{2,40}|(?:event|page)\/[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9]))$/;
@@ -56,6 +58,8 @@ function safeUrl(value) {
   try {
     const url = new URL(String(value || '/'), self.location.origin);
     if (url.origin !== self.location.origin) return HOME;
+    // «خبزنا اليومي» keeps its own query (P6: ?s=church&o=<id>&y=<year> opens that occasion's card)
+    if (url.pathname === '/daily-bread/' && /^\?(?:s|o|y|from)=[\w-]{1,60}(?:&(?:s|o|y|from)=[\w-]{1,60}){0,3}$/.test(url.search)) return url.pathname + url.search;
     if (PAGE.test(url.pathname)) return url.pathname;
     if (url.pathname !== '/' && url.pathname !== HOME) return HOME;
     const top = /^#page\/(.+)$/.exec(url.hash);
@@ -95,6 +99,8 @@ function notificationFrom(data) {
     options.icon = BREAD_ICON;
     options.image = BREAD_IMAGE;
   }
+  if (data.group === 'occ') options.icon = OCC_ICON;
+  if (data.group === 'feast' && typeof data.icon === 'string' && IMAGE.test(data.icon)) options.icon = data.icon;
 
   return { title: text(data.title, 80) || SITE_NAME, options };
 
@@ -281,6 +287,8 @@ self.addEventListener('notificationclick', event => {
     });
     if (same) {
       try {
+        // a query of its own (P6): that very card, in the page already open
+        if (new URL(url).search && same.navigate) await same.navigate(url);
         await same.focus();
         return;
       }

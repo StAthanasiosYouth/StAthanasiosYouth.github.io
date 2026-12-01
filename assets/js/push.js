@@ -720,3 +720,29 @@ export async function breadSlots(times, seed) {
     return { ok: false, text: 'النت فاصل؟ جرّب تاني.', reason: 'network' };
   }
 }
+
+/**
+ * P6: this device's two other notifications («مناسبات كنيستنا» = 'occ', «نحب نفكّرك» = 'feast'), on by default.
+ * kind + on to change one, nothing to read. → { ok: true, occ, feast } | { ok: false, text, reason }
+ * (reason 'off': the site's notifications are off here; 'disabled': the Worker has them off)
+ */
+export async function breadNotes(kind, on) {
+  if (!PUSH_CONFIG.workerUrl) return { ok: false, text: SUPPORT_TEXT.unsupported, reason: 'unsupported' };
+  const token = loadMemo().token;
+  if (!token || permission() !== 'granted') return { ok: false, text: 'شغّل «فكّرني» الأول.', reason: 'off' };
+  const ask = async () => {
+    const response = await fetch(PUSH_CONFIG.workerUrl + '/v1/bread/notes/optout', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kind ? { token, kind, on } : { token }), credentials: 'omit', cache: 'no-store'
+    });
+    return response.json();
+  };
+  try {
+    let reply = await ask();
+    if (reply && reply.reason === 'no_device' && (await server('pushSubscribe', { token, platform: platformOf() }))) reply = await ask();
+    if (!reply || !reply.ok) return { ok: false, text: (reply && reply.message) || 'ما قدرناش نحفظ. جرّب تاني بعد شوية.', reason: reply && reply.code };
+    return { ok: true, occ: reply.occ !== false, feast: reply.feast !== false, occTime: reply.occTime, feastTime: reply.feastTime };
+  }
+  catch {
+    return { ok: false, text: 'النت فاصل؟ جرّب تاني.', reason: 'network' };
+  }
+}

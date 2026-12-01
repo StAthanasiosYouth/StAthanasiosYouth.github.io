@@ -1546,3 +1546,10 @@ html[data-look="dawn"] .ot-write { background: rgba(255, 255, 255, .5); }
   .ot-burst { display: none; }
 }
 html.ot-open { overflow: hidden; }
+
+/* P6 — NOTIFY: «إشعارات تانية» in «إعداداتي» (docs/daily-bread/saints/P6-PLAN.md, preview p6/member.html) */
+.p6-kind + .p6-kind { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(var(--gold-hi-rgb), .16); }
+.p6-kind > div { flex: 1; min-width: 0; }
+.p6-kind__ic img { width: 30px; height: 30px; object-fit: contain; }
+.p6-kind__ic--occ { background: rgba(var(--gold-rgb), .1); }
+.p6-others .br-switch[disabled] { opacity: .5; cursor: not-allowed; }

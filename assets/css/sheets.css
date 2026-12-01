@@ -561,6 +561,13 @@ dialog.viewer::backdrop {
   background: var(--navy-800);
 }
 
+/* P6: «مناسبات كنيستنا» carries its own logo in the bell */
+.note-item__logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
 .note-item__icon .icon {
   width: 22px;
   height: 22px;
