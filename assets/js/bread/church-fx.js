@@ -53,11 +53,14 @@ const logo = () => (svgText ||= fetch(A('assets/img/bread/church-logo.svg')).the
 let nth = 0;
 const own = svg => { const p = 'cl' + (++nth) + '-'; return { p, svg: svg.replace(/^<\?xml[^>]*>\s*/, '').replace(/id="([^"]+)"/g, `id="${p}$1"`).replace(/url\(#([^)]+)\)/g, `url(#${p}$1)`).replace(/href="#([^"]+)"/g, `href="#${p}$1"`) }; };
 const E = 'cubic-bezier(.22, 1, .36, 1)';
-export async function entrance(day, { force = false } = {}) {
-  if (!force && (store.get('bread.ch.in') === day || store.get('bread.fx') === 'off')) return;
+export async function entrance(day, { force = false, then = null } = {}) {
+  if (!force && (store.get('bread.ch.in') === day || store.get('bread.fx') === 'off')) { if (then) then(); return; }
   if (!force) store.set('bread.ch.in', day);
+  // owner 2026-12-01: nothing of the tab shows before its entrance (the logo is fetched first: the page waits hidden)
+  html.classList.add('ch-entering');
+  const done = () => { html.classList.remove('ch-entering'); if (then) then(); };
   const text = await logo();
-  if (!text) return;
+  if (!text) { done(); return; }
   const L = own(text);
   const el = document.createElement('div');
   el.className = 'ch-in'; el.setAttribute('aria-hidden', 'true');
@@ -88,8 +91,11 @@ export async function entrance(day, { force = false } = {}) {
     go(el, [{ opacity: 1 }, { opacity: 1, offset: .82 }, { opacity: 0 }], { duration: 2600 });
     if (canSound()) { drone(0, 146.8, 2.6, 0.03); bell(0.62, 196, 0.07); }
   }
+  // the page under it can show now: the entrance covers it until it fades
+  html.classList.remove('ch-entering');
   await Promise.all(anims.map(a => a.finished.catch(() => {})));
   el.remove();
+  if (then) then();
 }
 
 /* ---------- the hymn openings (the recordings the owner chose; the words and times are the recordings' own) ---------- */
@@ -97,9 +103,9 @@ const OPEN = {
   patron: { src: 'assets/media/bread/mercurius-open', from: 3.65, end: 21.85, lines: [
     [['تعالوا', 4.05], ['نتهلل', 5.03], ['بالألحان', 6.53]], [['ونرتل', 8.11], ['للفادي', 9.93], ['الديان', 11.15]],
     [['في', 12.47], ['عيد', 12.87], ['الشهيد', 13.31], ['بطل', 14.87], ['الإيمان', 15.43]], [['فيلوباتير', 16.81], ['مارقوريوس', 19.15]]] },
-  family: { src: 'assets/media/bread/athanasius-open', from: 8.05, end: 22.12, lines: [
-    [['أثناسيوس', 8.46], ['يا', 10.88], ['رسول', 11.18]], [['حبنا', 12.48], ['لك', 13.78], ['على', 14.62], ['طول', 14.96]],
-    [['كلنا', 15.58], ['بأجمعنا', 16.42], ['نقول', 18.0]], [['بنيوت', 18.88], ['أفا', 19.78], ['أثناسيوس', 20.42]]] }
+  family: { src: 'assets/media/bread/athanasius-open', from: 0, end: 14.6, lines: [
+    [['أثناسيوس', 1.56], ['يا', 2.96], ['رسول', 3.24]], [['حبنا', 4.6], ['لك', 5.82], ['على', 6.7], ['طول', 6.98]],
+    [['كلنا', 7.62], ['بأجمعنا', 8.44], ['نقول', 10.04]], [['بنيوت', 10.95], ['أفا', 11.76], ['أثناسيوس', 12.62]]] }
 };
 const pick = base => A(base + (document.createElement('audio').canPlayType('audio/ogg; codecs=opus') ? '.opus' : '.m4a'));
 /*
@@ -144,6 +150,7 @@ function attach(card, run) {
 /* ---------- each card by its nature, once a day ---------- */
 export function reveal(root, day, { force = false } = {}) {
   if (!force && store.get('bread.fx') === 'off') return;   // the tests (and nobody else) turn the effects off
+  if (!force && html.classList.contains('ch-entering')) return;   // the entrance first; it reveals the cards when it ends
   for (const card of root.querySelectorAll('.oc[data-occasion]:not(.oc--fx)')) {
     card.classList.add('oc--fx');
     const id = card.dataset.occasion, key = 'bread.oc.fx.' + id;

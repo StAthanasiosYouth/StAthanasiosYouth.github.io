@@ -1373,3 +1373,6 @@ html[data-look="dawn"] .oc.oc--bishop, html[data-look="dawn"] .oc.oc--memorial {
 /* the admin's preview: play the entrance and the reveal again, with the sound */
 .br-preview-play { position: fixed; bottom: 14px; inset-inline: 0; margin: 0 auto; width: max-content; z-index: 95; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(242, 210, 139, .5); background: linear-gradient(180deg, rgba(242, 210, 139, .22), rgba(110, 31, 36, .55)); color: #ffe9b8; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 10px 24px -10px #000; }
 .br-preview-play .icon { width: 18px; height: 18px; }
+
+/* owner 2026-12-01: the tab is never seen before its entrance */
+html.ch-entering #main { visibility: hidden; }

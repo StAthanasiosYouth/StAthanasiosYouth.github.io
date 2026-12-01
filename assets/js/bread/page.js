@@ -536,11 +536,12 @@ function go(screen, { replace = false } = {}) {
   S.sheet = null;
   const url = screen === 'reminders' ? '?s=reminders' : screen === 'church' ? '?s=church' : location.pathname;
   history[replace ? 'replaceState' : 'pushState']({ bread: screen }, '', url);
+  // P5 identity: the «كنيستنا» entrance, the first visit of the day; decided BEFORE the page is drawn, so the tab and its
+  // card are never seen before it (owner 2026-12-01); the cards' reveal comes when it ends
+  if (screen === 'church' && S.occ) churchEntrance(S.day, { then: () => { if (S.screen === 'church') churchReveal(app, S.day); } });
   render();
   scrollTo(0, 0);
   if (screen === 'reminders') loadReminders();
-  // P5 identity: the «كنيستنا» entrance, the first visit of the day
-  if (screen === 'church' && S.occ) churchEntrance(S.day);
 }
 
 /* ---------------- actions ---------------- */
@@ -911,7 +912,8 @@ function previewDraw(body, occasion) {
     app.innerHTML = `<div class="backdrop" aria-hidden="true"><div class="backdrop__glow"></div><div class="backdrop__lattice"></div></div><main id="main" class="br-preview-occ"><section class="br-dawn br-dawn--rest"><span class="br-dawn__rays" aria-hidden="true"></span>${body}${HILLS}</section>${occasion ? `<button class="br-preview-play" type="button" data-preview-play>${bi('sound')}شوف الدخلة بالصوت</button>` : ''}</main>`;
     paintFrames(app);
   };
-  const play = async () => { draw(); await churchEntrance(S.day, { force: true }); draw(); churchReveal(app, S.day, { force: true }); };
+  // owner 2026-12-01: the card is never seen before the entrance: an empty stage first, then the card and its reveal together
+  const play = async () => { app.innerHTML = '<main id="main" aria-busy="true"></main>'; await churchEntrance(S.day, { force: true }); draw(); churchReveal(app, S.day, { force: true }); };
   app.onclick = e => { if (e.target.closest('[data-preview-play]')) play(); };
   if (occasion) play(); else draw();
 }
