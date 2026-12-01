@@ -4,6 +4,7 @@
 //   patron   = 4 Dec 2026, Abu Sefein (25 Hatour), the «النهارده» screen, a program live
 //   church   = the same day, the «كنيستنا» tab
 //   diocese  = 14 June 2027, the diocese's feast (memorial look), the «النهارده» screen
+//   bishop   = 9 June 2027, Bishop Hilarion's consecration: its card is put under the diocese's in the preview (a card that stays)
 // The page's own identity effects are off (bread.fx = off), as in the e2e tests: the captured markup is the end state.
 // Usage: node --experimental-sqlite --no-warnings docs/daily-bread/saints/p5b/tools/capture-page.mjs → p5b/page-shell.json
 import { writeFileSync } from 'node:fs';
@@ -70,7 +71,8 @@ for (const [name, vp] of SIZES) {
   out.sizes[name] = {
     patron: await grab(vp, '2026-12-04', '/daily-bread/?from=signin'),
     church: await grab(vp, '2026-12-04', '/daily-bread/?s=church'),
-    diocese: await grab(vp, '2027-06-14', '/daily-bread/?from=signin')
+    diocese: await grab(vp, '2027-06-14', '/daily-bread/?from=signin'),
+    bishop: await grab(vp, '2027-06-09', '/daily-bread/?from=signin')
   };
 }
 await browser.close();

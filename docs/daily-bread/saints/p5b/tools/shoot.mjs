@@ -20,20 +20,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const SHOTS = [
   ['01-bar', 'member.html?s=patron', '.ot'],
   ['02-mine', 'member.html?s=patron&mine=1', '.ot'],
-  ['03-comments', 'member.html?s=patron&me=1&sheet=comments', 'sheet'],
-  ['04-comments-out', 'member.html?s=patron&sheet=comments', 'sheet'],
-  ['05-signin', 'member.html?s=patron&sheet=signin', 'sheet'],
-  ['06-share', 'member.html?s=patron&sheet=share', 'sheet'],
-  ['07-refused', 'member.html?s=patron&me=1&sheet=comments&err=link', 'sheet'],
-  ['08-empty', 'member.html?s=patron&me=1&empty=1', '.ot'],
-  ['09-closed', 'member.html?s=patron&closed=1', '.ot'],
-  ['10-church-tab', 'member.html?s=church', '.ot'],
-  ['11-diocese', 'member.html?s=diocese', '.ot'],
+  ['03-pick', 'member.html?s=patron&pick=1', '.ot'],
+  ['04-comments', 'member.html?s=patron&me=1&sheet=comments', 'sheet'],
+  ['05-comments-out', 'member.html?s=patron&sheet=comments', 'sheet'],
+  ['06-signin', 'member.html?s=patron&sheet=signin', 'sheet'],
+  ['07-share', 'member.html?s=patron&sheet=share', 'sheet'],
+  ['08-refused', 'member.html?s=patron&me=1&sheet=comments&err=link', 'sheet'],
+  ['09-empty', 'member.html?s=patron&me=1&empty=1', '.ot'],
+  ['10-both', 'member.html?s=both', '.ot-was .oc__kicker'],
+  ['11-closed', 'member.html?s=patron&closed=1', '.ot'],
+  ['12-church-tab', 'member.html?s=church', '.ot'],
   ['20-admin-list', 'admin.html', null],
-  ['21-admin-confirm', 'admin.html?m=confirm', null],
-  ['22-admin-deleted', 'admin.html?f=deleted', null],
-  ['23-admin-settings', 'admin.html?m=settings', null],
-  ['24-admin-denied', 'admin.html?m=denied', null]
+  ['21-admin-stay', 'admin.html?stay=makarios', null],
+  ['22-admin-confirm', 'admin.html?m=confirm', null],
+  ['23-admin-clear', 'admin.html?m=clear', null],
+  ['24-admin-deleted', 'admin.html?f=deleted', null],
+  ['25-admin-settings', 'admin.html?m=settings', null],
+  ['26-admin-denied', 'admin.html?m=denied', null]
 ];
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--hide-scrollbars'] });
