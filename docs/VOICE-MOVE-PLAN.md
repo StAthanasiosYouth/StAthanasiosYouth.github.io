@@ -1,6 +1,9 @@
 # «صوتك يهمنا» moves into the main site
 
-Status 2026-12-01: **built and tested on the branch; the cutover (§5) waits for the owner's go.**
+Status 2026-12-01: **LIVE.** Cutover done on the owner's go (main fcd4811 + rebuilds 1d76e67, 29703fb): Worker deployed by CI,
+4 old messages imported, VOICE_MODULE = 1, old Pages off (source None), Apps Script deployment archived, old repo archived.
+Lesson: «Unpublish» alone left /your-voice-matters/ answering 404 («Site not found») for about 35 minutes. Only
+setting the old repo's Pages source to None, then rebuilding this site, gave the path back.
 On 2026-12-01 the owner asked for it all to be done in one go, with the old app's own setup as the reference
 (the Sheet «صوتك يهمنا - اقتراحات ومتابعة الشباب», tab «رسائل الشباب», and the Apps Script project of the
 same name). The choices in §3 follow from that.
