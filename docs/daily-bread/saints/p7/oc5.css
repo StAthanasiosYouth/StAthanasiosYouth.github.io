@@ -268,3 +268,8 @@ html[data-ak="dark"] .ak-swipe { color: var(--ak-goldhi, #e7bd5c); }
 /* rev12c: no scrolling under the entrance (it played while the page could be scrolled behind it) */
 html.ak-gated, html.ak-gated body { overflow: hidden; overscroll-behavior: none; }
 html.ak-gated body { touch-action: none; }
+
+/* rev12d: the teaser layer appears (a short fade over the cover) only once its first frame really plays */
+.ak-tz { opacity: 0; transition: opacity .45s ease; }
+.ak-tz.is-on { opacity: 1; }
+.fp.is-tz-out .ak-tz { opacity: 1; }

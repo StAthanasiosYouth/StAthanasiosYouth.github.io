@@ -50,9 +50,8 @@ export function mountTeaser(player, film, section) {
     if (!byHand && (state !== 'wait' || !vis || ran)) return;
     clearTimeout(end);
     state = 'play'; ran = true;
-    wrap.hidden = false;
+    wrap.hidden = false; wrap.classList.remove('is-on');   // seen only once the first frame really plays: no black blink
     root.classList.remove('is-tz-out', 'is-tz-done');
-    root.classList.add('is-tz');
     if (v.preload !== 'auto') { v.preload = 'auto'; }
     try { v.currentTime = 0; } catch { /* not loaded yet: it starts at 0 anyway */ }
     v.volume = 1;
@@ -65,6 +64,7 @@ export function mountTeaser(player, film, section) {
     wrap.style.setProperty('--k', v.duration ? (v.currentTime / v.duration).toFixed(3) : 0);
     root.classList.toggle('is-tz-mark', state === 'play' && v.currentTime > 3.4);   // our logo at the side once our opening is over
   });
+  v.addEventListener('playing', () => { if (state === 'play') { root.classList.add('is-tz'); wrap.classList.add('is-on'); } });
   v.addEventListener('ended', () => finish(false));
   v.addEventListener('error', () => { if (state === 'play') finish(true); });
   wrap.addEventListener('click', e => {
@@ -79,10 +79,15 @@ export function mountTeaser(player, film, section) {
     const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { v.preload = 'auto'; v.load(); near.disconnect(); } }, { rootMargin: '120% 0px' });
     near.observe(section);
   }
+  // it starts only when the screen is well in view AND the visitor has stopped scrolling for a moment, so the first
+  // second (our logo) is never missed while the page is still moving (owner 2026-12-02)
+  let lastScroll = 0, settling = 0;
+  addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
+  const settle = wait => { clearTimeout(settling); settling = setTimeout(function again() { if (!vis || state !== 'wait') return; if (performance.now() - lastScroll < 450) { settling = setTimeout(again, 150); return; } start(false); }, wait); };
   const seen = new IntersectionObserver(es => es.forEach(e => {
-    vis = e.isIntersecting && e.intersectionRatio >= 0.55;
-    if (auto && vis && state === 'wait') setTimeout(() => start(false), section.classList.contains('in') ? 900 : 1300);
+    vis = e.isIntersecting && e.intersectionRatio >= 0.75;
+    if (auto && vis && state === 'wait') settle(section.classList.contains('in') ? 900 : 1300);
     else if (!e.isIntersecting && state === 'play') { clearTimeout(gone); gone = setTimeout(() => { if (!vis && state === 'play') finish(true); }, 700); }
-  }), { threshold: [0, 0.55] });
+  }), { threshold: [0, 0.75] });
   seen.observe(stage);
 }
