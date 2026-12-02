@@ -9,6 +9,8 @@ const env = (args.find(a => a.startsWith('--env=')) || '--env=production').slice
 let total = 0, files = 0;
 const walk = d => { for (const f of readdirSync(d)) { const p = join(d, f); const s = statSync(p); if (s.isDirectory()) walk(p); else if (/\.(m3u8|m4s|mp4)$/.test(f)) { total += s.size; files++; } } };
 walk(folder);
+// the two teasers go up with the film (film-upload.mjs --teasers, the P7 folder by default)
+for (const t of ['teaser-720.mp4', 'teaser-480.mp4']) { const p = join(process.cwd().replace(/[/]tools$/, ''), 'docs/daily-bread/saints/p7/local', t); if (existsSync(p)) { total += statSync(p).size; files++; } }
 const log = join(folder, `.uploaded-${env}.json`);
 const done = existsSync(log) ? JSON.parse(readFileSync(log, 'utf8')) : {};
 const sent = Object.values(done).reduce((n, x) => n + x, 0);
