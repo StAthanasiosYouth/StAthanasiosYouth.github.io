@@ -244,3 +244,9 @@ html[data-ak="dark"] .ak-swipe { color: var(--ak-goldhi, #e7bd5c); }
 @keyframes tzSettle { 0% { transform: scale(1.14); filter: brightness(1.9) blur(12px) saturate(.5); } 60% { filter: brightness(1.15) blur(0) saturate(.95); } 100% { transform: none; filter: none; } }
 @keyframes tzSheen { to { transform: translateX(130%); } }
 @keyframes tzBtn { from { opacity: 0; transform: scale(.35); } to { opacity: 1; transform: none; } }
+
+/* rev12b (owner 2026-12-02): our logo stays at the side of the screen during the promo; the star on the frame sat over
+   the picture → it rests on the gold frame only, the picture starts under it */
+.fp.is-tz.is-tz-mark .fp-mark { opacity: .92; z-index: 7; transition: opacity .6s; }
+.ak-screen__x--a { top: -30px; }
+@media (max-width: 760px) { .ak-screen__x--a { top: -28px; width: 36px; height: 36px; } }

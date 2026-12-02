@@ -42,6 +42,7 @@ export function mountTeaser(player, film, section) {
   v.addEventListener('timeupdate', () => {
     if (state === 'play' && v.duration && v.currentTime >= v.duration - 1.1) finish(false);
     wrap.style.setProperty('--k', v.duration ? (v.currentTime / v.duration).toFixed(3) : 0);
+    root.classList.toggle('is-tz-mark', state === 'play' && v.currentTime > 3.4);   // our logo at the side once our opening is over
   });
   v.addEventListener('ended', () => finish(false));
   v.addEventListener('error', () => { if (state === 'play') finish(true); else { state = 'done'; wrap.remove(); } });

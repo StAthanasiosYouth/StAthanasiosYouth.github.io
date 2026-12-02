@@ -1,68 +1,75 @@
-// P7 step A (owner 2026-12-02): when the curtains open on «حكاية أب», a short teaser of the film's own strongest moments
-// plays inside the screen, starting with our family's logo, and then the screen turns into the film's cover.
-// Cuts the teaser from the film itself (owner's local copy) → p7/local/teaser-720.mp4 (+ teaser-480.mp4 for phones).
-// ~13 s: logo card 2.2 s, eight moments of 1.5 s, the stairs to the sky 2.2 s, 0.4 s cross-fades; the closing music of
-// the film (over its credits) under it, faded in and out.
+// P7 step A (owner 2026-12-02, rev. 2): when the curtains open on «حكاية أب», the teaser plays inside the screen:
+//   1. our opening: the family's logo, then «أسرة البابا أثناسيوس تقدّم» typed letter by letter with a typing sound
+//   2. the film's real promo («انتظرونا…», ME Sat): its voices and music, from after its black title cards to the stairs
+//      to the sky, cut just before its last card (the old air times «الجمعة 10:30 / الأحد 02:00», which must not show);
+//      the page then turns the sky into the film's cover (the same stairs and sky).
+// Sources (owner's own copies): the promo in Downloads, the typing sound in F:\Adobe. → p7/local/teaser-720.mp4, teaser-480.mp4
 // Usage: node docs/daily-bread/saints/p7/tools/teaser.mjs [port=4341]   (the study server serves the fonts and logo)
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LOCAL = join(HERE, '..', 'local');
-const FILM = 'D:/private_projects/athanasios-links/الفيلم التسجيلي «حكاية أب» عن سيرة مثلث الرحمات الأنبا ثاؤفيلس أسقف البحر الأحمر.mp4';
+const PROMO = 'C:/Users/menaz/Downloads/Video/انتظرونا والفيلم التسجيلي حكاية أب عن سيرة مثلث الرحمات الأنبا ثاؤفيلس أسقف البحر الأحمر.mp4';
+const TYPING = 'F:/Adobe/ادمان موبايل/typing-sound-effect-336781.mp3';
 const PORT = process.argv[2] || '4341';
+const FPS = 25;
+const PROMO_IN = 4.0, PROMO_OUT = 109.6;   // after «بصلوات / برعاية» (silent black cards) … the stairs, before the air-times card
+const TEXT = 'أسرة البابا أثناسيوس تقدّم';
+// the opening: logo rises 0–0.7 s, typing 0.9–2.9 s, hold to 3.8 s (the promo fades in over the last 0.5 s)
+const LOGO_END = 0.7, TYPE_AT = 0.9, TYPE_LEN = 2.0, OPEN = 3.8, XF = 0.5;
 const puppeteer = createRequire('D:/private_projects/athanasios-links/tools/package.json')('puppeteer-core');
 
-// 1. the opening card, drawn by the browser so the Arabic is shaped right
-const card = join(LOCAL, 'teaser-card.png');
+const TMP = join(LOCAL, 'teaser-frames');
+rmSync(TMP, { recursive: true, force: true }); mkdirSync(TMP, { recursive: true });
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
 const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 });
 await p.goto(`http://localhost:${PORT}/docs/daily-bread/saints/p7/church.html?gate=0`, { waitUntil: 'domcontentloaded' });
 await p.setContent(`<style>
 @font-face { font-family: R; src: url(http://localhost:${PORT}/assets/fonts/aref-ruqaa-arabic.woff2); }
-html, body { margin: 0; width: 1280px; height: 720px; background: radial-gradient(circle at 50% 42%, #3a2610 0, #1a1008 46%, #0b0704 100%); }
-body { display: grid; place-content: center; justify-items: center; gap: 26px; }
-img { width: 230px; height: 230px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(243, 213, 143, .85), 0 0 60px 14px rgba(243, 190, 90, .35); }
-p { margin: 0; font: 700 52px/1.2 R, serif; color: #f3d58f; text-shadow: 0 2px 18px rgba(0, 0, 0, .6); direction: rtl; }
-small { display: block; text-align: center; font: 400 30px/1.4 R, serif; color: #e9cf96; opacity: .85; margin-top: 6px; }
-</style><img src="http://localhost:${PORT}/assets/img/logo-512.png"><p>أسرة البابا أثناسيوس<small>تقدّم</small></p>`, { waitUntil: 'networkidle0' });
+html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #3a2610 0, #1a1008 46%, #0b0704 100%); }
+body { display: grid; place-content: center; justify-items: center; gap: 30px; }
+img { width: 240px; height: 240px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(243, 213, 143, .85), 0 0 70px 16px rgba(243, 190, 90, .35); }
+p { margin: 0; height: 80px; font: 700 56px/80px R, serif; color: #f3d58f; text-shadow: 0 2px 18px rgba(0, 0, 0, .6); direction: rtl; white-space: nowrap; }
+body > :not(img):not(p) { display: none !important; }
+p i { display: inline-block; width: 3px; height: 54px; margin-inline-start: 6px; vertical-align: -8px; background: #f3d58f; }
+</style><img src="http://localhost:${PORT}/assets/img/logo-512.png"><p></p>`, { waitUntil: 'networkidle0' });
 await p.evaluate(() => document.fonts.ready);
-await p.screenshot({ path: card });
+const chars = [...TEXT];
+const ease = k => 1 - Math.pow(1 - k, 3);
+for (let f = 0; f < Math.round(OPEN * FPS); f++) {
+  const t = f / FPS;
+  const lk = ease(Math.min(1, t / LOGO_END));
+  const n = Math.max(0, Math.min(chars.length, Math.round((t - TYPE_AT) / TYPE_LEN * chars.length)));
+  const caret = t < TYPE_AT + TYPE_LEN ? t >= TYPE_AT - 0.2 : Math.floor(t * 2.5) % 2 === 0;
+  await p.evaluate((lk, txt, caret) => {
+    const im = document.querySelector('img'); im.style.opacity = lk; im.style.transform = `translateY(${(1 - lk) * 24}px) scale(${0.9 + lk * 0.1})`;
+    document.querySelector('p').innerHTML = txt + (caret ? '<i></i>' : '<i style="visibility:hidden"></i>');
+  }, lk, chars.slice(0, n).join(''), caret);
+  await p.screenshot({ path: join(TMP, `f${String(f).padStart(4, '0')}.png`) });
+}
 await b.close();
 
-// 2. the moments: [start in the film (s), length]
-const SHOTS = [
-  [356.0, 1.5],   // the bishop raising the cross before Saint Mercurius' icon
-  [856.4, 1.5],   // an old photo: the young servant with the families
-  [1119.4, 1.5],  // Paris, 1982–1988
-  [1318.4, 1.5],  // his ordination as bishop, 1992
-  [1338.4, 1.5],  // the fathers in their vestments
-  [1356.2, 1.5],  // among the people of the Red Sea
-  [1578.6, 1.5],  // with the youth
-  [2217.2, 1.5],  // with the deacons at the altar
-  [3501.6, 2.4],  // the stairs to the sky: the last image before the cover
-];
-const XF = 0.4, CARD = 2.2, TYPES = ['fade', 'smoothleft', 'fade', 'circleopen', 'slideleft', 'fade', 'smoothleft', 'fade', 'fadewhite'];
-const args = ['-v', 'error', '-y', '-loop', '1', '-t', String(CARD), '-i', card];
-for (const [s, d] of SHOTS) args.push('-ss', String(s), '-t', String(d), '-i', FILM);
-const total = CARD + SHOTS.reduce((a, [, d]) => a + d, 0) - XF * SHOTS.length;
-args.push('-ss', '3504', '-t', String(total), '-i', FILM);   // the closing music, over the credits
-const norm = i => `[${i}:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,setsar=1,fps=25${i === 0 ? ",zoompan=z='1+0.0006*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1280x720:fps=25" : ''},format=yuv420p[v${i}]`;
-const f = [norm(0)];
-SHOTS.forEach((_, k) => f.push(norm(k + 1)));
-let last = 'v0', at = CARD;
-SHOTS.forEach(([, d], k) => {
-  const out = k === SHOTS.length - 1 ? 'vout' : `x${k}`;
-  f.push(`[${last}][v${k + 1}]xfade=transition=${TYPES[k]}:duration=${XF}:offset=${(at - XF).toFixed(2)}[${out}]`);
-  last = out; at += d - XF;
-});
-const A = SHOTS.length + 1;
-f.push(`[${A}:a]aformat=channel_layouts=stereo,afade=t=in:d=0.8,afade=t=out:st=${(total - 1.6).toFixed(2)}:d=1.6[aout]`);
-args.push('-filter_complex', f.join(';'), '-map', '[vout]', '-map', '[aout]', '-t', total.toFixed(2));
 const out720 = join(LOCAL, 'teaser-720.mp4'), out480 = join(LOCAL, 'teaser-480.mp4');
-execFileSync('ffmpeg', [...args, '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out720], { stdio: 'inherit' });
-execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', out720, '-vf', 'scale=854:480', '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-c:a', 'copy', '-movflags', '+faststart', out480], { stdio: 'inherit' });
-execFileSync('ffmpeg', ['-v', 'error', '-y', '-sseof', '-0.1', '-i', out720, '-frames:v', '1', '-q:v', '3', join(LOCAL, 'teaser-last.jpg')]);
+const promoLen = PROMO_OUT - PROMO_IN, total = OPEN + promoLen - XF;
+const f = [
+  `[0:v]fps=${FPS},format=yuv420p,setsar=1[o]`,
+  `[1:v]scale=1280:720,setsar=1,fps=${FPS},format=yuv420p[pv]`,
+  `[o][pv]xfade=transition=fade:duration=${XF}:offset=${OPEN - XF}[vout]`,
+  // the typing sound under the typing, then the promo's own sound
+  `[2:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=0:${TYPE_LEN + 0.15},afade=t=out:st=${TYPE_LEN - 0.1}:d=0.25,volume=0.8,adelay=${TYPE_AT * 1000}|${TYPE_AT * 1000},apad=whole_dur=${OPEN}[ty]`,
+  `[1:a]aformat=sample_rates=48000:channel_layouts=stereo,afade=t=in:d=0.4,afade=t=out:st=${(promoLen - 1.6).toFixed(2)}:d=1.6[pa]`,
+  `[ty][pa]acrossfade=d=${XF}[aout]`,
+];
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', join(TMP, 'f%04d.png'),
+  '-ss', String(PROMO_IN), '-t', promoLen.toFixed(2), '-i', PROMO,
+  '-ss', '2.45', '-i', TYPING,
+  '-filter_complex', f.join(';'), '-map', '[vout]', '-map', '[aout]', '-t', total.toFixed(2),
+  '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out720], { stdio: 'inherit' });
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', out720, '-vf', 'scale=854:480', '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', out480], { stdio: 'inherit' });
+rmSync(TMP, { recursive: true, force: true });
+writeFileSync(join(LOCAL, 'teaser.json'), JSON.stringify({ open: OPEN, total: Number(total.toFixed(2)) }));
 console.log('ok', total.toFixed(2), 's');
