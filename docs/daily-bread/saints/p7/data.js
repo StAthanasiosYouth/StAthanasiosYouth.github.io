@@ -85,7 +85,7 @@ export const YEARS = [
 /* the film file (films/hekayet-ab.json in the build) */
 export const FILM = {
   slug: 'hekayet-ab', title: 'حكاية أب', subtitle: 'سيرة، منهج، وفكر: مثلث الرحمات نيافة الأنبا ثاؤفيلس أسقف البحر الأحمر',
-  duration: 3536, poster: L('cover-1600.webp'), teaser: { hd: L('teaser-720.mp4'), sd: L('teaser-480.mp4') },
+  duration: 3536, poster: L('cover-1600.webp'), teaser: { hd: L('teaser-720.mp4'), sd: L('teaser-480.mp4'), first: L('teaser-first.jpg') },
   hls: L('hls/master.m3u8'), mp4: L('sample.mp4'), sample: { from: 1290, to: 1410 },
   chapters: [
     [0, 'المقدمة', 'كلمة نيافة الأنبا إيلاريون'], [110, 'حكاية أب', 'البداية من لحظة النياحة'], [155, 'البيت في شبرا', 'أسرة نعيم وأبناؤها العشرة'],

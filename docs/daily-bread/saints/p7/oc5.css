@@ -273,3 +273,9 @@ html.ak-gated body { touch-action: none; }
 .ak-tz { opacity: 0; transition: opacity .45s ease; }
 .ak-tz.is-on { opacity: 1; }
 .fp.is-tz-out .ak-tz { opacity: 1; }
+
+/* rev12e: before it plays, the teaser's dark first frame waits behind the curtains (the cover is not seen first) */
+.ak-tz.is-pre { opacity: 1; transition: none; }
+.fp.is-tz-pre .fp-bar { opacity: .3; pointer-events: none; }
+.fp.is-tz-pre .fp-mark { opacity: 0; }
+.ak-tz.is-pre button { display: none; }

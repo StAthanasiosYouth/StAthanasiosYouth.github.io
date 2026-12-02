@@ -78,5 +78,7 @@ execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', jo
   '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out720], { stdio: 'inherit' });
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', out720, '-vf', 'scale=854:480', '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', out480], { stdio: 'inherit' });
 rmSync(TMP, { recursive: true, force: true });
+// its first frame (the dark card before the logo rises): what waits behind the curtains, so the cover is never seen first
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', '0', '-i', out720, '-frames:v', '1', '-q:v', '4', join(LOCAL, 'teaser-first.jpg')]);
 writeFileSync(join(LOCAL, 'teaser.json'), JSON.stringify({ open: OPEN, total: Number(total.toFixed(2)) }));
 console.log('ok', total.toFixed(2), 's');
