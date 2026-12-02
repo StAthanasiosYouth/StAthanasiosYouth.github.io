@@ -207,8 +207,7 @@ const onScroll = () => {
   prog.style.transform = `scaleY(${p})`; pillp.style.strokeDashoffset = String(1 - p);
   if (cur) pillw.textContent = cur.querySelector('b').textContent;
   html.classList.toggle('ak-past-hero', scrollY > innerHeight * 0.6);
-  // the cover drifts slower than the page
-  app.querySelector('.ak-hero__art').style.transform = `translateY(${Math.min(scrollY, innerHeight) * 0.18}px)`;
+  // rev. 9: no parallax — the cover stays put (it lagged behind a fast scroll back up and left the top empty)
 };
 addEventListener('scroll', onScroll, { passive: true }); onScroll();
 

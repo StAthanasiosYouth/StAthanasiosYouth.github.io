@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-02T03:31:34.719Z",
         "reason": "owner asked 2026-12-02 for a luminous page instead of the dark navy; ivory/parchment/gold/wine chosen from the church's icons"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "docs/daily-bread/saints/p7/oc5.css"
+        ],
+        "createdAt": "2026-12-02T05:12:39.337Z",
+        "reason": "owner asked 2026-12-02 for the saint's name to shine in gold as it is sung (metallic gold needs a gradient)"
       }
     ]
   }
