@@ -42,7 +42,7 @@ export function createBreadWorker({ origin, today = cairoDay(), admin = 'admin@t
     daily: [],                         // { day, program_id, opens, reads, sent, reflections }
     reflections: [],                   // { id, program_id, n, day, text, state, name, created_ms, edited_ms }
     slots: [],                         // { device_id, minute }
-    settings: { module: false, push: false, emptyMuted: false, defaultTime: '08:00', maxSlots: 3, saints: false, occasions: false, talk: false, talkStay: 1, talkAccountsOnly: false, films: false, church: false },
+    settings: { module: false, push: false, emptyMuted: false, defaultTime: '08:00', maxSlots: 3, saints: false, occasions: false, talk: false, talkStay: 1, talkAccountsOnly: false, films: false, church: false, slide: 'first', homeCard: true },
     perms: { content: true, stats: true, reflections: true, saints: true, comments: true },
     // P3: the draft (like D1 saints_items, seeded from P2), the publishes, the published file
     saints: {
@@ -251,11 +251,15 @@ export function createBreadWorker({ origin, today = cairoDay(), admin = 'admin@t
       if (b.defaultTime !== undefined) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.defaultTime)) throw new Fail('invalid', 'الميعاد مش مفهوم.'); state.settings.defaultTime = b.defaultTime; changed++; }
       if (b.maxSlots !== undefined) { if (![1, 2, 3].includes(b.maxSlots)) throw new Fail('invalid', 'من ١ لـ ٣.'); state.settings.maxSlots = b.maxSlots; changed++; }
       if (b.emptyMuted !== undefined) { if (typeof b.emptyMuted !== 'boolean') throw new Fail('invalid', 'الطلب مش مفهوم.'); state.settings.emptyMuted = b.emptyMuted; changed++; }
-      for (const k of ['module', 'push']) if (b[k] !== undefined) throw new Fail('denied', 'primary only');
+      if (b.push !== undefined) throw new Fail('denied', 'primary only');
+      if (b.module !== undefined) { state.settings.module = !!b.module; changed++; }   // the section's own switch in the settings (owner 2026-12-03)
       if (b.saints !== undefined) { state.settings.saints = !!b.saints; changed++; }
       if (b.occasions !== undefined) { state.settings.occasions = !!b.occasions; changed++; }   // P5
       if (b.talk !== undefined) { state.settings.talk = !!b.talk; changed++; }   // P5b
       for (const k of ['films', 'church']) if (b[k] !== undefined) { state.settings[k] = !!b[k]; changed++; }   // P7
+      // the home slide (owner 2026-12-03)
+      if (b.slide !== undefined) { if (!['first', 'after', 'last', 'off'].includes(b.slide)) throw new Fail('invalid', 'اختار مكان الشريحة.'); state.settings.slide = b.slide; changed++; }
+      if (b.homeCard !== undefined) { state.settings.homeCard = !!b.homeCard; changed++; }
       if (b.talkStay !== undefined) { if (![0, 1, 3, 7, 14].includes(b.talkStay)) throw new Fail('invalid', 'اختار المدة.'); state.settings.talkStay = b.talkStay; changed++; }
       if (!changed) throw new Fail('invalid', 'مفيش حاجة اتغيرت.');
       return { settings: clone(state.settings) };

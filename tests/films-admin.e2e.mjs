@@ -132,11 +132,11 @@ test('«الأفلام» beside «مكتبة الصور»: the film, publish, «
   // publish: from the film's own screen («افتح»)
   await d.page.click('[data-act="film-open"]');
   await d.page.waitForSelector('[data-act="film-publish"]', { timeout: 8000 });
-  await d.page.click('[data-act="film-publish"]');
+  await d.page.$eval('[data-act="film-publish"]', b => b.click());   // the screen draws again when its files come in: the button there now
   await d.page.waitForFunction(() => /^منشور/.test(document.querySelector('.fm-head .card__hint').textContent), { timeout: 8000 });
   assert.ok(films.calls.includes('POST /v1/admin/films/hekayet-ab'));
   // unpublish asks first
-  await d.page.click('[data-act="film-publish"]');
+  await d.page.$eval('[data-act="film-publish"]', b => b.click());   // the screen draws again when its files come in: the button there now
   await d.page.waitForSelector('dialog[open] .modal__actions .btn', { timeout: 5000 });
   assert.match(await text(d.page, 'dialog[open]'), /توقف نشر «حكاية أب»/);
   await d.page.click('dialog[open] .modal__actions .btn');
@@ -185,6 +185,12 @@ test('«خبزنا اليومي ← الإعدادات»: «حول كنيستن�
   await d.page.$eval('[data-act="bread-church-switch"] input', i => i.click());
   await d.page.waitForFunction(() => /مفتوحة: الصفحة/.test(document.querySelector('[data-act="bread-church-switch"]').textContent), { timeout: 8000 });
   assert.equal(fake.state.settings.church, true);
+  // the section itself is a switch too (owner 2026-12-03), and the home slide's place and card rows are there
+  assert.ok(await d.page.$('[data-act="bread-slide-place"]'));
+  assert.ok(await d.page.$('[data-act="bread-home-card"]'));
+  await d.page.$eval('[data-act="bread-module-switch"] input', i => i.click());
+  await d.page.waitForFunction(() => /مفتوح للشباب/.test(document.querySelector('[data-act="bread-module-switch"]').textContent), { timeout: 8000 });
+  assert.equal(fake.state.settings.module, true);
   assert.deepEqual(d.problems, []);
   await d.context.close();
 });

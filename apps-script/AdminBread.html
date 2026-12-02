@@ -1821,8 +1821,9 @@
           setrow('التعديل والمسح', 'أول ٢٠ دقيقة بعد الإرسال بس', el('span', { class: 'chip chip--info', text: '٢٠ دقيقة' }))
         ]),
         setcard('bread', 'القسم في الموقع', '', [
-          setrow('«خبزنا اليومي» على الموقع', s.module ? 'مفتوح للشباب' : 'بيتفتح يوم الإطلاق (W7)، بعد تجربة Staging', el('span', { class: 'chip ' + (s.module ? 'chip--ok' : 'chip--off'), text: s.module ? 'مفتوح' : 'مقفول' })),
-          setrow('الكارت في الرئيسية واللينك في القايمة', '/daily-bread/', el('span', { class: 'chip ' + (s.module ? 'chip--ok' : 'chip--off'), text: s.module ? 'ظاهرين' : 'مع فتح القسم' })),
+          // the section itself (BREAD_MODULE): the Primary Admin's switch (owner 2026-12-03: «حلها ليا»), like the others below
+          setrow('«خبزنا اليومي» على الموقع', s.module ? 'مفتوح للشباب: الصفحة /daily-bread/ والشريحة في الرئيسية' : 'مقفول: مفيش حاجة منه ظاهرة على الموقع', sw(!!s.module, '«خبزنا اليومي» على الموقع', function (event) { saveSetting({ module: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-module-switch' }),
+          setrow('الكارت في الرئيسية واللينك في القايمة', s.module ? 'بيظهروا طول ما في برنامج متجدول' : 'مع فتح القسم', el('span', { class: 'chip ' + (s.module ? 'chip--ok' : 'chip--off'), text: s.module ? 'مع البرنامج' : 'مع فتح القسم' })),
           // the home (owner 2026-12-03): the slide's place among the Suggestions or off, the card beside the greeting
           setrow('شريحة «خبزنا اليومي» في الرئيسية', s.slide === 'off' ? 'مقفولة: مش ظاهرة في «المقترحات»' : 'في «المقترحات»' + (s.module ? '' : '، بتظهر مع فتح القسم'), slideSeg, { 'data-act': 'bread-slide-place' }),
           setrow('الكارت جنب التحية', s.homeCard ? 'ظاهر: موضوع النهارده جنب التحية' : 'مقفول: الشريحة بس', sw(!!s.homeCard, 'الكارت جنب التحية', function (event) { saveSetting({ homeCard: event.target.checked }, event.target); }), { 'data-act': 'bread-home-card' }),
