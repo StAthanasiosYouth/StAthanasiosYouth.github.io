@@ -1,16 +1,19 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <!-- cover A, rev. 2 (owner 2026-12-03): «أ عجبني بس محتاج شغل اكتر» — the two names in the logos' own lettering (Aref Ruqaa,
-     gold on a dark stroke, as in church-logo.svg), slogan «كلمة تحيينا... وكنيسة تجمعنا», far richer.
+     gold on a dark stroke, as in church-logo.svg), slogan «كلمة تحيينا... وكنيسة تجمعنا», far richer. rev. 3: the slogan in Amiri, smaller («خط الواحد يعرف يقراه»).
      ?v=a2 (night and gold) | a3 (each half in its logo's colour). Rendered 1600×900 by render.mjs -->
 <style>
 @font-face { font-family: Ruqaa; src: url(../../../assets/fonts/aref-ruqaa-arabic.woff2); font-weight: 400 700; }
+@font-face { font-family: Amiri; src: url(../../../assets/fonts/amiri/amiri-arabic-400.woff2); }
+@font-face { font-family: AmiriP; src: url(../../../assets/fonts/amiri/amiri-punct-400.woff2); }
 @font-face { font-family: Cairo; src: url(../../../assets/fonts/cairo-arabic.woff2); font-weight: 200 1000; }
 html, body { margin: 0; width: 1600px; height: 900px; overflow: hidden; background: #050b1c; }
 svg { display: block; }
 </style></head><body>
 <script>
-const v = new URLSearchParams(location.search).get('v') || 'a2';
+const q = new URLSearchParams(location.search), v = q.get('v') || 'a2', F = q.get('f') || 'cairo';
+const SF = F === 'amiri' ? 'font-family="Amiri, AmiriP" font-size="58"' : 'font-family="Cairo" font-weight="800" font-size="52"';
 const B = '../../../assets/img/bread/logo-b-512.webp', O = '../../../assets/img/bread/church-logo-512.webp';
 
 // a Coptic cross: four arms, each ending in three balls
@@ -118,9 +121,9 @@ document.body.innerHTML = `
   ${corner(40, 40, 1, 1)}${corner(W - 40, 40, -1, 1)}${corner(40, H - 40, 1, -1)}${corner(W - 40, H - 40, -1, -1)}
 
   <!-- the slogan, on top -->
-  <text x="800" y="132" text-anchor="middle" font-family="Ruqaa" font-weight="700" font-size="78" fill="none" stroke="#1a0b02" stroke-width="12" stroke-linejoin="round">كلمة تحيينا... وكنيسة تجمعنا</text>
-  <text x="800" y="132" text-anchor="middle" font-family="Ruqaa" font-weight="700" font-size="78" fill="url(#foilText)">كلمة تحيينا... وكنيسة تجمعنا</text>
-  ${flourish(1120, 106, 1, 300)}${flourish(480, 106, -1, 300)}
+  <text id="slogan" x="800" y="124" text-anchor="middle" ${SF} fill="none" stroke="#1a0b02" stroke-width="10" stroke-linejoin="round">كلمة تحيينا... وكنيسة تجمعنا</text>
+  <text x="800" y="124" text-anchor="middle" ${SF} fill="url(#foilText)" stroke="#f2d28b" stroke-width="1.4">كلمة تحيينا... وكنيسة تجمعنا</text>
+  <g id="rules"></g>
 
   <!-- the column between the two: a fine line, the cross in its medallion -->
   <rect x="799" y="200" width="2" height="520" fill="url(#fade)"/>
@@ -136,4 +139,9 @@ document.body.innerHTML = `
   ${name(OX, 805, 'مناسبات كنيستنا')}
   <path d="M800 778 l9 9 -9 9 -9 -9z" fill="url(#foil)"/>
 </svg>`;
+document.fonts.ready.then(() => {
+  const bb = document.getElementById('slogan').getBBox(), gap = 28, y = bb.y + bb.height / 2 + 2;
+  const len = Math.min(330, bb.x - 120 - gap);
+  document.getElementById('rules').outerHTML = flourish(bb.x + bb.width + gap, y, 1, len) + flourish(bb.x - gap, y, -1, len);
+});
 </script></body></html>

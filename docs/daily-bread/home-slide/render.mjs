@@ -12,10 +12,10 @@ const b = await p.launch({ executablePath: 'C:/Program Files/Google/Chrome/Appli
 const pg = await b.newPage();
 await pg.setViewport({ width: 1600, height: 900 });
 for (const v of want) {
-  await pg.goto(pathToFileURL(join(HERE, ALL[v])).href + '?v=' + v, { waitUntil: 'networkidle0' });
+  await pg.goto(pathToFileURL(join(HERE, ALL[v])).href + '?v=' + v + '&f=' + (process.env.F || 'cairo'), { waitUntil: 'networkidle0' });
   await pg.evaluate(() => document.fonts.ready);
   await new Promise(r => setTimeout(r, 300));
   const png = await pg.screenshot({ type: 'png' });
-  for (const w of [1600, 1280, 640]) await sharp(png).resize(w).webp({ quality: 86 }).toFile(join(HERE, 'covers', `cover-${v}-${w}.webp`));
+  for (const w of [1600, 1280, 640]) await sharp(png).resize(w).webp({ quality: 86 }).toFile(join(HERE, 'covers', `cover-${v}${process.env.F && process.env.F !== 'cairo' ? '-' + process.env.F : ''}-${w}.webp`));
 }
 await b.close(); console.log('ok');
