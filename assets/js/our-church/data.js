@@ -32,6 +32,36 @@ export const STORY = [
   { n: '✠', k: 'محطة من تاريخنا', title: 'تدشين مذبح كنيستنا', text: 'في يوم مبارك من تاريخ كنيستنا، دُشِّن مذبح الشهيد العظيم أبي سيفين بزيت الميرون المقدس، في حبرية مثلث الرحمات الأنبا ثاؤفيلس، وبمشاركة عدد من الآباء الأساقفة.', pic: M('7e55bbcd'), cap: 'أثناء تدشين المذبح', noYear: true, src: 'fb' }
 ];
 
+/* P8 (owner 2026-12-03): Fr Ibrahim's archive and the church's old photos. Owner's rules: no questions; a caption says
+   only what is written on the photo or in its caption, a photo with nothing written gets a plain description (no year,
+   no names). The words were written by ChatGPT (the owner's account) from the approved facts only, then checked line
+   by line against the sources: docs/daily-bread/saints/p8/PHOTOS.md and P8-PROGRESS.md. */
+const P = id => L(`p8/${id}.webp`);
+export const FATHER = {
+  id: 'father', kicker: 'من أرشيف كنيستنا', name: 'أبونا القمص إبراهيم إسراڤيم',
+  intro: 'سِيم أبونا قسًّا على كنيستنا في 21 فبراير 1988، ونال رتبة القمصية في 30 أبريل 1990. نشكر الله من أجل أبوته ومحبته وخدمته للمذبح.',
+  verse: 'كهنتك يلبسون البر، وأتقياؤك يهتفون', verseRef: 'مز 132: 9',   // written on the owner's design of his picture (2020)
+  pic: P('main'), alt: 'صورة شخصية لأب كاهن بملابس الخدمة البيضاء',
+  rows: [['السيامة الكهنوتية', '1988-02-21'], ['القمصية', '1990-04-30']],
+  film: 1477, filmWord: 'شاهد شهادته في «حكاية أب»', albumWord: 'ألبوم صور أبينا'
+};
+export const ALBUM = [
+  { k: 'old', title: 'من ذاكرة الصور', sub: 'صور ورقية قديمة نحتفظ بها بمحبة في أرشيف كنيستنا.', pics: [
+    ['o1', 'كاهن شاب أمام الميكروفون بالمذبح، وبجانبه كاهنان.'], ['o2', 'أب أسقف يقرأ، وأمامه شاب وشماس يحمل المروحة.'],
+    ['o3', 'أب كاهن بالشملة البيضاء على المذبح.'], ['o4', 'أب أسقف بالشملة البيضاء يحمل الصليب.'],
+    ['o5', 'أب أسقف يحتضن شابًا، وبجانبهما أب كاهن.'], ['o6', 'القديس الأنبا مكاريوس، أسقف قنا المتنيح، تنيّح بسلام يوم الأحد 3 فبراير 1991.']] },
+  { k: 'altar', title: 'في خدمة المذبح', sub: 'لقطات من صلوات القداس وخدمة المذبح.', pics: [
+    ['a1', 'أب كاهن يرفع يديه في الصلاة أمام الشعب.'], ['a2', 'أب كاهن يبخّر داخل الكنيسة.'], ['a3', 'أب كاهن يصلّي ممسكًا باللفافة.'],
+    ['a4', 'أب كاهن على المذبح أمام الحمل.'], ['a5', 'كاهن يقبّل الإنجيل من يد أسقف وسط الآباء والشمامسة.']] },
+  { k: 'people', title: 'وسط شعب الكنيسة', sub: '', pics: [
+    ['p1', 'أب كاهن يضع البخور في المجمرة وسط الشعب.'], ['p2', 'أب كاهن مع الأسرة والأطفال أمام شبابيك خشبية.'], ['p3', 'جمع من الشعب والأطفال أمام المبنى، ومعهم كاهنان.']] },
+  { k: 'faces', title: 'ملامح أبوية', sub: 'لقطات قريبة لأبينا، نحتفظ بها بكل محبة.', pics: [
+    ['v1', 'صورة قريبة لأب كاهن مبتسم بالقلنسوة.'], ['v2', 'أب كاهن بملابس الخدمة البيضاء، مغمض العينين مصلّيًا.'], ['v3', 'أب كاهن ينظر إلى أعلى.'],
+    ['v4', 'أب كاهن بالقلنسوة، وخلفه الأيقونات.'], ['v5', 'أب كاهن جالس تحت خيمة.'], ['v6', 'أب كاهن مبتسم بالشملة السوداء.'], ['v7', 'أب كاهن يقف أمام مبنى.']] }
+].map(g => ({ ...g, pics: g.pics.map(([id, cap]) => ({ id, cap, pic: P(id), small: L(`p8/${id}-480.webp`) })) }));
+/* the two wedding photos: the page's caption (Facebook 2020), without the groom's name */
+export const WEDDING = { title: 'من أوائل الأفراح', text: 'من أوائل الأفراح في الكنيسة القديمة، ومن أول الأفراح لأبينا القمص إبراهيم إسراڤيم.', pics: [P('w1'), P('w2')], src: 'fb' };
+
 /* our two patrons (occasions.json patrons; their hymns: the recordings the owner gave, 2026-11-25 and 2026-12-02) */
 export const PATRONS = [
   { id: 'mercurius', kicker: 'شفيع كنيستنا', name: 'الشهيد العظيم أبي سيفين', sub: 'فيلوباتير مرقوريوس', pic: M('f6438158'), ai: true, hymn: 'mercurius', hymnTitle: 'مديح الشهيد العظيم أبي سيفين', tone: 'red' },
@@ -46,7 +76,7 @@ export const BISHOPS = [
   { id: 'ilarion', name: 'نيافة الأنبا إيلاريون', role: 'أسقف إيبارشية البحر الأحمر', pic: M('eca07f5d'), from: '2019-06-09', to: null, note: 'سِيم أسقفًا في 9 يونيو 2019، وتجلّس على كرسي إيبارشية البحر الأحمر في الغردقة في 27 يوليو 2019، ليواصل مسيرة الرعاية والخدمة.', occs: [['ilarionordination', 'ذكرى سيامته'], ['ilarionenthronement', 'ذكرى تجليسه']], occ: 'ilarionordination', src: 'ilarion' }
 ];
 export const FATHERS = [
-  { id: 'ibrahimisravim', name: 'القمص إبراهيم إسرافيم', pic: M('8a2135da'), rows: [['السيامة الكهنوتية', '1988-02-21'], ['القمصية', '1990-04-30']], occs: [['ibrahimpriest', 'ذكرى سيامته'], ['ibrahimhegumen', 'ذكرى القمصية']], occ: 'ibrahimpriest', film: 1477, src: 'takla' },
+  { id: 'ibrahimisravim', name: 'القمص إبراهيم إسراڤيم', pic: M('8a2135da'), rows: [['السيامة الكهنوتية', '1988-02-21'], ['القمصية', '1990-04-30']], occs: [['ibrahimpriest', 'ذكرى سيامته'], ['ibrahimhegumen', 'ذكرى القمصية']], occ: 'ibrahimpriest', film: 1477, src: 'takla' },
   { id: 'isaacnabih', name: 'القمص إسحاق نبيه', pic: M('b40cf5cf'), rows: [['السيامة الكهنوتية', '1997-08-31'], ['القمصية', '2019-08']], occs: [['isaacpriest', 'ذكرى سيامته']], occ: 'isaacpriest', src: 'takla' },
   { id: 'angelosmourad', name: 'القس أنجيلوس مراد', pic: M('c5072558'), rows: [['السيامة الكهنوتية', '2021-03-20']], occs: [['ordination2021', 'ذكرى سيامته']], occ: 'ordination2021', src: 'youm7b' },
   { id: 'philopaterromany', name: 'القس فيلوباتير روماني', pic: M('cf1a07c1'), rows: [['السيامة الكهنوتية', '2021-03-20']], occs: [['ordination2021', 'ذكرى سيامته']], occ: 'ordination2021', src: 'youm7b' }
@@ -68,8 +98,8 @@ export const ERAS = [
 ];
 export const YEARS = [
   { era: 'qena', d: '1965-09-19', t: 'سيامة الأنبا مكاريوس أسقفًا على قنا والبحر الأحمر', who: 'makariosqena', occ: 'makariosordination', src: 'makarios', pic: M('a0c38fb6') },
-  { era: 'qena', d: '1988-02-21', t: 'سيامة القس إبراهيم إسرافيم كاهنًا على كنيستنا', who: 'ibrahimisravim', occ: 'ibrahimpriest', src: 'takla', pic: M('8a2135da'), ours: true },
-  { era: 'qena', d: '1990-04-30', t: 'ترقية القس إبراهيم إسرافيم إلى رتبة القمصية', who: 'ibrahimisravim', occ: 'ibrahimhegumen', src: 'takla', pic: M('8a2135da'), ours: true },
+  { era: 'qena', d: '1988-02-21', t: 'سيامة القس إبراهيم إسراڤيم كاهنًا على كنيستنا', who: 'ibrahimisravim', occ: 'ibrahimpriest', src: 'takla', pic: M('8a2135da'), ours: true },
+  { era: 'qena', d: '1990-04-30', t: 'ترقية القس إبراهيم إسراڤيم إلى رتبة القمصية', who: 'ibrahimisravim', occ: 'ibrahimhegumen', src: 'takla', pic: M('8a2135da'), ours: true },
   { era: 'qena', d: '1991-02-03', t: 'نياحة مثلث الرحمات الأنبا مكاريوس', who: 'makariosqena', occ: 'makariosrepose', src: 'makarios', pic: M('a0c38fb6') },
   { era: 'theo', d: '1992', t: 'كنيستنا إحدى الكنائس الأربع عند تأسيس إيبارشية البحر الأحمر', src: 'film', film: 1461, ours: true, note: 'من فيلم «حكاية أب»' },
   { era: 'theo', d: '1992-06-14', t: 'سيامة الأنبا ثاؤفيلس أول أسقف لإيبارشية البحر الأحمر', who: 'theophilus', occ: 'redseadiocese', src: 'theophilus', film: 1330, pic: M('cf1afea8'), big: true },

@@ -11,12 +11,13 @@
  *   ?hymn=mercurius|athanasius &ht=<s>                  the hymn sheet, frozen at <s> s
  *   ?bio=theophilus    the bishop's sheet               ?film=…&t=…   the player's states (film.js)
  *   ?at=<section id>   scroll there (all animations shown)        ?era=qena|theo|ilar
+ *   ?alb=old|altar|people|faces   the album's group (P8)       ?lb=<group>:<n> | wed:<n>   a photo, large
  */
 import { cleanOccasions, upcoming } from '../bread/occasions.js';
 import { toGregorian, toCoptic, MONTHS } from '../bread/coptic.js';
 import { churchState } from './state.js';
 import { mountFilm, fi, clock } from './film.js';
-import { ROOT, M, L, STORY, PATRONS, POPE, BISHOPS, FATHERS, THEOPHILUS, ERAS, YEARS, FILM, gDate, gShort, cDate, filmFrom } from './data.js';
+import { ROOT, M, L, STORY, FATHER, ALBUM, WEDDING, PATRONS, POPE, BISHOPS, FATHERS, THEOPHILUS, ERAS, YEARS, FILM, gDate, gShort, cDate, filmFrom } from './data.js';
 import { openHymn } from './hymn.js';
 import { runGate } from './gate.js';
 import { mountTeaser } from './teaser.js';
@@ -59,9 +60,9 @@ const hero = `<section class="ak-hero" id="top" aria-label="حول كنيستن�
 </section>`;
 
 /* ---------- 2. the chapter rail: a gold thread that fills as you go, a cross for each chapter ---------- */
-const NAV = [['patrons', 'شفعاؤنا'], ['story', 'تاريخ كنيستنا'], ['shepherds', 'رعاتنا'], ['years', 'عبر السنين'], ['film', 'حكاية أب']];
+const NAV = [['patrons', 'شفعاؤنا'], ['story', 'تاريخ كنيستنا'], ['shepherds', 'رعاتنا'], ['father', 'أبونا إبراهيم'], ['years', 'عبر السنين'], ['film', 'حكاية أب']];
 const nav = `<nav class="ak-rail2" aria-label="فصول الصفحة"><span class="ak-rail2__thread"><i data-progress></i></span>
-  ${NAV.map(([k, w], i) => `<a href="#${k}" data-chap="${k}"><span class="ak-rail2__mark">${CROSS}</span><b>${w}</b><small>${['I', 'II', 'III', 'IV', 'V'][i]}</small></a>`).join('')}</nav>
+  ${NAV.map(([k, w], i) => `<a href="#${k}" data-chap="${k}"><span class="ak-rail2__mark">${CROSS}</span><b>${w}</b><small>${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</small></a>`).join('')}</nav>
   <button class="ak-pill" type="button" data-pill aria-label="فصول الصفحة"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="1"/><circle class="ak-pill__p" cx="18" cy="18" r="16" pathLength="1" data-pillp/></svg><b data-pillw>شفعاؤنا</b></button>`;
 
 /* ---------- 3. our patrons: two doors open, each saint rises in his arch ---------- */
@@ -88,7 +89,9 @@ function story() {
   return sec('story', head('story', 'تاريخ كنيستنا', 'ثلاث كنائس باسم واحد', 'من الكنيسة الخشبية الأولى إلى يومنا هذا، حكاية كنيسة حملت اسم الشهيد العظيم أبي سيفين عبر الأجيال.')
     + `<ol class="ak-wins" data-anim="thread">${STORY.slice(0, 3).map(win).join('')}</ol>
     <article class="ak-altar" data-anim="light"><figure class="ak-altar__pic"><img src="${altar.pic}" alt="${esc(altar.cap)}" loading="lazy"><span class="ak-altar__sweep"></span></figure>
-      <div class="ak-altar__w"><p class="ak-win__k">${CROSS}${altar.k}</p><h3 class="ak-altar__t">${altar.title}</h3><p>${altar.text}</p></div></article>`);
+      <div class="ak-altar__w"><p class="ak-win__k">${CROSS}${altar.k}</p><h3 class="ak-altar__t">${altar.title}</h3><p>${altar.text}</p></div></article>
+    <article class="ak-wed" data-anim="develop"><div class="ak-wed__pics">${WEDDING.pics.map((p, i) => `<figure class="ak-print" data-st="--i:${i}"><button type="button" data-lb="wed:${i}" aria-label="${esc(WEDDING.title)}"><img src="${p}" alt="${esc(WEDDING.title)}" loading="lazy"></button></figure>`).join('')}</div>
+      <div class="ak-wed__w"><p class="ak-win__k">${CROSS}${WEDDING.title}</p><p class="ak-wed__t">${WEDDING.text}</p></div></article>`);
 }
 
 /* ---------- 5. the shepherds: a gold line runs from one bishop to the next, their rings close, the fathers turn in ---------- */
@@ -102,12 +105,48 @@ function shepherds() {
     const x = soonest(f.occs);
     return `<li class="ak-fa" data-st="--i:${i}"><figure class="ak-arch ak-arch--sm"><img src="${f.pic}" alt="${esc(f.name)}" loading="lazy"></figure><h3 class="ak-fa__n">${f.name}</h3>
       <dl class="ak-fa__d">${f.rows.map(([k, d]) => `<div><dt>${k}</dt><dd>${gDate(d)}${d.length > 7 ? `<small>${cDate(d)}</small>` : ''}</dd></div>`).join('')}</dl>
-      ${x ? `<a class="ak-fa__next" href="${occHref(x.id)}">${fi('church')}${x.word} ${left(days(TODAY, x.at))}</a>` : ''}${f.film ? `<button class="ak-link" type="button" data-seek="${f.film}">${fi('play')}<span>شهادته في فيلم <span class="ak-nw">«حكاية أب»</span></span></button>` : ''}</li>`;
+      ${x ? `<a class="ak-fa__next" href="${occHref(x.id)}">${fi('church')}${x.word} ${left(days(TODAY, x.at))}</a>` : ''}${f.id === 'ibrahimisravim' ? `<a class="ak-link" href="#father">${fi('list')}${FATHER.albumWord}</a>` : ''}${f.film ? `<button class="ak-link" type="button" data-seek="${f.film}">${fi('play')}<span>شهادته في فيلم <span class="ak-nw">«حكاية أب»</span></span></button>` : ''}</li>`;
   };
   return sec('shepherds', head('shepherds', 'رعاتنا', 'آباؤنا الرعاة', 'آباء حملوا أمانة الرعاية والخدمة عبر الأجيال، نذكر بمحبة من رقدوا على رجاء القيامة، ونصلّي من أجل من يواصلون المسيرة.')
     + `<div class="ak-pope" data-anim="rise"><img src="${POPE.pic}" alt="" loading="lazy"><div><b>${POPE.name}</b><small>${POPE.role}، تجلّس على الكرسي المرقسي في ${gDate(POPE.since)}</small></div></div>
     <ol class="ak-bps" data-anim="line">${BISHOPS.map(bishop).join('')}</ol>
     <h3 class="ak-h3" data-anim="head">${CROSS}آباء كنيستنا</h3><p class="ak-sub ak-sub--fas" data-anim="rise">آباء نعتز بخدمتهم، ونشكر الله من أجل محبتهم وتعبهم في رعاية شعب كنيستنا.</p><ul class="ak-fas" data-anim="turn">${FATHERS.map(father).join('')}</ul>`);
+}
+
+/* ---------- 5b. P8: Fr Ibrahim's archive. His portrait rises in a gold arch, the verse written on his picture, then the
+   album: each photo «develops» from sepia like a print in the tray. A tap opens it large, with its caption. ---------- */
+function father() {
+  const F = FATHER;
+  const tab = (g, i) => `<button type="button" role="tab" aria-selected="${i === 0}" data-alb="${g.k}"><b>${g.title}</b><small>${g.pics.length}</small></button>`;
+  const group = (g, gi) => `<div class="ak-alb__g" data-alb-at="${g.k}"${gi ? ' hidden' : ''}>${g.sub ? `<p class="ak-alb__sub">${g.sub}</p>` : ''}
+    <ul class="ak-alb__grid" data-anim="develop">${g.pics.map((p, i) => `<li class="ak-print" data-st="--i:${i}"><button type="button" data-lb="${g.k}:${i}" aria-label="${esc(p.cap)}"><img src="${p.small}" alt="${esc(p.cap)}" loading="lazy" decoding="async"></button></li>`).join('')}</ul></div>`;
+  return sec('father', head('father', F.kicker, F.name, F.intro)
+    + `<div class="ak-fr" data-anim="draw"><figure class="ak-fr__pic"><span class="ak-arch"><img src="${F.pic}" alt="${esc(F.alt)}" loading="lazy"></span>${ARCH('ak-fr__line')}</figure>
+      <div class="ak-fr__w"><blockquote class="ak-fr__verse"><p>«${F.verse}»</p><cite>${F.verseRef}</cite></blockquote>
+        <dl class="ak-fr__d">${F.rows.map(([k, d]) => `<div><dt>${k}</dt><dd><b>${gDate(d)}</b><small>${cDate(d)}</small></dd></div>`).join('')}</dl>
+        <button class="ak-btn ak-btn--gold" type="button" data-seek="${F.film}">${fi('play')}${F.filmWord}<small class="ak-fr__t">24:37</small></button></div></div>
+    <div class="ak-alb"><div class="ak-alb__tabs" role="tablist">${ALBUM.map(tab).join('')}</div>${ALBUM.map(group).join('')}</div>`);
+}
+
+/* the photo, large, with its caption (album and the wedding prints) */
+function lightbox(key) {
+  const [k, n] = key.split(':');
+  const list = k === 'wed' ? WEDDING.pics.map(pic => ({ pic, cap: WEDDING.text })) : ALBUM.find(g => g.k === k).pics;
+  let i = Number(n);
+  const d = document.createElement('dialog');
+  d.className = 'ak-lb';
+  d.innerHTML = `<button class="ak-sheet__x ak-lb__x" type="button" data-x aria-label="إغلاق">✕</button><figure class="ak-lb__f"><img alt=""><figcaption><span data-cap></span><small data-n></small></figcaption></figure>
+    ${list.length > 1 ? '<button class="ak-lb__go ak-lb__go--prev" type="button" data-go="-1" aria-label="السابقة">›</button><button class="ak-lb__go ak-lb__go--next" type="button" data-go="1" aria-label="التالية">‹</button>' : ''}`;
+  const img = d.querySelector('img'), cap = d.querySelector('[data-cap]'), num = d.querySelector('[data-n]');
+  const show = () => { const p = list[i]; img.src = p.pic; img.alt = p.cap; cap.textContent = p.cap; num.textContent = list.length > 1 ? `${i + 1} / ${list.length}` : ''; };
+  const go = s => { i = (i + s + list.length) % list.length; show(); };
+  show(); document.body.append(d); d.showModal();
+  const shut = () => { d.close(); d.remove(); };
+  d.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { go(Number(g.dataset.go)); return; } if (e.target.closest('[data-x]') || e.target === d) shut(); });
+  d.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(1); else if (e.key === 'ArrowRight') go(-1); });   // RTL: left is the next one
+  let x0 = null;
+  d.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  d.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1); x0 = null; });
 }
 
 /* ---------- 6. the years: the era's thread draws, the years count up, the cards cascade in ---------- */
@@ -133,7 +172,7 @@ function film() {
   return sec('film', head('film', 'فيلم تسجيلي', 'حكاية أب', '<b class="ak-sub__who">مثلث الرحمات الأنبا ثاؤفيلس</b>أول أسقف لإيبارشية البحر الأحمر')
     + `<div class="ak-film" data-anim="curtain"><span class="ak-curtain ak-curtain--a"></span><span class="ak-curtain ak-curtain--b"></span><div class="ak-screen">${["a", "b", "c"].map(k => `<svg class="ak-screen__x ak-screen__x--${k}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 1h4v5.2l2.6-2.6 2.8 2.8L16.8 9H23v4h-6.2l2.6 2.6-2.8 2.8-2.6-2.6V23h-4v-7.2l-2.6 2.6-2.8-2.8L7.2 13H1V9h6.2L4.6 6.4l2.8-2.8L10 6.2z"/></svg>`).join("")}<div data-film></div></div></div>
     <div class="ak-thanks" data-anim="rise"><img class="ak-thanks__sat" src="${FILM.logos.mesat}" alt="قناة ME Sat"><p>${FILM.credit.thanks} 🤍</p></div>
-    <button class="ak-ours" type="button" data-seek="1477" data-anim="rise"><img src="${L('ch/c10.webp')}" alt="" loading="lazy"><span><small>${CROSS}كنيستنا في الفيلم</small><b>شهادة من تاريخ كنيستنا</b><em class="ak-ours__who">القمص إبراهيم إسرافيم</em><small>يروي لنا جانبًا من تاريخ كنيستنا، باعتبارها إحدى الكنائس الأربع عند تأسيس إيبارشية البحر الأحمر.</small><small class="ak-ours__go">شاهد المقطع من الفيلم · 24:37</small></span><i>${fi('play')}</i></button>
+    <button class="ak-ours" type="button" data-seek="1477" data-anim="rise"><img src="${L('ch/c10.webp')}" alt="" loading="lazy"><span><small>${CROSS}كنيستنا في الفيلم</small><b>شهادة من تاريخ كنيستنا</b><em class="ak-ours__who">القمص إبراهيم إسراڤيم</em><small>يروي لنا جانبًا من تاريخ كنيستنا، باعتبارها إحدى الكنائس الأربع عند تأسيس إيبارشية البحر الأحمر.</small><small class="ak-ours__go">شاهد المقطع من الفيلم · 24:37</small></span><i>${fi('play')}</i></button>
     <div class="ak-strip" data-anim="cascade"><h3 class="ak-h3">${fi('list')}فصول الفيلم <small>18</small></h3><ol class="ak-chs">${FILM.chapters.map((c, i) => `<li data-st="--i:${i}"><button type="button" class="ak-ch${c.ours ? ' is-ours' : ''}" data-seek="${c.t}" data-ch="${i}"><span class="ak-ch__img"><img src="${c.thumb}" alt="" loading="lazy"><em>${clock(c.t)}</em>${c.ours ? '<i>كنيستنا</i>' : ''}</span><b>${i + 1}. ${c.title}</b></button></li>`).join('')}</ol></div>`);
 }
 
@@ -147,7 +186,7 @@ const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const themeBtn = () => `<button class="ak-theme" type="button" data-theme aria-label="${html.dataset.ak === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق'}">${html.dataset.ak === 'dark' ? SUN : MOON}</button>`;
 document.body.insertAdjacentHTML('beforeend', themeBtn());
 document.addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (!b) return; html.dataset.ak = html.dataset.ak === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('ak:theme', html.dataset.ak); } catch {} b.outerHTML = themeBtn(); });
-app.innerHTML = hero + nav + patrons() + story() + shepherds() + years() + film() + close;
+app.innerHTML = hero + nav + patrons() + story() + shepherds() + father() + years() + film() + close;
 
 /* the player */
 const show = q.get('film') || '';
@@ -175,6 +214,10 @@ app.addEventListener('click', e => {
   const h = e.target.closest('[data-hymn]');
   if (h) { openHymn(h.dataset.hymn, { autoplay: !h.hasAttribute('data-read'), from: h.closest('.ak-pat')?.querySelector('.ak-pat__cut') }); return; }
   if (e.target.closest('[data-bio]')) { bio(); return; }
+  const lb = e.target.closest('[data-lb]');
+  if (lb) { lightbox(lb.dataset.lb); return; }
+  const al = e.target.closest('[data-alb]');
+  if (al) { app.querySelectorAll('[data-alb]').forEach(b => b.setAttribute('aria-selected', String(b === al))); app.querySelectorAll('[data-alb-at]').forEach(g => { const on = g.dataset.albAt === al.dataset.alb; g.hidden = !on; if (on) g.querySelector('[data-anim]')?.classList.add('in'); }); return; }
   const er = e.target.closest('[data-era]');
   if (er) { app.querySelectorAll('[data-era]').forEach(b => b.setAttribute('aria-selected', String(b === er))); const at = app.querySelector(`[data-era-at="${er.dataset.era}"]`); const yrs = app.querySelector('[data-yrs]'); if (at) yrs.scrollTo({ left: at.offsetLeft - yrs.clientWidth + at.offsetWidth + 8, behavior: 'smooth' }); return; }
   const r = e.target.closest('[data-rail]');
@@ -283,7 +326,9 @@ if (!q.get('at')) scrollTo(0, 0);
 const direct = q.get('gate') === '0' || q.get('at') || q.get('hymn') || q.get('bio') || show;
 if (direct) { html.classList.add('ak-risen'); for (const el of app.querySelectorAll('[data-anim]')) if (q.get('at') || q.get('gate') === '0') { el.classList.add('in'); countUp(el); } }
 else runGate({ hold: q.get('gate') === 'hold' ? Number(q.get('gt') || 9) : null }).then(() => html.classList.add('ak-risen'));
+if (q.get('alb')) app.querySelector(`[data-alb="${q.get('alb')}"]`)?.click();
 if (q.get('at')) document.getElementById(q.get('at'))?.scrollIntoView();
+if (q.get('lb')) lightbox(q.get('lb'));
 if (q.get('hymn')) await openHymn(q.get('hymn'), { hold: q.get('ht') ? Number(q.get('ht')) : null });
 if (q.get('bio')) bio();
 html.dataset.ready = '1';
