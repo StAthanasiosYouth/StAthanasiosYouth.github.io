@@ -25,7 +25,11 @@ const TODAY = '2026-12-02';
 const occ = cleanOccasions(await fetch(ROOT + 'daily-bread/data/occasions.json').then(r => r.json()));
 const nextAt = id => (upcoming(occ, TODAY).find(x => x.o.id === id) || {}).at;
 const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
-const left = n => (n === 0 ? 'اليوم' : n === 1 ? 'غدًا' : n === 2 ? 'بعد يومين' : `بعد ${n} ${n < 11 ? 'أيام' : 'يومًا'}`);
+// the count in correct Arabic: اليوم، غدًا، بعد يومين، بعد 3–10 أيام، بعد 11–99 يومًا، بعد 100 يوم، بعد 103 أيام، بعد 115 يومًا…
+const dayWord = n => { const r = n % 100; return r >= 3 && r <= 10 ? 'أيام' : r >= 11 ? 'يومًا' : 'يوم'; };
+const left = n => (n === 0 ? 'اليوم' : n === 1 ? 'غدًا' : n === 2 ? 'بعد يومين' : `بعد ${n} ${dayWord(n)}`);
+// a person's next remembrance: the soonest of his own occasions, named for what it is (owner: not «عيده» for everyone)
+const soonest = list => (list || []).map(([id, word]) => ({ id, word, at: nextAt(id) })).filter(x => x.at).sort((a, b) => a.at.localeCompare(b.at))[0];
 const occHref = id => `${ROOT}daily-bread/?s=church&o=${id}`;
 const year = iso => iso.slice(0, 4);
 const app = document.getElementById('ak');
@@ -75,7 +79,7 @@ function story() {
     <figure class="ak-photo">${s.soon ? `<div class="ak-arch__soon">${CROSS}<b>صورة الكنيسة الحالية</b><small>تُضاف قريبًا</small></div>` : `<img src="${s.pic}" alt="${esc(s.cap)}" loading="lazy">`}</figure>
     <p class="ak-win__k">${s.k}</p><h3 class="ak-win__t">${s.title}</h3><p class="ak-win__p">${s.text}</p></li>`;
   const altar = STORY[3];
-  return sec('story', head('story', 'تاريخ كنيستنا', 'ثلاث كنائس باسم واحد')
+  return sec('story', head('story', 'تاريخ كنيستنا', 'ثلاث كنائس باسم واحد', 'من الكنيسة الخشبية الأولى إلى يومنا هذا، حكاية كنيسة حملت اسم الشهيد العظيم أبي سيفين عبر الأجيال.')
     + `<ol class="ak-wins" data-anim="thread">${STORY.slice(0, 3).map(win).join('')}</ol>
     <article class="ak-altar" data-anim="light"><figure class="ak-altar__pic"><img src="${altar.pic}" alt="${esc(altar.cap)}" loading="lazy"><span class="ak-altar__sweep"></span></figure>
       <div class="ak-altar__w"><p class="ak-win__k">${CROSS}${altar.k}</p><h3 class="ak-altar__t">${altar.title}</h3><p>${altar.text}</p></div></article>`);
@@ -86,18 +90,18 @@ function shepherds() {
   const bishop = (b, i) => `<li class="ak-bp${b.reposed ? ' is-reposed' : ' is-living'}" style="--i:${i}"><span class="ak-bp__ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" pathLength="1"/></svg><img src="${b.pic}" alt="${esc(b.name)}" loading="lazy"></span>
     <p class="ak-bp__y"><b data-count="${year(b.from)}">${year(b.from)}</b><i></i><b ${b.to ? `data-count="${year(b.to)}"` : ''}>${b.to ? year(b.to) : 'حتى الآن'}</b></p>
     <h3 class="ak-bp__n">${b.name}</h3><p class="ak-bp__r">${b.role}</p><p class="ak-bp__note">${b.note}</p>
-    <p class="ak-bp__tag">${b.reposed ? `تنيّح في ${gDate(b.to)}` : 'أدام الرب حياته'}</p>
-    ${b.more ? `<button class="ak-link" type="button" data-bio="${b.id}">${fi('list')}سيرته في 12 محطة</button>` : `<a class="ak-link" href="${occHref(b.occ)}">${fi('church')}${b.reposed ? 'ذكرى نياحته' : 'عيده'} ${left(days(TODAY, nextAt(b.occ)))}</a>`}</li>`;
+    <p class="ak-bp__tag">${b.reposed ? `تنيّح في ${gDate(b.to)}` : 'أدام الرب حياته وثبّت رئاسته سنين عديدة وأزمنة سالمة'}</p>
+    ${b.more ? `<button class="ak-link" type="button" data-bio="${b.id}">${fi('list')}سيرته في 12 محطة</button>` : (x => x ? `<a class="ak-link" href="${occHref(x.id)}">${fi('church')}${x.word} ${left(days(TODAY, x.at))}</a>` : '')(soonest(b.occs))}</li>`;
   const father = (f, i) => {
-    const n = nextAt(f.occ);
+    const x = soonest(f.occs);
     return `<li class="ak-fa" style="--i:${i}"><figure class="ak-arch ak-arch--sm"><img src="${f.pic}" alt="${esc(f.name)}" loading="lazy"></figure><h3 class="ak-fa__n">${f.name}</h3>
       <dl class="ak-fa__d">${f.rows.map(([k, d]) => `<div><dt>${k}</dt><dd>${gDate(d)}${d.length > 7 ? `<small>${cDate(d)}</small>` : ''}</dd></div>`).join('')}</dl>
-      ${n ? `<a class="ak-fa__next" href="${occHref(f.occ)}">${fi('church')}عيده ${left(days(TODAY, n))}</a>` : ''}${f.film ? `<button class="ak-link" type="button" data-seek="${f.film}">${fi('play')}يتحدث في فيلم «حكاية أب»</button>` : ''}</li>`;
+      ${x ? `<a class="ak-fa__next" href="${occHref(x.id)}">${fi('church')}${x.word} ${left(days(TODAY, x.at))}</a>` : ''}${f.film ? `<button class="ak-link" type="button" data-seek="${f.film}">${fi('play')}شهادته في فيلم «حكاية أب»</button>` : ''}</li>`;
   };
-  return sec('shepherds', head('shepherds', 'رعاتنا', 'آباؤنا الأساقفة والكهنة', 'من رقدوا على رجاء القيامة، ومن يحفظهم الرب لكنيسته.')
-    + `<div class="ak-pope" data-anim="rise"><img src="${POPE.pic}" alt="" loading="lazy"><div><b>${POPE.name}</b><small>${POPE.role} · اعتلى الكرسي المرقسي في ${gDate(POPE.since)}</small></div></div>
+  return sec('shepherds', head('shepherds', 'رعاتنا', 'آباؤنا الرعاة', 'آباء حملوا أمانة الرعاية والخدمة عبر الأجيال، نذكر بمحبة من رقدوا على رجاء القيامة، ونصلّي من أجل من يواصلون المسيرة.')
+    + `<div class="ak-pope" data-anim="rise"><img src="${POPE.pic}" alt="" loading="lazy"><div><b>${POPE.name}</b><small>${POPE.role}، تجلّس على الكرسي المرقسي في ${gDate(POPE.since)}</small></div></div>
     <ol class="ak-bps" data-anim="line">${BISHOPS.map(bishop).join('')}</ol>
-    <h3 class="ak-h3" data-anim="head">${CROSS}آباء كنيستنا</h3><ul class="ak-fas" data-anim="turn">${FATHERS.map(father).join('')}</ul>`);
+    <h3 class="ak-h3" data-anim="head">${CROSS}آباء كنيستنا</h3><p class="ak-sub ak-sub--fas" data-anim="rise">آباء نعتز بخدمتهم، ونشكر الله من أجل محبتهم وتعبهم في رعاية شعب كنيستنا.</p><ul class="ak-fas" data-anim="turn">${FATHERS.map(father).join('')}</ul>`);
 }
 
 /* ---------- 6. the years: the era's thread draws, the years count up, the cards cascade in ---------- */
@@ -110,20 +114,20 @@ function years() {
     <p class="ak-yr__t">${r.t}</p>
     <div class="ak-yr__foot">${r.pic ? `<span class="ak-yr__pics"><img src="${small(r.pic)}" alt="" decoding="async">${r.pic2 ? `<img src="${small(r.pic2)}" alt="" decoding="async">` : ''}</span>` : `<span class="ak-yr__film">${fi('play')}</span>`}
       ${r.occ ? `<a href="${occHref(r.occ)}" aria-label="صفحة المناسبة">${fi('church')}</a>` : ''}${r.film ? `<button type="button" data-seek="${r.film}" aria-label="شاهد في الفيلم">${fi('play')}</button>` : ''}${r.note ? `<em>${r.note}</em>` : ''}</div></li>`;
-  return sec('years', head('years', 'عبر السنين', 'إيبارشيتنا وكنيستنا')
+  return sec('years', head('years', 'عبر السنين', 'محطات في مسيرة كنيستنا', 'رحلة عبر الزمن، نستعيد فيها أبرز المحطات في تاريخ كنيستنا وإيبارشيتنا، منذ البدايات وحتى اليوم.')
     + `<div class="ak-eras" role="tablist">${ERAS.map(e => `<button type="button" role="tab" aria-selected="${e.k === era}" data-era="${e.k}"><b>${e.span}</b><small>${e.title}</small></button>`).join('')}</div>
     <div class="ak-rail" data-anim="cascade"><button class="ak-rail__go ak-rail__go--prev" type="button" data-rail="-1" aria-label="السابق">‹</button>
       <ol class="ak-yrs" data-yrs>${ERAS.map(e => `<li class="ak-yr-era" data-era-at="${e.k}"><b>${e.span}</b><small>${e.title}</small></li>` + YEARS.filter(r => r.era === e.k).map(tile).join('')).join('')}</ol>
       <button class="ak-rail__go ak-rail__go--next" type="button" data-rail="1" aria-label="التالي">›</button></div>
-    <p class="ak-legend"><i></i>الأحداث المميّزة باللون الذهبي خاصة بكنيستنا.</p>`);
+    <p class="ak-legend"><i></i>الأحداث المميزة باللون الذهبي تخص كنيستنا مباشرةً.</p>`);
 }
 
 /* ---------- 7. the film: the curtains open on the screen ---------- */
 function film() {
-  return sec('film', head('film', 'فيلم تسجيلي', 'حكاية أب', 'سيرة مثلث الرحمات الأنبا ثاؤفيلس، أول أسقف لإيبارشية البحر الأحمر، ويتحدث فيه القمص إبراهيم إسراڤيم عن كنيستنا.')
+  return sec('film', head('film', 'فيلم تسجيلي', 'حكاية أب', '<b class="ak-sub__who">مثلث الرحمات الأنبا ثاؤفيلس</b>أول أسقف لإيبارشية البحر الأحمر')
     + `<div class="ak-film" data-anim="curtain"><span class="ak-curtain ak-curtain--a"></span><span class="ak-curtain ak-curtain--b"></span><div class="ak-screen">${["a", "b", "c"].map(k => `<svg class="ak-screen__x ak-screen__x--${k}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 1h4v5.2l2.6-2.6 2.8 2.8L16.8 9H23v4h-6.2l2.6 2.6-2.8 2.8-2.6-2.6V23h-4v-7.2l-2.6 2.6-2.8-2.8L7.2 13H1V9h6.2L4.6 6.4l2.8-2.8L10 6.2z"/></svg>`).join("")}<div data-film></div></div></div>
     <div class="ak-thanks" data-anim="rise"><img class="ak-thanks__sat" src="${FILM.logos.mesat}" alt="قناة ME Sat"><p>${FILM.credit.thanks} 🤍</p></div>
-    <button class="ak-ours" type="button" data-seek="1477" data-anim="rise"><img src="local/ch/c10.webp" alt=""><span><small>${CROSS}كنيستنا في الفيلم</small><b>استمع إلى القمص إبراهيم إسراڤيم</b><small>24:37 · كنيسة سفاجا من أولى الكنائس الأربع في الإيبارشية</small></span><i>${fi('play')}</i></button>
+    <button class="ak-ours" type="button" data-seek="1477" data-anim="rise"><img src="local/ch/c10.webp" alt=""><span><small>${CROSS}كنيستنا في الفيلم</small><b>شهادة من تاريخ كنيستنا</b><em class="ak-ours__who">القمص إبراهيم إسرافيم</em><small>يروي لنا جانبًا من تاريخ كنيستنا، باعتبارها إحدى الكنائس الأربع عند تأسيس إيبارشية البحر الأحمر.</small><small class="ak-ours__go">شاهد المقطع من الفيلم · 24:37</small></span><i>${fi('play')}</i></button>
     <div class="ak-strip" data-anim="cascade"><h3 class="ak-h3">${fi('list')}فصول الفيلم <small>18</small></h3><ol class="ak-chs">${FILM.chapters.map((c, i) => `<li style="--i:${i}"><button type="button" class="ak-ch${c.ours ? ' is-ours' : ''}" data-seek="${c.t}" data-ch="${i}"><span class="ak-ch__img"><img src="${c.thumb}" alt="" loading="lazy"><em>${clock(c.t)}</em>${c.ours ? '<i>كنيستنا</i>' : ''}</span><b>${i + 1}. ${c.title}</b></button></li>`).join('')}</ol></div>`);
 }
 

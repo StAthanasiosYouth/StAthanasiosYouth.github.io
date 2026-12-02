@@ -34,7 +34,7 @@ const CSS = `
 @keyframes p7wave { 0%, 100% { height: 4px; } 50% { height: 12px; } }
 .p7c__k { display: flex; align-items: center; gap: 8px; color: var(--g2); font-weight: 800; font-size: .92rem; margin: 0 0 6px; }
 .p7c__k::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(231, 189, 92, .6), transparent); }
-.p7c__t { margin: 0; font-family: Amiri, 'Amiri', var(--font-display), serif; font-weight: 700; font-size: clamp(2rem, 3.4vw, 2.9rem); line-height: 1.35;
+.p7c__t { margin: 0; font-family: Amiri, 'Amiri', var(--font-display), serif; font-weight: 700; font-size: clamp(2rem, 3.4vw, 2.9rem); line-height: 1.7; padding: .18em .12em .06em; margin: -.18em -.12em 0; overflow: visible;
   background: linear-gradient(100deg, #b8862f 0%, #ffe7a6 30%, #fff8e0 40%, #e2b04f 55%, #a8721f 80%, #ffe7a6 100%); background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; animation: p7gleam 6s ease-in-out infinite; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .45)); }
 @keyframes p7gleam { 0%, 40% { background-position: 100% 0; } 100% { background-position: -20% 0; } }
@@ -55,7 +55,7 @@ const CSS = `
 @media (max-width: 760px) {
   .p7c__grid { grid-template-columns: 1fr; gap: 18px; padding: 14px 14px 22px; }
   .p7c__t { font-size: 2.1rem; text-align: center; } .p7c__s { text-align: center; } .p7c__p { text-align: center; } .p7c__k { justify-content: center; } .p7c__k::after { display: none; }
-  .p7c__doors { grid-template-columns: repeat(2, 1fr); }
+  .p7c__doors { display: none; }
   .p7c__go { justify-content: center; } .p7c__btn { width: 100%; justify-content: center; } .p7c__next { width: 100%; text-align: center; }
 }
 .p7-slide .featured__art svg { width: 54%; height: 54%; color: #e7bd5c; }
@@ -96,17 +96,17 @@ for (const [k, vp] of [['d', { width: 1440, height: 900 }], ['m', { width: 390, 
     const sv = document.querySelector('.s2-rail--sv')?.closest('.widget');
     const sec = document.createElement('section'); sec.className = 'widget p7c'; sec.id = 'p7c';
     sec.innerHTML = `<div class="p7c__grid">
-      <div class="p7c__art"><img src="${P7}local/cover-church-1280.webp" alt=""><span class="p7c__sound"><i><b></b><b></b><b></b></i>تبدأ بمديح أبي سيفين</span></div>
+      <div class="p7c__art"><img src="${P7}local/cover-church-1280.webp" alt=""></div>
       <div class="p7c__w">
         <p class="p7c__k">✝ كنيستنا</p>
         <h2 class="p7c__t">تاريخ وحكاية كنيستنا</h2>
         <p class="p7c__s">تاريخ من الإيمان... ومسيرة من المحبة</p>
-        <p class="p7c__p">من الكنيسة الخشبية الأولى إلى اليوم: شفعاؤنا، والآباء الذين خدموا كنيستنا، وأحداثها عبر السنين، وفيلم «حكاية أب».</p>
+        <p class="p7c__p">من الكنيسة الخشبية الأولى إلى يومنا هذا، نروي حكاية كنيستنا، ونتعرّف على شفعائنا وآبائنا الرعاة، ونستعيد محطات من تاريخها ومسيرتها عبر الأجيال.</p>
         <ul class="p7c__doors">
           <li><img src="${P7}local/abusefein-cut.webp" alt="">شفعاؤنا<small>أبو سيفين · البابا أثناسيوس</small></li>
-          <li><img src="/media/2026/img-cf1afea8-480.webp" alt="">رعاتنا<small>الأساقفة والكهنة</small></li>
-          <li><span class="p7c__yr">1965<br>2026</span>عبر السنين<small>أحداث كنيستنا</small></li>
-          <li><img src="${P7}local/cover-1600.webp" alt="" style="object-position:70% 30%">«حكاية أب»<small>فيلم · 58:56</small></li>
+          <li><img src="/media/2026/img-bc3f23c3-480.webp" alt="">آباؤنا الرعاة<small>الأساقفة والكهنة</small></li>
+          <li><span class="p7c__yr">1965<br>2026</span>عبر السنين<small>محطات في مسيرتنا</small></li>
+          <li><img src="${P7}local/cover-1600.webp" alt="" style="object-position:70% 30%">«حكاية أب»<small>فيلم عن الأنبا ثاؤفيلس</small></li>
         </ul>
         <div class="p7c__go"><a class="p7c__btn">ادخل كنيستنا ←</a><span class="p7c__next">عيد استشهاد أبي سيفين <b>بعد يومين</b></span></div>
       </div></div>`;
