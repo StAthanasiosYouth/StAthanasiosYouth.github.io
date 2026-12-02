@@ -19,13 +19,16 @@ const TYPES = {
 const MEDIA = /\.(mp4|m4a|opus|mp3|wav|webm|m4s)$/;
 createServer(async (req, res) => {
   try {
-    let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const url = new URL(req.url, 'http://x');
+    let path = decodeURIComponent(url.pathname);
     if (/\/\./.test(path)) throw new Error('hidden');
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(ROOT, path));
     if (!file.startsWith(ROOT) || !(await stat(file)).isFile()) throw new Error('no');
     const type = TYPES[extname(file)] || 'application/octet-stream';
-    const body = await readFile(file);
+    let body = await readFile(file);
+    // P7 step A: /?p7=home is the site's real home with the proposed «كنيستنا» parts added (preview only, never built)
+    if (path === '/index.html' && url.searchParams.get('p7') === 'home') body = Buffer.from(String(body).replace('</body>', '<script type="module" src="/docs/daily-bread/saints/p7/home-boot.js"></script></body>'));
     // media: byte ranges, so audio and video can seek (P7's hymn sheet and player)
     const range = MEDIA.test(file) && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
     if (range) {
