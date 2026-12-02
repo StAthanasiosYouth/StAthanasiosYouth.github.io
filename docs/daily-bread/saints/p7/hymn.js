@@ -23,18 +23,21 @@ export async function openHymn(id, { autoplay = false, hold = null, from = null 
     <footer class="ak-hymn__bar"><button class="ak-hymn__play" type="button" data-play aria-label="شغّل">${fi('play')}</button>
       <div class="ak-hymn__track" data-track><span data-fill></span></div><span class="ak-hymn__time" data-time>0:00 / ${clock(S.dur)}</span></footer>`;
   document.body.append(d); d.showModal(); document.documentElement.classList.add('ak-locked');
+  // rev. 9 (owner: «حل جذري»): the saint's picture glides from where it was tapped into the sheet's corner picture.
+  // It is a fixed layer of its own (rev. 8 put it in the sheet's grid, which pushed every row while it flew).
   if (from && hold == null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const r = from.getBoundingClientRect();
-    const fly = from.cloneNode(); fly.className = 'ak-hymn__fly'; fly.removeAttribute('loading');
+    const r = from.getBoundingClientRect(), pic = d.querySelector('.ak-hymn__pic'), t = pic.getBoundingClientRect();
+    const fly = document.createElement('img'); fly.src = from.currentSrc || from.src; fly.alt = ''; fly.className = 'ak-hymn__fly';
     Object.assign(fly.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-    d.append(fly);
-    const H = Math.min(innerHeight * 0.72, innerWidth * 0.9 * r.height / r.width), W = H * r.width / r.height;
-    d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease' });
-    fly.animate([{ transform: 'none', opacity: 1, filter: 'drop-shadow(0 0 0 rgba(255,214,120,0))' },
-      { transform: `translate(${innerWidth / 2 - r.left - r.width / 2}px, ${innerHeight / 2 - r.top - r.height / 2}px) scale(${W / r.width})`, opacity: 1, filter: 'drop-shadow(0 0 60px rgba(255,214,120,.8))', offset: .55 },
-      { transform: `translate(${innerWidth / 2 - r.left - r.width / 2}px, ${innerHeight / 2 - r.top - r.height / 2}px) scale(${W / r.width * 1.08})`, opacity: 0, filter: 'drop-shadow(0 0 90px rgba(255,214,120,.9)) blur(6px)' }],
-      { duration: 2200, easing: 'cubic-bezier(.2,.7,.2,1)' }).finished.then(() => fly.remove());
-    d.querySelector('[data-body]').animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 2000, easing: 'ease' });
+    d.append(fly); pic.style.opacity = '0';
+    const s = Math.min(t.width / r.width, t.height / r.height);
+    d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+    fly.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: .75 },
+      { transform: `translate(${t.left + t.width / 2 - r.left - r.width / 2}px, ${t.top + t.height / 2 - r.top - r.height / 2}px) scale(${s})`, opacity: 0 }],
+      { duration: 900, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
+      .finished.then(() => fly.remove());
+    setTimeout(() => { pic.style.opacity = ''; }, 650);
+    d.querySelector('[data-body]').animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 350, easing: 'ease-out', fill: 'backwards' });
   }
   words.push(...d.querySelectorAll('.ak-st span'));
   const sts = [...d.querySelectorAll('.ak-st')];

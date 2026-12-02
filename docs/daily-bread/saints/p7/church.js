@@ -199,6 +199,7 @@ eraFollow();
 /* the chapter rail follows the scroll; its thread fills with the reading */
 const marks = [...app.querySelectorAll('[data-chap]')];
 const prog = app.querySelector('[data-progress]'), pillp = app.querySelector('[data-pillp]'), pillw = app.querySelector('[data-pillw]');
+const heroImg = app.querySelector('.ak-hero__art img');
 const onScroll = () => {
   let cur = null;
   for (const a of marks) { const el = document.getElementById(a.dataset.chap); if (el && el.getBoundingClientRect().top < innerHeight * 0.45) cur = a; }
@@ -207,9 +208,36 @@ const onScroll = () => {
   prog.style.transform = `scaleY(${p})`; pillp.style.strokeDashoffset = String(1 - p);
   if (cur) pillw.textContent = cur.querySelector('b').textContent;
   html.classList.toggle('ak-past-hero', scrollY > innerHeight * 0.6);
-  // rev. 9: no parallax — the cover stays put (it lagged behind a fast scroll back up and left the top empty)
+  // the cover drifts slower than the page (owner liked it, rev. 9 brings it back). It moves the picture inside the frame,
+  // which has no transition: rev. 8 moved the frame, whose 2.4 s rise transition made it lag and left the top empty.
+  heroImg.style.transform = `translateY(${Math.min(scrollY, innerHeight) * 0.18}px)`;
 };
 addEventListener('scroll', onScroll, { passive: true }); onScroll();
+let scrollT = 0;   // the phone rail's chapter name: shown while the page moves, gone 1.2 s after it stops
+addEventListener('scroll', () => { html.classList.add('ak-scrolling'); clearTimeout(scrollT); scrollT = setTimeout(() => html.classList.remove('ak-scrolling'), 1200); }, { passive: true });
+
+/* rev. 9 (owner: «نفهم البيستخدم تليفونات إنه يقلب يمين وشمال»): every side-scrolling row says so under it, and nudges once
+   when it first comes into view; the hint fades as soon as the row is moved */
+function swipeHints() {
+  if (!matchMedia('(pointer: coarse)').matches) return;   // phones and tablets; the desktop has its arrow buttons
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const row of app.querySelectorAll('.ak-yrs, .ak-chs, .ak-wins')) {
+    if (row.scrollWidth - row.clientWidth < 24) continue;
+    const hint = document.createElement('p'); hint.className = 'ak-swipe'; hint.setAttribute('aria-hidden', 'true');
+    hint.innerHTML = '<svg class="ak-swipe__ic" viewBox="0 0 32 16"><path d="M7 3 2 8l5 5M25 3l5 5-5 5M2 8h28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>اسحب يمين وشمال وشوف الباقي</span>';
+    row.after(hint);
+    row.addEventListener('scroll', () => { if (Math.abs(row.scrollLeft) > 30) hint.classList.add('is-done'); }, { passive: true });
+    if (still || !('IntersectionObserver' in window)) continue;
+    const o = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return; o.disconnect();
+      setTimeout(() => { if (Math.abs(row.scrollLeft) > 4) return; row.scrollBy({ left: -70, behavior: 'smooth' }); setTimeout(() => row.scrollTo({ left: 0, behavior: 'smooth' }), 650); }, 900);
+    }, { threshold: .6 });
+    o.observe(row);
+  }
+}
+swipeHints();
+let swW = innerWidth;   // the phone's address bar resizes the height all the time: only a new width redoes the hints
+addEventListener('resize', () => { if (innerWidth === swW) return; swW = innerWidth; app.querySelectorAll('.ak-swipe').forEach(h => h.remove()); swipeHints(); }, { passive: true });
 
 /* the preview's screenshots are full pages: every picture now (the build keeps loading=lazy) */
 for (const img of document.querySelectorAll('img[loading=lazy]')) img.loading = 'eager';
