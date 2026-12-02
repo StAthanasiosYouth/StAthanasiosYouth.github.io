@@ -9,7 +9,7 @@
  */
 const A = p => new URL(`../../../../${p}`, import.meta.url).href;
 const V = p => new URL(`local/intro/${p}`, import.meta.url).href;
-const FROM = 3.65, END = 22.6, SAINT = 18.85, COVER = 20.4, BLOOM = 99;   // the saint at «مرقوريوس», then the gate melts into the page's own cover (owner 2026-12-02)
+const FROM = 3.65, END = 22.6, SAINT = 16.7, COVER = 20.4, BLOOM = 99;   // the saint at «مرقوريوس», then the gate melts into the page's own cover (owner 2026-12-02)
 const LINES = [
   [['تعالوا', 4.05], ['نتهلل', 5.03], ['بالألحان', 6.53]], [['ونرتل', 8.11], ['للفادي', 9.93], ['الديان', 11.15]],
   [['في', 12.47], ['عيد', 12.87], ['الشهيد', 13.31], ['بطل', 14.87], ['الإيمان', 15.43]], [['فيلوباتير', 16.81], ['مرقوريوس', 19.15]]
@@ -27,7 +27,7 @@ export function runGate({ hold = null } = {}) {
     g.className = 'ak-gate';
     g.innerHTML = `<div class="ak-gate__veil"></div>
       <div class="ak-gate__moments" aria-hidden="true">${MOMENTS.map(([c, , pos], i) => `<video class="ak-gate__m ak-gate__m--${pos}" data-m="${i}" src="${V(c + '.mp4')}" muted playsinline preload="auto" poster="${V(c + '.jpg')}"></video>`).join('')}</div>
-      <div class="ak-gate__saint" aria-hidden="true"><span class="ak-gate__halo"></span><img src="${V('../abusefein-cut.webp')}" alt=""></div>
+      <div class="ak-gate__saint" aria-hidden="true"><span class="ak-gate__halo"></span><img src="${V('../abusefein-full.webp')}" alt=""></div>
       <div class="ak-gate__c">
         <img class="ak-gate__seal" src="${A('assets/img/bread/church-logo-256.webp')}" alt="" width="132" height="132">
         <p class="ak-gate__k">كنيسة الشهيد العظيم أبي سيفين · سفاجا</p>

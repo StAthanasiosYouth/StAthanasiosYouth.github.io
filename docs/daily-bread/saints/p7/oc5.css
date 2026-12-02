@@ -85,3 +85,21 @@ html[data-ak="dark"] .ak-photo, html[data-ak="dark"] [data-anim="draw"].in .ak-p
 /* the hymn sheet fills the phone's whole screen */
 .ak-hymn { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-height: 100dvh; }
 @media (max-width: 760px) { .ak-gate__saint { left: 24%; top: 4%; height: 24%; } }
+
+/* «عبر السنين»: faces in the small portraits; two fathers side by side when the day is theirs together */
+.ak-yr__pics { display: flex; margin-inline-end: auto; }
+.ak-yr__pics img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; object-position: 50% 12%; box-shadow: 0 0 0 2px var(--ak-goldhi); margin: 0; }
+.ak-yr__pics img + img { margin-inline-start: -10px; }
+.ak-yr__foot .ak-yr__pics img { margin-inline-end: 0; }
+
+/* rev. 7 (owner): at «فيلوباتير مرقوريوس» everything else fades and only the saint is there, his whole picture */
+.ak-gate__saint { left: 50%; top: 50%; translate: -50% -50%; height: 92%; width: auto; aspect-ratio: 1122 / 1402; }
+.ak-gate__saint img { object-fit: cover; border-radius: 28px; -webkit-mask-image: radial-gradient(75% 80% at 50% 45%, #000 70%, transparent); mask-image: radial-gradient(75% 80% at 50% 45%, #000 70%, transparent); filter: none; }
+.ak-gate__halo { display: none; }
+.ak-gate.is-saint .ak-gate__saint { opacity: 1; }
+.ak-gate.is-saint .ak-gate__moments, .ak-gate.is-saint .ak-gate__words { opacity: 0; transition: opacity 1.1s ease; }
+@media (max-width: 760px) { .ak-gate__saint { left: 50%; top: 50%; height: auto; width: 94vw; } }
+
+/* rev. 7 (owner): phones show the whole cover again, at its own 16:9 shape, still */
+@media (max-width: 760px) { .ak-hero { aspect-ratio: 16 / 9; height: auto; min-height: 0; } .ak-hero__art img { object-fit: cover; object-position: 50% 50%; animation: none; } .ak-hero::after { height: 6%; } }
+@media (max-width: 760px) { .ak-yrs { padding-inline-end: 44px; scroll-padding-inline-end: 44px; } }

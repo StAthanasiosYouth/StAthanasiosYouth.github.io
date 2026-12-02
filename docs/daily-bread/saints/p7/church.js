@@ -106,7 +106,7 @@ function years() {
   const tile = (r, i) => `<li class="ak-yr${r.ours ? ' is-ours' : ''}${r.big ? ' is-big' : ''}" style="--i:${i}"><b class="ak-yr__y" data-count="${year(r.d)}">${year(r.d)}</b>
     <small class="ak-yr__d">${r.d.length > 7 ? gShort(r.d) : r.d.length > 4 ? gDate(r.d).split(' ')[0] : 'من غير يوم'}${r.d.length > 7 ? ` · ${cDate(r.d).split(' ').slice(0, 2).join(' ')}` : ''}</small>
     <p class="ak-yr__t">${r.t}</p>
-    <div class="ak-yr__foot">${r.pic ? `<img src="${r.pic}" alt="" loading="lazy">` : `<span class="ak-yr__film">${fi('play')}</span>`}
+    <div class="ak-yr__foot">${r.pic ? `<span class="ak-yr__pics"><img src="${r.pic}" alt="" loading="lazy">${r.pic2 ? `<img src="${r.pic2}" alt="" loading="lazy">` : ''}</span>` : `<span class="ak-yr__film">${fi('play')}</span>`}
       ${r.occ ? `<a href="${occHref(r.occ)}" aria-label="كارت المناسبة">${fi('church')}</a>` : ''}${r.film ? `<button type="button" data-seek="${r.film}" aria-label="في الفيلم">${fi('play')}</button>` : ''}${r.note ? `<em>${r.note}</em>` : ''}</div></li>`;
   return sec('years', head('years', 'عبر السنين', 'إيبارشيتنا وكنيستنا')
     + `<div class="ak-eras" role="tablist">${ERAS.map(e => `<button type="button" role="tab" aria-selected="${e.k === era}" data-era="${e.k}"><b>${e.span}</b><small>${e.title}</small></button>`).join('')}</div>
@@ -183,6 +183,18 @@ function countUp(root) {
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); countUp(e.target); io.unobserve(e.target); } }), { threshold: 0.18, rootMargin: '0px 0px -8% 0px' }) : null;
 function watch(root) { for (const el of root.querySelectorAll('[data-anim]')) io ? io.observe(el) : el.classList.add('in'); }
 watch(app);
+
+/* the era buttons follow the years rail as it scrolls (RTL: an era is on once its heading reaches the rail's middle) */
+function eraFollow() {
+  const yrs = app.querySelector('[data-yrs]'); if (!yrs) return;
+  const on = () => {
+    const r = yrs.getBoundingClientRect(), mid = r.left + r.width / 2; let cur = null;
+    for (const h of yrs.querySelectorAll('[data-era-at]')) if (h.getBoundingClientRect().right >= mid) cur = h.dataset.eraAt;
+    if (cur) app.querySelectorAll('[data-era]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.era === cur)));
+  };
+  yrs.addEventListener('scroll', on, { passive: true }); on();
+}
+eraFollow();
 
 /* the chapter rail follows the scroll; its thread fills with the reading */
 const marks = [...app.querySelectorAll('[data-chap]')];

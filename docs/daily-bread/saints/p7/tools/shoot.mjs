@@ -22,7 +22,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const SHOTS = [
   ['00-gate', 'church.html', false],
   ['00-gate-hymn', 'church.html?gate=hold&gt=9.5', false],
-  ['00-gate-saint', 'church.html?gate=hold&gt=15.8', false],
+  ['00-gate-saint', 'church.html?gate=hold&gt=14.6', false],
   ['00-gate-cover', 'church.html?gate=hold&gt=17.4', false],
   ['40-dark', 'church.html?gate=0&theme=dark', true],
   ['41-dark-patrons', 'church.html?at=patrons&theme=dark', false],

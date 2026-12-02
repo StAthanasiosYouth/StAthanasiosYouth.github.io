@@ -183,7 +183,14 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
   });
   const track = $('[data-track]');
   const tAt = ev => { const r = track.getBoundingClientRect(); return (r.right - ev.clientX) / r.width * film.duration; };   // RTL: the start is the right end
-  track.addEventListener('click', ev => seek(tAt(ev)));
+  let drag = false;
+  const preview = t => { S.t = Math.max(0, Math.min(film.duration - 1, t)); paint(); };
+  track.style.touchAction = 'none';
+  track.addEventListener('pointerdown', ev => { drag = true; track.setPointerCapture(ev.pointerId); preview(tAt(ev)); });
+  track.addEventListener('pointermove', ev => { if (drag) preview(tAt(ev)); });
+  const drop = ev => { if (!drag) return; drag = false; seek(tAt(ev)); };
+  track.addEventListener('pointerup', drop);
+  track.addEventListener('pointercancel', () => { drag = false; });
   track.addEventListener('mousemove', ev => { const tip = $('[data-tip]'); const t = Math.max(0, Math.min(film.duration, tAt(ev))); tip.hidden = false; tip.style.setProperty('--x', (t / film.duration * 100) + '%'); tip.innerHTML = `<b>${clock(t)}</b>${esc(film.chapters[chapAt(t)].title)}`; });
   track.addEventListener('mouseleave', () => { $('[data-tip]').hidden = true; });
   root.addEventListener('keydown', e => {
