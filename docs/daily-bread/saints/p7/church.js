@@ -17,6 +17,7 @@ import { mountFilm, fi, clock } from './film.js';
 import { ROOT, M, L, STORY, PATRONS, POPE, BISHOPS, FATHERS, THEOPHILUS, ERAS, YEARS, FILM, gDate, gShort, cDate } from './data.js';
 import { openHymn } from './hymn.js';
 import { runGate } from './gate.js';
+import { mountTeaser } from './teaser.js';
 
 const q = new URLSearchParams(location.search);
 const html = document.documentElement;
@@ -96,7 +97,7 @@ function shepherds() {
     const x = soonest(f.occs);
     return `<li class="ak-fa" style="--i:${i}"><figure class="ak-arch ak-arch--sm"><img src="${f.pic}" alt="${esc(f.name)}" loading="lazy"></figure><h3 class="ak-fa__n">${f.name}</h3>
       <dl class="ak-fa__d">${f.rows.map(([k, d]) => `<div><dt>${k}</dt><dd>${gDate(d)}${d.length > 7 ? `<small>${cDate(d)}</small>` : ''}</dd></div>`).join('')}</dl>
-      ${x ? `<a class="ak-fa__next" href="${occHref(x.id)}">${fi('church')}${x.word} ${left(days(TODAY, x.at))}</a>` : ''}${f.film ? `<button class="ak-link" type="button" data-seek="${f.film}">${fi('play')}شهادته في فيلم «حكاية أب»</button>` : ''}</li>`;
+      ${x ? `<a class="ak-fa__next" href="${occHref(x.id)}">${fi('church')}${x.word} ${left(days(TODAY, x.at))}</a>` : ''}${f.film ? `<button class="ak-link" type="button" data-seek="${f.film}">${fi('play')}<span>شهادته في فيلم <span class="ak-nw">«حكاية أب»</span></span></button>` : ''}</li>`;
   };
   return sec('shepherds', head('shepherds', 'رعاتنا', 'آباؤنا الرعاة', 'آباء حملوا أمانة الرعاية والخدمة عبر الأجيال، نذكر بمحبة من رقدوا على رجاء القيامة، ونصلّي من أجل من يواصلون المسيرة.')
     + `<div class="ak-pope" data-anim="rise"><img src="${POPE.pic}" alt="" loading="lazy"><div><b>${POPE.name}</b><small>${POPE.role}، تجلّس على الكرسي المرقسي في ${gDate(POPE.since)}</small></div></div>
@@ -147,6 +148,7 @@ app.innerHTML = hero + nav + patrons() + story() + shepherds() + years() + film(
 const show = q.get('film') || '';
 const player = mountFilm(app.querySelector('[data-film]'), FILM, { show, at: q.get('t') ? Number(q.get('t')) : null });
 if (show === 'full') document.body.append(player.root);
+else if (!show && !q.get('t')) mountTeaser(player, FILM, app.querySelector('.ak-film'));   // the teaser as the curtains open (owner 2026-12-02)
 const chs = [...app.querySelectorAll('.ak-ch')];
 player.root.addEventListener('fp:chapter', e => chs.forEach((b, i) => b.classList.toggle('is-on', i === e.detail && player.root.classList.contains('is-started'))));
 
