@@ -61,3 +61,8 @@ html[data-ak="dark"] .ak-photo, html[data-ak="dark"] [data-anim="draw"].in .ak-p
 
 /* ---------- the hymn: its saint lifts out of the card into the light ---------- */
 .ak-hymn__fly { position: fixed; z-index: 5; object-fit: contain; transform-origin: 50% 50%; pointer-events: none; }
+
+/* «عبر السنين»: one continuous rail, each era opened by its own heading tile */
+.ak-yr-era { scroll-snap-align: start; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 18px 14px; border-radius: 22px; border: 1px dashed rgba(255, 236, 190, .55); color: #fff6e4; text-align: center; min-width: 170px; }
+.ak-yr-era b { font-size: 1.35rem; font-weight: 900; }
+.ak-yr-era small { font-size: .82rem; opacity: .85; line-height: 1.5; }

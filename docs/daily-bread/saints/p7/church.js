@@ -102,7 +102,7 @@ function shepherds() {
 
 /* ---------- 6. the years: the era's thread draws, the years count up, the cards cascade in ---------- */
 function years() {
-  const era = q.get('era') || 'theo';
+  const era = q.get('era') || 'qena';
   const tile = (r, i) => `<li class="ak-yr${r.ours ? ' is-ours' : ''}${r.big ? ' is-big' : ''}" style="--i:${i}"><b class="ak-yr__y" data-count="${year(r.d)}">${year(r.d)}</b>
     <small class="ak-yr__d">${r.d.length > 7 ? gShort(r.d) : r.d.length > 4 ? gDate(r.d).split(' ')[0] : 'من غير يوم'}${r.d.length > 7 ? ` · ${cDate(r.d).split(' ').slice(0, 2).join(' ')}` : ''}</small>
     <p class="ak-yr__t">${r.t}</p>
@@ -111,7 +111,7 @@ function years() {
   return sec('years', head('years', 'عبر السنين', 'إيبارشيتنا وكنيستنا')
     + `<div class="ak-eras" role="tablist">${ERAS.map(e => `<button type="button" role="tab" aria-selected="${e.k === era}" data-era="${e.k}"><b>${e.span}</b><small>${e.title}</small></button>`).join('')}</div>
     <div class="ak-rail" data-anim="cascade"><button class="ak-rail__go ak-rail__go--prev" type="button" data-rail="-1" aria-label="اللي قبله">‹</button>
-      <ol class="ak-yrs" data-yrs>${YEARS.filter(r => r.era === era).map(tile).join('')}</ol>
+      <ol class="ak-yrs" data-yrs>${ERAS.map(e => `<li class="ak-yr-era" data-era-at="${e.k}"><b>${e.span}</b><small>${e.title}</small></li>` + YEARS.filter(r => r.era === e.k).map(tile).join('')).join('')}</ol>
       <button class="ak-rail__go ak-rail__go--next" type="button" data-rail="1" aria-label="اللي بعده">›</button></div>
     <p class="ak-legend"><i></i>الدهبي يخص كنيستنا. كل تاريخ من سجل الشخصيات، والقبطي محسوب.</p>`);
 }
@@ -164,7 +164,7 @@ app.addEventListener('click', e => {
   if (h) { openHymn(h.dataset.hymn, { autoplay: !h.hasAttribute('data-read'), from: h.closest('.ak-pat')?.querySelector('.ak-pat__cut') }); return; }
   if (e.target.closest('[data-bio]')) { bio(); return; }
   const er = e.target.closest('[data-era]');
-  if (er) { const u = new URL(location.href); u.searchParams.set('era', er.dataset.era); history.replaceState(null, '', u); const y = app.querySelector('#years'); y.outerHTML = years(); watch(app.querySelector('#years')); app.querySelector('#years [data-anim]').classList.add('in'); countUp(app.querySelector('#years')); return; }
+  if (er) { app.querySelectorAll('[data-era]').forEach(b => b.setAttribute('aria-selected', String(b === er))); const at = app.querySelector(`[data-era-at="${er.dataset.era}"]`); const yrs = app.querySelector('[data-yrs]'); if (at) yrs.scrollTo({ left: at.offsetLeft - yrs.clientWidth + at.offsetWidth + 8, behavior: 'smooth' }); return; }
   const r = e.target.closest('[data-rail]');
   if (r) { const yrs = app.querySelector('[data-yrs]'); yrs.scrollBy({ left: -Number(r.dataset.rail) * yrs.clientWidth * 0.8, behavior: 'smooth' }); return; }
   if (e.target.closest('[data-pill]')) { html.classList.toggle('ak-pill-open'); }
