@@ -1,9 +1,12 @@
 // P8: the archive photos for «حول كنيستنا», from the copies in khobzna-work\p8-photos\src (the owner's own files are
-// never touched) and the Facebook folder, to assets/media/our-church/p8/<id>.webp (long side 1280, never upscaled) and
-// <id>-480.webp (the album tiles). ffmpeg (already on this machine, as P7), no install.
+// never touched; MAP.txt in each folder names the original) and the Facebook folder, to assets/media/our-church/p8/
+// <id>.webp (long side 1280, never upscaled) and <id>-480.webp (the album prints). Scans of paper prints get a gentle
+// lift (owner 2026-12-03: «تحسين الإضاءة والألوان والوضوح بصورة معتدلة، مع الحفاظ على ملامح الأشخاص»): a touch of
+// contrast and colour, a light unsharp; nothing is retouched, cropped or recoloured. Also writes assets/js/our-church/
+// p8-dims.js (each photo's width/height, so the album rows keep every photo whole). ffmpeg (already here, as P7).
 //   node docs/daily-bread/saints/p8/tools/photos.mjs
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, statSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,27 +16,48 @@ const FB = 'D:/private_projects/khobzna-work/church-photos/facebook-2020';
 const OUT = join(ROOT, 'assets', 'media', 'our-church', 'p8');
 mkdirSync(OUT, { recursive: true });
 
-export const FILES = {
-  main: `${SRC}/father/f17.png`,
-  o1: `${SRC}/father/f01.jpeg`, o2: `${SRC}/makarios/0.jpg`, o3: `${SRC}/father/f06.jpeg`, o4: `${SRC}/makarios/image.jpg`,
-  o5: `${FB}/02-bishop-embrace_85066456.jpg`, o6: `${SRC}/makarios/7b5a0b8252eab7f5c6dab5a20b0930db.jpg`,
-  a1: `${SRC}/father/f03.jpeg`, a2: `${SRC}/father/f04.jpeg`, a3: `${SRC}/father/f05.jpeg`, a4: `${SRC}/father/f18.jpeg`, a5: `${SRC}/father/f20.jpeg`,
-  p1: `${SRC}/father/f10.jpeg`, p2: `${FB}/08-group-garden_86971103.jpg`, p3: `${FB}/09-group-church-door_86696110.jpg`,
-  v1: `${SRC}/father/f11.jpeg`, v2: `${SRC}/father/f08.jpeg`, v3: `${SRC}/father/f19.jpeg`, v4: `${SRC}/father/f07.jpeg`,
-  v5: `${SRC}/father/f09.jpeg`, v6: `${SRC}/father/f12.jpeg`, v7: `${SRC}/father/f14.jpeg`,
-  w1: `${FB}/05-adel-fouad-wedding-a_86661816.jpg`, w2: `${FB}/06-adel-fouad-wedding-b_86697548.jpg`
-};
+// [id, source, a scan of a paper print?]   (docs/daily-bread/saints/p8/PHOTOS.md says what each one is and where it goes)
+const F = `${SRC}/father`, MK = `${SRC}/makarios`, N = `${SRC}/new`;
+export const FILES = [
+  ['main', `${F}/f17.png`, 0],
+  // the beginning of his priesthood
+  ['b1', `${N}/n24.jpg`, 1], ['b2', `${N}/n23.jpg`, 1], ['b3', `${N}/n26.jpg`, 1], ['b4', `${N}/n02.jpg`, 1], ['b5', `${N}/n03.jpg`, 1],
+  ['b6', `${N}/n04.jpg`, 1], ['o1', `${F}/f01.jpeg`, 1], ['o2', `${MK}/0.jpg`, 1],
+  // pages from the past
+  ['o3', `${F}/f06.jpeg`, 1], ['h1', `${N}/n11.jpg`, 1], ['h2', `${N}/n13.jpg`, 1], ['h3', `${N}/n07.jpg`, 1],
+  // at the altar
+  ['a1', `${F}/f03.jpeg`, 0], ['a2', `${F}/f04.jpeg`, 0], ['a3', `${F}/f05.jpeg`, 0], ['a4', `${F}/f18.jpeg`, 0], ['a5', `${F}/f20.jpeg`, 0], ['p1', `${F}/f10.jpeg`, 0],
+  // among his children
+  ['s1', `${N}/n18.jpg`, 1], ['s2', `${N}/n14.jpg`, 1], ['s3', `${N}/n21.jpg`, 1], ['s4', `${N}/n22.jpg`, 1], ['p2', `${FB}/08-group-garden_86971103.jpg`, 1],
+  // his face
+  ['v1', `${F}/f11.jpeg`, 0], ['v2', `${F}/f08.jpeg`, 0], ['v3', `${F}/f19.jpeg`, 0], ['v4', `${F}/f07.jpeg`, 0], ['v5', `${F}/f09.jpeg`, 1],
+  ['v6', `${F}/f12.jpeg`, 0], ['v7', `${F}/f14.jpeg`, 0], ['v8', `${F}/f13.jpeg`, 0], ['v9', `${F}/f15.jpeg`, 0],
+  // the bishops
+  ['o6', `${MK}/7b5a0b8252eab7f5c6dab5a20b0930db.jpg`, 0], ['o4', `${MK}/image.jpg`, 1],
+  ['t1', `${N}/n25.jpg`, 1], ['o5', `${FB}/02-bishop-embrace_85066456.jpg`, 1],
+  // the fathers together; the people; the weddings
+  ['k1', `${N}/n01.jpg`, 1], ['k2', `${N}/n12.jpg`, 1], ['k3', `${N}/n06.jpg`, 1],
+  ['p3', `${FB}/09-group-church-door_86696110.jpg`, 1], ['g1', `${N}/n20.jpg`, 1],
+  ['w1', `${FB}/05-adel-fouad-wedding-a_86661816.jpg`, 1], ['w2', `${FB}/06-adel-fouad-wedding-b_86697548.jpg`, 1], ['w3', `${N}/n16.jpg`, 1]
+];
 
-const enc = (src, out, side, q) => {
-  const vf = `scale='if(gt(iw,ih),min(${side},iw),-2)':'if(gt(iw,ih),-2,min(${side},ih))':flags=lanczos`;
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-vf', vf, '-frames:v', '1', '-c:v', 'libwebp', '-quality', String(q), '-compression_level', '6', out]);
+const LIFT = 'eq=contrast=1.06:brightness=0.01:saturation=1.07,unsharp=5:5:0.45:5:5:0';
+const enc = (src, out, side, q, scan) => {
+  const fit = `scale='if(gt(iw,ih),min(${side},iw),-2)':'if(gt(iw,ih),-2,min(${side},ih))':flags=lanczos`;
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-vf', scan ? `${LIFT},${fit}` : fit, '-frames:v', '1', '-c:v', 'libwebp', '-quality', String(q), '-compression_level', '6', out]);
   if (r.status !== 0) throw new Error(src + ': ' + r.stderr);
   return statSync(out).size;
 };
+const dims = src => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', src], { encoding: 'utf8' }).stdout.trim().split(',').map(Number);
+
 let total = 0;
-for (const [id, src] of Object.entries(FILES)) {
-  const a = enc(src, join(OUT, `${id}.webp`), 1280, 80), b = enc(src, join(OUT, `${id}-480.webp`), 480, 74);
+const D = {};
+for (const [id, src, scan] of FILES) {
+  const a = enc(src, join(OUT, `${id}.webp`), 1280, 80, scan), b = enc(src, join(OUT, `${id}-480.webp`), 480, 74, scan);
   total += a + b;
-  console.log(id.padEnd(5), String(a).padStart(7), String(b).padStart(7));
+  D[id] = dims(join(OUT, `${id}.webp`));
+  console.log(id.padEnd(5), String(a).padStart(7), String(b).padStart(7), D[id].join('x'));
 }
-console.log('total', (total / 1024).toFixed(0), 'KB');
+writeFileSync(join(ROOT, 'assets', 'js', 'our-church', 'p8-dims.js'),
+  `// generated by docs/daily-bread/saints/p8/tools/photos.mjs: each P8 photo's [width, height], so the album rows keep it whole\nexport const DIMS = ${JSON.stringify(D)};\n`);
+console.log(FILES.length, 'photos, total', (total / 1024).toFixed(0), 'KB');

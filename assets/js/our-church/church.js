@@ -11,13 +11,13 @@
  *   ?hymn=mercurius|athanasius &ht=<s>                  the hymn sheet, frozen at <s> s
  *   ?bio=theophilus    the bishop's sheet               ?film=…&t=…   the player's states (film.js)
  *   ?at=<section id>   scroll there (all animations shown)        ?era=qena|theo|ilar
- *   ?alb=old|altar|people|faces   the album's group (P8)       ?lb=<group>:<n> | wed:<n>   a photo, large
+ *   ?alb=past|altar|sons|faces   the album's group (P8)       ?lb=<set>:<n>   a photo of a set (data.js SETS), large
  */
 import { cleanOccasions, upcoming } from '../bread/occasions.js';
 import { toGregorian, toCoptic, MONTHS } from '../bread/coptic.js';
 import { churchState } from './state.js';
 import { mountFilm, fi, clock } from './film.js';
-import { ROOT, M, L, STORY, FATHER, ALBUM, WEDDING, PATRONS, POPE, BISHOPS, FATHERS, THEOPHILUS, ERAS, YEARS, FILM, gDate, gShort, cDate, filmFrom } from './data.js';
+import { ROOT, M, L, ORIGIN, STORY, SETS, BEGIN, BEGIN_CAP, MAKARIOS, THEO, PRIESTS, PEOPLE, MEMORY, FATHER, ALBUM, WEDDING, PATRONS, POPE, BISHOPS, FATHERS, THEOPHILUS, ERAS, YEARS, FILM, gDate, gShort, cDate, filmFrom } from './data.js';
 import { openHymn } from './hymn.js';
 import { runGate } from './gate.js';
 import { mountTeaser } from './teaser.js';
@@ -80,18 +80,24 @@ function patrons() {
   return sec('patrons', head('patrons', 'شفعاؤنا', 'شفيع كنيستنا وشفيع أسرتنا') + `<div class="ak-pats">${card(PATRONS[0], occ.patrons.patron, L('abusefein-cut.webp'))}${card(PATRONS[1], occ.patrons.family, L('athanasius-cut.webp'))}</div>`);
 }
 
+/* ---------- P8: the old prints. A row of paper prints that fills its width and keeps every photo whole (no crop): the
+   rows are balanced (a 5 + 1 never happens) and each row's height follows its photos (justify(), below). A tap opens the
+   set large (lightbox). `from` is the first photo's place in its set. ---------- */
+const prints = (key, list, cls = '', from = 0) => `<ul class="ak-jr ${cls}" data-anim="develop" data-jr>${list.map((p, i) => `<li class="ak-print" data-ar="${(p.w / p.h).toFixed(4)}" data-st="--i:${i}"><button type="button" data-lb="${key}:${i + from}" aria-label="${esc(p.cap || 'صورة')}"><img src="${p.small}" alt="${esc(p.cap)}" width="${p.w}" height="${p.h}" loading="lazy" decoding="async"></button></li>`).join('')}</ul>`;
+const more = (key, n, word) => `<button class="ak-link" type="button" data-lb="${key}:0">${fi('list')}${word}<small class="ak-n">${n}</small></button>`;
+
 /* ---------- 4. the story: the arches draw themselves in gold, then the pictures rise into them ---------- */
 function story() {
   const win = (s, i) => `<li class="ak-win${s.soon ? ' ak-win--soon' : ''}" data-anim="draw" data-st="--i:${i}"><span class="ak-win__n">${s.n}</span>
-    <figure class="ak-photo">${s.soon ? `<div class="ak-arch__soon">${CROSS}<b>صورة الكنيسة الحالية</b><small>تُضاف قريبًا</small></div>` : `<img src="${s.pic}" alt="${esc(s.cap)}" loading="lazy">`}</figure>
-    <p class="ak-win__k">${s.k}</p><h3 class="ak-win__t">${s.title}</h3><p class="ak-win__p">${s.text}</p></li>`;
+    <figure class="ak-photo">${s.soon ? `<div class="ak-arch__soon">${CROSS}<b>صورة الكنيسة الحالية</b><small>تُضاف قريبًا</small></div>` : `<button type="button" class="ak-photo__go" data-lb="${s.set}:0" aria-label="${esc(s.setCap)}"><img src="${s.pic}" alt="${esc(s.cap)}" loading="lazy"></button>`}</figure>
+    <p class="ak-win__k">${s.k}</p><h3 class="ak-win__t">${s.title}</h3><p class="ak-win__p">${s.text}</p>${s.set ? more(s.set, SETS[s.set].length, s.setCap) : ''}</li>`;
   const altar = STORY[3];
-  return sec('story', head('story', 'تاريخ كنيستنا', 'ثلاث كنائس باسم واحد', 'من الكنيسة الخشبية الأولى إلى يومنا هذا، حكاية كنيسة حملت اسم الشهيد العظيم أبي سيفين عبر الأجيال.')
+  const block = (cls, key, T) => `<article class="ak-mem ${cls}"><div class="ak-mem__w" data-anim="rise"><p class="ak-win__k">${CROSS}${T.kicker || 'من ذاكرة كنيستنا'}</p><h3 class="ak-mem__t">${T.title}</h3><p class="ak-mem__p">${T.text}</p></div>${prints(key, SETS[key])}</article>`;
+  return sec('story', head('story', ORIGIN.kicker, ORIGIN.title, ORIGIN.intro)
     + `<ol class="ak-wins" data-anim="thread">${STORY.slice(0, 3).map(win).join('')}</ol>
     <article class="ak-altar" data-anim="light"><figure class="ak-altar__pic"><img src="${altar.pic}" alt="${esc(altar.cap)}" loading="lazy"><span class="ak-altar__sweep"></span></figure>
       <div class="ak-altar__w"><p class="ak-win__k">${CROSS}${altar.k}</p><h3 class="ak-altar__t">${altar.title}</h3><p>${altar.text}</p></div></article>
-    <article class="ak-wed" data-anim="develop"><div class="ak-wed__pics">${WEDDING.pics.map((p, i) => `<figure class="ak-print" data-st="--i:${i}"><button type="button" data-lb="wed:${i}" aria-label="${esc(WEDDING.title)}"><img src="${p}" alt="${esc(WEDDING.title)}" loading="lazy"></button></figure>`).join('')}</div>
-      <div class="ak-wed__w"><p class="ak-win__k">${CROSS}${WEDDING.title}</p><p class="ak-wed__t">${WEDDING.text}</p></div></article>`);
+    ${block('ak-mem--wed', 'weddings', { ...WEDDING, kicker: 'من أرشيف كنيستنا' })}${block('ak-mem--people', 'people', { ...PEOPLE, kicker: 'من أرشيف كنيستنا' })}`);
 }
 
 /* ---------- 5. the shepherds: a gold line runs from one bishop to the next, their rings close, the fathers turn in ---------- */
@@ -107,47 +113,100 @@ function shepherds() {
       <dl class="ak-fa__d">${f.rows.map(([k, d]) => `<div><dt>${k}</dt><dd>${gDate(d)}${d.length > 7 ? `<small>${cDate(d)}</small>` : ''}</dd></div>`).join('')}</dl>
       ${x ? `<a class="ak-fa__next" href="${occHref(x.id)}">${fi('church')}${x.word} ${left(days(TODAY, x.at))}</a>` : ''}${f.id === 'ibrahimisravim' ? `<a class="ak-link" href="#father">${fi('list')}${FATHER.albumWord}</a>` : ''}${f.film ? `<button class="ak-link" type="button" data-seek="${f.film}">${fi('play')}<span>شهادته في فيلم <span class="ak-nw">«حكاية أب»</span></span></button>` : ''}</li>`;
   };
+  // the two bishops of our beginnings, each with his photos (owner 2026-12-03: a proper place for the bishops' photos)
+  const mk = MAKARIOS, th = THEO;
+  const memories = `<div class="ak-bmem">
+    <article class="ak-bmem__p ak-bmem__p--mk" data-anim="rise"><header><p class="ak-win__k">${CROSS}${mk.kicker}</p><h3 class="ak-mem__t">${mk.title}</h3><p class="ak-bmem__sub">${mk.sub}</p></header>
+      <p class="ak-mem__p">${mk.text}</p>${prints('makarios', SETS.makarios, 'ak-jr--s')}</article>
+    <article class="ak-bmem__p ak-bmem__p--th" data-anim="rise"><header><p class="ak-win__k">${CROSS}${th.kicker}</p><h3 class="ak-mem__t">${th.title}</h3></header>
+      <p class="ak-mem__p">${th.text}</p><h4 class="ak-bmem__h">${th.setTitle}</h4><p class="ak-bmem__sub">${th.setText}</p>${prints('theophilus', SETS.theophilus, 'ak-jr--s')}
+      <p class="ak-bmem__acts"><button class="ak-link" type="button" data-seek="${th.film}">${fi('play')}<span>من فيلم <span class="ak-nw">«حكاية أب»</span></span></button><button class="ak-link" type="button" data-bio="theophilus">${fi('list')}سيرته في 12 محطة</button></p></article></div>`;
   return sec('shepherds', head('shepherds', 'رعاتنا', 'آباؤنا الرعاة', 'آباء حملوا أمانة الرعاية والخدمة عبر الأجيال، نذكر بمحبة من رقدوا على رجاء القيامة، ونصلّي من أجل من يواصلون المسيرة.')
     + `<div class="ak-pope" data-anim="rise"><img src="${POPE.pic}" alt="" loading="lazy"><div><b>${POPE.name}</b><small>${POPE.role}، تجلّس على الكرسي المرقسي في ${gDate(POPE.since)}</small></div></div>
-    <ol class="ak-bps" data-anim="line">${BISHOPS.map(bishop).join('')}</ol>
-    <h3 class="ak-h3" data-anim="head">${CROSS}آباء كنيستنا</h3><p class="ak-sub ak-sub--fas" data-anim="rise">آباء نعتز بخدمتهم، ونشكر الله من أجل محبتهم وتعبهم في رعاية شعب كنيستنا.</p><ul class="ak-fas" data-anim="turn">${FATHERS.map(father).join('')}</ul>`);
+    <ol class="ak-bps" data-anim="line">${BISHOPS.map(bishop).join('')}</ol>${memories}
+    <h3 class="ak-h3" data-anim="head">${CROSS}آباء كنيستنا</h3><p class="ak-sub ak-sub--fas" data-anim="rise">آباء نعتز بخدمتهم، ونشكر الله من أجل محبتهم وتعبهم في رعاية شعب كنيستنا.</p><ul class="ak-fas" data-anim="turn">${FATHERS.map(father).join('')}</ul>
+    <article class="ak-mem ak-mem--priests"><div class="ak-mem__w" data-anim="rise"><p class="ak-win__k">${CROSS}من أرشيف كنيستنا</p><h3 class="ak-mem__t">${PRIESTS.title}</h3><p class="ak-mem__p">${PRIESTS.text}</p></div>${prints('priests', SETS.priests)}</article>`);
 }
 
-/* ---------- 5b. P8: Fr Ibrahim's archive. His portrait rises in a gold arch, the verse written on his picture, then the
-   album: each photo «develops» from sepia like a print in the tray. A tap opens it large, with its caption. ---------- */
+/* ---------- 5b. P8: Fr Ibrahim. His portrait rises in a gold arch with the verse written on his picture; then the
+   beginning of his priesthood (before, the ordination, the first liturgy) on a gold thread; then his album, four groups,
+   every group's name on screen (no hidden tabs on a phone). Each print «develops» from sepia like a print in the tray. ---------- */
 function father() {
-  const F = FATHER;
+  const F = FATHER, B = BEGIN;
+  const step = (p, i) => `<li class="ak-step" data-st="--i:${i}"><span class="ak-step__n">${i + 1}</span><figure class="ak-print"><button type="button" data-lb="begin:${i}" aria-label="${esc(p.cap)}"><img src="${p.small}" alt="${esc(p.cap)}" width="${p.w}" height="${p.h}" loading="lazy" decoding="async"></button></figure>
+    <p class="ak-step__c">${p.cap}</p>${p.date ? `<p class="ak-step__d"><b>${gDate(p.date)}</b><small>${cDate(p.date)}</small></p>` : ''}</li>`;
   const tab = (g, i) => `<button type="button" role="tab" aria-selected="${i === 0}" data-alb="${g.k}"><b>${g.title}</b><small>${g.pics.length}</small></button>`;
-  const group = (g, gi) => `<div class="ak-alb__g" data-alb-at="${g.k}"${gi ? ' hidden' : ''}>${g.sub ? `<p class="ak-alb__sub">${g.sub}</p>` : ''}
-    <ul class="ak-alb__grid" data-anim="develop">${g.pics.map((p, i) => `<li class="ak-print" data-st="--i:${i}"><button type="button" data-lb="${g.k}:${i}" aria-label="${esc(p.cap)}"><img src="${p.small}" alt="${esc(p.cap)}" loading="lazy" decoding="async"></button></li>`).join('')}</ul></div>`;
+  const group = (g, gi) => `<div class="ak-alb__g" data-alb-at="${g.k}"${gi ? ' hidden' : ''}><p class="ak-alb__sub">${g.sub}</p>${prints(g.k, g.pics)}</div>`;
   return sec('father', head('father', F.kicker, F.name, F.intro)
     + `<div class="ak-fr" data-anim="draw"><figure class="ak-fr__pic"><span class="ak-arch"><img src="${F.pic}" alt="${esc(F.alt)}" loading="lazy"></span>${ARCH('ak-fr__line')}</figure>
       <div class="ak-fr__w"><blockquote class="ak-fr__verse"><p>«${F.verse}»</p><cite>${F.verseRef}</cite></blockquote>
         <dl class="ak-fr__d">${F.rows.map(([k, d]) => `<div><dt>${k}</dt><dd><b>${gDate(d)}</b><small>${cDate(d)}</small></dd></div>`).join('')}</dl>
         <button class="ak-btn ak-btn--gold" type="button" data-seek="${F.film}">${fi('play')}${F.filmWord}<small class="ak-fr__t">24:37</small></button></div></div>
-    <div class="ak-alb"><div class="ak-alb__tabs" role="tablist">${ALBUM.map(tab).join('')}</div>${ALBUM.map(group).join('')}</div>`);
+    <div class="ak-begin"><header class="ak-begin__h" data-anim="head"><p class="ak-win__k">${CROSS}من ذاكرة كنيستنا</p><h3 class="ak-mem__t">${B.title}</h3><p class="ak-mem__p">${B.text}</p></header>
+      <ol class="ak-steps" data-anim="develop">${B.steps.map(step).join('')}</ol>
+      <p class="ak-begin__more">${BEGIN_CAP}</p>${prints('begin', B.more, '', B.steps.length)}</div>
+    <div class="ak-alb"><h3 class="ak-h3" data-anim="head">${CROSS}${F.albumWord}</h3><div class="ak-alb__tabs" role="tablist">${ALBUM.map(tab).join('')}</div>${ALBUM.map(group).join('')}</div>`);
 }
 
-/* the photo, large, with its caption (album and the wedding prints) */
+/* the photo, large, with its caption: walks its set (arrows, keys, swipe, the little prints under it) */
 function lightbox(key) {
   const [k, n] = key.split(':');
-  const list = k === 'wed' ? WEDDING.pics.map(pic => ({ pic, cap: WEDDING.text })) : ALBUM.find(g => g.k === k).pics;
-  let i = Number(n);
+  const list = SETS[k];
+  if (!list) return;
+  let i = Math.min(list.length - 1, Number(n) || 0);
   const d = document.createElement('dialog');
   d.className = 'ak-lb';
-  d.innerHTML = `<button class="ak-sheet__x ak-lb__x" type="button" data-x aria-label="إغلاق">✕</button><figure class="ak-lb__f"><img alt=""><figcaption><span data-cap></span><small data-n></small></figcaption></figure>
-    ${list.length > 1 ? '<button class="ak-lb__go ak-lb__go--prev" type="button" data-go="-1" aria-label="السابقة">›</button><button class="ak-lb__go ak-lb__go--next" type="button" data-go="1" aria-label="التالية">‹</button>' : ''}`;
-  const img = d.querySelector('img'), cap = d.querySelector('[data-cap]'), num = d.querySelector('[data-n]');
-  const show = () => { const p = list[i]; img.src = p.pic; img.alt = p.cap; cap.textContent = p.cap; num.textContent = list.length > 1 ? `${i + 1} / ${list.length}` : ''; };
+  const many = list.length > 1;
+  d.innerHTML = `<button class="ak-sheet__x ak-lb__x" type="button" data-x aria-label="إغلاق">✕</button><figure class="ak-lb__f"><img alt=""><figcaption><span data-cap></span><small data-d></small><small data-n></small></figcaption></figure>
+    ${many ? `<button class="ak-lb__go ak-lb__go--prev" type="button" data-go="-1" aria-label="السابقة">›</button><button class="ak-lb__go ak-lb__go--next" type="button" data-go="1" aria-label="التالية">‹</button>
+    <ol class="ak-lb__th">${list.map((p, j) => `<li><button type="button" data-to="${j}" aria-label="${j + 1}"><img src="${p.small}" alt="" loading="lazy" decoding="async"></button></li>`).join('')}</ol>` : ''}`;
+  const img = d.querySelector('.ak-lb__f img'), cap = d.querySelector('[data-cap]'), dt = d.querySelector('[data-d]'), num = d.querySelector('[data-n]');
+  const ths = [...d.querySelectorAll('[data-to]')];
+  const show = () => {
+    const p = list[i]; img.src = p.pic; img.alt = p.cap || ''; cap.textContent = p.cap || '';
+    dt.textContent = p.date ? `${gDate(p.date)} · ${cDate(p.date)}` : '';
+    num.textContent = many ? `${i + 1} من ${list.length}` : '';
+    ths.forEach((b, j) => { b.toggleAttribute('aria-current', j === i); if (j === i) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+  };
   const go = s => { i = (i + s + list.length) % list.length; show(); };
-  show(); document.body.append(d); d.showModal();
+  document.body.append(d); d.showModal(); show();
   const shut = () => { d.close(); d.remove(); };
-  d.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { go(Number(g.dataset.go)); return; } if (e.target.closest('[data-x]') || e.target === d) shut(); });
+  d.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { go(Number(g.dataset.go)); return; } const t = e.target.closest('[data-to]'); if (t) { i = Number(t.dataset.to); show(); return; } if (e.target.closest('[data-x]') || e.target === d) shut(); });
   d.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(1); else if (e.key === 'ArrowRight') go(-1); });   // RTL: left is the next one
   let x0 = null;
   d.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
   d.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1); x0 = null; });
 }
+
+/* the rows of prints: split into balanced rows (the fewest rows near the target height, then the split whose rows are
+   closest in width), each row exactly as wide as the page, every photo whole. A row of one tall photo is capped. */
+function justify(ul) {
+  const lis = [...ul.children]; if (!lis.length) return;
+  const W0 = ul.clientWidth; if (!W0 || W0 === ul._w) return; ul._w = W0;
+  const W = W0 - 12;   // room for the tilt and the shadow at the two ends
+  const phone = matchMedia('(max-width: 760px)').matches, gap = phone ? 10 : 18, pad = phone ? 10 : 16, H = phone ? 150 : 250, MAXH = phone ? 260 : 380;   // pad: the print's paper border (archive.css)
+  const ar = lis.map(li => Number(li.dataset.ar));
+  const sum = ar.reduce((a, b) => a + b, 0);
+  const k = Math.max(1, Math.min(lis.length, Math.round(sum * H / W)));
+  // split ar[] into k runs whose widths are as even as possible (n ≤ 12: a small DP)
+  const n = ar.length, pre = [0]; ar.forEach(a => pre.push(pre[pre.length - 1] + a));
+  const avg = sum / k, cost = Array.from({ length: k + 1 }, () => Array(n + 1).fill(Infinity)), cut = cost.map(r => r.map(() => 0));
+  cost[0][0] = 0;
+  for (let r = 1; r <= k; r++) for (let j = r; j <= n; j++) for (let s = r - 1; s < j; s++) {
+    const c = cost[r - 1][s] + (pre[j] - pre[s] - avg) ** 2;
+    if (c < cost[r][j]) { cost[r][j] = c; cut[r][j] = s; }
+  }
+  const rows = []; for (let r = k, j = n; r > 0; r--) { const s = cut[r][j]; rows.unshift([s, j]); j = s; }
+  ul.style.setProperty('--gap', gap + 'px');
+  for (const [s, j] of rows) {
+    const m = j - s, w = W - m * pad - (m - 1) * gap - 1;
+    const h = Math.min(MAXH, w / (pre[j] - pre[s]));
+    const side = (w - h * (pre[j] - pre[s])) / 2;   // a capped row is centred: its two ends take the rest, so the next row starts below
+    for (let x = s; x < j; x++) { const st = lis[x].style; st.width = (ar[x] * h + pad) + 'px'; st.marginInlineStart = x === s && side > 1 ? side + 'px' : ''; st.marginInlineEnd = x === j - 1 && side > 1 ? side + 'px' : ''; }
+  }
+}
+const jrs = () => app.querySelectorAll('[data-jr]');
+const jro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => justify(e.target))) : null;
 
 /* ---------- 6. the years: the era's thread draws, the years count up, the cards cascade in ---------- */
 // rev. 9c: the round faces load their small 480 copy (the full picture made them appear late)
@@ -177,7 +236,9 @@ function film() {
 }
 
 /* ---------- 8. the close ---------- */
-const close = `<section class="ak-end" data-anim="glow"><span class="ak-end__rays" aria-hidden="true"></span><img src="${ROOT}assets/img/bread/family-seal.webp" alt="" width="84" height="84"><h2 class="ak-end__t">هل لديك صورة قديمة أو معلومة عن كنيستنا؟</h2><p>شاركنا بها، لنضيفها إلى تاريخ كنيستنا.</p><a class="ak-btn ak-btn--gold" href="${ROOT}your-voice-matters/">صوتك يهمنا</a></section>`;
+const close = `<section class="ak-end" data-anim="glow"><span class="ak-end__rays" aria-hidden="true"></span><img src="${ROOT}assets/img/bread/family-seal.webp" alt="" width="84" height="84">
+  <div class="ak-keep"><h2 class="ak-end__t">${MEMORY.title}</h2>${MEMORY.text.map(p => `<p>${p}</p>`).join('')}<p class="ak-keep__thanks">${MEMORY.thanks}</p></div>
+  <span class="ak-keep__rule" aria-hidden="true">${CROSS}</span><h3 class="ak-end__q">هل لديك صورة قديمة أو معلومة عن كنيستنا؟</h3><p>شاركنا بها، لنضيفها إلى تاريخ كنيستنا.</p><a class="ak-btn ak-btn--gold" href="${ROOT}your-voice-matters/">صوتك يهمنا</a></section>`;
 
 const THEME = (() => { try { return localStorage.getItem('ak:theme'); } catch { return null; } })() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 html.dataset.ak = q.get('theme') || THEME;
@@ -238,6 +299,7 @@ function countUp(root) {
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); countUp(e.target); io.unobserve(e.target); } }), { threshold: 0.18, rootMargin: '0px 0px -8% 0px' }) : null;
 function watch(root) { for (const el of root.querySelectorAll('[data-anim]')) io ? io.observe(el) : el.classList.add('in'); }
 watch(app);
+for (const ul of jrs()) { justify(ul); jro?.observe(ul); }
 
 /* the era buttons follow the years rail as it scrolls (RTL: an era is on once its heading reaches the rail's middle) */
 function eraFollow() {

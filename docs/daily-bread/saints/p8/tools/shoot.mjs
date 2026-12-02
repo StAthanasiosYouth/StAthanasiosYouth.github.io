@@ -19,16 +19,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // [id, query, full page?, element to shoot (selector), theme]
 const SHOTS = [
-  ['01-father', '?at=father', false, '#father', 'light'],
-  ['02-album-old', '?at=father&alb=old', false, '.ak-alb', 'light'],
-  ['03-album-altar', '?at=father&alb=altar', false, '.ak-alb', 'light'],
-  ['04-album-people', '?at=father&alb=people', false, '.ak-alb', 'light'],
-  ['05-album-faces', '?at=father&alb=faces', false, '.ak-alb', 'light'],
-  ['06-photo', '?at=father&lb=altar:4', false, null, 'light'],
-  ['07-wedding', '?at=story', false, '.ak-wed', 'light'],
-  ['08-card', '?at=shepherds', false, '.ak-fas', 'light'],
-  ['09-dark', '?at=father&theme=dark', false, '#father', 'dark'],
-  ['10-page', '?gate=0', true, null, 'light']   // desktop only is kept (the phone page is taller than a WEBP can be)
+  ['01-father', '?at=father', false, '.ak-fr', 'light'],
+  ['02-begin', '?at=father', false, '.ak-begin', 'light'],
+  ['03-album-past', '?at=father&alb=past', false, '.ak-alb', 'light'],
+  ['04-album-altar', '?at=father&alb=altar', false, '.ak-alb', 'light'],
+  ['05-album-sons', '?at=father&alb=sons', false, '.ak-alb', 'light'],
+  ['06-album-faces', '?at=father&alb=faces', false, '.ak-alb', 'light'],
+  ['07-photo', '?at=father&lb=begin:1', false, null, 'light'],
+  ['08-story', '?at=story', false, '.ak-wins', 'light'],
+  ['09-weddings', '?at=story', false, '.ak-mem--wed', 'light'],
+  ['10-people', '?at=story', false, '.ak-mem--people', 'light'],
+  ['11-bishops', '?at=shepherds', false, '.ak-bmem', 'light'],
+  ['12-priests', '?at=shepherds', false, '.ak-mem--priests', 'light'],
+  ['13-close', '?gate=0', false, '.ak-end', 'light'],
+  ['14-dark-begin', '?at=father&theme=dark', false, '.ak-begin', 'dark'],
+  ['15-dark-bishops', '?at=shepherds&theme=dark', false, '.ak-bmem', 'dark'],
+  ['16-dark-album', '?at=father&alb=faces&theme=dark', false, '.ak-alb', 'dark'],
+  ['17-dark-photo', '?at=father&lb=makarios:0&theme=dark', false, null, 'dark']
 ];
 const only = process.argv[3] ? process.argv[3].split(',') : null;
 
