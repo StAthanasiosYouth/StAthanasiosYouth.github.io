@@ -13,7 +13,7 @@
  *   ?at=<section id>   scroll there (all animations shown)        ?era=qena|theo|ilar
  */
 import { cleanOccasions, upcoming } from '../bread/occasions.js';
-import { toGregorian, MONTHS } from '../bread/coptic.js';
+import { toGregorian, toCoptic, MONTHS } from '../bread/coptic.js';
 import { churchState } from './state.js';
 import { mountFilm, fi, clock } from './film.js';
 import { ROOT, M, L, STORY, PATRONS, POPE, BISHOPS, FATHERS, THEOPHILUS, ERAS, YEARS, FILM, gDate, gShort, cDate, filmFrom } from './data.js';
@@ -66,7 +66,7 @@ const nav = `<nav class="ak-rail2" aria-label="فصول الصفحة"><span clas
 
 /* ---------- 3. our patrons: two doors open, each saint rises in his arch ---------- */
 function patrons() {
-  const Y = 1743;
+  const Y = toCoptic(TODAY).y;   // this Coptic year (a day already past moves to the next)
   const card = (p, file, cut) => {
     const ds = file.days.map(d => { const [m, dd] = d.coptic.split('-').map(Number); let g = toGregorian(Y, m, dd); if (g < TODAY) g = toGregorian(Y + 1, m, dd); return { k: d.kind, c: `${dd} ${MONTHS[m - 1]}`, g }; }).sort((a, b) => (a.g < b.g ? -1 : 1));
     return `<article class="ak-pat ak-pat--${p.tone}" data-anim="doors">

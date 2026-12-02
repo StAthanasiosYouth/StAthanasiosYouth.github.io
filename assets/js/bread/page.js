@@ -537,6 +537,8 @@ function render() {
   talkMount(app);
   // P5 identity (owner 2026-11-25): each occasion card appears by its nature, once a day
   if (S.occ) churchReveal(app, S.day);
+  // P7: «اعرف أكتر عن كنيستنا» under «مناسباتنا الجاية», only while OUR_CHURCH = 1
+  if (app.querySelector('main.ch')) import('../our-church/tab-card.js').then(m => m.placeTabCard(app)).catch(() => {});
   requestAnimationFrame(placeLens);
   if (focus) { const ta = app.querySelector('.br-field textarea'); if (ta) { ta.focus(); try { ta.setSelectionRange(focus.sel, focus.sel); } catch { /* fine */ } } }
   if (S.sheet) app.querySelector('.br-sheet')?.focus();

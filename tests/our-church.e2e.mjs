@@ -134,3 +134,71 @@ test('FILMS = 1 and published: the teaser from the Worker; a tap plays the film 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// the home page (approved shots 50/51): the first slide, the chip, the section under «خدماتنا»; nothing while closed
+test('the home page: the church slide first, the chip, its section; none of it while OUR_CHURCH = 0', async () => {
+  for (const church of [false, true]) {
+    await sw({ church, films: false });
+    const ctx = await browser.createBrowserContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon/.test(m.text())) errors.push(m.text()); });
+    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await page.setRequestInterception(true);
+    page.on('request', r => (r.url().startsWith(PROD) ? r.abort() : r.continue()));
+    await prime(page, w.API, { extra: church ? {} : { 'church.on': '0' } });
+    await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('athanasios:intro', '1'); } catch { /* fine */ } });
+    await page.goto(w.LOCAL + '/index.html', { waitUntil: 'networkidle0' });
+    await sleep(1500);
+    if (!church) {
+      assert.equal(await page.$('#p7c'), null);
+      assert.equal(await page.$('.p7-slide'), null);
+    }
+    else {
+      await page.waitForSelector('#p7c', { timeout: 10000 });
+      const first = await page.$eval('.s2-sugg__track', t => t.firstElementChild.className);
+      assert.match(first, /p7-slide/);
+      assert.match(await page.$eval('.p7-slide .featured__title a', a => a.getAttribute('href')), /our-church\/$/);
+      assert.match(await page.$eval('.s2-chips', c => c.firstElementChild.textContent), /كنيستنا/);
+      assert.equal(await page.$$eval('#p7c .p7c__doors a', l => l.length), 4);
+      assert.match(await page.$eval('#p7c .p7c__next', n => n.textContent), /أبي سيفين/);
+      if (process.env.CHURCH_SHOTS) await page.screenshot({ path: '../docs/daily-bread/saints/p7/shots/home-built-m.png', fullPage: true });
+    }
+    assert.equal(await noScroll(page), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+// the «كنيستنا» tab of «خبزنا اليومي» (approved shot 08-tab): «اعرف أكتر عن كنيستنا» under «مناسباتنا الجاية»
+test('the «كنيستنا» tab: the card to the page, only while OUR_CHURCH = 1', async () => {
+  await w.setting('BREAD_MODULE', '1');
+  await w.setting('BREAD_OCCASIONS', '1');
+  for (const church of [false, true]) {
+    await sw({ church, films: false });
+    const ctx = await browser.createBrowserContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon/.test(m.text())) errors.push(m.text()); });
+    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await page.setRequestInterception(true);
+    page.on('request', r => (r.url().startsWith(PROD) ? r.abort() : r.continue()));
+    await prime(page, w.API, { extra: { 'bread.fx': 'off', ...(church ? {} : { 'church.on': '0' }) } });
+    await page.goto(w.LOCAL + '/daily-bread/?s=church&from=signin', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !document.querySelector('.br-intro'), { timeout: 15000 });
+    await page.waitForSelector('main.ch', { timeout: 20000 });
+    await sleep(1200);
+    if (!church) assert.equal(await page.$('.oc-more'), null);
+    else {
+      await page.waitForSelector('.oc-more', { timeout: 8000 });
+      assert.match(await page.$eval('.oc-more', a => a.getAttribute('href')), /our-church\/$/);
+      assert.match(await page.$eval('.oc-more', a => a.textContent), /تعرّف على كنيستنا/);
+      if (process.env.CHURCH_SHOTS) { await page.$eval('.oc-more', n => n.scrollIntoView({ block: 'center' })); await sleep(300); await page.screenshot({ path: '../docs/daily-bread/saints/p7/shots/tab-built-m.png' }); }
+    }
+    assert.equal(await noScroll(page), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});

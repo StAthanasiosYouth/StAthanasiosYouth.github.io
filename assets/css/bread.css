@@ -1553,3 +1553,17 @@ html.ot-open { overflow: hidden; }
 .p6-kind__ic img { width: 30px; height: 30px; object-fit: contain; }
 .p6-kind__ic--occ { background: rgba(var(--gold-rgb), .1); }
 .p6-others .br-switch[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* ===========================================================================
+   P7 — OUR CHURCH: «اعرف أكتر عن كنيستنا» in the «كنيستنا» tab (assets/js/our-church/tab-card.js; approved shot 08-tab).
+   Same family as «مناسباتنا الجاية» (.ch-next): a calm card, the altar's picture, gold words.
+   =========================================================================== */
+.oc-more { margin-top: 12px; width: 100%; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 20px; border: 1px solid rgba(var(--gold-hi-rgb), .22); background: linear-gradient(100deg, rgba(var(--gold-hi-rgb), .07), rgba(255, 255, 255, .02)); color: var(--text); text-decoration: none; }
+.oc-more:hover { border-color: rgba(var(--gold-hi-rgb), .55); }
+.oc-more__pic { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; filter: sepia(.15); box-shadow: 0 0 0 1px rgba(var(--gold-hi-rgb), .3); }
+.oc-more__w { display: grid; gap: 2px; min-width: 0; }
+.oc-more__w small { color: var(--text-2); font-size: .8rem; line-height: 1.6; }
+.oc-more__w small:first-child { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-hi); font-weight: 800; }
+.oc-more__w small .icon { width: 15px; height: 15px; }
+.oc-more__w b { font-size: 1.02rem; color: #ffe9b8; }
+.oc-more__go { color: var(--gold-hi); font-size: 1.5rem; }

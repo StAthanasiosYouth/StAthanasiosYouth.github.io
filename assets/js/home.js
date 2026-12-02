@@ -399,7 +399,9 @@ export function arrangeHome(flow, footer, { content, nowStamp, news }) {
 export function startHome(main) {
 
   const sugg = main.querySelector('.s2-sugg');
-  if (sugg) turnSlides(sugg);
+  // «حول كنيستنا» (P7): its slide, chip and section, only while OUR_CHURCH = 1; the slides start turning once it is in
+  const church = import('./our-church/home.js').then(m => m.placeChurch(main)).catch(error => console.warn(error));
+  if (sugg) church.finally(() => { if (sugg.isConnected) turnSlides(sugg); });
   else clearInterval(slideTimer);
 
   // «خبزنا اليومي»: its card beside the greeting, only while the section is open (bread/gate.js)
