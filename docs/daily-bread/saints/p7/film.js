@@ -34,7 +34,7 @@ const P = {
 export const fi = (n, c = '') => `<svg class="fp-ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-const QUALITIES = [['auto', 'تلقائي'], ['1080', '1080p', 'HD'], ['720', '720p'], ['540', '540p'], ['360', '360p', 'أقل نت']];
+const QUALITIES = [['auto', 'تلقائي'], ['1080', '1080p', 'HD'], ['720', '720p'], ['540', '540p'], ['360', '360p', 'استهلاك أقل']];
 
 export function mountFilm(root, film, { show = '', at = null } = {}) {
   const KEY = `film:${film.slug}:pos`;
@@ -56,7 +56,7 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
         <img class="fp-poster__img" src="${esc(film.poster)}" alt="">
         <div class="fp-poster__shade"></div>
         <span class="fp-poster__k">فيلم تسجيلي · ${clock(film.duration)}</span>
-        <button class="fp-big" type="button" data-play aria-label="شغّل الفيلم">${fi('play')}</button>
+        <button class="fp-big" type="button" data-play aria-label="تشغيل الفيلم">${fi('play')}</button>
         <div class="fp-resume" data-resume hidden></div>
       </div>
       <img class="fp-mark" src="${esc(film.logos.family)}" alt="أسرة البابا أثناسيوس">
@@ -64,23 +64,23 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
       <div class="fp-chip" data-chip hidden></div>
     </div>
     <div class="fp-bar" data-bar>
-      <div class="fp-track" data-track role="slider" tabindex="0" aria-label="مكان الفيلم" aria-valuemin="0" aria-valuemax="${film.duration}">
+      <div class="fp-track" data-track role="slider" tabindex="0" aria-label="موضع التشغيل" aria-valuemin="0" aria-valuemax="${film.duration}">
         <span class="fp-track__buf" data-buf></span><span class="fp-track__fill" data-fill></span>
         ${film.chapters.map(c => `<i class="fp-track__tick${c.ours ? ' is-ours' : ''}" style="--x:${(c.t / film.duration * 100).toFixed(3)}%"></i>`).join('')}
         <span class="fp-track__knob" data-knob></span>
         <span class="fp-track__tip" data-tip hidden></span>
       </div>
       <div class="fp-row">
-        <button class="fp-btn fp-btn--main" type="button" data-play aria-label="شغّل">${fi('play')}</button>
-        <button class="fp-btn" type="button" data-skip="10" aria-label="قدّم 10 ثواني">${fi('fwd')}</button>
-        <button class="fp-btn" type="button" data-skip="-10" aria-label="رجّع 10 ثواني">${fi('back')}</button>
+        <button class="fp-btn fp-btn--main" type="button" data-play aria-label="تشغيل">${fi('play')}</button>
+        <button class="fp-btn" type="button" data-skip="10" aria-label="تقديم 10 ثوانٍ">${fi('fwd')}</button>
+        <button class="fp-btn" type="button" data-skip="-10" aria-label="إرجاع 10 ثوانٍ">${fi('back')}</button>
         <span class="fp-time" data-time></span>
         <span class="fp-now" data-now></span>
         <span class="fp-gap"></span>
         <button class="fp-btn fp-btn--txt" type="button" data-menu="s" aria-label="سرعة التشغيل" aria-haspopup="menu"><b data-speed>1×</b></button>
         <button class="fp-btn" type="button" data-menu="q" aria-label="الجودة" aria-haspopup="menu">${fi('gear')}<span class="fp-hd" data-hd>تلقائي</span></button>
-        <button class="fp-btn" type="button" disabled aria-label="الترجمة (قريب)" title="الترجمة العربية قريب">${fi('cc')}</button>
-        <button class="fp-btn fp-btn--wide" type="button" data-pip aria-label="صورة جوه صورة">${fi('pip')}</button>
+        <button class="fp-btn" type="button" disabled aria-label="الترجمة (قريبًا)" title="الترجمة العربية قريبًا">${fi('cc')}</button>
+        <button class="fp-btn fp-btn--wide" type="button" data-pip aria-label="صورة داخل صورة">${fi('pip')}</button>
         <button class="fp-btn" type="button" data-full aria-label="ملء الشاشة">${fi('full')}</button>
       </div>
       <div class="fp-menu" data-menu-box role="menu" hidden></div>
@@ -100,7 +100,7 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
     $('[data-now]').textContent = S.started ? `${AR(k + 1)}. ${film.chapters[k].title}` : '';
     for (const b of root.querySelectorAll('[data-play]')) {
       if (b.classList.contains('fp-big')) continue;
-      b.innerHTML = fi(S.playing ? 'pause' : 'play'); b.setAttribute('aria-label', S.playing ? 'وقّف' : 'شغّل');
+      b.innerHTML = fi(S.playing ? 'pause' : 'play'); b.setAttribute('aria-label', S.playing ? 'إيقاف مؤقت' : 'تشغيل');
     }
     $('[data-speed]').textContent = AR(String(S.speed)) + '×';
     $('[data-hd]').textContent = S.q === 'auto' ? 'تلقائي' : AR(S.q) + 'p';
@@ -109,7 +109,7 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
     root.classList.toggle('is-full', S.full);
     $('[data-full]').innerHTML = fi(S.full ? 'unfull' : 'full');
     const r = $('[data-resume]');
-    if (!S.started && saved && saved > 30) { r.hidden = false; r.innerHTML = `<button class="fp-resume__go" type="button" data-go="${saved}">${fi('play')}كمّل من ${clock(saved)}</button><button class="fp-resume__no" type="button" data-go="0">من الأول</button>`; }
+    if (!S.started && saved && saved > 30) { r.hidden = false; r.innerHTML = `<button class="fp-resume__go" type="button" data-go="${saved}">${fi('play')}استكمل من ${clock(saved)}</button><button class="fp-resume__no" type="button" data-go="0">من البداية</button>`; }
     else r.hidden = true;
     if (k !== S.chap) { S.chap = k; root.dispatchEvent(new CustomEvent('fp:chapter', { detail: k })); }
     paintMenu();
@@ -121,8 +121,8 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
     const box = $('[data-menu-box]');
     box.hidden = !S.menu;
     for (const b of root.querySelectorAll('[data-menu]')) b.setAttribute('aria-expanded', String(S.menu === b.dataset.menu));
-    if (S.menu === 's') box.innerHTML = `<p class="fp-menu__h">سرعة التشغيل</p>` + SPEEDS.map(v => `<button type="button" role="menuitemradio" aria-checked="${S.speed === v}" data-speedv="${v}">${S.speed === v ? fi('check') : '<i></i>'}${v === 1 ? 'عادي' : AR(String(v)) + '×'}</button>`).join('');
-    if (S.menu === 'q') box.innerHTML = `<p class="fp-menu__h">الجودة</p>` + QUALITIES.map(([v, w, n]) => `<button type="button" role="menuitemradio" aria-checked="${S.q === v}" data-qv="${v}">${S.q === v ? fi('check') : '<i></i>'}${AR(w)}${v === 'auto' ? ' <small>حسب سرعة النت · دلوقتي 720p</small>' : n ? ` <small>${n}</small>` : ''}</button>`).join('') + (native && !S.hlsjs ? '<p class="fp-menu__note">على الآيفون الجودة بتتظبط لوحدها حسب النت.</p>' : '');
+    if (S.menu === 's') box.innerHTML = `<p class="fp-menu__h">سرعة التشغيل</p>` + SPEEDS.map(v => `<button type="button" role="menuitemradio" aria-checked="${S.speed === v}" data-speedv="${v}">${S.speed === v ? fi('check') : '<i></i>'}${v === 1 ? 'عادية' : AR(String(v)) + '×'}</button>`).join('');
+    if (S.menu === 'q') box.innerHTML = `<p class="fp-menu__h">الجودة</p>` + QUALITIES.map(([v, w, n]) => `<button type="button" role="menuitemradio" aria-checked="${S.q === v}" data-qv="${v}">${S.q === v ? fi('check') : '<i></i>'}${AR(w)}${v === 'auto' ? ' <small>حسب سرعة الاتصال · الآن 720p</small>' : n ? ` <small>${n}</small>` : ''}</button>`).join('') + (native && !S.hlsjs ? '<p class="fp-menu__note">على الآيفون الجودة بتتظبط لوحدها حسب النت.</p>' : '');
   }
   let toastT = 0;
   function toast(msg) { const el = $('[data-toast]'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
@@ -138,7 +138,7 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
     S.t = t;
     if (film.sample && (t < OFF || t >= END)) {
       if (S.realPlay) { video.pause(); S.realPlay = false; S.playing = false; }
-      toast(`في المعاينة فيه عينة بس من ${clock(OFF)} لـ${clock(END)}. في الموقع الفيلم كله بيشتغل من هنا.`);
+      toast(`تعرض المعاينة مقطعًا من الفيلم من ${clock(OFF)} إلى ${clock(END)}، أما على الموقع فيُعرض الفيلم كاملًا.`);
     }
     else if (S.realPlay || play) { ensureSrc(); video.currentTime = t - OFF; if (play) start(); }
     paint();
@@ -154,7 +154,7 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
   video.addEventListener('timeupdate', () => {
     if (!S.realPlay) return;
     S.t = OFF + video.currentTime;
-    if (S.t >= END - 0.3) { video.pause(); S.playing = false; toast('خلصت عينة المعاينة.'); }
+    if (S.t >= END - 0.3) { video.pause(); S.playing = false; toast('انتهى مقطع المعاينة.'); }
     try { localStorage.setItem(KEY, String(Math.floor(S.t))); } catch { /* */ }
     paint();
   });
@@ -178,7 +178,7 @@ export function mountFilm(root, film, { show = '', at = null } = {}) {
       else if (!S.full && document.fullscreenElement) document.exitFullscreen().catch(() => {});
       paint(); return;
     }
-    if (e.target.closest('[data-pip]')) { if (video.requestPictureInPicture && S.realPlay) video.requestPictureInPicture().catch(() => {}); else toast('صورة جوه صورة بتشتغل وإنت بتتفرّج.'); return; }
+    if (e.target.closest('[data-pip]')) { if (video.requestPictureInPicture && S.realPlay) video.requestPictureInPicture().catch(() => {}); else toast('تعمل خاصية «صورة داخل صورة» أثناء المشاهدة.'); return; }
     if (S.menu && !e.target.closest('[data-menu-box]')) { S.menu = ''; paint(); }
   });
   const track = $('[data-track]');

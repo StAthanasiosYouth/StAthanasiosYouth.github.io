@@ -16,11 +16,11 @@ export async function openHymn(id, { autoplay = false, hold = null, from = null 
   d.className = `ak-hymn ak-hymn--${id}`;
   const words = [];
   d.innerHTML = `<img class="ak-hymn__bg" src="${ICON[id]}" alt="" aria-hidden="true">
-    <header class="ak-hymn__top"><button class="ak-hymn__x" type="button" data-x aria-label="اقفل">✕</button>
+    <header class="ak-hymn__top"><button class="ak-hymn__x" type="button" data-x aria-label="إغلاق">✕</button>
       <div><b>${S.title}</b></div><img class="ak-hymn__pic" src="${ICON[id]}" alt=""></header>
     <div class="ak-hymn__body" data-body>${S.stanzas.map((st, i) => `<section class="ak-st" data-st="${i}" data-s="${st[0].w[0][1]}">${st.map(l => `<p>${l.w.map(([w, s]) => `<span data-s="${s}">${w}</span>`).join(' ')}</p>`).join('')}</section>`).join('')}
       <p class="ak-hymn__end">✠</p></div>
-    <footer class="ak-hymn__bar"><button class="ak-hymn__play" type="button" data-play aria-label="شغّل">${fi('play')}</button>
+    <footer class="ak-hymn__bar"><button class="ak-hymn__play" type="button" data-play aria-label="تشغيل">${fi('play')}</button>
       <div class="ak-hymn__track" data-track><span data-fill></span></div><span class="ak-hymn__time" data-time>0:00 / ${clock(S.dur)}</span></footer>`;
   document.body.append(d); d.showModal(); document.documentElement.classList.add('ak-locked');
   // rev. 9 (owner: «حل جذري»): the saint's picture glides from where it was tapped into the sheet's corner picture.
@@ -55,7 +55,7 @@ export async function openHymn(id, { autoplay = false, hold = null, from = null 
     d.querySelector('[data-time]').textContent = `${clock(t)} / ${clock(S.dur)}`;
   }
   const btn = d.querySelector('[data-play]');
-  const setBtn = () => { btn.innerHTML = fi(audio.paused ? 'play' : 'pause'); btn.setAttribute('aria-label', audio.paused ? 'شغّل' : 'وقّف'); d.classList.toggle('is-playing', !audio.paused); };
+  const setBtn = () => { btn.innerHTML = fi(audio.paused ? 'play' : 'pause'); btn.setAttribute('aria-label', audio.paused ? 'تشغيل' : 'إيقاف مؤقت'); d.classList.toggle('is-playing', !audio.paused); };
   const loop = () => { paint(audio.currentTime); raf = requestAnimationFrame(loop); };
   audio.addEventListener('play', () => { setBtn(); loop(); });
   audio.addEventListener('pause', () => { setBtn(); cancelAnimationFrame(raf); });
