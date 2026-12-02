@@ -19,6 +19,7 @@ import { churchState } from './state.js';
 import { mountFilm, fi, clock } from './film.js';
 import { ROOT, M, L, ORIGIN, STORY, SETS, BEGIN, BEGIN_CAP, MAKARIOS, THEO, PRIESTS, PEOPLE, MEMORY, FATHER, ALBUM, WEDDING, PATRONS, POPE, BISHOPS, FATHERS, THEOPHILUS, ERAS, YEARS, FILM, gDate, gShort, cDate, filmFrom } from './data.js';
 import { openHymn } from './hymn.js';
+import { paper } from './paper.js';
 import { runGate } from './gate.js';
 import { mountTeaser } from './teaser.js';
 
@@ -83,7 +84,7 @@ function patrons() {
 /* ---------- P8: the old prints. A row of paper prints that fills its width and keeps every photo whole (no crop): the
    rows are balanced (a 5 + 1 never happens) and each row's height follows its photos (justify(), below). A tap opens the
    set large (lightbox). `from` is the first photo's place in its set. ---------- */
-const prints = (key, list, cls = '', from = 0) => `<ul class="ak-jr ${cls}" data-anim="develop" data-jr>${list.map((p, i) => `<li class="ak-print" data-ar="${(p.w / p.h).toFixed(4)}" data-st="--i:${i}"><button type="button" data-lb="${key}:${i + from}" aria-label="${esc(p.cap || 'صورة')}"><img src="${p.small}" alt="${esc(p.cap)}" width="${p.w}" height="${p.h}" loading="lazy" decoding="async"></button></li>`).join('')}</ul>`;
+const prints = (key, list, cls = '', from = 0) => `<ul class="ak-jr ${cls}" data-anim="develop" data-jr>${list.map((p, i) => `<li class="ak-print" data-ar="${(p.w / p.h).toFixed(4)}" data-st="--i:${i}"><button type="button" data-lb="${key}:${i + from}" aria-label="${esc(p.alt || p.cap || 'صورة')}"><img src="${p.small}" alt="${esc(p.alt || p.cap)}" width="${p.w}" height="${p.h}" loading="lazy" decoding="async"></button></li>`).join('')}</ul>`;
 const more = (key, n, word) => `<button class="ak-link" type="button" data-lb="${key}:0">${fi('list')}${word}<small class="ak-n">${n}</small></button>`;
 
 /* ---------- 4. the story: the arches draw themselves in gold, then the pictures rise into them ---------- */
@@ -148,30 +149,110 @@ function father() {
     <div class="ak-alb"><h3 class="ak-h3" data-anim="head">${CROSS}${F.albumWord}</h3><div class="ak-alb__tabs" role="tablist">${ALBUM.map(tab).join('')}</div>${ALBUM.map(group).join('')}</div>`);
 }
 
-/* the photo, large, with its caption: walks its set (arrows, keys, swipe, the little prints under it) */
-function lightbox(key) {
+/* the photo, large (owner 2026-12-03: «تجيلي مش تكبر فجأة… واطلع ترجع لمكانها»): the print lifts from its place in the
+   album and flies to the middle, straightening as it comes; another photo turns in like a page; on close it flies back
+   into its place and settles. A paper sound with each (paper.js). Arrows, keys, swipe and the little prints walk the set. */
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(.2, .8, .2, 1)';
+function lightbox(key, from) {
   const [k, n] = key.split(':');
   const list = SETS[k];
   if (!list) return;
-  let i = Math.min(list.length - 1, Number(n) || 0);
+  let i = Math.min(list.length - 1, Number(n) || 0), busy = false;
   const d = document.createElement('dialog');
   d.className = 'ak-lb';
   const many = list.length > 1;
-  d.innerHTML = `<button class="ak-sheet__x ak-lb__x" type="button" data-x aria-label="إغلاق">✕</button><figure class="ak-lb__f"><img alt=""><figcaption><span data-cap></span><small data-d></small><small data-n></small></figcaption></figure>
+  d.innerHTML = `<button class="ak-sheet__x ak-lb__x" type="button" data-x aria-label="إغلاق">✕</button><figure class="ak-lb__f"><div class="ak-lb__stage"><img alt=""></div><figcaption><span data-cap></span><small data-d></small><small data-n></small></figcaption></figure>
     ${many ? `<button class="ak-lb__go ak-lb__go--prev" type="button" data-go="-1" aria-label="السابقة">›</button><button class="ak-lb__go ak-lb__go--next" type="button" data-go="1" aria-label="التالية">‹</button>
     <ol class="ak-lb__th">${list.map((p, j) => `<li><button type="button" data-to="${j}" aria-label="${j + 1}"><img src="${p.small}" alt="" loading="lazy" decoding="async"></button></li>`).join('')}</ol>` : ''}`;
   const img = d.querySelector('.ak-lb__f img'), cap = d.querySelector('[data-cap]'), dt = d.querySelector('[data-d]'), num = d.querySelector('[data-n]');
+  const words = d.querySelector('figcaption');
   const ths = [...d.querySelectorAll('[data-to]')];
+  // the photo's size on screen, known before it loads (its width and height are in the data), so it can fly at once
+  const fit = p => {
+    const phone = innerWidth <= 760, B = phone ? 10 : 16;
+    const mw = Math.min(1100, innerWidth - (phone ? 24 : 140)) - B, mh = innerHeight - (phone ? 270 : 250) - B;
+    const s = Math.min(mw / p.w, mh / p.h);
+    img.style.width = Math.round(p.w * s) + 'px'; img.style.height = Math.round(p.h * s) + 'px';
+  };
   const show = () => {
-    const p = list[i]; img.src = p.pic; img.alt = p.cap || ''; cap.textContent = p.cap || '';
+    const p = list[i];
+    fit(p); img.src = p.small; img.alt = p.alt || p.cap || '';
+    const big = new Image(); big.src = p.pic; big.decode().then(() => { if (list[i] === p) img.src = p.pic; }).catch(() => {});
+    cap.textContent = p.cap || ''; cap.hidden = !p.cap;
     dt.textContent = p.date ? `${gDate(p.date)} · ${cDate(p.date)}` : '';
     num.textContent = many ? `${i + 1} من ${list.length}` : '';
     ths.forEach((b, j) => { b.toggleAttribute('aria-current', j === i); if (j === i) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
   };
-  const go = s => { i = (i + s + list.length) % list.length; show(); };
-  document.body.append(d); d.showModal(); show();
-  const shut = () => { d.close(); d.remove(); };
-  d.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { go(Number(g.dataset.go)); return; } const t = e.target.closest('[data-to]'); if (t) { i = Number(t.dataset.to); show(); return; } if (e.target.closest('[data-x]') || e.target === d) shut(); });
+  // the print on the page for photo j of this set (the one that was tapped, else any print of it in view)
+  const printOf = j => {
+    if (j === Number(n) && from && from.isConnected && from.querySelector('img')) return from;
+    return [...app.querySelectorAll(`[data-lb="${k}:${j}"]:has(img)`)].find(b => { const r = b.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight; }) || null;
+  };
+  // the move from a print's rectangle to the photo's (or back): translate + scale + the print's own tilt
+  const flight = (el, src) => {
+    const a = src.querySelector('img').getBoundingClientRect(), b = img.getBoundingClientRect();
+    const m = new DOMMatrix(getComputedStyle(src.closest('.ak-print') || src).transform), deg = Math.atan2(m.b, m.a) * 180 / Math.PI;
+    const sx = a.width / b.width, sy = a.height / b.height;
+    const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
+    return [{ transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy}) rotate(${deg}deg)`, borderWidth: '3px', boxShadow: '0 6px 14px -8px rgba(0,0,0,.6)' },
+      { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 30}px) scale(${(sx + 1) / 2 * 1.02}) rotate(-1.5deg)`, offset: 0.55 },
+      { transform: 'none', borderWidth: getComputedStyle(img).borderTopWidth, boxShadow: '0 30px 70px -20px #000' }];
+  };
+  let hiddenPrint = null;
+  const hide = el => { if (hiddenPrint) hiddenPrint.style.visibility = ''; hiddenPrint = el; if (el) el.style.visibility = 'hidden'; };
+
+  show(); document.body.append(d); d.showModal();
+  const src0 = printOf(i);
+  paper.lift();
+  if (!still()) {
+    d.animate([{ backgroundColor: 'rgba(25, 16, 8, 0)' }, { backgroundColor: 'rgba(25, 16, 8, .95)' }], { duration: 520, easing: 'ease-out' });
+    for (const el of d.querySelectorAll('.ak-lb__x, .ak-lb__go, .ak-lb__th, figcaption')) el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 380, easing: 'ease-out', fill: 'backwards' });
+    if (src0) { hide(src0); img.animate(flight(img, src0), { duration: 760, easing: EASE }); }
+    else img.animate([{ opacity: 0, transform: 'scale(.85) rotate(-2deg)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: EASE });
+  }
+
+  // a page turned: the photo lifts off one side, the next comes in from the other (RTL: «التالية» is on the left)
+  const go = async s => {
+    if (busy) return; busy = true;
+    paper.turn();
+    const was = i; i = (i + s + list.length) % list.length;
+    const stage = d.querySelector('.ak-lb__stage');
+    if (!still()) {
+      const out = s > 0 ? 1 : -1;   // next: the old page turns away to the right, the new one comes from the left
+      await Promise.all([
+        stage.animate([{ transform: 'none', opacity: 1 }, { transform: `perspective(1400px) translateX(${out * 18}%) rotateY(${out * 55}deg) rotateZ(${out * 2}deg)`, opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.5, 0, .75, 0)' }).finished,
+        words.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished
+      ]).catch(() => {});
+      show();
+      stage.animate([{ transform: `perspective(1400px) translateX(${-out * 18}%) rotateY(${-out * 55}deg) rotateZ(${-out * 2}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: EASE });
+      words.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 160, easing: 'ease-out', fill: 'both' });
+    } else show();
+    if (was !== i) hide(null);
+    busy = false;
+  };
+  const jump = j => { if (j === i) return; go(j - i); };
+
+  // close: the photo flies back into its print, which then shows again
+  const shut = async () => {
+    if (busy) return; busy = true;
+    paper.lay();
+    const dest = printOf(i);
+    if (!still()) {
+      if (dest) dest.scrollIntoView({ block: 'nearest' });
+      const back = dest ? flight(img, dest).reverse().map((f, j, a) => ({ ...f, offset: j === 1 ? 0.45 : f.offset == null ? undefined : j / (a.length - 1) })) : [{ opacity: 1 }, { opacity: 0, transform: 'scale(.9)' }];
+      if (dest) hide(dest);
+      for (const el of d.querySelectorAll('.ak-lb__x, .ak-lb__go, .ak-lb__th, figcaption')) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+      d.animate([{ backgroundColor: 'rgba(25, 16, 8, .95)' }, { backgroundColor: 'rgba(25, 16, 8, 0)' }], { duration: 600, easing: 'ease-in', fill: 'forwards' });
+      await img.animate(back, { duration: 640, easing: 'cubic-bezier(.45, 0, .2, 1)', fill: 'forwards' }).finished.catch(() => {});
+    }
+    hide(null);
+    const landed = dest && dest.closest('.ak-print');
+    if (landed && !still()) landed.animate([{ transform: 'translateY(-3px) scale(1.015)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out', composite: 'add' });
+    d.close(); d.remove();
+  };
+  d.addEventListener('cancel', e => { e.preventDefault(); shut(); });   // Esc flies it back too
+  d.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { go(Number(g.dataset.go)); return; } const t = e.target.closest('[data-to]'); if (t) { jump(Number(t.dataset.to)); return; } if (e.target.closest('[data-x]') || e.target === d) shut(); });
   d.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(1); else if (e.key === 'ArrowRight') go(-1); });   // RTL: left is the next one
   let x0 = null;
   d.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
@@ -276,9 +357,15 @@ app.addEventListener('click', e => {
   if (h) { openHymn(h.dataset.hymn, { autoplay: !h.hasAttribute('data-read'), from: h.closest('.ak-pat')?.querySelector('.ak-pat__cut') }); return; }
   if (e.target.closest('[data-bio]')) { bio(); return; }
   const lb = e.target.closest('[data-lb]');
-  if (lb) { lightbox(lb.dataset.lb); return; }
+  if (lb) { lightbox(lb.dataset.lb, lb); return; }
   const al = e.target.closest('[data-alb]');
-  if (al) { app.querySelectorAll('[data-alb]').forEach(b => b.setAttribute('aria-selected', String(b === al))); app.querySelectorAll('[data-alb-at]').forEach(g => { const on = g.dataset.albAt === al.dataset.alb; g.hidden = !on; if (on) g.querySelector('[data-anim]')?.classList.add('in'); }); return; }
+  if (al) {   // another group: a light rustle, and its prints develop again one after the other
+    if (al.getAttribute('aria-selected') === 'true') return;
+    paper.flick();
+    app.querySelectorAll('[data-alb]').forEach(b => b.setAttribute('aria-selected', String(b === al)));
+    app.querySelectorAll('[data-alb-at]').forEach(g => { const on = g.dataset.albAt === al.dataset.alb; g.hidden = !on; if (on) { const ul = g.querySelector('[data-anim]'); ul.classList.remove('in'); void ul.offsetWidth; ul.classList.add('in'); } });
+    return;
+  }
   const er = e.target.closest('[data-era]');
   if (er) { app.querySelectorAll('[data-era]').forEach(b => b.setAttribute('aria-selected', String(b === er))); const at = app.querySelector(`[data-era-at="${er.dataset.era}"]`); const yrs = app.querySelector('[data-yrs]'); if (at) yrs.scrollTo({ left: at.offsetLeft - yrs.clientWidth + at.offsetWidth + 8, behavior: 'smooth' }); return; }
   const r = e.target.closest('[data-rail]');
