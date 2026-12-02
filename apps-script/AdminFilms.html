@@ -194,7 +194,7 @@
     var how = card('upload', 'إزاي بترفع فيلم', 'من جهاز الأدمن، مرة واحدة لكل فيلم', null, [
       el('ol', { class: 'fm-steps' },
         el('li', {}, 'التحويل للجودات الأربعة: ', el('code', { dir: 'ltr', text: 'node tools/film-encode.mjs <film.mp4> <folder>' }), ' (ffmpeg)'),
-        el('li', {}, 'الرفع: ', el('code', { dir: 'ltr', text: 'node tools/film-upload.mjs ' + f.slug + ' <folder>' }), '. بيرفع عن طريق الـWorker بمفتاح الأدمن، وبيكمّل لو النت قطع'),
+        el('li', {}, 'الرفع: ', el('code', { dir: 'ltr', text: 'node tools/film-upload.mjs ' + f.slug + ' <folder> --env=production' }), '. بيرفع على مكان الأفلام بحساب wrangler، وبيكمّل من مكانه لو النت قطع'),
         el('li', {}, 'الحالة بتبان هنا، وبعدها «انشر»')),
       note('لو الفيلم نفسه اتغيّر، بيترفع نسخة جديدة (v2). الصفحات مش محتاجة تتعدّل.')
     ]);

@@ -1,6 +1,7 @@
 /*
  * P7 — «الأفلام» in the admin (films.manage). The list with each film's state, today's views and the uploaded files;
- * publish / unpublish; the file upload used by tools/film-upload.mjs (through the Worker: no R2 token of its own).
+ * publish / unpublish; a single-file upload through the Worker (a panel session: small fixes; the whole film goes up
+ * with tools/film-upload.mjs, straight into R2 through wrangler, since a tool in Production has no panel session).
  * The switches FILMS and OUR_CHURCH are in «خبزنا اليومي ← الإعدادات» (Primary Admin only, bread/admin.js).
  */
 
@@ -58,7 +59,7 @@ export async function adminFilmSave(ctx) {
   return adminFilms(ctx);
 }
 
-/* POST /v1/admin/films/:slug/file?p=<q>/<file> (raw body) — tools/film-upload.mjs; resumable (it asks HEAD-like first) */
+/* POST /v1/admin/films/:slug/file?p=<q>/<file> (raw body): one file (a replaced segment, a list) */
 export async function adminFilmUpload(ctx) {
   const db = ctx.env.DB;
   const f = await filmRow(db, ctx.params.slug);
