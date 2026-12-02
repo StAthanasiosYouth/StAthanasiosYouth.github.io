@@ -59,7 +59,7 @@ if (dry) { for (const f of todo.slice(0, 20)) console.log('  ' + f.key + '  ' + 
 
 /* 3. in batches, each written to the log once it is in */
 const run = (cmd, a) => spawnSync('npx', ['wrangler', ...a], { shell: true, encoding: 'utf8', cwd: WORKER, maxBuffer: 64 << 20 });
-const BATCH = 120;
+const BATCH = 15;   // small: wrangler's sign-in can expire inside a long call (401), and a failed batch is sent again whole
 let sent = 0, bytes = 0;
 const t0 = Date.now();
 for (let i = 0; i < todo.length; i += BATCH) {
@@ -68,7 +68,7 @@ for (let i = 0; i < todo.length; i += BATCH) {
   writeFileSync(pairs, JSON.stringify(part.map(f => ({ key: f.key, file: f.file }))));
   let r;
   for (let attempt = 0; attempt < 4; attempt++) {
-    r = run('r2', ['r2', 'bulk', 'put', BUCKET, '--filename', `"${pairs}"`, '--remote', '--concurrency', '12', '--force']);
+    r = run('r2', ['r2', 'bulk', 'put', BUCKET, '--filename', `"${pairs}"`, '--remote', '--concurrency', '4', '--force']);
     if (r.status === 0) break;
     console.warn(`  batch ${i / BATCH + 1}: try ${attempt + 1} failed: ${String(r.stderr || r.stdout).trim().split('\n').slice(-2).join(' ')}`);
   }

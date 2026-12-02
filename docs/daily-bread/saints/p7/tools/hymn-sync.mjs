@@ -53,5 +53,18 @@ for (let k = 0; k < n; k++) if (exp[k].t == null) {
 for (let k = 1; k < n; k++) if (exp[k].t < exp[k - 1].t) exp[k].t = exp[k - 1].t + 0.05;
 const dur = Number((asr.at(-1).e + 4).toFixed(1));
 const stanzas = S.stanzas.map((st, a) => st.map((l, b) => ({ w: exp.filter(e => e.a === a && e.b === b).map(e => [e.w, Number(e.t.toFixed(2))]) })));
+// the words' own times where the chunked ASR is thin: re-heard with faster-whisper on the span, no VAD (2026-12-02);
+// [stanza, line] → the line's word times, in order
+const PIN = {
+  mercurius: {
+    '36,0': [632.36, 632.9, 634.3, 635.12], '36,1': [636.48, 637.88, 638.92, 640.2], '36,2': [640.54, 642.22, 643.62, 644.16, 644.48], '36,3': [646.1, 647.5],
+    '37,0': [650.08, 651.1, 651.78, 652.34], '37,1': [653.96, 655.0, 656.9], '37,2': [657.6, 659.54, 660.4, 661.32], '37,3': [663.56, 664.96]
+  }
+}[id] || {};
+for (const [k, times] of Object.entries(PIN)) {
+  const [x, y] = k.split(',').map(Number), w = stanzas[x][y].w;
+  if (w.length !== times.length) throw new Error(`pin ${k}: ${w.length} words, ${times.length} times`);
+  w.forEach((p, i) => { p[1] = times[i]; });
+}
 writeFileSync(join(HERE, '..', 'local', `${id}-sync.json`), JSON.stringify({ title: S.title, by: S.by, audio: S.audio, dur, stanzas }));
 console.log(id, 'words', n, 'matched', hits, `(${Math.round(hits / n * 100)}%)`, 'dur', dur);
