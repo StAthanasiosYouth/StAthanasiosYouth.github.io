@@ -1,0 +1,86 @@
+/*
+ * P7 rev. 4 — the entrance of «حول كنيستنا» (owner 2026-12-02, after rev. 3): every visit, no skip. «ادخل كنيستنا» (sound
+ * needs a tap: the browsers' rule) starts the opening of Abu Sefein's hymn. The words are simply written as they are
+ * sung, line under line. Around us, our church's own moments appear faintly one after another and stay, all together:
+ * the cymbals, the youth's Tasbeha, the candles, Fr Ibrahim praising with the youth, the people standing in praise.
+ * At «فيلوباتير مرقوريوس» the saint himself comes slowly out of the light. Then the light opens onto the cover.
+ * Reduced motion: the words and the cover, no movement.
+ *   runGate({ hold })   hold = seconds after the tap: frozen there, for the screenshots
+ */
+const A = p => new URL(`../../../${p}`, import.meta.url).href;
+const V = p => A(`assets/media/our-church/intro/${p}`);
+const FROM = 3.65, END = 21.9, SAINT = 16.7, COVER = 21.2, BLOOM = 99;   // owner 2026-12-02: the page opens as the hymn ends
+const LINES = [
+  [['تعالوا', 4.05], ['نتهلل', 5.03], ['بالألحان', 6.53]], [['ونرتل', 8.11], ['للفادي', 9.93], ['الديان', 11.15]],
+  [['في', 12.47], ['عيد', 12.87], ['الشهيد', 13.31], ['بطل', 14.87], ['الإيمان', 15.43]], [['فيلوباتير', 16.81], ['مرقوريوس', 19.15]]
+];
+/* our moments around us: [clip, when it appears (recording seconds), where] */
+const MOMENTS = [
+  ['c4', 4.1, 'ibrahim'], ['c1', 5.8, 'left'], ['c8', 7.6, 'right'], ['c6', 9.4, 'low1'], ['c7', 11.2, 'low2']
+];
+
+export function runGate({ hold = null } = {}) {
+  return new Promise(done => {
+    const html = document.documentElement;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const g = document.createElement('div');
+    g.className = 'ak-gate';
+    g.innerHTML = `<div class="ak-gate__veil"></div>
+      <div class="ak-gate__moments" aria-hidden="true">${MOMENTS.map(([c, , pos], i) => `<video class="ak-gate__m ak-gate__m--${pos}" data-m="${i}" src="${V(c + '.mp4')}" muted playsinline preload="auto" poster="${V(c + '.jpg')}"></video>`).join('')}</div>
+      <div class="ak-gate__saint" aria-hidden="true"><span class="ak-gate__halo"></span><img src="${V('../abusefein-full.webp')}" alt=""></div>
+      <div class="ak-gate__c">
+        <img class="ak-gate__seal" src="${A('assets/img/bread/church-logo-256.webp')}" alt="" width="132" height="132">
+        <p class="ak-gate__k">كنيسة الشهيد العظيم أبي سيفين · سفاجا</p>
+        <button class="ak-gate__go" type="button"><span>ادخل إلى كنيستنا</span></button>
+      </div>
+      <div class="ak-gate__words" aria-hidden="true">${LINES.map((l, i) => `<p${i === 3 ? ' class="ak-gate__name"' : ''}>${l.map(([w, s]) => `<span data-s="${s}">${w}</span>`).join(' ')}</p>`).join('')}</div>
+      <span class="ak-gate__light" aria-hidden="true"></span>`;
+    document.body.append(g);
+    html.classList.add('ak-gated');
+    // no scrolling under the entrance (owner 2026-12-02): wheel, touch and the scrolling keys are held while it plays
+    const KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
+    const stopScroll = e => { if (e.type !== 'keydown' || (KEYS.has(e.key) && !e.target.closest?.('button'))) e.preventDefault(); };
+    for (const t of ['wheel', 'touchmove', 'keydown']) addEventListener(t, stopScroll, { passive: false });
+    const release = () => { for (const t of ['wheel', 'touchmove', 'keydown']) removeEventListener(t, stopScroll, { passive: false }); };
+    scrollTo(0, 0);
+    const vids = [...g.querySelectorAll('video')];
+    const words = [...g.querySelectorAll('[data-s]')];
+    let audio = null, t0 = 0, raf = 0, ended = false;
+    function paint(t) {   // t = the recording's own seconds
+      for (const w of words) w.classList.toggle('is-in', t >= Number(w.dataset.s) - 0.05);
+      MOMENTS.forEach(([, at], i) => { const on = t >= at; if (on && !vids[i].classList.contains('is-in')) { vids[i].classList.add('is-in'); if (hold == null) vids[i].play().catch(() => {}); } });
+      g.classList.toggle('is-saint', t >= SAINT);
+      g.classList.toggle('is-cover', t >= COVER);
+      if (t >= COVER) html.classList.add('ak-risen');
+      g.classList.toggle('is-bloom', t >= BLOOM);
+    }
+    function finish() {
+      if (ended) return; ended = true;
+      cancelAnimationFrame(raf);
+      if (audio) { const a = audio; const fade = setInterval(() => { a.volume = Math.max(0, a.volume - 0.06); if (a.volume <= 0.02) { clearInterval(fade); a.pause(); } }, 70); }
+      g.classList.add('is-open'); html.classList.remove('ak-gated'); release();
+      setTimeout(() => { vids.forEach(v => v.pause()); g.remove(); done(); }, reduced ? 0 : 700);
+    }
+    function play() {
+      g.classList.add('is-playing');
+      const ext = document.createElement('audio').canPlayType('audio/ogg; codecs=opus') ? '.opus' : '.m4a';
+      audio = new Audio(A('assets/media/bread/mercurius-open' + ext));
+      audio.volume = 0.9;
+      t0 = performance.now();
+      audio.play().catch(() => { audio = null; });
+      const tick = () => {
+        const t = audio && !audio.paused ? FROM + audio.currentTime : FROM + (performance.now() - t0) / 1000;
+        paint(t);
+        if (t >= END - 0.15) { finish(); return; }
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+    g.querySelector('.ak-gate__go').addEventListener('click', play);
+    if (hold != null) {
+      g.classList.add('is-playing', 'is-held');
+      paint(FROM + hold);
+      Promise.all(vids.map(v => new Promise(r => (v.readyState >= 2 ? r() : v.addEventListener('loadeddata', r, { once: true }))))).then(() => done());
+    }
+  });
+}

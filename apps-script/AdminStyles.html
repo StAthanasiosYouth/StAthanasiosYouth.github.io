@@ -17036,4 +17036,24 @@ html[data-mode="light"] .sa-pp__list { background: #fffdf7; }
 .ba-talk-stay { flex-wrap: wrap; }
 .ba-talk-stay > .ba-note { flex-basis: 100%; margin: 6px 0 0; }
 .ba-talk-filters { margin-block: 4px 2px; }
+/* ===========================================================================
+   P7 «الأفلام» (AdminFilms.html): «الصور والملفات ← الأفلام», in the panel's own cards
+   =========================================================================== */
+.fm-film { align-items: center; }
+.fm-film__poster { width: 120px; height: 68px; object-fit: cover; border-radius: 10px; flex: none; }
+.fm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fm-note { margin: 10px 0 0; }
+.fm-code { font-size: .8rem; }
+.fm-meter { display: grid; gap: 4px; min-width: 180px; }
+.fm-meter small { color: var(--text-3); }
+.fm-meter__bar { width: 100%; height: 6px; border: 0; border-radius: 999px; overflow: hidden; background: var(--surface-3, rgba(255, 255, 255, .08)); appearance: none; }
+.fm-meter__bar::-webkit-progress-bar { background: var(--surface-3, rgba(255, 255, 255, .08)); border-radius: 999px; }
+.fm-meter__bar::-webkit-progress-value { background: var(--ok, #3fb37f); border-radius: 999px; }
+.fm-meter__bar::-moz-progress-bar { background: var(--ok, #3fb37f); border-radius: 999px; }
+.fm-meter__bar.is-near::-webkit-progress-value { background: var(--warn, #e0a33a); }
+.fm-meter__bar.is-near::-moz-progress-bar { background: var(--warn, #e0a33a); }
+.fm-head { margin-bottom: 6px; }
+.fm-path { text-align: end; }
+.fm-steps { display: grid; gap: 8px; padding-inline-start: 20px; margin: 0; line-height: 1.8; }
+@media (max-width: 520px) { .fm-film__poster { width: 88px; height: 50px; } }
 </style>

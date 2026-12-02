@@ -7665,7 +7665,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     bread: 'خبزنا اليومي',
     // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): voice.view · voice.manage · voice.private
     voice: 'صوتك يهمنا',
-    // P7: films.manage («الأفلام»)
+    // P7: films.manage («الصور والملفات ← الأفلام»)
     films: 'الأفلام'
   };
   var PERM_ACTIONS = {
@@ -29935,7 +29935,11 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
           // P3: the saints registry in the admin (BREAD_SAINTS), the Primary Admin's switch
           setrow('سجل الشخصيات في الأدمن', s.saints ? '«الشخصيات» و«المناسبات» مفتوحين' : 'مقفول: التبويبين مش ظاهرين', sw(!!s.saints, 'سجل الشخصيات', function (event) { saveSetting({ saints: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-saints-switch' }),
           // P5: «مناسبات كنيستنا» on the member page (BREAD_OCCASIONS), the Primary Admin's switch; the card shows what «راجع وانشر» published
-          setrow('مناسبات كنيستنا على الموقع', s.occasions ? 'الكارت فوق أول اليوم وتبويب «كنيستنا» ظاهرين للشباب' : 'مقفول: مفيش كارت ولا تبويب «كنيستنا». جهّز وراجع في «المناسبات» الأول', sw(!!s.occasions, 'مناسبات كنيستنا', function (event) { saveSetting({ occasions: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-occasions-switch' })
+          setrow('مناسبات كنيستنا على الموقع', s.occasions ? 'الكارت فوق أول اليوم وتبويب «كنيستنا» ظاهرين للشباب' : 'مقفول: مفيش كارت ولا تبويب «كنيستنا». جهّز وراجع في «المناسبات» الأول', sw(!!s.occasions, 'مناسبات كنيستنا', function (event) { saveSetting({ occasions: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-occasions-switch' }),
+          // P7: «حول كنيستنا» (OUR_CHURCH): the page /our-church/, its home slide, section and chip, the tab's card
+          setrow('«حول كنيستنا» على الموقع', s.church ? 'مفتوحة: الصفحة والسلايد والقسم في الرئيسية وكارت تبويب «كنيستنا»' : 'مقفولة: الصفحة بتقول «قريبًا» ومش ظاهرة في الرئيسية', sw(!!s.church, 'حول كنيستنا', function (event) { saveSetting({ church: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-church-switch' }),
+          // P7: the films (FILMS): «حكاية أب» on the site's own player (the same switch as «الصور والملفات ← الأفلام»)
+          setrow('الأفلام على الموقع', s.films ? 'شغالة: «حكاية أب» بيتعرض بمشغّل الموقع' : 'مقفولة: المشغّل بيعرض الغلاف و«الفيلم قريب»', sw(!!s.films, 'الأفلام', function (event) { saveSetting({ films: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-films-switch' })
         ]))));
     return [r];
   };
@@ -32451,7 +32455,246 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
 })();
 
+/* ---------- AdminFilms.html ---------- */
+/*
+ * P7 — «الأفلام» (docs/daily-bread/saints/P7-PLAN.md, step B; approved shots p7/shots, the admin preview p7/admin.js
+ * m=list and m=files): a tab of «الصور والملفات». The films the site's own player shows (worker/src/films/), from R2
+ * through the Worker:
+ *
+ *   الأفلام     each film: its state (منشور / مسودة), its files, today's views; «انشر» / «وقف النشر» (films.manage);
+ *               «مكان الملفات والمشاهدات»: the FILMS switch (the Primary Admin's, the same one as in «خبزنا اليومي ←
+ *               الإعدادات»), the road (the Worker), today's views against the watch line, the space on R2
+ *   الملفات     what is on R2 for the film's version, by quality; how a film is encoded and uploaded (tools/film-*.mjs)
+ *
+ * Built now: the list, publishing, the switch, the views and the files. The film's data, chapters and subtitles stay in
+ * the page's code for «حكاية أب» (assets/js/our-church/data.js) until a second film needs them (P7-PROGRESS.md).
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+  var ar = A.digits;
+
+  var FM = A.films = { list: null, error: null, view: 'list', slug: '', files: null, filesError: null };
+  // what the page shows of each film (the page's own data, assets/js/our-church/data.js)
+  var FACES = {
+    'hekayet-ab': { poster: '../assets/media/our-church/cover-1600.webp', sub: 'سيرة، منهج، وفكر: مثلث الرحمات نيافة الأنبا ثاؤفيلس أسقف البحر الأحمر', where: '«حول كنيستنا»', link: '../our-church/', chapters: 18 }
+  };
+  var QUALITY = { v1080: '1080p', v720: '720p', v540: '540p', v360: '360p' };
+  var FREE_GB = 10;
+
+  function W() { return window.AdminWorker && window.AdminWorker.available() ? window.AdminWorker : null; }
+  function api(method, path, body) { return W().call(method, '/v1/admin/' + path, body, method === 'GET' ? { quiet: true } : undefined); }
+  function hasPerm(perm) { var a = A.access; return !a || a.primary || !a.enforce || !!(a.perms && a.perms[perm]); }
+  function primary() { return A.access ? !!A.access.primary : true; }
+
+  // the film's length as the page shows it (English digits on «حول كنيستنا», owner 2026-12-02)
+  function clockEn(s) {
+    s = Math.max(0, Math.floor(Number(s) || 0));
+    var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : (m + ':' + x);
+  }
+  var GB = function (b) { return ar((Number(b || 0) / 1e9).toFixed(2)); };
+  var MB = function (b) { return ar(Math.round(Number(b || 0) / 1e6)); };
+
+  /* ---------- the panel's pieces (as in AdminVoice) ---------- */
+  function card(iconName, title, hint, acts, body, cls) {
+    return el('section', { class: 'card p8-card' + (cls ? ' ' + cls : '') },
+      el('div', { class: 'p8-card__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)),
+        el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: title }), hint ? el('p', { class: 'card__hint', text: hint }) : null),
+        acts && acts.length ? el('div', { class: 'p8-card__acts' }, acts) : null),
+      body);
+  }
+  function btn(label, iconName, kind, attrs) {
+    var a = { class: 'btn' + (kind ? ' ' + kind : ''), type: 'button' };
+    Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+    return el('button', a, iconName ? icon(iconName) : null, label);
+  }
+  function tag(text, tone) { return el('span', { class: 'p8-tag p8-tag--' + (tone || 'info'), text: text }); }
+  function note(text, iconName) { return el('p', { class: 'ba-note fm-note' }, icon(iconName || 'info'), el('span', { text: text })); }
+  function setrow(label, hint, ctl) {
+    return el('div', { class: 'setrow' },
+      el('div', { class: 'setrow__text' }, el('b', { class: 'setrow__label', text: label }), hint ? el('small', { class: 'setrow__hint', text: hint }) : null),
+      el('div', { class: 'setrow__ctl' }, ctl));
+  }
+  function setcard(iconName, title, hint, rows) {
+    return el('section', { class: 'card setcard' },
+      el('div', { class: 'setcard__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)),
+        el('div', { class: 'setcard__titles' }, el('h2', { class: 'card__title', text: title }), hint ? el('p', { class: 'card__hint', text: hint }) : null)),
+      rows);
+  }
+  function empty(iconName, title, text) {
+    return el('div', { class: 'p8-empty empty-state' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)), el('b', { text: title }), el('small', { text: text }));
+  }
+  function failed(error, retry) {
+    var box = A.errorBox();
+    // filled once it is on the page (A.fail looks for its card)
+    setTimeout(function () { A.fail(error, box); }, 0);
+    return el('div', { class: 'ba-stack' }, box, el('div', {}, btn('جرّب تاني', 'retry', 'btn--primary', { onclick: retry })));
+  }
+  function skeleton() { return el('div', { class: 'ba-stack' }, el('div', { class: 'skeleton skeleton--card' }), el('div', { class: 'skeleton skeleton--card' })); }
+  function onTab() { return A.area === 'media' && A.sub.media === 'films'; }
+  function redraw() { if (onTab() && !(document.getElementById('sheet') || {}).open) A.render(); }
+
+  function refresh() {
+    return api('GET', 'films').then(function (r) { FM.list = r; FM.error = null; redraw(); }, function (e) { FM.error = e; redraw(); });
+  }
+  function loadFiles(slug) {
+    FM.files = null; FM.filesError = null;
+    return api('GET', 'films/' + slug + '/files').then(function (r) { FM.files = r; redraw(); }, function (e) { FM.filesError = e; redraw(); });
+  }
+
+  /* ---------- الأفلام ---------- */
+  function filmRow(f, sw) {
+    var face = FACES[f.slug] || {};
+    var pub = f.status === 'published';
+    return el('li', { class: 'p8-item fm-film' },
+      face.poster ? el('img', { class: 'p8-item__thumb fm-film__poster', src: face.poster, alt: '' }) : null,
+      el('div', { class: 'p8-item__main' },
+        el('b', { text: f.title }),
+        face.sub ? el('small', { text: face.sub }) : null,
+        el('small', { text: [clockEn(f.duration), face.chapters ? ar(face.chapters) + ' فصل' : '', ar(4) + ' جودات', GB(f.bytes) + ' جيجا', face.where ? 'بيظهر في ' + face.where : ''].filter(Boolean).join(' · ') }),
+        el('div', { class: 'p8-item__tags' },
+          f.files ? tag('الملفات كاملة ✓', 'ok') : tag('لسه مفيش ملفات', 'warn'),
+          tag(pub ? 'منشور' : 'مسودة', pub ? 'acc' : 'info'),
+          tag(sw.films ? 'شغال على الموقع' : 'مقفول: المفتاح FILMS', sw.films ? 'ok' : 'warn')),
+        el('div', { class: 'fm-acts' },
+          btn('افتح', 'edit', 'btn--sm', { 'data-act': 'film-open', onclick: function () { FM.view = 'files'; FM.slug = f.slug; loadFiles(f.slug); A.render(); } }),
+          face.link ? el('a', { class: 'btn btn--sm', href: face.link, target: '_blank', rel: 'noopener' }, icon('eye'), 'شوفه على الموقع') : null)));
+  }
+
+  /* «انشر» / «وقف النشر» (films.manage); publishing needs the files on R2 */
+  function publishBtn(f) {
+    var pub = f.status === 'published';
+    var may = hasPerm('films.manage');
+    return btn(pub ? 'وقف النشر' : 'انشر', pub ? 'eye-off' : 'upload', 'btn--sm' + (pub ? '' : ' btn--primary'), {
+      disabled: !may || (!pub && !f.files), 'data-act': 'film-publish',
+      onclick: function (e) {
+        var b = e.currentTarget;
+        var go = function () { return A.withBusy(b, api('POST', 'films/' + f.slug, { status: pub ? 'draft' : 'published' })).then(function (r) { FM.list = r; A.toast(pub ? 'الفيلم اتوقف ✓' : 'الفيلم اتنشر ✓'); A.render(); }).catch(function (error) { A.fail(error); }); };
+        if (!pub) { go(); return; }
+        A.confirm({ title: 'توقف نشر «' + f.title + '»؟', message: 'المشغّل هيعرض الغلاف و«الفيلم قريب»، والملفات بتفضل على R2.', confirmLabel: 'وقف النشر', cancelLabel: 'لأ' })
+          .then(function (yes) { if (yes) go(); });
+      } });
+  }
+
+  function whereCard(L) {
+    var sw = L.switches;
+    var films = L.films;
+    var today = films.reduce(function (n, f) { return n + (f.today || 0); }, 0);
+    var bytes = films.reduce(function (n, f) { return n + (f.bytes || 0); }, 0);
+    var toggle = el('label', { class: 'switch switch--bare' },
+      el('input', { type: 'checkbox', checked: !!sw.films, disabled: !primary(), 'aria-label': 'الأفلام على الموقع', 'data-act': 'films-switch',
+        onchange: function (e) {
+          var box = e.currentTarget;
+          A.withBusy(box, api('POST', 'bread/settings', { films: box.checked })).then(function () { A.toast(box.checked ? 'الأفلام اتفتحت ✓' : 'الأفلام اتقفلت'); return refresh(); })
+            .catch(function (error) { box.checked = !box.checked; A.fail(error); });
+        } }),
+      el('span', { class: 'switch__track', 'aria-hidden': 'true' }));
+    var pct = Math.min(100, Math.round(today / (L.watch || 80) * 100));
+    var meter = el('div', { class: 'fm-meter' }, el('b', {}, ar(today) + ' ', el('small', { text: 'من ' + ar(L.watch || 80) })),
+      el('progress', { class: 'fm-meter__bar' + (pct >= 80 ? ' is-near' : ''), max: '100', value: String(pct), 'aria-label': 'مشاهدات النهارده' }));
+    return setcard('globe', 'مكان الملفات والمشاهدات', 'بيخص كل الأفلام. المفتاح للأدمن الأساسي بس', [
+      setrow('الأفلام على الموقع', sw.films ? 'شغالة: المشغّل بيجيب المقاطع' : 'مقفولة: المشغّل بيعرض الغلاف و«الفيلم قريب»، والـWorker مبيبعتش مقاطع', toggle),
+      setrow('مكان الملفات', 'الـWorker بيقرا من R2 ويبعت (من غير تغيير في الدومين)', el('code', { class: 'mono fm-code', dir: 'ltr', text: 'athanasios-api…workers.dev/films/' })),
+      setrow('مشاهدات النهارده', 'حد طريق الـWorker حوالي ' + ar(100) + '–' + ar(165) + ' مشاهدة كاملة في اليوم. لما نقرب من ' + ar(L.watch || 80) + '، وقت النقل لـ media.', meter),
+      setrow('المساحة', 'R2 مجاني لحد ' + ar(FREE_GB) + ' جيجا', el('span', { class: 'chip chip--info', text: GB(bytes) + ' من ' + ar(FREE_GB) + ' جيجا' }))
+    ]);
+  }
+
+  function viewList(L) {
+    var items = L.films.map(function (f) { return filmRow(f, L.switches); });
+    return el('div', { class: 'ba-cols ba-cols--even' },
+      el('div', { class: 'ba-stack' }, card('video', 'الأفلام', 'أفلام تسجيلية بتتعرض بمشغّل الموقع (من غير يوتيوب)', null, [
+        items.length ? el('ul', { class: 'p8-list' }, items) : empty('video', 'مفيش أفلام', ''),
+        note('الملفات (الجودات الأربعة) بتترفع من جهاز الأدمن بأداة الرفع، والحالة بتبان هنا. الرفع مبيعدّيش من المتصفح.')
+      ])),
+      el('div', { class: 'ba-stack' }, whereCard(L)));
+  }
+
+  /* ---------- الملفات ---------- */
+  function viewFiles(L) {
+    var f = L.films.filter(function (x) { return x.slug === FM.slug; })[0];
+    if (!f) { FM.view = 'list'; return viewList(L); }
+    var head = el('div', { class: 'p8-card__head fm-head' },
+      btn('الأفلام', 'arrow', 'btn--sm btn--ghost', { onclick: function () { FM.view = 'list'; A.render(); } }),
+      el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: f.title }), el('p', { class: 'card__hint', text: (f.status === 'published' ? 'منشور' : 'مسودة') + ' · النسخة ' + f.ver })),
+      el('div', { class: 'p8-card__acts' }, publishBtn(f)));
+    var body;
+    if (FM.filesError) body = failed(FM.filesError, function () { loadFiles(f.slug); A.render(); });
+    else if (!FM.files) body = skeleton();
+    else {
+      var groups = {}, top = [];
+      FM.files.files.forEach(function (x) {
+        var parts = x[0].split('/');
+        if (parts.length === 2) { var g = groups[parts[0]] || (groups[parts[0]] = { n: 0, bytes: 0, init: false, list: false }); g.n++; g.bytes += x[1]; if (/^init/.test(parts[1])) g.init = true; if (parts[1] === 'index.m3u8') g.list = true; }
+        else top.push(x);
+      });
+      var total = FM.files.files.reduce(function (n, x) { return n + x[1]; }, 0);
+      var rows = Object.keys(groups).sort(function (a, b) { return parseInt(b.slice(1), 10) - parseInt(a.slice(1), 10); }).map(function (k) {
+        var g = groups[k], ok = g.init && g.list && g.n > 2;
+        return el('li', { class: 'p8-item' }, el('div', { class: 'p8-item__main' }, el('b', { text: QUALITY[k] || k }),
+          el('small', { text: MB(g.bytes) + ' ميجا · ' + ar(g.n - (g.init ? 1 : 0) - (g.list ? 1 : 0)) + ' مقطع (٦ ثواني)' }),
+          el('div', { class: 'p8-item__tags' }, ok ? tag('اترفع ✓', 'ok') : tag('ناقص', 'danger'))));
+      }).concat(top.map(function (x) {
+        var label = x[0] === 'master.m3u8' ? 'القايمة الرئيسية' : /^teaser-\d+\.mp4$/.test(x[0]) ? 'البرومو ' + ar(/^teaser-(\d+)/.exec(x[0])[1]) + 'p' : x[0];
+        return el('li', { class: 'p8-item' }, el('div', { class: 'p8-item__main' }, el('b', { text: label }), el('small', { class: 'fm-path', dir: 'ltr', text: FM.files.prefix + x[0] + ' · ' + MB(x[1]) + ' MB' }), el('div', { class: 'p8-item__tags' }, tag('اترفع ✓', 'ok'))));
+      }));
+      body = card('upload', 'الملفات على R2', 'النسخة ' + f.ver + ' · ' + GB(total) + ' جيجا · ' + ar(FM.files.files.length) + ' ملف', null,
+        rows.length ? el('ul', { class: 'p8-list' }, rows) : empty('upload', 'لسه مفيش ملفات', 'ارفعها بأداة الرفع من جهاز الأدمن.'));
+    }
+    var how = card('upload', 'إزاي بترفع فيلم', 'من جهاز الأدمن، مرة واحدة لكل فيلم', null, [
+      el('ol', { class: 'fm-steps' },
+        el('li', {}, 'التحويل للجودات الأربعة: ', el('code', { dir: 'ltr', text: 'node tools/film-encode.mjs <film.mp4> <folder>' }), ' (ffmpeg)'),
+        el('li', {}, 'الرفع: ', el('code', { dir: 'ltr', text: 'node tools/film-upload.mjs ' + f.slug + ' <folder>' }), '. بيرفع عن طريق الـWorker بمفتاح الأدمن، وبيكمّل لو النت قطع'),
+        el('li', {}, 'الحالة بتبان هنا، وبعدها «انشر»')),
+      note('لو الفيلم نفسه اتغيّر، بيترفع نسخة جديدة (v2). الصفحات مش محتاجة تتعدّل.')
+    ]);
+    return [head, el('div', { class: 'ba-cols ba-cols--even' }, el('div', { class: 'ba-stack' }, body), el('div', { class: 'ba-stack' }, how))];
+  }
+
+  A.views.films = function () {
+    var r = el('div', { class: 'ba fm-admin' });
+    if (!W()) { r.append(card('video', 'الأفلام', '', null, empty('video', 'الأفلام على الـWorker بس', 'افتح الأدمن من /admin/.'))); return [r]; }
+    if (!hasPerm('films.manage') || (FM.error && FM.error.code === 'denied')) {
+      r.append(card('lock', 'الأفلام', '', null, empty('lock', 'الأفلام محتاجة صلاحية «الأفلام»', 'اطلبها من الأدمن الأساسي في «الفريق والصلاحيات».')));
+      return [r];
+    }
+    if (!FM.list) {
+      if (FM.error) r.append(failed(FM.error, function () { FM.error = null; A.render(); refresh(); }));
+      else { r.append(skeleton()); refresh(); }
+      return [r];
+    }
+    var out = FM.view === 'files' ? viewFiles(FM.list) : viewList(FM.list);
+    [].concat(out).forEach(function (n) { r.append(n); });
+    return [r];
+  };
+
+  /* ---------- the tab's place: «الصور والملفات» ← «الأفلام» ---------- */
+  function addTab() {
+    var media = A.AREAS.filter(function (a) { return a.key === 'media'; })[0];
+    if (!W() || !media || (media.subs && media.subs.some(function (s) { return s.key === 'films'; }))) return;
+    media.subs = [{ key: 'media', label: 'مكتبة الصور' }, { key: 'films', label: 'الأفلام' }];
+    A.sub.media = A.sub.media || 'media';
+    if (A.AREA_NEEDS && A.AREA_NEEDS.media && A.AREA_NEEDS.media.indexOf('films.manage') === -1) A.AREA_NEEDS.media = A.AREA_NEEDS.media.concat('films.manage');
+    if (A.SUB_NEEDS) { A.SUB_NEEDS.media = A.SUB_NEEDS.media || ['media.view']; A.SUB_NEEDS.films = ['films.manage']; }
+    A.renderNav();
+  }
+  var start = A.start;
+  A.start = function () {
+    var drawn = start.apply(this, arguments);
+    Promise.resolve(drawn).then(function () { if (W()) addTab(); });
+    return drawn;
+  };
+
+})();
+
 /* ---------- the permission tables (generated from worker/src/lib/perms.js and apps-script/Grants.gs) ---------- */
-A.ROUTE_PERMS = {"DELETE /v1/admin/book/bookings/:id/lock":"bookings.edit","DELETE /v1/admin/proofs/:id":"bookings.manage","GET /v1/admin/accounts":"accounts.view","GET /v1/admin/activity":"activity.view","GET /v1/admin/activity/manage":"activity.manage","GET /v1/admin/activity/manage/archive/:id":"activity.manage","GET /v1/admin/avatars":"*","GET /v1/admin/book/bookings":"bookings.view","GET /v1/admin/book/bookings/:id":"bookings.view","GET /v1/admin/book/events":"bookings.view","GET /v1/admin/book/events/:id/handovers":"finance.view","GET /v1/admin/book/events/:id/reminders":"bookings.view","GET /v1/admin/book/export":"exports.export","GET /v1/admin/book/finance":"finance.view","GET /v1/admin/book/module":"bookings.view","GET /v1/admin/book/report":"exports.export","GET /v1/admin/book/summary":"bookings.view","GET /v1/admin/bread/feasts":"bread.content","GET /v1/admin/bread/notify":"bread.content","GET /v1/admin/bread/programs":"bread.content","GET /v1/admin/bread/programs/:id/topics":"bread.content","GET /v1/admin/bread/reflections":"bread.reflections","GET /v1/admin/bread/saints":"bread.saints","GET /v1/admin/bread/saints/feasts":"bread.content","GET /v1/admin/bread/saints/history":"bread.saints","GET /v1/admin/bread/saints/review":"bread.saints","GET /v1/admin/bread/settings":"bread.content","GET /v1/admin/bread/stats":"bread.stats","GET /v1/admin/bread/suggest":"bread.content","GET /v1/admin/bread/talk":"bread.comments","GET /v1/admin/comp":"competitions.view","GET /v1/admin/comp/:id/submissions":"competitions.view","GET /v1/admin/comp/badges":"*","GET /v1/admin/comp/seasons":"competitions.view","GET /v1/admin/comp/submissions/:id":"competitions.view","GET /v1/admin/content/drafts":"content.view","GET /v1/admin/content/export":"system.manage","GET /v1/admin/content/media-status":"system.view","GET /v1/admin/content/media/:id/file":"media.view","GET /v1/admin/content/review-input":"content.view","GET /v1/admin/content/status":"system.view","GET /v1/admin/diag/book-news":"system.view","GET /v1/admin/me":"*","GET /v1/admin/notify/me":"*","GET /v1/admin/notify/settings":"notifications.view","GET /v1/admin/notify/status":"notifications.view","GET /v1/admin/participants":"participants.view","GET /v1/admin/participants/:id":"participants.view","GET /v1/admin/participants/:id/avatar":"participants.view","GET /v1/admin/participants/export":["participants.view","exports.export_pii"],"GET /v1/admin/participants/review":"participants.view","GET /v1/admin/participants/settings":"participants.view","GET /v1/admin/points/seasons":"points.view","GET /v1/admin/points/seasons/:id/preview":"points.view","GET /v1/admin/proofs/:id":"bookings.view","GET /v1/admin/publish/revisions":"publish.publish","GET /v1/admin/publish/status":"system.view","GET /v1/admin/store/items":"store.view","GET /v1/admin/store/redemptions":"store.view","GET /v1/admin/store/schedule":"store.view","GET /v1/admin/voice/messages":"voice.view","GET /v1/admin/voice/settings":"voice.view","GET /v1/admin/whoami":"*","POST /v1/admin/accounts":"accounts.manage","POST /v1/admin/accounts/:email":"accounts.manage","POST /v1/admin/accounts/:email/name":"*","POST /v1/admin/accounts/:email/remove":"accounts.manage","POST /v1/admin/accounts/:email/signout":"accounts.manage","POST /v1/admin/accounts/enforce":"accounts.manage","POST /v1/admin/activity/manage/archive":"activity.manage","POST /v1/admin/activity/manage/delete":"activity.manage","POST /v1/admin/activity/manage/preview":"activity.manage","POST /v1/admin/book/bookings":"bookings.create_cash","POST /v1/admin/book/bookings/:id/cancel":"bookings.manage","POST /v1/admin/book/bookings/:id/confirm":"bookings.approve","POST /v1/admin/book/bookings/:id/link":"bookings.manage","POST /v1/admin/book/bookings/:id/lock":"bookings.edit","POST /v1/admin/book/bookings/:id/payments":["bookings.approve","finance.manage"],"POST /v1/admin/book/bookings/:id/reject":"bookings.approve","POST /v1/admin/book/bookings/:id/reopen":"bookings.manage","POST /v1/admin/book/bookings/:id/update":"bookings.edit","POST /v1/admin/book/claims/:id/reject":["bookings.approve","finance.manage"],"POST /v1/admin/book/events/:id/cancel-all":"bookings.manage","POST /v1/admin/book/events/:id/handovers":"finance.manage","POST /v1/admin/book/events/:id/notify":"bookings.manage","POST /v1/admin/book/events/:id/purge":"bookings.manage","POST /v1/admin/book/events/:id/reminders":"bookings.edit","POST /v1/admin/book/events/:slug/refresh":"bookings.edit","POST /v1/admin/book/handovers/:id/void":"finance.manage","POST /v1/admin/book/module":"bookings.manage","POST /v1/admin/book/payments/:id/void":"finance.manage","POST /v1/admin/book/servants/:id/purge":"bookings.manage","POST /v1/admin/bread/feasts":"bread.content","POST /v1/admin/bread/notify":"bread.content","POST /v1/admin/bread/notify/rule":"bread.content","POST /v1/admin/bread/notify/test":"bread.content","POST /v1/admin/bread/programs":"bread.content","POST /v1/admin/bread/programs/:id/activate":"bread.content","POST /v1/admin/bread/programs/:id/delete":"bread.content","POST /v1/admin/bread/programs/:id/stop":"bread.content","POST /v1/admin/bread/programs/:id/topics":"bread.content","POST /v1/admin/bread/saints/item":"bread.saints","POST /v1/admin/bread/saints/item/delete":"bread.saints","POST /v1/admin/bread/saints/item/restore":"bread.saints","POST /v1/admin/bread/saints/item/revert":"bread.saints","POST /v1/admin/bread/saints/publish":"bread.saints","POST /v1/admin/bread/saints/restore":"bread.saints","POST /v1/admin/bread/settings":"bread.content","POST /v1/admin/bread/talk/clear":"bread.comments","POST /v1/admin/bread/talk/delete":"bread.comments","POST /v1/admin/bread/talk/lock":"bread.comments","POST /v1/admin/bread/talk/stay":"bread.comments","POST /v1/admin/comp/:id/regrade":"competitions.approve","POST /v1/admin/comp/submissions/:id/grade":"competitions.edit","POST /v1/admin/comp/submissions/:id/void":"competitions.approve","POST /v1/admin/content/call":"*","POST /v1/admin/devices/forget":"*","POST /v1/admin/devices/trust":"*","POST /v1/admin/diag/echo":"system.manage","POST /v1/admin/diag/event-fixture":"system.manage","POST /v1/admin/diag/gmail-health":"system.manage","POST /v1/admin/diag/housekeeping":"system.manage","POST /v1/admin/diag/mail-sample":"system.manage","POST /v1/admin/diag/retention":"system.manage","POST /v1/admin/me/ask-access":"*","POST /v1/admin/me/avatar":"*","POST /v1/admin/me/avatar/delete":"*","POST /v1/admin/me/prefs":"*","POST /v1/admin/media/upload":"*","POST /v1/admin/notify/me":"*","POST /v1/admin/notify/outbox/:id/dismiss":"notifications.manage","POST /v1/admin/notify/settings":"notifications.manage","POST /v1/admin/participants":"participants.add","POST /v1/admin/participants/:id/avatar/delete":"participants.edit","POST /v1/admin/participants/:id/block":"participants.edit","POST /v1/admin/participants/:id/dob":"participants.manage","POST /v1/admin/participants/:id/eligibility":"participants.manage","POST /v1/admin/participants/:id/email":"participants.manage","POST /v1/admin/participants/:id/phone":"participants.manage","POST /v1/admin/participants/:id/points":"points.edit","POST /v1/admin/participants/:id/profile":"participants.edit","POST /v1/admin/participants/:id/resend":"participants.view","POST /v1/admin/participants/:id/reset-password":"participants.manage","POST /v1/admin/participants/:id/sessions/revoke":"participants.manage","POST /v1/admin/participants/:id/transfer":"points.approve","POST /v1/admin/participants/:id/unblock":"participants.manage","POST /v1/admin/participants/:id/view-password":"participants.view","POST /v1/admin/participants/settings":"participants.manage","POST /v1/admin/points/seasons":"points.approve","POST /v1/admin/points/seasons/:id/close":"points.approve","POST /v1/admin/proofs":"bookings.edit","POST /v1/admin/publish/restore":"publish.publish","POST /v1/admin/publish/shadow-check":"system.manage","POST /v1/admin/push/auto":"push.view","POST /v1/admin/push/check":"push.view","POST /v1/admin/push/devices":"*","POST /v1/admin/push/remove":"*","POST /v1/admin/push/schedule":"push.view","POST /v1/admin/push/schedule/cancel":"push.manage","POST /v1/admin/push/send":"push.manage","POST /v1/admin/push/state":"push.view","POST /v1/admin/push/subscribe":"*","POST /v1/admin/push/test":"*","POST /v1/admin/push/unsubscribe":"*","POST /v1/admin/session/end":"*","POST /v1/admin/session/heartbeat":"*","POST /v1/admin/session/renew":"*","POST /v1/admin/session/resume":"*","POST /v1/admin/session/start":"*","POST /v1/admin/store/items":"store.edit","POST /v1/admin/store/items/:id/delete":"store.delete","POST /v1/admin/store/redemptions/:id/status":"store.approve","POST /v1/admin/store/schedule":"store.edit","POST /v1/admin/tools/admins":"accounts.view","POST /v1/admin/tools/fetch-media":"media.add","POST /v1/admin/tools/github":"system.view","POST /v1/admin/tools/live-stage":"content.edit","POST /v1/admin/tools/maps":"content.edit","POST /v1/admin/tools/media":"media.view","POST /v1/admin/tools/migrate":"system.manage","POST /v1/admin/tools/migration":"system.manage","POST /v1/admin/voice/messages/:id":"voice.manage","POST /v1/admin/voice/messages/:id/delete":"voice.manage","POST /v1/admin/voice/settings":"voice.manage"};
+A.ROUTE_PERMS = {"DELETE /v1/admin/book/bookings/:id/lock":"bookings.edit","DELETE /v1/admin/proofs/:id":"bookings.manage","GET /v1/admin/accounts":"accounts.view","GET /v1/admin/activity":"activity.view","GET /v1/admin/activity/manage":"activity.manage","GET /v1/admin/activity/manage/archive/:id":"activity.manage","GET /v1/admin/avatars":"*","GET /v1/admin/book/bookings":"bookings.view","GET /v1/admin/book/bookings/:id":"bookings.view","GET /v1/admin/book/events":"bookings.view","GET /v1/admin/book/events/:id/handovers":"finance.view","GET /v1/admin/book/events/:id/reminders":"bookings.view","GET /v1/admin/book/export":"exports.export","GET /v1/admin/book/finance":"finance.view","GET /v1/admin/book/module":"bookings.view","GET /v1/admin/book/report":"exports.export","GET /v1/admin/book/summary":"bookings.view","GET /v1/admin/bread/feasts":"bread.content","GET /v1/admin/bread/notify":"bread.content","GET /v1/admin/bread/programs":"bread.content","GET /v1/admin/bread/programs/:id/topics":"bread.content","GET /v1/admin/bread/reflections":"bread.reflections","GET /v1/admin/bread/saints":"bread.saints","GET /v1/admin/bread/saints/feasts":"bread.content","GET /v1/admin/bread/saints/history":"bread.saints","GET /v1/admin/bread/saints/review":"bread.saints","GET /v1/admin/bread/settings":"bread.content","GET /v1/admin/bread/stats":"bread.stats","GET /v1/admin/bread/suggest":"bread.content","GET /v1/admin/bread/talk":"bread.comments","GET /v1/admin/comp":"competitions.view","GET /v1/admin/comp/:id/submissions":"competitions.view","GET /v1/admin/comp/badges":"*","GET /v1/admin/comp/seasons":"competitions.view","GET /v1/admin/comp/submissions/:id":"competitions.view","GET /v1/admin/content/drafts":"content.view","GET /v1/admin/content/export":"system.manage","GET /v1/admin/content/media-status":"system.view","GET /v1/admin/content/media/:id/file":"media.view","GET /v1/admin/content/review-input":"content.view","GET /v1/admin/content/status":"system.view","GET /v1/admin/diag/book-news":"system.view","GET /v1/admin/films":"films.manage","GET /v1/admin/films/:slug/files":"films.manage","GET /v1/admin/me":"*","GET /v1/admin/notify/me":"*","GET /v1/admin/notify/settings":"notifications.view","GET /v1/admin/notify/status":"notifications.view","GET /v1/admin/participants":"participants.view","GET /v1/admin/participants/:id":"participants.view","GET /v1/admin/participants/:id/avatar":"participants.view","GET /v1/admin/participants/export":["participants.view","exports.export_pii"],"GET /v1/admin/participants/review":"participants.view","GET /v1/admin/participants/settings":"participants.view","GET /v1/admin/points/seasons":"points.view","GET /v1/admin/points/seasons/:id/preview":"points.view","GET /v1/admin/proofs/:id":"bookings.view","GET /v1/admin/publish/revisions":"publish.publish","GET /v1/admin/publish/status":"system.view","GET /v1/admin/store/items":"store.view","GET /v1/admin/store/redemptions":"store.view","GET /v1/admin/store/schedule":"store.view","GET /v1/admin/voice/messages":"voice.view","GET /v1/admin/voice/settings":"voice.view","GET /v1/admin/whoami":"*","POST /v1/admin/accounts":"accounts.manage","POST /v1/admin/accounts/:email":"accounts.manage","POST /v1/admin/accounts/:email/name":"*","POST /v1/admin/accounts/:email/remove":"accounts.manage","POST /v1/admin/accounts/:email/signout":"accounts.manage","POST /v1/admin/accounts/enforce":"accounts.manage","POST /v1/admin/activity/manage/archive":"activity.manage","POST /v1/admin/activity/manage/delete":"activity.manage","POST /v1/admin/activity/manage/preview":"activity.manage","POST /v1/admin/book/bookings":"bookings.create_cash","POST /v1/admin/book/bookings/:id/cancel":"bookings.manage","POST /v1/admin/book/bookings/:id/confirm":"bookings.approve","POST /v1/admin/book/bookings/:id/link":"bookings.manage","POST /v1/admin/book/bookings/:id/lock":"bookings.edit","POST /v1/admin/book/bookings/:id/payments":["bookings.approve","finance.manage"],"POST /v1/admin/book/bookings/:id/reject":"bookings.approve","POST /v1/admin/book/bookings/:id/reopen":"bookings.manage","POST /v1/admin/book/bookings/:id/update":"bookings.edit","POST /v1/admin/book/claims/:id/reject":["bookings.approve","finance.manage"],"POST /v1/admin/book/events/:id/cancel-all":"bookings.manage","POST /v1/admin/book/events/:id/handovers":"finance.manage","POST /v1/admin/book/events/:id/notify":"bookings.manage","POST /v1/admin/book/events/:id/purge":"bookings.manage","POST /v1/admin/book/events/:id/reminders":"bookings.edit","POST /v1/admin/book/events/:slug/refresh":"bookings.edit","POST /v1/admin/book/handovers/:id/void":"finance.manage","POST /v1/admin/book/module":"bookings.manage","POST /v1/admin/book/payments/:id/void":"finance.manage","POST /v1/admin/book/servants/:id/purge":"bookings.manage","POST /v1/admin/bread/feasts":"bread.content","POST /v1/admin/bread/notify":"bread.content","POST /v1/admin/bread/notify/rule":"bread.content","POST /v1/admin/bread/notify/test":"bread.content","POST /v1/admin/bread/programs":"bread.content","POST /v1/admin/bread/programs/:id/activate":"bread.content","POST /v1/admin/bread/programs/:id/delete":"bread.content","POST /v1/admin/bread/programs/:id/stop":"bread.content","POST /v1/admin/bread/programs/:id/topics":"bread.content","POST /v1/admin/bread/saints/item":"bread.saints","POST /v1/admin/bread/saints/item/delete":"bread.saints","POST /v1/admin/bread/saints/item/restore":"bread.saints","POST /v1/admin/bread/saints/item/revert":"bread.saints","POST /v1/admin/bread/saints/publish":"bread.saints","POST /v1/admin/bread/saints/restore":"bread.saints","POST /v1/admin/bread/settings":"bread.content","POST /v1/admin/bread/talk/clear":"bread.comments","POST /v1/admin/bread/talk/delete":"bread.comments","POST /v1/admin/bread/talk/lock":"bread.comments","POST /v1/admin/bread/talk/stay":"bread.comments","POST /v1/admin/comp/:id/regrade":"competitions.approve","POST /v1/admin/comp/submissions/:id/grade":"competitions.edit","POST /v1/admin/comp/submissions/:id/void":"competitions.approve","POST /v1/admin/content/call":"*","POST /v1/admin/devices/forget":"*","POST /v1/admin/devices/trust":"*","POST /v1/admin/diag/echo":"system.manage","POST /v1/admin/diag/event-fixture":"system.manage","POST /v1/admin/diag/gmail-health":"system.manage","POST /v1/admin/diag/housekeeping":"system.manage","POST /v1/admin/diag/mail-sample":"system.manage","POST /v1/admin/diag/retention":"system.manage","POST /v1/admin/films/:slug":"films.manage","POST /v1/admin/films/:slug/file":"films.manage","POST /v1/admin/me/ask-access":"*","POST /v1/admin/me/avatar":"*","POST /v1/admin/me/avatar/delete":"*","POST /v1/admin/me/prefs":"*","POST /v1/admin/media/upload":"*","POST /v1/admin/notify/me":"*","POST /v1/admin/notify/outbox/:id/dismiss":"notifications.manage","POST /v1/admin/notify/settings":"notifications.manage","POST /v1/admin/participants":"participants.add","POST /v1/admin/participants/:id/avatar/delete":"participants.edit","POST /v1/admin/participants/:id/block":"participants.edit","POST /v1/admin/participants/:id/dob":"participants.manage","POST /v1/admin/participants/:id/eligibility":"participants.manage","POST /v1/admin/participants/:id/email":"participants.manage","POST /v1/admin/participants/:id/phone":"participants.manage","POST /v1/admin/participants/:id/points":"points.edit","POST /v1/admin/participants/:id/profile":"participants.edit","POST /v1/admin/participants/:id/resend":"participants.view","POST /v1/admin/participants/:id/reset-password":"participants.manage","POST /v1/admin/participants/:id/sessions/revoke":"participants.manage","POST /v1/admin/participants/:id/transfer":"points.approve","POST /v1/admin/participants/:id/unblock":"participants.manage","POST /v1/admin/participants/:id/view-password":"participants.view","POST /v1/admin/participants/settings":"participants.manage","POST /v1/admin/points/seasons":"points.approve","POST /v1/admin/points/seasons/:id/close":"points.approve","POST /v1/admin/proofs":"bookings.edit","POST /v1/admin/publish/restore":"publish.publish","POST /v1/admin/publish/shadow-check":"system.manage","POST /v1/admin/push/auto":"push.view","POST /v1/admin/push/check":"push.view","POST /v1/admin/push/devices":"*","POST /v1/admin/push/remove":"*","POST /v1/admin/push/schedule":"push.view","POST /v1/admin/push/schedule/cancel":"push.manage","POST /v1/admin/push/send":"push.manage","POST /v1/admin/push/state":"push.view","POST /v1/admin/push/subscribe":"*","POST /v1/admin/push/test":"*","POST /v1/admin/push/unsubscribe":"*","POST /v1/admin/session/end":"*","POST /v1/admin/session/heartbeat":"*","POST /v1/admin/session/renew":"*","POST /v1/admin/session/resume":"*","POST /v1/admin/session/start":"*","POST /v1/admin/store/items":"store.edit","POST /v1/admin/store/items/:id/delete":"store.delete","POST /v1/admin/store/redemptions/:id/status":"store.approve","POST /v1/admin/store/schedule":"store.edit","POST /v1/admin/tools/admins":"accounts.view","POST /v1/admin/tools/fetch-media":"media.add","POST /v1/admin/tools/github":"system.view","POST /v1/admin/tools/live-stage":"content.edit","POST /v1/admin/tools/maps":"content.edit","POST /v1/admin/tools/media":"media.view","POST /v1/admin/tools/migrate":"system.manage","POST /v1/admin/tools/migration":"system.manage","POST /v1/admin/voice/messages/:id":"voice.manage","POST /v1/admin/voice/messages/:id/delete":"voice.manage","POST /v1/admin/voice/settings":"voice.manage"};
 A.FN_PERMS = {"apiActivity":"activity.view","apiAddAdmin":"accounts.manage","apiAdminPushDevices":"*","apiAdminPushRemoveDevice":"*","apiAdminPushSubscribe":"*","apiAdminPushUnsubscribe":"*","apiAdmins":"accounts.view","apiAgeRules":"competitions.view","apiAgeRulesSave":"competitions.edit","apiBadges":"*","apiCheckGithub":"system.view","apiCheckMedia":"media.view","apiComp":"competitions.view","apiCompArchive":"competitions.edit","apiCompClose":"competitions.edit","apiCompCreate":"competitions.add","apiCompDelete":"competitions.delete","apiCompDuplicate":"competitions.add","apiCompExport":"exports.export","apiCompFinalize":"competitions.approve","apiCompGrade":"competitions.approve","apiCompGradeGroup":"competitions.approve","apiCompImportApply":"competitions.edit","apiCompImportPreview":"competitions.edit","apiCompPreviewDefinition":"competitions.view","apiCompPreviewGrade":"competitions.view","apiCompQuestionDelete":"competitions.delete","apiCompQuestionDuplicate":"competitions.edit","apiCompQuestionSave":"competitions.edit","apiCompQuestionsReorder":"competitions.edit","apiCompRegrade":"competitions.approve","apiCompResults":"competitions.view","apiCompReviewQueue":"competitions.view","apiCompSave":"competitions.edit","apiCompSettings":"competitions.edit","apiCompSubmission":"competitions.view","apiCompSubmissions":"competitions.view","apiCompVoid":"competitions.approve","apiComps":"competitions.view","apiDeleteContact":"content.delete","apiDeleteItem":"content.delete","apiDeleteLink":"content.delete","apiDeleteMedia":"media.delete","apiDeleteSection":"content.delete","apiDuplicateItem":"content.edit","apiEvent":"events.view","apiEventArchive":"events.edit","apiEventDelete":"events.delete","apiEventSave":"events.edit","apiEventSetEnabled":"events.edit","apiEvents":"events.view","apiFetchMediaUrl":"media.add","apiForgetDevice":"*","apiHeartbeat":"*","apiHomeOrder":"content.edit","apiImportApply":"content.edit","apiImportPreview":"content.edit","apiMediaLibrary":"media.view","apiMediaPreview":"media.view","apiMigrate":"system.manage","apiMoveContact":"content.edit","apiMoveLink":"content.edit","apiMoveSection":"content.edit","apiPage":"content.view","apiPageArchive":"content.edit","apiPageDelete":"content.delete","apiPageMediaDelete":"content.delete","apiPageMediaOrder":"content.edit","apiPageMediaSave":"content.edit","apiPagePreview":"content.view","apiPageSave":"content.edit","apiPageSetEnabled":"content.edit","apiPages":"content.view","apiParticipant":"participants.view","apiParticipantCode":"participants.edit","apiParticipantCodes":"participants.edit","apiParticipantResetCode":"participants.edit","apiParticipantSave":"participants.edit","apiParticipantSetActive":"participants.edit","apiParticipants":"participants.view","apiParticipantsAssign":"participants.edit","apiParticipantsImportApply":"participants.add","apiParticipantsImportPreview":"participants.add","apiParticipantsResetCodes":"participants.edit","apiParticipantsUndoImport":"participants.add","apiPayMethodsSave":"finance.manage","apiPlanMigration":"system.manage","apiPreview":"content.view","apiPublish":"publish.publish","apiPublishRefresh":"content.view","apiPurgeMedia":"media.delete","apiPushAuto":"push.manage","apiPushCheck":"push.view","apiPushSchedule":"push.view","apiPushScheduleCancel":"push.manage","apiPushState":"push.view","apiRemoveAdmin":"accounts.manage","apiResolveMapsUrl":"content.edit","apiRestoreMedia":"media.add","apiReview":"content.view","apiSaveContact":"content.edit","apiSaveItem":"content.edit","apiSaveLink":"content.edit","apiSaveSection":"content.edit","apiSaveSettings":"content.edit","apiSeasonClose":"competitions.approve","apiSeasonClosePreview":"competitions.view","apiSeasonSave":"competitions.edit","apiSeasons":"competitions.view","apiSendPush":"push.manage","apiServantDelete":"events.delete","apiServantPayApprove":"finance.manage","apiServantSave":"finance.manage","apiServantSetActive":"events.edit","apiServants":"events.view","apiSessionEnd":"*","apiSessionResume":"*","apiSessionStart":"*","apiSetAdminName":"*","apiSetItemArchived":"content.edit","apiSetItemEnabled":"content.edit","apiSetLinkEnabled":"content.edit","apiSetLiveStage":"content.edit","apiSetMediaAlt":"media.add","apiSetSectionEnabled":"content.edit","apiShopItemDelete":"store.delete","apiShopItemSave":"store.edit","apiShopItems":"store.view","apiShopRedemptionStatus":"store.approve","apiShopRedemptions":"store.view","apiShopSchedule":"store.view","apiShopScheduleSave":"store.edit","apiState":"*","apiTrustDevice":"*","apiUpdateMedia":"media.add","apiUploadMedia":"media.add","apiWallet":"points.view","apiWalletAdjust":"points.edit","apiWalletParticipant":"points.view","apiWalletSync":"points.edit","apiWorkerSession":"*"};
 A.OWN_SCOPE_ROUTES = ["POST /v1/admin/book/bookings"];

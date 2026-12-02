@@ -70,7 +70,7 @@ test('the site: «daily-bread» is reserved everywhere a page slug is checked', 
 test('the page shell: indexed since the launch (W7), the site\'s CSP, no inline style or script', () => {
   const html = read('daily-bread/index.html');
   assert.doesNotMatch(html, /name="robots"/, 'W7: the launch drops noindex');
-  assert.match(read('apps-script/Pages.gs'), /'daily-bread']/, 'W7: reserved in the Worker too (PAGE_RESERVED_SLUGS)');
+  assert.match(read('apps-script/Pages.gs'), /'daily-bread'(?:\]|, 'our-church'\])/, 'W7: reserved in the Worker too (PAGE_RESERVED_SLUGS)');
   assert.match(html, /script-src 'self'; style-src 'self'/);
   assert.doesNotMatch(html, /<script(?![^>]*\b(?:src=|type="application\/ld\+json"))[^>]*>/, 'no inline script (the structured data is not code)');
   assert.doesNotMatch(html, /\sstyle="/, 'no style attribute');

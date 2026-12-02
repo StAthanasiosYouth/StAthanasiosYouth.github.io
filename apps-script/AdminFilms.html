@@ -1,0 +1,239 @@
+<script>
+/*
+ * P7 — «الأفلام» (docs/daily-bread/saints/P7-PLAN.md, step B; approved shots p7/shots, the admin preview p7/admin.js
+ * m=list and m=files): a tab of «الصور والملفات». The films the site's own player shows (worker/src/films/), from R2
+ * through the Worker:
+ *
+ *   الأفلام     each film: its state (منشور / مسودة), its files, today's views; «انشر» / «وقف النشر» (films.manage);
+ *               «مكان الملفات والمشاهدات»: the FILMS switch (the Primary Admin's, the same one as in «خبزنا اليومي ←
+ *               الإعدادات»), the road (the Worker), today's views against the watch line, the space on R2
+ *   الملفات     what is on R2 for the film's version, by quality; how a film is encoded and uploaded (tools/film-*.mjs)
+ *
+ * Built now: the list, publishing, the switch, the views and the files. The film's data, chapters and subtitles stay in
+ * the page's code for «حكاية أب» (assets/js/our-church/data.js) until a second film needs them (P7-PROGRESS.md).
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+  var ar = A.digits;
+
+  var FM = A.films = { list: null, error: null, view: 'list', slug: '', files: null, filesError: null };
+  // what the page shows of each film (the page's own data, assets/js/our-church/data.js)
+  var FACES = {
+    'hekayet-ab': { poster: '../assets/media/our-church/cover-1600.webp', sub: 'سيرة، منهج، وفكر: مثلث الرحمات نيافة الأنبا ثاؤفيلس أسقف البحر الأحمر', where: '«حول كنيستنا»', link: '../our-church/', chapters: 18 }
+  };
+  var QUALITY = { v1080: '1080p', v720: '720p', v540: '540p', v360: '360p' };
+  var FREE_GB = 10;
+
+  function W() { return window.AdminWorker && window.AdminWorker.available() ? window.AdminWorker : null; }
+  function api(method, path, body) { return W().call(method, '/v1/admin/' + path, body, method === 'GET' ? { quiet: true } : undefined); }
+  function hasPerm(perm) { var a = A.access; return !a || a.primary || !a.enforce || !!(a.perms && a.perms[perm]); }
+  function primary() { return A.access ? !!A.access.primary : true; }
+
+  // the film's length as the page shows it (English digits on «حول كنيستنا», owner 2026-12-02)
+  function clockEn(s) {
+    s = Math.max(0, Math.floor(Number(s) || 0));
+    var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : (m + ':' + x);
+  }
+  var GB = function (b) { return ar((Number(b || 0) / 1e9).toFixed(2)); };
+  var MB = function (b) { return ar(Math.round(Number(b || 0) / 1e6)); };
+
+  /* ---------- the panel's pieces (as in AdminVoice) ---------- */
+  function card(iconName, title, hint, acts, body, cls) {
+    return el('section', { class: 'card p8-card' + (cls ? ' ' + cls : '') },
+      el('div', { class: 'p8-card__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)),
+        el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: title }), hint ? el('p', { class: 'card__hint', text: hint }) : null),
+        acts && acts.length ? el('div', { class: 'p8-card__acts' }, acts) : null),
+      body);
+  }
+  function btn(label, iconName, kind, attrs) {
+    var a = { class: 'btn' + (kind ? ' ' + kind : ''), type: 'button' };
+    Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+    return el('button', a, iconName ? icon(iconName) : null, label);
+  }
+  function tag(text, tone) { return el('span', { class: 'p8-tag p8-tag--' + (tone || 'info'), text: text }); }
+  function note(text, iconName) { return el('p', { class: 'ba-note fm-note' }, icon(iconName || 'info'), el('span', { text: text })); }
+  function setrow(label, hint, ctl) {
+    return el('div', { class: 'setrow' },
+      el('div', { class: 'setrow__text' }, el('b', { class: 'setrow__label', text: label }), hint ? el('small', { class: 'setrow__hint', text: hint }) : null),
+      el('div', { class: 'setrow__ctl' }, ctl));
+  }
+  function setcard(iconName, title, hint, rows) {
+    return el('section', { class: 'card setcard' },
+      el('div', { class: 'setcard__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)),
+        el('div', { class: 'setcard__titles' }, el('h2', { class: 'card__title', text: title }), hint ? el('p', { class: 'card__hint', text: hint }) : null)),
+      rows);
+  }
+  function empty(iconName, title, text) {
+    return el('div', { class: 'p8-empty empty-state' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)), el('b', { text: title }), el('small', { text: text }));
+  }
+  function failed(error, retry) {
+    var box = A.errorBox();
+    // filled once it is on the page (A.fail looks for its card)
+    setTimeout(function () { A.fail(error, box); }, 0);
+    return el('div', { class: 'ba-stack' }, box, el('div', {}, btn('جرّب تاني', 'retry', 'btn--primary', { onclick: retry })));
+  }
+  function skeleton() { return el('div', { class: 'ba-stack' }, el('div', { class: 'skeleton skeleton--card' }), el('div', { class: 'skeleton skeleton--card' })); }
+  function onTab() { return A.area === 'media' && A.sub.media === 'films'; }
+  function redraw() { if (onTab() && !(document.getElementById('sheet') || {}).open) A.render(); }
+
+  function refresh() {
+    return api('GET', 'films').then(function (r) { FM.list = r; FM.error = null; redraw(); }, function (e) { FM.error = e; redraw(); });
+  }
+  function loadFiles(slug) {
+    FM.files = null; FM.filesError = null;
+    return api('GET', 'films/' + slug + '/files').then(function (r) { FM.files = r; redraw(); }, function (e) { FM.filesError = e; redraw(); });
+  }
+
+  /* ---------- الأفلام ---------- */
+  function filmRow(f, sw) {
+    var face = FACES[f.slug] || {};
+    var pub = f.status === 'published';
+    return el('li', { class: 'p8-item fm-film' },
+      face.poster ? el('img', { class: 'p8-item__thumb fm-film__poster', src: face.poster, alt: '' }) : null,
+      el('div', { class: 'p8-item__main' },
+        el('b', { text: f.title }),
+        face.sub ? el('small', { text: face.sub }) : null,
+        el('small', { text: [clockEn(f.duration), face.chapters ? ar(face.chapters) + ' فصل' : '', ar(4) + ' جودات', GB(f.bytes) + ' جيجا', face.where ? 'بيظهر في ' + face.where : ''].filter(Boolean).join(' · ') }),
+        el('div', { class: 'p8-item__tags' },
+          f.files ? tag('الملفات كاملة ✓', 'ok') : tag('لسه مفيش ملفات', 'warn'),
+          tag(pub ? 'منشور' : 'مسودة', pub ? 'acc' : 'info'),
+          tag(sw.films ? 'شغال على الموقع' : 'مقفول: المفتاح FILMS', sw.films ? 'ok' : 'warn')),
+        el('div', { class: 'fm-acts' },
+          btn('افتح', 'edit', 'btn--sm', { 'data-act': 'film-open', onclick: function () { FM.view = 'files'; FM.slug = f.slug; loadFiles(f.slug); A.render(); } }),
+          face.link ? el('a', { class: 'btn btn--sm', href: face.link, target: '_blank', rel: 'noopener' }, icon('eye'), 'شوفه على الموقع') : null)));
+  }
+
+  /* «انشر» / «وقف النشر» (films.manage); publishing needs the files on R2 */
+  function publishBtn(f) {
+    var pub = f.status === 'published';
+    var may = hasPerm('films.manage');
+    return btn(pub ? 'وقف النشر' : 'انشر', pub ? 'eye-off' : 'upload', 'btn--sm' + (pub ? '' : ' btn--primary'), {
+      disabled: !may || (!pub && !f.files), 'data-act': 'film-publish',
+      onclick: function (e) {
+        var b = e.currentTarget;
+        var go = function () { return A.withBusy(b, api('POST', 'films/' + f.slug, { status: pub ? 'draft' : 'published' })).then(function (r) { FM.list = r; A.toast(pub ? 'الفيلم اتوقف ✓' : 'الفيلم اتنشر ✓'); A.render(); }).catch(function (error) { A.fail(error); }); };
+        if (!pub) { go(); return; }
+        A.confirm({ title: 'توقف نشر «' + f.title + '»؟', message: 'المشغّل هيعرض الغلاف و«الفيلم قريب»، والملفات بتفضل على R2.', confirmLabel: 'وقف النشر', cancelLabel: 'لأ' })
+          .then(function (yes) { if (yes) go(); });
+      } });
+  }
+
+  function whereCard(L) {
+    var sw = L.switches;
+    var films = L.films;
+    var today = films.reduce(function (n, f) { return n + (f.today || 0); }, 0);
+    var bytes = films.reduce(function (n, f) { return n + (f.bytes || 0); }, 0);
+    var toggle = el('label', { class: 'switch switch--bare' },
+      el('input', { type: 'checkbox', checked: !!sw.films, disabled: !primary(), 'aria-label': 'الأفلام على الموقع', 'data-act': 'films-switch',
+        onchange: function (e) {
+          var box = e.currentTarget;
+          A.withBusy(box, api('POST', 'bread/settings', { films: box.checked })).then(function () { A.toast(box.checked ? 'الأفلام اتفتحت ✓' : 'الأفلام اتقفلت'); return refresh(); })
+            .catch(function (error) { box.checked = !box.checked; A.fail(error); });
+        } }),
+      el('span', { class: 'switch__track', 'aria-hidden': 'true' }));
+    var pct = Math.min(100, Math.round(today / (L.watch || 80) * 100));
+    var meter = el('div', { class: 'fm-meter' }, el('b', {}, ar(today) + ' ', el('small', { text: 'من ' + ar(L.watch || 80) })),
+      el('progress', { class: 'fm-meter__bar' + (pct >= 80 ? ' is-near' : ''), max: '100', value: String(pct), 'aria-label': 'مشاهدات النهارده' }));
+    return setcard('globe', 'مكان الملفات والمشاهدات', 'بيخص كل الأفلام. المفتاح للأدمن الأساسي بس', [
+      setrow('الأفلام على الموقع', sw.films ? 'شغالة: المشغّل بيجيب المقاطع' : 'مقفولة: المشغّل بيعرض الغلاف و«الفيلم قريب»، والـWorker مبيبعتش مقاطع', toggle),
+      setrow('مكان الملفات', 'الـWorker بيقرا من R2 ويبعت (من غير تغيير في الدومين)', el('code', { class: 'mono fm-code', dir: 'ltr', text: 'athanasios-api…workers.dev/films/' })),
+      setrow('مشاهدات النهارده', 'حد طريق الـWorker حوالي ' + ar(100) + '–' + ar(165) + ' مشاهدة كاملة في اليوم. لما نقرب من ' + ar(L.watch || 80) + '، وقت النقل لـ media.', meter),
+      setrow('المساحة', 'R2 مجاني لحد ' + ar(FREE_GB) + ' جيجا', el('span', { class: 'chip chip--info', text: GB(bytes) + ' من ' + ar(FREE_GB) + ' جيجا' }))
+    ]);
+  }
+
+  function viewList(L) {
+    var items = L.films.map(function (f) { return filmRow(f, L.switches); });
+    return el('div', { class: 'ba-cols ba-cols--even' },
+      el('div', { class: 'ba-stack' }, card('video', 'الأفلام', 'أفلام تسجيلية بتتعرض بمشغّل الموقع (من غير يوتيوب)', null, [
+        items.length ? el('ul', { class: 'p8-list' }, items) : empty('video', 'مفيش أفلام', ''),
+        note('الملفات (الجودات الأربعة) بتترفع من جهاز الأدمن بأداة الرفع، والحالة بتبان هنا. الرفع مبيعدّيش من المتصفح.')
+      ])),
+      el('div', { class: 'ba-stack' }, whereCard(L)));
+  }
+
+  /* ---------- الملفات ---------- */
+  function viewFiles(L) {
+    var f = L.films.filter(function (x) { return x.slug === FM.slug; })[0];
+    if (!f) { FM.view = 'list'; return viewList(L); }
+    var head = el('div', { class: 'p8-card__head fm-head' },
+      btn('الأفلام', 'arrow', 'btn--sm btn--ghost', { onclick: function () { FM.view = 'list'; A.render(); } }),
+      el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: f.title }), el('p', { class: 'card__hint', text: (f.status === 'published' ? 'منشور' : 'مسودة') + ' · النسخة ' + f.ver })),
+      el('div', { class: 'p8-card__acts' }, publishBtn(f)));
+    var body;
+    if (FM.filesError) body = failed(FM.filesError, function () { loadFiles(f.slug); A.render(); });
+    else if (!FM.files) body = skeleton();
+    else {
+      var groups = {}, top = [];
+      FM.files.files.forEach(function (x) {
+        var parts = x[0].split('/');
+        if (parts.length === 2) { var g = groups[parts[0]] || (groups[parts[0]] = { n: 0, bytes: 0, init: false, list: false }); g.n++; g.bytes += x[1]; if (/^init/.test(parts[1])) g.init = true; if (parts[1] === 'index.m3u8') g.list = true; }
+        else top.push(x);
+      });
+      var total = FM.files.files.reduce(function (n, x) { return n + x[1]; }, 0);
+      var rows = Object.keys(groups).sort(function (a, b) { return parseInt(b.slice(1), 10) - parseInt(a.slice(1), 10); }).map(function (k) {
+        var g = groups[k], ok = g.init && g.list && g.n > 2;
+        return el('li', { class: 'p8-item' }, el('div', { class: 'p8-item__main' }, el('b', { text: QUALITY[k] || k }),
+          el('small', { text: MB(g.bytes) + ' ميجا · ' + ar(g.n - (g.init ? 1 : 0) - (g.list ? 1 : 0)) + ' مقطع (٦ ثواني)' }),
+          el('div', { class: 'p8-item__tags' }, ok ? tag('اترفع ✓', 'ok') : tag('ناقص', 'danger'))));
+      }).concat(top.map(function (x) {
+        var label = x[0] === 'master.m3u8' ? 'القايمة الرئيسية' : /^teaser-\d+\.mp4$/.test(x[0]) ? 'البرومو ' + ar(/^teaser-(\d+)/.exec(x[0])[1]) + 'p' : x[0];
+        return el('li', { class: 'p8-item' }, el('div', { class: 'p8-item__main' }, el('b', { text: label }), el('small', { class: 'fm-path', dir: 'ltr', text: FM.files.prefix + x[0] + ' · ' + MB(x[1]) + ' MB' }), el('div', { class: 'p8-item__tags' }, tag('اترفع ✓', 'ok'))));
+      }));
+      body = card('upload', 'الملفات على R2', 'النسخة ' + f.ver + ' · ' + GB(total) + ' جيجا · ' + ar(FM.files.files.length) + ' ملف', null,
+        rows.length ? el('ul', { class: 'p8-list' }, rows) : empty('upload', 'لسه مفيش ملفات', 'ارفعها بأداة الرفع من جهاز الأدمن.'));
+    }
+    var how = card('upload', 'إزاي بترفع فيلم', 'من جهاز الأدمن، مرة واحدة لكل فيلم', null, [
+      el('ol', { class: 'fm-steps' },
+        el('li', {}, 'التحويل للجودات الأربعة: ', el('code', { dir: 'ltr', text: 'node tools/film-encode.mjs <film.mp4> <folder>' }), ' (ffmpeg)'),
+        el('li', {}, 'الرفع: ', el('code', { dir: 'ltr', text: 'node tools/film-upload.mjs ' + f.slug + ' <folder>' }), '. بيرفع عن طريق الـWorker بمفتاح الأدمن، وبيكمّل لو النت قطع'),
+        el('li', {}, 'الحالة بتبان هنا، وبعدها «انشر»')),
+      note('لو الفيلم نفسه اتغيّر، بيترفع نسخة جديدة (v2). الصفحات مش محتاجة تتعدّل.')
+    ]);
+    return [head, el('div', { class: 'ba-cols ba-cols--even' }, el('div', { class: 'ba-stack' }, body), el('div', { class: 'ba-stack' }, how))];
+  }
+
+  A.views.films = function () {
+    var r = el('div', { class: 'ba fm-admin' });
+    if (!W()) { r.append(card('video', 'الأفلام', '', null, empty('video', 'الأفلام على الـWorker بس', 'افتح الأدمن من /admin/.'))); return [r]; }
+    if (!hasPerm('films.manage') || (FM.error && FM.error.code === 'denied')) {
+      r.append(card('lock', 'الأفلام', '', null, empty('lock', 'الأفلام محتاجة صلاحية «الأفلام»', 'اطلبها من الأدمن الأساسي في «الفريق والصلاحيات».')));
+      return [r];
+    }
+    if (!FM.list) {
+      if (FM.error) r.append(failed(FM.error, function () { FM.error = null; A.render(); refresh(); }));
+      else { r.append(skeleton()); refresh(); }
+      return [r];
+    }
+    var out = FM.view === 'files' ? viewFiles(FM.list) : viewList(FM.list);
+    [].concat(out).forEach(function (n) { r.append(n); });
+    return [r];
+  };
+
+  /* ---------- the tab's place: «الصور والملفات» ← «الأفلام» ---------- */
+  function addTab() {
+    var media = A.AREAS.filter(function (a) { return a.key === 'media'; })[0];
+    if (!W() || !media || (media.subs && media.subs.some(function (s) { return s.key === 'films'; }))) return;
+    media.subs = [{ key: 'media', label: 'مكتبة الصور' }, { key: 'films', label: 'الأفلام' }];
+    A.sub.media = A.sub.media || 'media';
+    if (A.AREA_NEEDS && A.AREA_NEEDS.media && A.AREA_NEEDS.media.indexOf('films.manage') === -1) A.AREA_NEEDS.media = A.AREA_NEEDS.media.concat('films.manage');
+    if (A.SUB_NEEDS) { A.SUB_NEEDS.media = A.SUB_NEEDS.media || ['media.view']; A.SUB_NEEDS.films = ['films.manage']; }
+    A.renderNav();
+  }
+  var start = A.start;
+  A.start = function () {
+    var drawn = start.apply(this, arguments);
+    Promise.resolve(drawn).then(function () { if (W()) addTab(); });
+    return drawn;
+  };
+
+})();
+</script>

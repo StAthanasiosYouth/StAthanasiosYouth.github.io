@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-kind="page" data-slug="our-church">
+
+<head>
+
+  <meta charset="utf-8">
+
+  <!-- pinch-zoom stays enabled on purpose (accessibility) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+  <!-- CSP: the site's own policy (index.html), plus the Worker: the page's state, the film and its teaser (R2 through
+       the Worker), and blob: for the film's player (hls.js). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob: https://athanasios-api.menazak-lab.workers.dev https://athanasios-api-staging.menazak-lab.workers.dev; connect-src 'self' https://athanasios-api.menazak-lab.workers.dev https://athanasios-api-staging.menazak-lab.workers.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
+  <!-- «حول كنيستنا» (docs/daily-bread/saints/P7-PLAN.md): the approved P7 page. Says «قريبًا» (and noindex) until
+       OUR_CHURCH = 1; the film «حكاية أب» plays only while FILMS = 1. -->
+  <title>حول كنيستنا – كنيسة الشهيد العظيم أبي سيفين بسفاجا</title>
+
+  <meta name="description" content="حكاية كنيسة الشهيد العظيم أبي سيفين بسفاجا: شفعاؤنا، وآباؤنا الرعاة، ومحطات من تاريخنا عبر السنين، وفيلم «حكاية أب» عن مثلث الرحمات الأنبا ثاؤفيلس.">
+  <link rel="canonical" href="https://stathanasiosyouthsafaga.social/our-church/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_EG">
+  <meta property="og:site_name" content="أسرة البابا أثناسيوس – سفاجا">
+  <meta property="og:title" content="حول كنيستنا – كنيسة الشهيد العظيم أبي سيفين بسفاجا">
+  <meta property="og:description" content="شفعاؤنا، وآباؤنا الرعاة، ومحطات من تاريخ كنيستنا، وفيلم «حكاية أب».">
+  <meta property="og:url" content="https://stathanasiosyouthsafaga.social/our-church/">
+  <meta property="og:image" content="https://stathanasiosyouthsafaga.social/assets/media/our-church/cover-church-1280.webp">
+  <meta property="og:image:alt" content="شفيع كنيستنا أبي سيفين وشفيع أسرتنا البابا أثناسيوس، وآباؤنا الرعاة">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="حول كنيستنا – كنيسة الشهيد العظيم أبي سيفين بسفاجا">
+  <meta name="twitter:image" content="https://stathanasiosyouthsafaga.social/assets/media/our-church/cover-church-1280.webp">
+
+  <meta name="theme-color" content="#020914">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/img/favicon-192.png">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="أسرة البابا أثناسيوس - سفاجا">
+
+  <link rel="preload" href="../assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+
+  <script src="../assets/js/look.js"></script>
+  <link rel="stylesheet" href="../assets/css/page.css">
+  <link rel="stylesheet" href="../assets/css/our-church/oc.css">
+  <link rel="stylesheet" href="../assets/css/our-church/film.css">
+  <link rel="stylesheet" href="../assets/css/our-church/oc4.css">
+  <link rel="stylesheet" href="../assets/css/our-church/oc5.css">
+  <link rel="stylesheet" href="../assets/css/our-church/site.css">
+
+  <link rel="modulepreload" href="../assets/js/our-church/state.js">
+  <link rel="modulepreload" href="../assets/js/our-church/church.js">
+  <link rel="modulepreload" href="../assets/js/our-church/data.js">
+  <link rel="modulepreload" href="../assets/js/our-church/film.js">
+  <script type="module" src="../assets/js/our-church/main.js"></script>
+
+</head>
+
+<body class="ak-body">
+  <header class="pbar">
+    <p class="pbar__brand"><img src="../assets/img/logo-128.webp" width="34" height="34" alt=""><span class="pbar__name">أسرة البابا أثناسيوس</span></p>
+    <a class="pbar__home" href="../">ارجع للموقع</a>
+  </header>
+  <main id="ak" class="ak"></main>
+  <noscript><p class="pg-note">الصفحة دي محتاجة جافاسكريبت يكون شغال في المتصفح.</p></noscript>
+</body>
+</html>

@@ -1823,7 +1823,11 @@
           // P3: the saints registry in the admin (BREAD_SAINTS), the Primary Admin's switch
           setrow('سجل الشخصيات في الأدمن', s.saints ? '«الشخصيات» و«المناسبات» مفتوحين' : 'مقفول: التبويبين مش ظاهرين', sw(!!s.saints, 'سجل الشخصيات', function (event) { saveSetting({ saints: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-saints-switch' }),
           // P5: «مناسبات كنيستنا» on the member page (BREAD_OCCASIONS), the Primary Admin's switch; the card shows what «راجع وانشر» published
-          setrow('مناسبات كنيستنا على الموقع', s.occasions ? 'الكارت فوق أول اليوم وتبويب «كنيستنا» ظاهرين للشباب' : 'مقفول: مفيش كارت ولا تبويب «كنيستنا». جهّز وراجع في «المناسبات» الأول', sw(!!s.occasions, 'مناسبات كنيستنا', function (event) { saveSetting({ occasions: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-occasions-switch' })
+          setrow('مناسبات كنيستنا على الموقع', s.occasions ? 'الكارت فوق أول اليوم وتبويب «كنيستنا» ظاهرين للشباب' : 'مقفول: مفيش كارت ولا تبويب «كنيستنا». جهّز وراجع في «المناسبات» الأول', sw(!!s.occasions, 'مناسبات كنيستنا', function (event) { saveSetting({ occasions: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-occasions-switch' }),
+          // P7: «حول كنيستنا» (OUR_CHURCH): the page /our-church/, its home slide, section and chip, the tab's card
+          setrow('«حول كنيستنا» على الموقع', s.church ? 'مفتوحة: الصفحة والسلايد والقسم في الرئيسية وكارت تبويب «كنيستنا»' : 'مقفولة: الصفحة بتقول «قريبًا» ومش ظاهرة في الرئيسية', sw(!!s.church, 'حول كنيستنا', function (event) { saveSetting({ church: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-church-switch' }),
+          // P7: the films (FILMS): «حكاية أب» on the site's own player (the same switch as «الصور والملفات ← الأفلام»)
+          setrow('الأفلام على الموقع', s.films ? 'شغالة: «حكاية أب» بيتعرض بمشغّل الموقع' : 'مقفولة: المشغّل بيعرض الغلاف و«الفيلم قريب»', sw(!!s.films, 'الأفلام', function (event) { saveSetting({ films: event.target.checked }, event.target); }, !(A.access && A.access.primary)), { 'data-act': 'bread-films-switch' })
         ]))));
     return [r];
   };

@@ -1,0 +1,9 @@
+/* «حول كنيستنا» — the site's additions to the approved P7 styles (oc.css, film.css, oc4.css, oc5.css stay as approved):
+   the «opens soon» page while OUR_CHURCH ≠ 1, and the film's cover while FILMS ≠ 1. */
+.ak-soon { min-height: calc(100svh - 180px); align-content: center; margin-block: clamp(40px, 8vw, 90px); }
+.ak-soon .ak-end__t { font-size: clamp(1.8rem, 5vw, 2.6rem); }
+.ak-soon p { max-width: 34ch; line-height: 1.9; }
+
+.fp-soon { position: absolute; inset-inline: 0; bottom: clamp(16px, 5%, 34px); margin-inline: auto; width: max-content; max-width: 90%;
+  padding: 10px 20px; border-radius: 999px; font-weight: 900; font-size: clamp(.9rem, 2.4vw, 1.05rem); color: #3a2508; text-align: center;
+  background: linear-gradient(180deg, #ffe7a6, #e7bd5c 55%, #c48f32); box-shadow: 0 0 0 4px rgba(231, 189, 92, .18), 0 14px 30px -12px rgba(0, 0, 0, .6); }
