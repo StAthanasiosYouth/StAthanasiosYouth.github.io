@@ -264,6 +264,9 @@ for (const img of document.querySelectorAll('img[loading=lazy]')) img.loading = 
 await Promise.all([...document.images].map(i => i.decode().catch(() => {})));
 
 /* the entrance: every visit (owner 2026-12-02); the shots skip it with ?gate=0 or open a section */
+// a reload starts at the top of the page, not where the visitor was (owner 2026-12-02); a link to a section still goes there
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+if (!q.get('at')) scrollTo(0, 0);
 const direct = q.get('gate') === '0' || q.get('at') || q.get('hymn') || q.get('bio') || show;
 if (direct) { html.classList.add('ak-risen'); for (const el of app.querySelectorAll('[data-anim]')) if (q.get('at') || q.get('gate') === '0') { el.classList.add('in'); countUp(el); } }
 else runGate({ hold: q.get('gate') === 'hold' ? Number(q.get('gt') || 9) : null }).then(() => html.classList.add('ak-risen'));

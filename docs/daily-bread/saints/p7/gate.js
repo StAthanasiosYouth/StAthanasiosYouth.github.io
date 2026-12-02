@@ -37,6 +37,12 @@ export function runGate({ hold = null } = {}) {
       <span class="ak-gate__light" aria-hidden="true"></span>`;
     document.body.append(g);
     html.classList.add('ak-gated');
+    // no scrolling under the entrance (owner 2026-12-02): wheel, touch and the scrolling keys are held while it plays
+    const KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
+    const stopScroll = e => { if (e.type !== 'keydown' || (KEYS.has(e.key) && !e.target.closest?.('button'))) e.preventDefault(); };
+    for (const t of ['wheel', 'touchmove', 'keydown']) addEventListener(t, stopScroll, { passive: false });
+    const release = () => { for (const t of ['wheel', 'touchmove', 'keydown']) removeEventListener(t, stopScroll, { passive: false }); };
+    scrollTo(0, 0);
     const vids = [...g.querySelectorAll('video')];
     const words = [...g.querySelectorAll('[data-s]')];
     let audio = null, t0 = 0, raf = 0, ended = false;
@@ -52,7 +58,7 @@ export function runGate({ hold = null } = {}) {
       if (ended) return; ended = true;
       cancelAnimationFrame(raf);
       if (audio) { const a = audio; const fade = setInterval(() => { a.volume = Math.max(0, a.volume - 0.06); if (a.volume <= 0.02) { clearInterval(fade); a.pause(); } }, 70); }
-      g.classList.add('is-open'); html.classList.remove('ak-gated');
+      g.classList.add('is-open'); html.classList.remove('ak-gated'); release();
       setTimeout(() => { vids.forEach(v => v.pause()); g.remove(); done(); }, reduced ? 0 : 700);
     }
     function play() {

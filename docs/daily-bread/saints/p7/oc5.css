@@ -250,3 +250,21 @@ html[data-ak="dark"] .ak-swipe { color: var(--ak-goldhi, #e7bd5c); }
 .fp.is-tz.is-tz-mark .fp-mark { opacity: .92; z-index: 7; transition: opacity .6s; }
 .ak-screen__x--a { top: -30px; }
 @media (max-width: 760px) { .ak-screen__x--a { top: -28px; width: 36px; height: 36px; } }
+
+/* rev12c (owner 2026-12-02): the family logo on the screen is a button that plays the promo again */
+.ak-again { pointer-events: auto; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; display: block; transition: transform .25s; }
+.ak-again__logo { display: block; width: 100%; height: auto; border-radius: 50%; }
+.ak-again::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid rgba(243, 213, 143, .9); animation: akAgain 2.6s ease-out infinite; pointer-events: none; }
+.ak-again__play { position: absolute; inset-block-end: -4px; inset-inline-end: -4px; width: 42%; aspect-ratio: 1; min-width: 16px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, #f6dc9a, #c8942f); color: #2a1a06; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+.ak-again__play svg { width: 62%; height: 62%; margin-inline-start: 8%; }
+.ak-again:hover, .ak-again:focus-visible { transform: scale(1.08); }
+.ak-again:focus-visible { outline: 2px solid #f3d58f; outline-offset: 3px; }
+@keyframes akAgain { 0% { opacity: .9; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.35); } }
+.fp.is-tz .ak-again, .fp.is-tz-out .ak-again { pointer-events: none; }
+.fp.is-tz .ak-again::before, .fp.is-tz .ak-again__play, .fp.is-started .ak-again::before, .fp.is-started .ak-again__play { display: none; }
+.fp.is-started .ak-again { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ak-again::before { animation: none; } }
+
+/* rev12c: no scrolling under the entrance (it played while the page could be scrolled behind it) */
+html.ak-gated, html.ak-gated body { overflow: hidden; overscroll-behavior: none; }
+html.ak-gated body { touch-action: none; }
