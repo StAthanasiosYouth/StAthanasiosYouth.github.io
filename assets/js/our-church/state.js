@@ -26,7 +26,9 @@ export function churchState() {
       return { api, church: b.church, films: !!b.films, list: Array.isArray(b.list) ? b.list : [] };
     }
     catch {
-      return { api, church: get(ON_KEY) === '1', films: false, list: [], offline: true };
+      // the local preview (tools/serve.mjs) cannot reach the Worker: the page shows as open there, never on the site
+      const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      return { api, church: local || get(ON_KEY) === '1', films: false, list: [], offline: true };
     }
     finally { clearTimeout(t); }
   })();
