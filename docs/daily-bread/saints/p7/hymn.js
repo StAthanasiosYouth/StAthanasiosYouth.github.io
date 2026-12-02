@@ -10,19 +10,32 @@ import { fi, clock } from './film.js';
 
 const ICON = { mercurius: '../../../../media/2026/img-f6438158.webp', athanasius: '../../../../media/2026/img-d6052d80.webp' };
 
-export async function openHymn(id, { autoplay = false, hold = null } = {}) {
+export async function openHymn(id, { autoplay = false, hold = null, from = null } = {}) {
   const S = await fetch(`local/${id}-sync.json`).then(r => r.json());
   const d = document.createElement('dialog');
   d.className = `ak-hymn ak-hymn--${id}`;
   const words = [];
   d.innerHTML = `<img class="ak-hymn__bg" src="${ICON[id]}" alt="" aria-hidden="true">
     <header class="ak-hymn__top"><button class="ak-hymn__x" type="button" data-x aria-label="اقفل">✕</button>
-      <div><b>${S.title}</b><small>${S.by}</small></div><img class="ak-hymn__pic" src="${ICON[id]}" alt=""></header>
+      <div><b>${S.title}</b></div><img class="ak-hymn__pic" src="${ICON[id]}" alt=""></header>
     <div class="ak-hymn__body" data-body>${S.stanzas.map((st, i) => `<section class="ak-st" data-st="${i}" data-s="${st[0].w[0][1]}">${st.map(l => `<p>${l.w.map(([w, s]) => `<span data-s="${s}">${w}</span>`).join(' ')}</p>`).join('')}</section>`).join('')}
       <p class="ak-hymn__end">✠</p></div>
     <footer class="ak-hymn__bar"><button class="ak-hymn__play" type="button" data-play aria-label="شغّل">${fi('play')}</button>
       <div class="ak-hymn__track" data-track><span data-fill></span></div><span class="ak-hymn__time" data-time>0:00 / ${clock(S.dur)}</span></footer>`;
   document.body.append(d); d.showModal(); document.documentElement.classList.add('ak-locked');
+  if (from && hold == null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const r = from.getBoundingClientRect();
+    const fly = from.cloneNode(); fly.className = 'ak-hymn__fly'; fly.removeAttribute('loading');
+    Object.assign(fly.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    d.append(fly);
+    const H = Math.min(innerHeight * 0.72, innerWidth * 0.9 * r.height / r.width), W = H * r.width / r.height;
+    d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease' });
+    fly.animate([{ transform: 'none', opacity: 1, filter: 'drop-shadow(0 0 0 rgba(255,214,120,0))' },
+      { transform: `translate(${innerWidth / 2 - r.left - r.width / 2}px, ${innerHeight / 2 - r.top - r.height / 2}px) scale(${W / r.width})`, opacity: 1, filter: 'drop-shadow(0 0 60px rgba(255,214,120,.8))', offset: .55 },
+      { transform: `translate(${innerWidth / 2 - r.left - r.width / 2}px, ${innerHeight / 2 - r.top - r.height / 2}px) scale(${W / r.width * 1.08})`, opacity: 0, filter: 'drop-shadow(0 0 90px rgba(255,214,120,.9)) blur(6px)' }],
+      { duration: 2200, easing: 'cubic-bezier(.2,.7,.2,1)' }).finished.then(() => fly.remove());
+    d.querySelector('[data-body]').animate([{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 0, offset: .5 }, { opacity: 1, transform: 'none' }], { duration: 2200, easing: 'ease' });
+  }
   words.push(...d.querySelectorAll('.ak-st span'));
   const sts = [...d.querySelectorAll('.ak-st')];
   const body = d.querySelector('[data-body]');

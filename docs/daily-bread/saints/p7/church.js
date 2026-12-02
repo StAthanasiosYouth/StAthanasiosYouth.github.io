@@ -72,7 +72,7 @@ function patrons() {
 /* ---------- 4. the story: the arches draw themselves in gold, then the pictures rise into them ---------- */
 function story() {
   const win = (s, i) => `<li class="ak-win${s.soon ? ' ak-win--soon' : ''}" data-anim="draw" style="--i:${i}"><span class="ak-win__n">${s.n}</span>
-    <figure class="ak-arch">${ARCH('ak-archline--frame')}${s.soon ? `<div class="ak-arch__soon">${CROSS}<b>صورة الكنيسة النهارده</b><small>قريب</small></div>` : `<img src="${s.pic}" alt="${esc(s.cap)}" loading="lazy">`}</figure>
+    <figure class="ak-photo">${s.soon ? `<div class="ak-arch__soon">${CROSS}<b>صورة الكنيسة النهارده</b><small>قريب</small></div>` : `<img src="${s.pic}" alt="${esc(s.cap)}" loading="lazy">`}</figure>
     <p class="ak-win__k">${s.k}</p><h3 class="ak-win__t">${s.title}</h3><p class="ak-win__p">${s.text}</p></li>`;
   const altar = STORY[3];
   return sec('story', head('story', 'حكاية كنيستنا', 'تلات كنايس على نفس الاسم', 'السنين مش مكتوبة في أي مصدر عندنا، فبنحكيها من غير سنين.')
@@ -161,7 +161,7 @@ app.addEventListener('click', e => {
   const s = e.target.closest('[data-seek]');
   if (s) { e.preventDefault(); document.getElementById('film').scrollIntoView({ behavior: 'smooth' }); player.seek(Number(s.dataset.seek), true); return; }
   const h = e.target.closest('[data-hymn]');
-  if (h) { openHymn(h.dataset.hymn, { autoplay: !h.hasAttribute('data-read') }); return; }
+  if (h) { openHymn(h.dataset.hymn, { autoplay: !h.hasAttribute('data-read'), from: h.closest('.ak-pat')?.querySelector('.ak-pat__cut') }); return; }
   if (e.target.closest('[data-bio]')) { bio(); return; }
   const er = e.target.closest('[data-era]');
   if (er) { const u = new URL(location.href); u.searchParams.set('era', er.dataset.era); history.replaceState(null, '', u); const y = app.querySelector('#years'); y.outerHTML = years(); watch(app.querySelector('#years')); app.querySelector('#years [data-anim]').classList.add('in'); countUp(app.querySelector('#years')); return; }

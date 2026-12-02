@@ -9,14 +9,14 @@
  */
 const A = p => new URL(`../../../../${p}`, import.meta.url).href;
 const V = p => new URL(`local/intro/${p}`, import.meta.url).href;
-const FROM = 3.65, END = 21.85, SAINT = 16.6, COVER = 19.3, BLOOM = 99;   // the cover follows the saint, softly (owner 2026-12-02)
+const FROM = 3.65, END = 22.6, SAINT = 19.05, COVER = 20.4, BLOOM = 99;   // the saint at «مرقوريوس», then the gate melts into the page's own cover (owner 2026-12-02)
 const LINES = [
   [['تعالوا', 4.05], ['نتهلل', 5.03], ['بالألحان', 6.53]], [['ونرتل', 8.11], ['للفادي', 9.93], ['الديان', 11.15]],
   [['في', 12.47], ['عيد', 12.87], ['الشهيد', 13.31], ['بطل', 14.87], ['الإيمان', 15.43]], [['فيلوباتير', 16.81], ['مرقوريوس', 19.15]]
 ];
 /* our moments around us: [clip, when it appears (recording seconds), where] */
 const MOMENTS = [
-  ['c1', 4.1, 'a'], ['c6', 5.6, 'b'], ['c2', 7.3, 'c'], ['c7', 8.9, 'd'], ['c3', 10.6, 'e'], ['c4', 12.4, 'f'], ['c5', 14.2, 'g']
+  ['c4', 4.1, 'ibrahim'], ['c1', 5.8, 'left'], ['c5', 7.6, 'right'], ['c6', 9.4, 'low1'], ['c7', 11.2, 'low2']
 ];
 
 export function runGate({ hold = null } = {}) {
@@ -34,7 +34,7 @@ export function runGate({ hold = null } = {}) {
         <button class="ak-gate__go" type="button"><span>ادخل كنيستنا</span><small>بصوت المديح</small></button>
       </div>
       <div class="ak-gate__words" aria-hidden="true">${LINES.map(l => `<p>${l.map(([w, s]) => `<span data-s="${s}">${w}</span>`).join(' ')}</p>`).join('')}</div>
-      <img class="ak-gate__cover" src="${V('../cover-church-2560.webp')}" alt="" aria-hidden="true"><span class="ak-gate__light" aria-hidden="true"></span>`;
+      <span class="ak-gate__light" aria-hidden="true"></span>`;
     document.body.append(g);
     html.classList.add('ak-gated');
     const vids = [...g.querySelectorAll('video')];
@@ -45,6 +45,7 @@ export function runGate({ hold = null } = {}) {
       MOMENTS.forEach(([, at], i) => { const on = t >= at; if (on && !vids[i].classList.contains('is-in')) { vids[i].classList.add('is-in'); if (hold == null) vids[i].play().catch(() => {}); } });
       g.classList.toggle('is-saint', t >= SAINT);
       g.classList.toggle('is-cover', t >= COVER);
+      if (t >= COVER) html.classList.add('ak-risen');
       g.classList.toggle('is-bloom', t >= BLOOM);
     }
     function finish() {

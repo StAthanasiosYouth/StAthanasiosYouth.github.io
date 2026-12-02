@@ -1,0 +1,63 @@
+/* «حول كنيستنا» rev. 5 (owner 2026-12-02, morning): faces first. Loaded after oc4.css. */
+
+/* ---------- the entrance: our moments placed so their faces show; Fr Ibrahim in front; the saint, translucent ---------- */
+.ak-gate__m { -webkit-mask-image: radial-gradient(closest-side, #000 70%, transparent); mask-image: radial-gradient(closest-side, #000 70%, transparent); }
+.ak-gate__m.is-in { opacity: .42; }
+.ak-gate__m--ibrahim { left: 18%; top: -4%; width: 64%; height: 62%; aspect-ratio: auto; right: auto; bottom: auto; object-position: 50% 30%; }
+.ak-gate__m--ibrahim.is-in { opacity: .6; }
+.ak-gate__m--left { left: -2%; top: 0; width: 24%; height: 100%; aspect-ratio: auto; right: auto; bottom: auto; object-position: 50% 18%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent), linear-gradient(180deg, transparent, #000 10%, #000 85%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent), linear-gradient(180deg, transparent, #000 10%, #000 85%, transparent); mask-composite: intersect; }
+.ak-gate__m--right { right: -2%; top: 0; width: 24%; height: 100%; aspect-ratio: auto; left: auto; bottom: auto; object-position: 50% 18%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent), linear-gradient(180deg, transparent, #000 10%, #000 85%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent), linear-gradient(180deg, transparent, #000 10%, #000 85%, transparent); mask-composite: intersect; }
+.ak-gate__m--low1 { left: 18%; bottom: -4%; top: auto; width: 34%; height: 40%; aspect-ratio: auto; right: auto; object-position: 50% 20%; }
+.ak-gate__m--low2 { left: 48%; bottom: -4%; top: auto; width: 34%; height: 40%; aspect-ratio: auto; right: auto; object-position: 50% 20%; }
+.ak-gate__saint { top: 6%; height: 46%; }
+.ak-gate.is-saint .ak-gate__saint { opacity: .58; }
+.ak-gate__words { bottom: auto; top: 54%; }
+.ak-gate__words p { font-size: clamp(1.6rem, 4.4vw, 2.5rem); }
+/* the gate melts away onto the page's own cover (no second cover in between) */
+.ak-gate.is-cover .ak-gate__veil, .ak-gate.is-cover .ak-gate__moments, .ak-gate.is-cover .ak-gate__saint, .ak-gate.is-cover .ak-gate__words { opacity: 0; transition: opacity 2.2s ease; }
+.ak-gate.is-open { animation: none; opacity: 0; transition: opacity .6s; }
+@media (max-width: 760px) {
+  .ak-gate__m--ibrahim { left: -10%; top: 0; width: 120%; height: 38%; }
+  .ak-gate__m--left { left: -4%; top: auto; bottom: 0; width: 54%; height: 40%; }
+  .ak-gate__m--right { right: -4%; top: auto; bottom: 0; width: 54%; height: 40%; }
+  .ak-gate__m--low1, .ak-gate__m--low2 { display: none; }
+  .ak-gate__saint { top: 4%; height: 34%; }
+  .ak-gate__words { top: 40%; }
+}
+
+/* ---------- phones: the cover big (the screen's height), drifting slowly from one patron to the other ---------- */
+@media (max-width: 760px) {
+  .ak-hero { aspect-ratio: auto; height: 78svh; min-height: 520px; }
+  .ak-hero__art, .ak-hero__art img { height: 100%; }
+  .ak-hero__art img { object-fit: cover; object-position: 100% 50%; animation: akPan 26s ease-in-out infinite alternate; }
+  .ak-hero::after { height: 10%; }
+}
+@keyframes akPan { 0% { object-position: 100% 50%; } 45%, 55% { object-position: 50% 50%; } 100% { object-position: 0% 50%; } }
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .ak-hero__art img { animation: none; object-position: 50% 50%; } }
+
+/* ---------- phones: the chapter rail on the side, like the computer (no floating pill) ---------- */
+@media (max-width: 900px) {
+  .ak-pill { display: none !important; }
+  .ak-rail2 { display: grid; gap: 14px; inset-inline-end: 6px; padding: 10px 0; }
+  .ak-rail2__thread { inset-inline-end: 12px; }
+  .ak-rail2__mark { width: 26px; height: 26px; }
+  .ak-rail2__mark .ak-cross { width: 11px; height: 11px; }
+  .ak-rail2 b { font-size: .76rem; padding: 3px 8px; }
+  .ak-rail2 a:not(.on) b { opacity: 0; }
+  .ak-sec .ak-in { padding-inline-end: 20px; }
+}
+
+/* ---------- the story: each photo whole, the gold line exactly on its edge ---------- */
+.ak-wins { align-items: start; }
+.ak-photo { position: relative; margin: 0; width: 100%; max-width: 360px; border-radius: 22px; border: 3px solid var(--ak-gold2); background: var(--ak-sand); overflow: hidden; box-shadow: 0 0 0 6px var(--ak-ivory), 0 0 0 7px var(--ak-line2), 0 26px 44px -28px rgba(80, 50, 15, .6); }
+.ak-photo img { display: block; width: 100%; height: auto; filter: sepia(.2) contrast(1.05); }
+.ak-photo .ak-arch__soon { aspect-ratio: 4 / 3; height: auto; border-radius: 0; }
+[data-anim="draw"] .ak-photo { border-color: transparent; box-shadow: 0 0 0 6px var(--ak-ivory), 0 0 0 7px transparent; }
+[data-anim="draw"].in .ak-photo { border-color: var(--ak-gold2); box-shadow: 0 0 0 6px var(--ak-ivory), 0 0 0 7px var(--ak-line2), 0 26px 44px -28px rgba(80, 50, 15, .6); transition: border-color 1.2s ease calc(.4s + var(--i) * .25s), box-shadow 1.2s ease calc(.4s + var(--i) * .25s); }
+[data-anim="draw"] .ak-photo img, [data-anim="draw"] .ak-photo .ak-arch__soon { clip-path: inset(100% 0 0 0); }
+[data-anim="draw"].in .ak-photo img, [data-anim="draw"].in .ak-photo .ak-arch__soon { clip-path: inset(0); transition: clip-path 1.4s cubic-bezier(.65, 0, .35, 1) calc(.9s + var(--i) * .25s); }
+html[data-ak="dark"] .ak-photo, html[data-ak="dark"] [data-anim="draw"].in .ak-photo { box-shadow: 0 0 0 6px var(--ak-parch), 0 0 0 7px var(--ak-line2), 0 26px 44px -28px #000; }
+@media (max-width: 760px) { .ak-wins { grid-auto-columns: 84%; } }
+
+/* ---------- the hymn: its saint lifts out of the card into the light ---------- */
+.ak-hymn__fly { position: fixed; z-index: 5; object-fit: contain; transform-origin: 50% 50%; pointer-events: none; }
