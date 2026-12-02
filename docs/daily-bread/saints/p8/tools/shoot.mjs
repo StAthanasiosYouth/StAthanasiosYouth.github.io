@@ -28,7 +28,7 @@ const SHOTS = [
   ['07-wedding', '?at=story', false, '.ak-wed', 'light'],
   ['08-card', '?at=shepherds', false, '.ak-fas', 'light'],
   ['09-dark', '?at=father&theme=dark', false, '#father', 'dark'],
-  ['10-page', '?gate=0', true, null, 'light']
+  ['10-page', '?gate=0', true, null, 'light']   // desktop only is kept (the phone page is taller than a WEBP can be)
 ];
 const only = process.argv[3] ? process.argv[3].split(',') : null;
 
