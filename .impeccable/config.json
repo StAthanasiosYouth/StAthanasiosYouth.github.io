@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/daily-bread/saints/p7/church.html"
+        ],
+        "createdAt": "2026-12-02T03:31:34.719Z",
+        "reason": "owner asked 2026-12-02 for a luminous page instead of the dark navy; ivory/parchment/gold/wine chosen from the church's icons"
+      }
+    ]
+  }
+}

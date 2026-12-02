@@ -22,6 +22,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const SHOTS = [
   ['00-gate', 'church.html', false],
   ['00-gate-hymn', 'church.html?gate=hold&gt=9', false],
+  ['00-gate-saint', 'church.html?gate=hold&gt=14.5', false],
+  ['00-gate-cover', 'church.html?gate=hold&gt=17', false],
+  ['40-dark', 'church.html?gate=0&theme=dark', true],
+  ['41-dark-patrons', 'church.html?at=patrons&theme=dark', false],
+  ['42-dark-film', 'church.html?at=film&theme=dark', false],
   ['01-church', 'church.html?gate=0', true],
   ['02-church-top', 'church.html?gate=0', false],
   ['03-patrons', 'church.html?at=patrons', false],
@@ -58,7 +63,7 @@ for (const [k, vp] of [['d', { width: 1440, height: 900 }], ['m', { width: 390, 
     const page = await browser.newPage();
     await page.setViewport(id === '15-film-full' && k === 'm' ? { width: 844, height: 390, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : full && k === 'm' ? { ...vp, deviceScaleFactor: 1 } : vp);
     page.on('pageerror', e => bad.push(id + '-' + k + ': ' + e.message));
-    await page.goto(BASE + url + (url.includes('?') ? '&' : '?') + 'w=' + (k === 'd' ? 'desktop' : 'phone'), { waitUntil: 'networkidle2', timeout: 60000 });
+    await page.goto(BASE + url + (url.includes('?') ? '&' : '?') + 'w=' + (k === 'd' ? 'desktop' : 'phone') + (url.startsWith('church.html') && !url.includes('theme=') ? '&theme=light' : ''), { waitUntil: 'networkidle2', timeout: 60000 });
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1', { timeout: 15000 }).catch(() => bad.push(id + '-' + k + ': not ready'));
     if (id.startsWith('00-gate')) await page.evaluate(() => { try { localStorage.removeItem('ak:gate'); } catch {} });
     if (at) await page.evaluate(sel => { const el = document.querySelector(sel); if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 70); }, at);

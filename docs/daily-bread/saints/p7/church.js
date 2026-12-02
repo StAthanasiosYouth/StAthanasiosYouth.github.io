@@ -119,7 +119,7 @@ function years() {
 /* ---------- 7. the film: the curtains open on the screen ---------- */
 function film() {
   return sec('film', head('film', 'فيلم تسجيلي', 'حكاية أب', 'سيرة مثلث الرحمات الأنبا ثاؤفيلس أول أسقف لإيبارشيتنا. وفيه أبونا القمص إبراهيم إسراڤيم بيحكي عن كنيستنا.')
-    + `<div class="ak-film" data-anim="curtain"><span class="ak-curtain ak-curtain--a"></span><span class="ak-curtain ak-curtain--b"></span><div data-film></div></div>
+    + `<div class="ak-film" data-anim="curtain"><span class="ak-curtain ak-curtain--a"></span><span class="ak-curtain ak-curtain--b"></span><div class="ak-screen">${["a", "b", "c"].map(k => `<svg class="ak-screen__x ak-screen__x--${k}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 1h4v5.2l2.6-2.6 2.8 2.8L16.8 9H23v4h-6.2l2.6 2.6-2.8 2.8-2.6-2.6V23h-4v-7.2l-2.6 2.6-2.8-2.8L7.2 13H1V9h6.2L4.6 6.4l2.8-2.8L10 6.2z"/></svg>`).join("")}<div data-film></div></div></div>
     <div class="ak-thanks" data-anim="rise"><img class="ak-thanks__sat" src="${FILM.logos.mesat}" alt="قناة ME Sat"><p>${FILM.credit.thanks} 🤍</p></div>
     <button class="ak-ours" type="button" data-seek="1477" data-anim="rise"><img src="local/ch/c10.webp" alt=""><span><small>${CROSS}كنيستنا في الفيلم</small><b>اسمع أبونا إبراهيم بيحكي</b><small>24:37 · سفاجا من أول 4 كنايس في الإيبارشية</small></span><i>${fi('play')}</i></button>
     <div class="ak-strip" data-anim="cascade"><h3 class="ak-h3">${fi('list')}الفصول <small>18</small></h3><ol class="ak-chs">${FILM.chapters.map((c, i) => `<li style="--i:${i}"><button type="button" class="ak-ch${c.ours ? ' is-ours' : ''}" data-seek="${c.t}" data-ch="${i}"><span class="ak-ch__img"><img src="${c.thumb}" alt="" loading="lazy"><em>${clock(c.t)}</em>${c.ours ? '<i>كنيستنا</i>' : ''}</span><b>${i + 1}. ${c.title}</b></button></li>`).join('')}</ol></div>`);
@@ -128,6 +128,13 @@ function film() {
 /* ---------- 8. the close ---------- */
 const close = `<section class="ak-end" data-anim="glow"><span class="ak-end__rays" aria-hidden="true"></span><img src="${ROOT}assets/img/bread/family-seal.webp" alt="" width="84" height="84"><h2 class="ak-end__t">عندك صورة قديمة أو معلومة عن كنيستنا؟</h2><p>ابعتهالنا، ونضيفها هنا.</p><a class="ak-btn ak-btn--gold" href="${ROOT}your-voice-matters/">صوتك يهمنا</a></section>`;
 
+const THEME = (() => { try { return localStorage.getItem('ak:theme'); } catch { return null; } })() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+html.dataset.ak = q.get('theme') || THEME;
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>';
+const themeBtn = () => `<button class="ak-theme" type="button" data-theme aria-label="${html.dataset.ak === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق'}">${html.dataset.ak === 'dark' ? SUN : MOON}</button>`;
+document.body.insertAdjacentHTML('beforeend', themeBtn());
+document.addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (!b) return; html.dataset.ak = html.dataset.ak === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('ak:theme', html.dataset.ak); } catch {} b.outerHTML = themeBtn(); });
 app.innerHTML = hero + nav + patrons() + story() + shepherds() + years() + film() + close;
 
 /* the player */
@@ -189,7 +196,7 @@ const onScroll = () => {
   if (cur) pillw.textContent = cur.querySelector('b').textContent;
   html.classList.toggle('ak-past-hero', scrollY > innerHeight * 0.6);
   // the cover drifts slower than the page
-  app.querySelector('.ak-hero__art').style.transform = `translateY(${Math.min(scrollY, innerHeight) * 0.25}px) scale(${1 + Math.min(scrollY, innerHeight) / innerHeight * 0.06})`;
+  app.querySelector('.ak-hero__art').style.transform = `translateY(${Math.min(scrollY, innerHeight) * 0.18}px)`;
 };
 addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
