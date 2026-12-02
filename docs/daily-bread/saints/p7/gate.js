@@ -31,7 +31,7 @@ export function runGate({ hold = null } = {}) {
       <div class="ak-gate__c">
         <img class="ak-gate__seal" src="${A('assets/img/bread/church-logo-256.webp')}" alt="" width="132" height="132">
         <p class="ak-gate__k">كنيسة الشهيد العظيم أبي سيفين · سفاجا</p>
-        <button class="ak-gate__go" type="button"><span>ادخل إلى كنيستنا</span><small>على أنغام المديح</small></button>
+        <button class="ak-gate__go" type="button"><span>ادخل إلى كنيستنا</span></button>
       </div>
       <div class="ak-gate__words" aria-hidden="true">${LINES.map((l, i) => `<p${i === 3 ? ' class="ak-gate__name"' : ''}>${l.map(([w, s]) => `<span data-s="${s}">${w}</span>`).join(' ')}</p>`).join('')}</div>
       <span class="ak-gate__light" aria-hidden="true"></span>`;
