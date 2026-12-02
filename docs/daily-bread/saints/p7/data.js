@@ -79,7 +79,7 @@ export const YEARS = [
   { era: 'ilar', d: '2019-06-09', t: 'رسامة الأنبا إيلاريون', who: 'ilarion', occ: 'ilarionordination', src: 'ilarion', pic: M('eca07f5d') },
   { era: 'ilar', d: '2019-07-27', t: 'تجليسه في الغردقة', who: 'ilarion', occ: 'ilarionenthronement', src: 'ahram', pic: M('eca07f5d') },
   { era: 'ilar', d: '2019-08', t: 'أبونا إسحاق بقى قمص', who: 'isaacnabih', src: 'owner', pic: M('b40cf5cf'), ours: true },
-  { era: 'ilar', d: '2021-03-20', t: 'رسامة أبونا أنجيلوس وأبونا فيلوباتير', who: 'angelosmourad', occ: 'ordination2021', src: 'youm7b', pic: M('c5072558'), ours: true }
+  { era: 'ilar', d: '2021-03-20', t: 'رسامة أبونا أنجيلوس وأبونا فيلوباتير', who: 'angelosmourad', occ: 'ordination2021', src: 'youm7b', pic: M('c5072558'), pic2: M('cf1a07c1'), ours: true }
 ];
 
 /* the film file (films/hekayet-ab.json in the build) */

@@ -101,12 +101,14 @@ function shepherds() {
 }
 
 /* ---------- 6. the years: the era's thread draws, the years count up, the cards cascade in ---------- */
+// rev. 9c: the round faces load their small 480 copy (the full picture made them appear late)
+const small = u => u.replace(/(img-[0-9a-f]{8}).webp$/, '$1-480.webp');
 function years() {
   const era = q.get('era') || 'qena';
   const tile = (r, i) => `<li class="ak-yr${r.ours ? ' is-ours' : ''}${r.big ? ' is-big' : ''}" style="--i:${i}"><b class="ak-yr__y" data-count="${year(r.d)}">${year(r.d)}</b>
     <small class="ak-yr__d">${r.d.length > 7 ? gShort(r.d) : r.d.length > 4 ? gDate(r.d).split(' ')[0] : 'من غير يوم'}${r.d.length > 7 ? ` · ${cDate(r.d).split(' ').slice(0, 2).join(' ')}` : ''}</small>
     <p class="ak-yr__t">${r.t}</p>
-    <div class="ak-yr__foot">${r.pic ? `<span class="ak-yr__pics"><img src="${r.pic}" alt="" loading="lazy">${r.pic2 ? `<img src="${r.pic2}" alt="" loading="lazy">` : ''}</span>` : `<span class="ak-yr__film">${fi('play')}</span>`}
+    <div class="ak-yr__foot">${r.pic ? `<span class="ak-yr__pics"><img src="${small(r.pic)}" alt="" decoding="async">${r.pic2 ? `<img src="${small(r.pic2)}" alt="" decoding="async">` : ''}</span>` : `<span class="ak-yr__film">${fi('play')}</span>`}
       ${r.occ ? `<a href="${occHref(r.occ)}" aria-label="كارت المناسبة">${fi('church')}</a>` : ''}${r.film ? `<button type="button" data-seek="${r.film}" aria-label="في الفيلم">${fi('play')}</button>` : ''}${r.note ? `<em>${r.note}</em>` : ''}</div></li>`;
   return sec('years', head('years', 'عبر السنين', 'إيبارشيتنا وكنيستنا')
     + `<div class="ak-eras" role="tablist">${ERAS.map(e => `<button type="button" role="tab" aria-selected="${e.k === era}" data-era="${e.k}"><b>${e.span}</b><small>${e.title}</small></button>`).join('')}</div>
@@ -216,28 +218,41 @@ addEventListener('scroll', onScroll, { passive: true }); onScroll();
 let scrollT = 0;   // the phone rail's chapter name: shown while the page moves, gone 1.2 s after it stops
 addEventListener('scroll', () => { html.classList.add('ak-scrolling'); clearTimeout(scrollT); scrollT = setTimeout(() => html.classList.remove('ak-scrolling'), 1200); }, { passive: true });
 
-/* rev. 9 (owner: «نفهم البيستخدم تليفونات إنه يقلب يمين وشمال»): every side-scrolling row says so under it, and nudges once
-   when it first comes into view; the hint fades as soon as the row is moved */
+/* rev. 9c (owner: «زي سهم لقدام يفهمه إنه يقدر يروح… بدل ما إنت بتحركه بداله»): every side-scrolling row on a phone gets
+   arrows on its edges — the one toward the rest of the row breathes softly; a tap moves one card. Nothing moves on its own.
+   The line under the row says it can be swiped, and fades once the row has been moved. */
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function swipeHints() {
-  if (!matchMedia('(pointer: coarse)').matches) return;   // phones and tablets; the desktop has its arrow buttons
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!matchMedia('(pointer: coarse), (max-width: 760px)').matches) return;   // the desktop has its own buttons
   for (const row of app.querySelectorAll('.ak-yrs, .ak-chs, .ak-wins')) {
     if (row.scrollWidth - row.clientWidth < 24) continue;
+    const box = document.createElement('div'); box.className = 'ak-rowbox';
+    row.before(box); box.append(row);
+    const mk = (dir, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = `ak-rowarrow ak-rowarrow--${dir}`; b.setAttribute('aria-label', label); b.innerHTML = ARROW; box.append(b); return b; };
+    const next = mk('next', 'اللي بعده'), prev = mk('prev', 'اللي قبله');
     const hint = document.createElement('p'); hint.className = 'ak-swipe'; hint.setAttribute('aria-hidden', 'true');
-    hint.innerHTML = '<svg class="ak-swipe__ic" viewBox="0 0 32 16"><path d="M7 3 2 8l5 5M25 3l5 5-5 5M2 8h28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>اسحب يمين وشمال وشوف الباقي</span>';
-    row.after(hint);
-    row.addEventListener('scroll', () => { if (Math.abs(row.scrollLeft) > 30) hint.classList.add('is-done'); }, { passive: true });
-    if (still || !('IntersectionObserver' in window)) continue;
-    const o = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return; o.disconnect();
-      setTimeout(() => { if (Math.abs(row.scrollLeft) > 4) return; row.scrollBy({ left: -70, behavior: 'smooth' }); setTimeout(() => row.scrollTo({ left: 0, behavior: 'smooth' }), 650); }, 900);
-    }, { threshold: .6 });
-    o.observe(row);
+    hint.innerHTML = '<svg class="ak-swipe__ic" viewBox="0 0 32 16"><path d="M7 3 2 8l5 5M25 3l5 5-5 5M2 8h28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>اسحب يمين وشمال أو دوس على السهم</span>';
+    box.after(hint);
+    const step = () => Math.max(200, (row.firstElementChild?.getBoundingClientRect().width || row.clientWidth * .8) + 16);
+    const rtl = getComputedStyle(row).direction === 'rtl';
+    next.onclick = () => row.scrollBy({ left: (rtl ? -1 : 1) * step(), behavior: 'smooth' });
+    prev.onclick = () => row.scrollBy({ left: (rtl ? 1 : -1) * step(), behavior: 'smooth' });
+    const sync = () => {
+      const x = Math.abs(row.scrollLeft), max = row.scrollWidth - row.clientWidth;
+      prev.classList.toggle('is-off', x < 60);   // the row may rest a little in (its own scroll padding) next.classList.toggle('is-off', x > max - 8);
+      if (x > 30) hint.classList.add('is-done');
+    };
+    row.addEventListener('scroll', sync, { passive: true }); sync();
   }
 }
 swipeHints();
-let swW = innerWidth;   // the phone's address bar resizes the height all the time: only a new width redoes the hints
-addEventListener('resize', () => { if (innerWidth === swW) return; swW = innerWidth; app.querySelectorAll('.ak-swipe').forEach(h => h.remove()); swipeHints(); }, { passive: true });
+let swW = innerWidth;   // the phone's address bar resizes the height all the time: only a new width redoes the arrows
+addEventListener('resize', () => {
+  if (innerWidth === swW) return; swW = innerWidth;
+  app.querySelectorAll('.ak-swipe, .ak-rowarrow').forEach(h => h.remove());
+  app.querySelectorAll('.ak-rowbox').forEach(b => b.replaceWith(...b.childNodes));
+  swipeHints();
+}, { passive: true });
 
 /* the preview's screenshots are full pages: every picture now (the build keeps loading=lazy) */
 for (const img of document.querySelectorAll('img[loading=lazy]')) img.loading = 'eager';
