@@ -9,7 +9,7 @@
  */
 const A = p => new URL(`../../../../${p}`, import.meta.url).href;
 const V = p => new URL(`local/intro/${p}`, import.meta.url).href;
-const FROM = 3.65, END = 22.6, SAINT = 16.7, COVER = 20.4, BLOOM = 99;   // the saint at «مرقوريوس», then the gate melts into the page's own cover (owner 2026-12-02)
+const FROM = 3.65, END = 21.9, SAINT = 16.7, COVER = 21.2, BLOOM = 99;   // owner 2026-12-02: the page opens as the hymn ends
 const LINES = [
   [['تعالوا', 4.05], ['نتهلل', 5.03], ['بالألحان', 6.53]], [['ونرتل', 8.11], ['للفادي', 9.93], ['الديان', 11.15]],
   [['في', 12.47], ['عيد', 12.87], ['الشهيد', 13.31], ['بطل', 14.87], ['الإيمان', 15.43]], [['فيلوباتير', 16.81], ['مرقوريوس', 19.15]]
@@ -33,7 +33,7 @@ export function runGate({ hold = null } = {}) {
         <p class="ak-gate__k">كنيسة الشهيد العظيم أبي سيفين · سفاجا</p>
         <button class="ak-gate__go" type="button"><span>ادخل كنيستنا</span><small>بصوت المديح</small></button>
       </div>
-      <div class="ak-gate__words" aria-hidden="true">${LINES.map(l => `<p>${l.map(([w, s]) => `<span data-s="${s}">${w}</span>`).join(' ')}</p>`).join('')}</div>
+      <div class="ak-gate__words" aria-hidden="true">${LINES.map((l, i) => `<p${i === 3 ? ' class="ak-gate__name"' : ''}>${l.map(([w, s]) => `<span data-s="${s}">${w}</span>`).join(' ')}</p>`).join('')}</div>
       <span class="ak-gate__light" aria-hidden="true"></span>`;
     document.body.append(g);
     html.classList.add('ak-gated');
@@ -53,7 +53,7 @@ export function runGate({ hold = null } = {}) {
       cancelAnimationFrame(raf);
       if (audio) { const a = audio; const fade = setInterval(() => { a.volume = Math.max(0, a.volume - 0.06); if (a.volume <= 0.02) { clearInterval(fade); a.pause(); } }, 70); }
       g.classList.add('is-open'); html.classList.remove('ak-gated');
-      setTimeout(() => { vids.forEach(v => v.pause()); g.remove(); done(); }, reduced ? 0 : 1600);
+      setTimeout(() => { vids.forEach(v => v.pause()); g.remove(); done(); }, reduced ? 0 : 700);
     }
     function play() {
       g.classList.add('is-playing');

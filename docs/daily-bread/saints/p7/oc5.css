@@ -103,3 +103,20 @@ html[data-ak="dark"] .ak-photo, html[data-ak="dark"] [data-anim="draw"].in .ak-p
 /* rev. 7 (owner): phones show the whole cover again, at its own 16:9 shape, still */
 @media (max-width: 760px) { .ak-hero { aspect-ratio: 16 / 9; height: auto; min-height: 0; } .ak-hero__art img { object-fit: cover; object-position: 50% 50%; animation: none; } .ak-hero::after { height: 6%; } }
 @media (max-width: 760px) { .ak-yrs { padding-inline-end: 44px; scroll-padding-inline-end: 44px; } }
+
+/* rev. 8 (owner): the saint fills the screen, translucent; the words go on being written in front of him; his name shines gold */
+.ak-gate__saint { inset: 0; left: 0; top: 0; translate: none; width: 100%; height: 100%; aspect-ratio: auto; transform: scale(1.04); }
+.ak-gate__saint img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; border-radius: 0; -webkit-mask-image: none; mask-image: none; }
+.ak-gate.is-saint .ak-gate__saint { opacity: .42; transform: none; }
+.ak-gate.is-saint .ak-gate__words { opacity: 1; z-index: 2; }
+.ak-gate.is-saint .ak-gate__moments { opacity: 0; transition: opacity 1s ease; }
+.ak-gate__name span.is-in { background: linear-gradient(100deg, #b8862f 0%, #ffe7a6 25%, #fff8e0 35%, #e2b04f 50%, #a8721f 70%, #ffe7a6 100%); background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 14px rgba(255, 214, 120, .85)) drop-shadow(0 2px 0 rgba(60, 35, 5, .7)); animation: akGleam 2.2s ease-in-out infinite; }
+@keyframes akGleam { 0% { background-position: 100% 0; } 100% { background-position: -40% 0; } }
+.ak-gate.is-cover .ak-gate__veil, .ak-gate.is-cover .ak-gate__moments, .ak-gate.is-cover .ak-gate__saint, .ak-gate.is-cover .ak-gate__words { transition: opacity .7s ease; }
+@media (max-width: 760px) { .ak-gate__saint { left: 0; top: 0; width: 100%; height: 100%; } }
+.ak-gate__words::before { content: ""; position: absolute; inset: -30% -10%; z-index: -1; background: radial-gradient(closest-side, rgba(20, 12, 5, .72), rgba(20, 12, 5, .35) 60%, transparent); pointer-events: none; }
+.ak-gate__name { font-size: 1.35em; margin-top: 4px; }
+.ak-gate__name span.is-in { font-weight: 700; }
+.ak-gate__words p.ak-gate__name { font-size: clamp(2.3rem, 6.4vw, 3.6rem); }
+.ak-gate__words { isolation: isolate; }
+.ak-gate__words::before { inset: -40% -6%; background: radial-gradient(closest-side, rgba(20, 12, 5, .8), rgba(20, 12, 5, .45) 65%, transparent); }
