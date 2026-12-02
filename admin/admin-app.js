@@ -7664,7 +7664,9 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     // «خبزنا اليومي» (W4): bread.content · bread.stats · bread.reflections
     bread: 'خبزنا اليومي',
     // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): voice.view · voice.manage · voice.private
-    voice: 'صوتك يهمنا'
+    voice: 'صوتك يهمنا',
+    // P7: films.manage («الأفلام»)
+    films: 'الأفلام'
   };
   var PERM_ACTIONS = {
     view: 'يشوف', add: 'يضيف', edit: 'يعدّل', delete: 'يمسح', approve: 'يعتمد', publish: 'ينشر',
@@ -7911,7 +7913,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   var MODULE_ICONS = {
     content: 'megaphone', publish: 'send', events: 'theatre', bookings: 'ticket', finance: 'wallet', exports: 'download',
     competitions: 'trophy', store: 'gift', points: 'star', participants: 'users', media: 'photos', push: 'bell',
-    accounts: 'shield', activity: 'clock', notifications: 'mail', system: 'gear', bread: 'bread', voice: 'voice'
+    accounts: 'shield', activity: 'clock', notifications: 'mail', system: 'gear', bread: 'bread', voice: 'voice', films: 'video'
   };
   // a sensitive permission asks «أكّد» before it is given (team-confirm.png), with what it means
   var SENSITIVE = {

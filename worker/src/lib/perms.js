@@ -38,7 +38,9 @@ const CATALOG = {
   // comments (P5b, 2026-12-01): the comments on «مناسبات كنيستنا» — read with full names, delete, lock, how long a card stays
   bread: ['content', 'stats', 'reflections', 'saints', 'comments'],
   // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): read, handle; private = complaint + prayer (a Primary default)
-  voice: ['view', 'manage', 'private']
+  voice: ['view', 'manage', 'private'],
+  // P7 (2026-12-02): «الأفلام» — publish / unpublish, the files, today's views
+  films: ['manage']
 };
 
 export const PERMS = Object.freeze(Object.entries(CATALOG).flatMap(([m, actions]) => actions.map(a => m + '.' + a)));
@@ -193,6 +195,10 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/tools/migrate': 'system.manage',
   'POST /v1/admin/tools/admins': 'accounts.view',
   // «خبزنا اليومي» (bread/admin.js); the module / push switches inside the settings are the Primary Admin's
+  'GET /v1/admin/films': 'films.manage',
+  'POST /v1/admin/films/:slug': 'films.manage',
+  'GET /v1/admin/films/:slug/files': 'films.manage',
+  'POST /v1/admin/films/:slug/file': 'films.manage',
   'GET /v1/admin/bread/programs': 'bread.content',
   'POST /v1/admin/bread/programs': 'bread.content',
   'POST /v1/admin/bread/programs/:id/topics': 'bread.content',

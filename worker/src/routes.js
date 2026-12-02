@@ -66,6 +66,8 @@ import {
 import { talkFeed, talkComments, talkFace, talkReact, talkMine, talkComment, talkCommentDelete } from './bread/talk.js';
 import { adminTalk, adminTalkDelete, adminTalkClear, adminTalkLock, adminTalkStay } from './bread/talk-admin.js';
 import { breadDaily } from './bread/alerts.js';
+import { filmFile, filmsPublicState, filmView } from './films/films.js';
+import { adminFilms, adminFilmSave, adminFilmUpload, adminFilmFiles, FILM_UPLOAD_MAX_BYTES } from './films/admin.js';
 import { notesRecent, notesOptout, adminNotify, adminNotifySave, adminNotifyRule, adminNotifyTest } from './bread/notes.js';
 import { voiceState, voiceSubmit } from './voice/public.js';
 import { adminVoiceList, adminVoiceUpdate, adminVoiceDelete, adminVoiceSettings, adminVoiceSettingsSave } from './voice/admin.js';
@@ -510,6 +512,15 @@ export const ROUTES = [
   // P6: «نحب نفكّرك» and «مناسبات كنيستنا» notifications (bread/notes.js): off until BREAD_NOTIFY = '1'
   { method: 'GET', path: '/v1/bread/notes/recent', auth: 'public', handler: notesRecent },
   { method: 'POST', path: '/v1/bread/notes/optout', auth: 'public', maxBytes: 1024, handler: notesOptout },
+  // P7: the films (films/films.js) — served from R2 only while FILMS = '1' and the film is published
+  { method: 'GET', path: '/films/:slug/:ver/:file', auth: 'public', handler: filmFile },
+  { method: 'GET', path: '/films/:slug/:ver/:q/:file', auth: 'public', handler: filmFile },
+  { method: 'GET', path: '/v1/films/state', auth: 'public', handler: filmsPublicState },
+  { method: 'POST', path: '/v1/films/:slug/view', auth: 'public', maxBytes: 256, handler: filmView },
+  { method: 'GET', path: '/v1/admin/films', auth: 'admin', handler: adminFilms },
+  { method: 'POST', path: '/v1/admin/films/:slug', auth: 'admin', maxBytes: 1024, handler: adminFilmSave },
+  { method: 'GET', path: '/v1/admin/films/:slug/files', auth: 'admin', handler: adminFilmFiles },
+  { method: 'POST', path: '/v1/admin/films/:slug/file', auth: 'admin', raw: true, maxBytes: FILM_UPLOAD_MAX_BYTES, handler: adminFilmUpload },
   // «خبزنا اليومي» in the admin (bread/admin.js; permissions in lib/perms.js)
   { method: 'GET', path: '/v1/admin/bread/programs', auth: 'admin', handler: adminBreadPrograms },
   { method: 'POST', path: '/v1/admin/bread/programs', auth: 'admin', maxBytes: 2048, handler: adminBreadCreate },

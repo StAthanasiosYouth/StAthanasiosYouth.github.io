@@ -351,7 +351,7 @@ export async function adminBreadSettingsSave(ctx) {
     if (typeof b.talkAccountsOnly !== 'boolean') throw bad('الطلب مش مفهوم.');
     stmts.push(settingStmt(db, 'bread_talk_accounts_only', b.talkAccountsOnly ? '1' : '0', by, now)); changed.push('talkAccountsOnly');
   }
-  for (const [k, key] of [['module', 'BREAD_MODULE'], ['push', 'BREAD_PUSH'], ['saints', 'BREAD_SAINTS'], ['occasions', 'BREAD_OCCASIONS'], ['talk', 'BREAD_TALK']]) {
+  for (const [k, key] of [['module', 'BREAD_MODULE'], ['push', 'BREAD_PUSH'], ['saints', 'BREAD_SAINTS'], ['occasions', 'BREAD_OCCASIONS'], ['talk', 'BREAD_TALK'], ['films', 'FILMS'], ['church', 'OUR_CHURCH']]) {
     if (b[k] === undefined) continue;
     if (typeof b[k] !== 'boolean') throw bad('الطلب مش مفهوم.');
     if (ctx.env.ENVIRONMENT !== 'staging' && ctx.env.ENVIRONMENT !== 'test' && ctx.actor.role !== 'primary') throw new ApiError('denied', 'primary only', { perm: 'primary' });
