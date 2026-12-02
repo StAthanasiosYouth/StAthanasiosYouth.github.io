@@ -279,3 +279,12 @@ html.ak-gated body { touch-action: none; }
 .fp.is-tz-pre .fp-bar { opacity: .3; pointer-events: none; }
 .fp.is-tz-pre .fp-mark { opacity: 0; }
 .ak-tz.is-pre button { display: none; }
+
+/* rev12f (owner 2026-12-02): on phones the side rail sat over the film screen (and its «حكاية أب» label over the skip
+   button). It now rests tucked in at the edge while the page is still or moves gently, and slides out only on a quick
+   scroll, going back in 1.4 s after the page stops. */
+@media (max-width: 900px) {
+  html.ak-past-hero .ak-rail2 { opacity: 0; pointer-events: none; transform: translateX(-140%); transition: opacity .3s ease, transform .45s cubic-bezier(.2, .7, .2, 1); }
+  html.ak-past-hero.ak-scroll-fast .ak-rail2 { opacity: 1; pointer-events: auto; transform: none; }
+  html:not(.ak-scroll-fast) .ak-rail2 a.on b { opacity: 0; }
+}

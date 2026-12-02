@@ -222,6 +222,14 @@ const onScroll = () => {
 addEventListener('scroll', onScroll, { passive: true }); onScroll();
 let scrollT = 0;   // the phone rail's chapter name: shown while the page moves, gone 1.2 s after it stops
 addEventListener('scroll', () => { html.classList.add('ak-scrolling'); clearTimeout(scrollT); scrollT = setTimeout(() => html.classList.remove('ak-scrolling'), 1200); }, { passive: true });
+// the phone rail comes out only on a quick scroll (owner 2026-12-02): over 1400 px/s across the last ~120 ms
+let fastT = 0, lastY = scrollY, lastT = performance.now(), speed = 0;
+addEventListener('scroll', () => {
+  const now = performance.now(), dt = Math.max(1, now - lastT);
+  speed = speed * 0.5 + (Math.abs(scrollY - lastY) / dt * 1000) * 0.5; lastY = scrollY; lastT = now;
+  if (speed > 1400) html.classList.add('ak-scroll-fast');
+  clearTimeout(fastT); fastT = setTimeout(() => { html.classList.remove('ak-scroll-fast'); speed = 0; }, 1400);
+}, { passive: true });
 
 /* rev. 9c (owner: «زي سهم لقدام يفهمه إنه يقدر يروح… بدل ما إنت بتحركه بداله»): every side-scrolling row on a phone gets
    arrows on its edges — the one toward the rest of the row breathes softly; a tap moves one card. Nothing moves on its own.
