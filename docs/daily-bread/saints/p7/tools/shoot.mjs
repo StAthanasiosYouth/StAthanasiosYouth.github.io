@@ -58,11 +58,11 @@ for (const [k, vp] of [['d', { width: 1440, height: 900 }], ['m', { width: 390, 
     const page = await browser.newPage();
     await page.setViewport(id === '15-film-full' && k === 'm' ? { width: 844, height: 390, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : full && k === 'm' ? { ...vp, deviceScaleFactor: 1 } : vp);
     page.on('pageerror', e => bad.push(id + '-' + k + ': ' + e.message));
-    await page.goto(BASE + url + (url.includes('?') ? '&' : '?') + 'w=' + (k === 'd' ? 'desktop' : 'phone'), { waitUntil: 'networkidle0' });
+    await page.goto(BASE + url + (url.includes('?') ? '&' : '?') + 'w=' + (k === 'd' ? 'desktop' : 'phone'), { waitUntil: 'networkidle2', timeout: 60000 });
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1', { timeout: 15000 }).catch(() => bad.push(id + '-' + k + ': not ready'));
     if (id.startsWith('00-gate')) await page.evaluate(() => { try { localStorage.removeItem('ak:gate'); } catch {} });
     if (at) await page.evaluate(sel => { const el = document.querySelector(sel); if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 70); }, at);
-    await sleep(900);
+    await sleep(url.startsWith('church.html') ? 3600 : 900);
     const side = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (side > 0) bad.push(`${id}-${k}: scrolls sideways ${side}px`);
     // a full page only when it is taller than the screen (a full shot of a short admin page loses the rail)

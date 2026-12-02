@@ -21,11 +21,8 @@ function sim(a, b) {   // 1 − normalised edit distance
 }
 
 const SRC = {
-  mercurius: () => {
-    const o = JSON.parse(readFileSync(join(ROOT, 'daily-bread/data/occasions.json'), 'utf8')).patrons.patron.praise;
-    return { title: 'مديح الشهيد العظيم أبي سيفين', by: 'التسجيل: قناة CTV', words: `${WORK}/mercurius-chunks.json`, audio: 'local/mercurius-full.m4a',
-      stanzas: o.verses.map(v => [...v, o.refrain]) };
-  },
+  mercurius: () => ({ title: 'مديح الشهيد العظيم أبي سيفين', by: 'التسجيل: قناة CTV · الكلام زي ما هو متقال (بيتراجع)', words: `${WORK}/mercurius-chunks.json`, audio: 'local/mercurius-full.m4a',
+    stanzas: JSON.parse(readFileSync(`${WORK}/mercurius-text.json`, 'utf8')) }),
   athanasius: () => ({ title: 'مديح البابا أثناسيوس الرسولي', by: 'التسجيل: الشماس بولس ملاك · قناة ME Sat · الكلام من التسجيل (بيتراجع)', words: `${WORK}/athanasius-words.json`, audio: 'local/athanasius-full.m4a',
     stanzas: JSON.parse(readFileSync(`${WORK}/athanasius-text.json`, 'utf8')) })
 };
