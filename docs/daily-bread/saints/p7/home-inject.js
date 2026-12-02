@@ -6,12 +6,15 @@ export const CSS = `
   box-shadow: 0 0 0 1px rgba(231, 189, 92, .55), 0 0 0 6px rgba(231, 189, 92, .08), 0 40px 80px -40px rgba(0, 0, 0, .9) !important; isolation: isolate; }
 .p7c::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: repeating-conic-gradient(from 0deg at 78% 30%, rgba(255, 228, 160, .07) 0 3deg, transparent 3deg 11deg);
-  -webkit-mask-image: radial-gradient(60% 70% at 78% 30%, #000, transparent); mask-image: radial-gradient(60% 70% at 78% 30%, #000, transparent); animation: p7spin 80s linear infinite; }
-@keyframes p7spin { to { transform: rotate(360deg); } }
+  -webkit-mask-image: radial-gradient(60% 70% at 78% 30%, #000, transparent); mask-image: radial-gradient(60% 70% at 78% 30%, #000, transparent); animation: p7rays 7s ease-in-out infinite; }
+/* the rays breathe in place: rotating the whole layer swung its corners and made the card look like it trembled */
+@keyframes p7rays { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 .p7c__grid { display: grid; grid-template-columns: 1.08fr 1fr; align-items: center; gap: 34px; padding: 30px; }
 .p7c__art { position: relative; border-radius: 20px; overflow: hidden; aspect-ratio: 16 / 9; box-shadow: 0 0 0 2px var(--g2), 0 0 0 7px rgba(231, 189, 92, .14), 0 30px 60px -24px #000; }
-.p7c__art img { width: 100%; height: 100%; object-fit: cover; display: block; animation: p7kb 18s ease-in-out infinite alternate; transform-origin: 50% 30%; }
-@keyframes p7kb { from { transform: scale(1); } to { transform: scale(1.06); } }
+.p7c__art img { width: 100%; height: 100%; object-fit: cover; display: block; animation: p7kb 18s ease-in-out infinite alternate; transform-origin: 50% 30%; will-change: transform; backface-visibility: hidden; }
+@keyframes p7kb { from { transform: translateZ(0) scale(1); } to { transform: translateZ(0) scale(1.05); } }
+.p7c__doors a { color: inherit; text-decoration: none; display: contents; }
+@media (prefers-reduced-motion: reduce) { .p7c::before, .p7c__art img, .p7c__art::after, .p7c__btn, .p7c__t { animation: none; } }
 .p7c__art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 240, 200, .28) 48%, transparent 60%); background-size: 260% 100%; animation: p7shine 5.5s ease-in-out infinite; mix-blend-mode: screen; }
 @keyframes p7shine { 0%, 55% { background-position: 130% 0; } 100% { background-position: -60% 0; } }
 .p7c__sound { position: absolute; inset-inline-start: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: .78rem; font-weight: 800; color: #3a2508; background: linear-gradient(180deg, var(--g1), var(--g2)); box-shadow: 0 6px 16px -6px #000; }
@@ -52,6 +55,7 @@ export const CSS = `
 `;
 const CH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M10 4h4M5 21V11l7-5 7 5v10M9 21v-5a3 3 0 0 1 6 0v5M3 21h18"/></svg>';
 const P7 = '/docs/daily-bread/saints/p7/';
+const PAGE = P7 + 'church.html';   // the built site: /our-church/
 
 export function inject(document) {
     const sh = new document.defaultView.CSSStyleSheet(); sh.replaceSync(CSS); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sh];   // the site's CSP refuses a <style>; a constructed sheet is allowed
@@ -65,7 +69,7 @@ export function inject(document) {
     if (ban) ban.style.setProperty('--banner-ar', '1.7778');
     if (ban) ban.querySelectorAll('img').forEach(i => { i.src = P7 + 'local/cover-church-1280.webp'; i.removeAttribute('srcset'); i.removeAttribute('data-srcset'); i.removeAttribute('sizes'); });
     s.querySelectorAll('picture source').forEach(x => x.remove());
-    const a = s.querySelector('.featured__title a'); a.textContent = 'تاريخ وحكاية كنيستنا'; a.removeAttribute('href');
+    const a = s.querySelector('.featured__title a'); a.textContent = 'تاريخ وحكاية كنيستنا'; a.href = PAGE;
     let t = s.querySelector('.featured__text'); if (!t) { t = document.createElement('p'); t.className = 'featured__text'; s.querySelector('.featured__title').after(t); }
     t.textContent = 'تاريخ من الإيمان... ومسيرة من المحبة';
     const cta = s.querySelector('.featured__cta'); if (cta) cta.firstChild.textContent = 'ادخل كنيستنا';
@@ -74,7 +78,7 @@ export function inject(document) {
     const dots = document.querySelector('.s2-sugg__dots'); if (dots) { const d0 = dots.firstElementChild.cloneNode(true); dots.prepend(d0); }
     /* 2. the quick link */
     const chips = document.querySelector('.s2-chips');
-    if (chips) { const c = chips.firstElementChild.cloneNode(true); c.lastChild.textContent = 'كنيستنا'; const ic = c.querySelector('svg'); if (ic) ic.outerHTML = CH; chips.prepend(c); }
+    if (chips) { const m = chips.firstElementChild; const c = document.createElement('a'); c.className = m.className; c.href = PAGE; c.innerHTML = CH + '<span>كنيستنا</span>'; chips.prepend(c); }
     /* 3. its own section, under «خدماتنا» */
     const sv = document.querySelector('.s2-rail--sv')?.closest('.widget');
     const sec = document.createElement('section'); sec.className = 'widget p7c'; sec.id = 'p7c';
@@ -86,12 +90,12 @@ export function inject(document) {
         <p class="p7c__s">تاريخ من الإيمان... ومسيرة من المحبة</p>
         <p class="p7c__p">من الكنيسة الخشبية الأولى إلى يومنا هذا، نروي حكاية كنيستنا، ونتعرّف على شفعائنا وآبائنا الرعاة، ونستعيد محطات من تاريخها ومسيرتها عبر الأجيال.</p>
         <ul class="p7c__doors">
-          <li><img src="${P7}local/abusefein-cut.webp" alt="">شفعاؤنا<small>أبو سيفين · البابا أثناسيوس</small></li>
-          <li><img src="/media/2026/img-bc3f23c3-480.webp" alt="">آباؤنا الرعاة<small>الأساقفة والكهنة</small></li>
-          <li><span class="p7c__yr">1965<br>2026</span>عبر السنين<small>محطات في مسيرتنا</small></li>
-          <li><img src="${P7}local/cover-1600.webp" alt="" class="p7c__film">«حكاية أب»<small>فيلم عن الأنبا ثاؤفيلس</small></li>
+          <li><a href="${PAGE}?at=patrons"><img src="${P7}local/abusefein-cut.webp" alt="">شفعاؤنا<small>أبو سيفين · البابا أثناسيوس</small></a></li>
+          <li><a href="${PAGE}?at=shepherds"><img src="/media/2026/img-bc3f23c3-480.webp" alt="">آباؤنا الرعاة<small>الأساقفة والكهنة</small></a></li>
+          <li><a href="${PAGE}?at=years"><span class="p7c__yr">1965<br>2026</span>عبر السنين<small>محطات في مسيرتنا</small></a></li>
+          <li><a href="${PAGE}?at=film"><img src="${P7}local/cover-1600.webp" alt="" class="p7c__film">«حكاية أب»<small>فيلم عن الأنبا ثاؤفيلس</small></a></li>
         </ul>
-        <div class="p7c__go"><a class="p7c__btn">ادخل كنيستنا ←</a><span class="p7c__next">عيد استشهاد أبي سيفين <b>بعد يومين</b></span></div>
+        <div class="p7c__go"><a class="p7c__btn" href="${PAGE}">ادخل كنيستنا ←</a><span class="p7c__next">عيد استشهاد أبي سيفين <b>بعد يومين</b></span></div>
       </div></div>`;
     (sv || document.querySelector('.s2-sugg')).after(sec);
 }
