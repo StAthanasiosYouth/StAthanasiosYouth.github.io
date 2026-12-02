@@ -26,7 +26,8 @@ import { sha256, randomId } from '../lib/hash.js';
 import { limit } from '../lib/ratelimit.js';
 import { activityStmt } from '../lib/activity.js';
 import { checkProgram, checkTopic, checkFeasts, topicFile, cairoDay, dayAdd, dayDiff, currentOf, nextOf, liveOn, PROGRAM_ID, minuteOf } from './model.js';
-import { breadSettings, settingStmt, datedPrograms, publishStmts, fileStmts, mirrorSoon } from './store.js';
+import { forgetFilmsState } from '../films/films.js';
+import { breadSettings, SLIDES, settingStmt, datedPrograms, publishStmts, fileStmts, mirrorSoon } from './store.js';
 import { purgeStmts } from './alerts.js';
 import { STAYS } from './talk.js';
 import { defaultStayStmt } from './talk-admin.js';
@@ -319,7 +320,7 @@ export async function adminBreadSettings(ctx) {
 }
 
 /*
- * POST /v1/admin/bread/settings { defaultTime?, maxSlots?, emptyMuted?, module?, push? }
+ * POST /v1/admin/bread/settings { defaultTime?, maxSlots?, emptyMuted?, module?, push?, slide?, homeCard?, … }
  * The two switches are the Primary Admin's (staging: any admin, for the checks), like the booking switch.
  */
 export async function adminBreadSettingsSave(ctx) {
@@ -351,6 +352,15 @@ export async function adminBreadSettingsSave(ctx) {
     if (typeof b.talkAccountsOnly !== 'boolean') throw bad('الطلب مش مفهوم.');
     stmts.push(settingStmt(db, 'bread_talk_accounts_only', b.talkAccountsOnly ? '1' : '0', by, now)); changed.push('talkAccountsOnly');
   }
+  // the home: the slide's place among the Suggestions (or off), the card beside the greeting (owner 2026-12-03)
+  if (b.slide !== undefined) {
+    if (!SLIDES.includes(b.slide)) throw bad('اختار مكان الشريحة.');
+    stmts.push(settingStmt(db, 'bread_slide', b.slide, by, now)); changed.push('slide');
+  }
+  if (b.homeCard !== undefined) {
+    if (typeof b.homeCard !== 'boolean') throw bad('الطلب مش مفهوم.');
+    stmts.push(settingStmt(db, 'bread_home_card', b.homeCard ? '1' : '0', by, now)); changed.push('homeCard');
+  }
   for (const [k, key] of [['module', 'BREAD_MODULE'], ['push', 'BREAD_PUSH'], ['saints', 'BREAD_SAINTS'], ['occasions', 'BREAD_OCCASIONS'], ['talk', 'BREAD_TALK'], ['films', 'FILMS'], ['church', 'OUR_CHURCH']]) {
     if (b[k] === undefined) continue;
     if (typeof b[k] !== 'boolean') throw bad('الطلب مش مفهوم.');
@@ -360,6 +370,7 @@ export async function adminBreadSettingsSave(ctx) {
   if (!stmts.length) throw bad('مفيش حاجة اتغيرت.');
   stmts.push(activityStmt(db, { actor: by, actorName: ctx.actor.name, action: 'bread.settings', entityType: 'bread', entityId: 'settings', summary: 'إعدادات خبزنا اليومي: ' + changed.join('، '), changes: { fields: changed } }));
   await retry(() => db.batch(stmts));
+  forgetFilmsState();   // the home reads these through /v1/films/state: this isolate at once, the others within a minute
   return adminBreadSettings(ctx);
 }
 

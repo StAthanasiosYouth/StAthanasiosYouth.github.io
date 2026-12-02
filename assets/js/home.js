@@ -87,6 +87,7 @@ function suggestions(featured, services, servicesSection, chips) {
   services.forEach(el => track.append(el));
   [...track.children].forEach((slide, i) => {
     slide.classList.add('s2-slide');
+    slide.dataset.kind = i < featured.length ? 'featured' : 'service';   // «خبزنا اليومي» can stand after the featured ones
     slide.prepend(i < featured.length ? tag('star', 'مميز') : tag(servicesSection.icon || 'theatre', servicesSection.title || 'خدماتنا'));
   });
 
@@ -401,10 +402,12 @@ export function startHome(main) {
   const sugg = main.querySelector('.s2-sugg');
   // «حول كنيستنا» (P7): its slide, chip and section, only while OUR_CHURCH = 1; the slides start turning once it is in
   const church = import('./our-church/home.js').then(m => m.placeChurch(main)).catch(error => console.warn(error));
-  if (sugg) church.finally(() => { if (sugg.isConnected) turnSlides(sugg); });
+  // «خبزنا اليومي»: its slide where the admin put it (after the church's), only while the section is open (bread/gate.js)
+  const bread = sugg ? import('./bread/home-slide.js').then(m => m.placeSlide(main, church)).catch(error => console.warn(error)) : null;
+  if (sugg) Promise.allSettled([church, bread]).then(() => { if (sugg.isConnected) turnSlides(sugg); });
   else clearInterval(slideTimer);
 
-  // «خبزنا اليومي»: its card beside the greeting, only while the section is open (bread/gate.js)
+  // «خبزنا اليومي»: its card beside the greeting, unless the admin turned it off (bread/gate.js, bread.card)
   import('./bread/home-card.js').then(m => m.placeCard(main)).catch(error => console.warn(error));
 
   main.querySelectorAll('.s2-head .s2-arrows button').forEach(b => {

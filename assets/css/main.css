@@ -1052,6 +1052,14 @@ ol {
   border-radius: 41px 41px 12px 12px;
 }
 
+/* «خبزنا اليومي» slide (assets/js/bread/home-slide.js): the section's mark in place of the icon */
+.featured__art .br-slide__mark {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+}
+
 .featured__art .icon {
   width: 50px;
   height: 50px;

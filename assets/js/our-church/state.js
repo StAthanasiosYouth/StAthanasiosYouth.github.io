@@ -23,10 +23,11 @@ export function churchState() {
       const b = await r.json();
       if (!r.ok || typeof b.church !== 'boolean') throw new Error('state');
       set(ON_KEY, b.church ? '1' : '0');
-      return { api, church: b.church, films: !!b.films, list: Array.isArray(b.list) ? b.list : [] };
+      // bread: the home's «خبزنا اليومي» slide and card ({ slide, card }) while that section is open, else null
+      return { api, church: b.church, films: !!b.films, list: Array.isArray(b.list) ? b.list : [], bread: b.bread && typeof b.bread === 'object' ? b.bread : null };
     }
     catch {
-      return { api, church: get(ON_KEY) === '1', films: false, list: [], offline: true };
+      return { api, church: get(ON_KEY) === '1', films: false, list: [], bread: null, offline: true };
     }
     finally { clearTimeout(t); }
   })();

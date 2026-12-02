@@ -61,6 +61,7 @@ export async function placeChurch(main) {
     const s = model.cloneNode(true);
     s.classList.add('has-banner', 'p7-slide');
     s.classList.remove('is-cur');
+    s.dataset.kind = 'church';
     const tag = s.querySelector('.s2-slide__tag'); if (tag) tag.innerHTML = CH + 'كنيستنا';
     const ban = s.querySelector('.section-banner');
     if (ban) {

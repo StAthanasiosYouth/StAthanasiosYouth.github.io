@@ -64,6 +64,27 @@ test('state: the page and the home read both switches; the list is empty while F
   assert.match(r.headers.get('cache-control'), /max-age=60/);
 });
 
+test('state: the home «خبزنا اليومي» slide and card, only while BREAD_MODULE = 1; set from the bread settings', async () => {
+  const w = await world();
+  let r = await w.h.call('/v1/films/state');
+  assert.equal(r.body.bread, null, 'section closed: nothing');
+  await w.h.db.prepare("UPDATE settings SET value = '1' WHERE key = 'BREAD_MODULE'").run();
+  forgetFilmsState();
+  r = await w.h.call('/v1/films/state');
+  assert.deepEqual(r.body.bread, { slide: 'first', card: true }, 'the defaults');
+  // any bread admin may place it (not a switch): the place, the card
+  let s = await w.admin('POST', 'bread/settings', { slide: 'last', homeCard: false });
+  assert.equal(s.status, 200, JSON.stringify(s.body));
+  assert.equal(s.body.settings ? s.body.settings.slide : s.body.slide, 'last');
+  r = await w.h.call('/v1/films/state');
+  assert.deepEqual(r.body.bread, { slide: 'last', card: false });
+  assert.equal((await w.admin('POST', 'bread/settings', { slide: 'middle' })).body.code, 'invalid');
+  assert.equal((await w.admin('POST', 'bread/settings', { homeCard: 'no' })).body.code, 'invalid');
+  await w.admin('POST', 'bread/settings', { slide: 'off', homeCard: true });
+  r = await w.h.call('/v1/films/state');
+  assert.deepEqual(r.body.bread, { slide: 'off', card: true });
+});
+
 test('views: one a press, counted per Cairo day; refused while off', async () => {
   let w = await world({ films: false, published: true });
   assert.equal((await w.h.call('/v1/films/hekayet-ab/view', { method: 'POST', body: {} })).body.code, 'disabled');

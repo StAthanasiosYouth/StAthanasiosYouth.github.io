@@ -14,7 +14,9 @@ import { logLine } from '../lib/log.js';
 import { makeJob } from '../jobs.js';
 import { indexFile, filePath } from './model.js';
 
-export const SETTING_KEYS = ['BREAD_MODULE', 'BREAD_PUSH', 'BREAD_EMPTY_MUTED', 'bread_default_time', 'bread_max_slots', 'BREAD_SAINTS', 'BREAD_OCCASIONS', 'BREAD_TALK', 'bread_talk_stay', 'bread_talk_accounts_only', 'FILMS', 'OUR_CHURCH'];
+export const SETTING_KEYS = ['BREAD_MODULE', 'BREAD_PUSH', 'BREAD_EMPTY_MUTED', 'bread_default_time', 'bread_max_slots', 'BREAD_SAINTS', 'BREAD_OCCASIONS', 'BREAD_TALK', 'bread_talk_stay', 'bread_talk_accounts_only', 'FILMS', 'OUR_CHURCH', 'bread_slide', 'bread_home_card'];
+/* the home's «خبزنا اليومي» slide (owner 2026-12-03): where it stands among the Suggestions, or off */
+export const SLIDES = ['first', 'after', 'last', 'off'];
 
 export async function breadSettings(db) {
   const { results } = await retry(() => db.prepare(`SELECT key, value FROM settings WHERE key IN (${SETTING_KEYS.map(() => '?').join(',')})`).bind(...SETTING_KEYS).all());
@@ -28,6 +30,8 @@ export async function breadSettings(db) {
     talk: s.BREAD_TALK === '1',   // P5b: reactions, comments, sharing on the occasion cards
     films: s.FILMS === '1',   // P7: the film player serves «حكاية أب»
     church: s.OUR_CHURCH === '1',   // P7: «حول كنيستنا» (/our-church/), its home slide, section and chip, the tab card
+    slide: SLIDES.includes(s.bread_slide) ? s.bread_slide : 'first',   // the home slide's place (or off)
+    homeCard: s.bread_home_card !== '0',   // the card beside the greeting (on unless turned off)
     talkStay: s.bread_talk_stay != null && [0, 1, 3, 7, 14].includes(Number(s.bread_talk_stay)) ? Number(s.bread_talk_stay) : 1,
     talkAccountsOnly: s.bread_talk_accounts_only === '1',
     defaultTime: /^\d{2}:\d{2}$/.test(s.bread_default_time || '') ? s.bread_default_time : '08:00',
