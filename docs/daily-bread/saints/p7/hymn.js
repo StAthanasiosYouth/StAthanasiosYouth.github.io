@@ -34,20 +34,20 @@ export async function openHymn(id, { autoplay = false, hold = null, from = null 
       { transform: `translate(${innerWidth / 2 - r.left - r.width / 2}px, ${innerHeight / 2 - r.top - r.height / 2}px) scale(${W / r.width})`, opacity: 1, filter: 'drop-shadow(0 0 60px rgba(255,214,120,.8))', offset: .55 },
       { transform: `translate(${innerWidth / 2 - r.left - r.width / 2}px, ${innerHeight / 2 - r.top - r.height / 2}px) scale(${W / r.width * 1.08})`, opacity: 0, filter: 'drop-shadow(0 0 90px rgba(255,214,120,.9)) blur(6px)' }],
       { duration: 2200, easing: 'cubic-bezier(.2,.7,.2,1)' }).finished.then(() => fly.remove());
-    d.querySelector('[data-body]').animate([{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 0, offset: .5 }, { opacity: 1, transform: 'none' }], { duration: 2200, easing: 'ease' });
+    d.querySelector('[data-body]').animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 2000, easing: 'ease' });
   }
   words.push(...d.querySelectorAll('.ak-st span'));
   const sts = [...d.querySelectorAll('.ak-st')];
   const body = d.querySelector('[data-body]');
   const audio = new Audio(S.audio);
-  let cur = -1, raf = 0;
+  let cur = -1, raf = 0, first = true;
   function paint(t) {
     for (const w of words) { const s = Number(w.dataset.s); w.classList.toggle('is-sung', t >= s); }
     // the word being sung: the last one started
     let now = null; for (const w of words) if (Number(w.dataset.s) <= t) now = w;
     words.forEach(w => w.classList.toggle('is-now', w === now && t - Number(w.dataset.s) < 2.2));
     let k = 0; sts.forEach((s, i) => { if (Number(s.dataset.s) <= t + 0.4) k = i; });
-    if (k !== cur) { cur = k; sts.forEach((s, i) => { s.classList.toggle('is-on', i === k); s.classList.toggle('is-past', i < k); }); const s = sts[k]; body.scrollTo({ top: s.offsetTop - body.clientHeight / 2 + s.clientHeight / 2, behavior: hold == null ? 'smooth' : 'instant' }); }
+    if (k !== cur) { cur = k; sts.forEach((s, i) => { s.classList.toggle('is-on', i === k); s.classList.toggle('is-past', i < k); }); const s = sts[k]; body.scrollTo({ top: s.offsetTop - body.clientHeight / 2 + s.clientHeight / 2, behavior: hold == null && !first ? 'smooth' : 'instant' }); first = false; }
     d.querySelector('[data-fill]').style.width = (t / S.dur * 100) + '%';
     d.querySelector('[data-time]').textContent = `${clock(t)} / ${clock(S.dur)}`;
   }

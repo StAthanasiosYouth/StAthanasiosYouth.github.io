@@ -66,3 +66,22 @@ html[data-ak="dark"] .ak-photo, html[data-ak="dark"] [data-anim="draw"].in .ak-p
 .ak-yr-era { scroll-snap-align: start; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 18px 14px; border-radius: 22px; border: 1px dashed rgba(255, 236, 190, .55); color: #fff6e4; text-align: center; min-width: 170px; }
 .ak-yr-era b { font-size: 1.35rem; font-weight: 900; }
 .ak-yr-era small { font-size: .82rem; opacity: .85; line-height: 1.5; }
+
+/* rev. 6 (owner): the entry button always reachable; the saint beside Fr Ibrahim (never on his face), right on his word */
+.ak-gate__c { z-index: 3; }
+.ak-gate__words, .ak-gate__saint, .ak-gate__moments, .ak-gate__light { pointer-events: none; }
+.ak-gate__saint { left: 30%; transition: opacity 1.1s ease, transform 1.6s cubic-bezier(.2, .7, .2, 1), filter 1s; }
+.ak-gate__m--right { object-position: 35% 50%; }
+.ak-gate__m--ibrahim { object-position: 62% 30%; }
+@media (max-width: 760px) {
+  .ak-gate__saint { left: 50%; top: 2%; height: 26%; }
+  .ak-gate__m--ibrahim { object-position: 75% 30%; }
+  .ak-gate__m--low1 { display: block; left: -10%; right: auto; top: 34%; bottom: auto; width: 120%; height: 32%; }
+  .ak-gate__m--low1.is-in { opacity: .3; }
+  .ak-gate__words { top: 42%; }
+}
+/* phones: the cover big and still (no drifting) */
+@media (max-width: 760px) { .ak-hero__art img { animation: none; object-position: 50% 50%; } }
+/* the hymn sheet fills the phone's whole screen */
+.ak-hymn { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-height: 100dvh; }
+@media (max-width: 760px) { .ak-gate__saint { left: 24%; top: 4%; height: 24%; } }
