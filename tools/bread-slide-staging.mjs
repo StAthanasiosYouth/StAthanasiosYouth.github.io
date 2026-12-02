@@ -21,7 +21,7 @@ const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Pro
 const SLOGAN = 'كلمة تحيينا... وكنيسة تجمعنا';
 let failed = 0;
 function check(name, ok, detail) {
-  console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(detail).slice(0, 400)));
+  console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '  ' + String(JSON.stringify(detail)).slice(0, 400)));
   if (!ok) failed++;
 }
 function sql(command) {
@@ -47,7 +47,11 @@ async function until(want, label) {
   let s;
   while (Date.now() - t0 < 90000) {
     s = await state();
-    if (JSON.stringify(s.bread) === JSON.stringify(want)) { console.log(`     state ${label} after ${Math.round((Date.now() - t0) / 1000)} s`); return true; }
+    if (JSON.stringify(s.bread) === JSON.stringify(want)) {
+      console.log(`     state ${label} after ${Math.round((Date.now() - t0) / 1000)} s; a minute more for every isolate`);
+      await new Promise(r => setTimeout(r, 65000));   // one isolate answered; the others keep theirs up to a minute
+      return true;
+    }
     await new Promise(r => setTimeout(r, 5000));
   }
   return check('state: ' + label, false, s.bread);

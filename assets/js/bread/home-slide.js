@@ -2,7 +2,7 @@
  * «خبزنا اليومي» — its slide among the home's Suggestions (owner 2026-12-03; preview docs/daily-bread/home-slide/, cover
  * A3: the two seals, their names in the logos' lettering, «كلمة تحيينا... وكنيسة تجمعنا»).
  *
- * Only while the section is open (gate.js). Where it stands is the admin's («خبزنا اليومي ← الإعدادات»), read with the
+ * Only while the section is open (BREAD_MODULE = 1), with or without a program. Where it stands is the admin's («خبزنا اليومي ← الإعدادات»), read with the
  * page's other switches from /v1/films/state (`bread.slide`): first of all, after the featured slides, last, or off.
  * Unreachable → first. The words under the title: the slogan while a program runs; on a day with no program, the next
  * occasion of «مناسبات كنيستنا» within two weeks («نحب نفكّرك: …»), else the slogan again.
@@ -54,11 +54,14 @@ function dots(main, n) {
 /** the slide into the home page `main`, after `before` (the church's own slide) settles; quiet when closed or off */
 export async function placeSlide(main, before = Promise.resolve()) {
   const [gate, st] = await Promise.all([breadGate(), churchState()]);
-  if (!gate.on || !gate.index) return;
+  // open = BREAD_MODULE (st.bread is set only then), even with no program published at all (gate.js calls that
+  // closed: its card and menu link need a program); the Worker unreachable → what gate.js knows
+  const open = st.bread ? true : st.offline ? gate.on : false;
+  if (!open) return;
   const where = (st.bread && st.bread.slide) || 'first';
   if (where === 'off') return;
   const day = cairoDay();
-  const { live } = programsOn(gate.index, day);
+  const { live } = gate.index ? programsOn(gate.index, day) : { live: null };
   const file = live ? null : await loadOccasions().catch(() => null);
   await before.catch(() => {});
   if (!main.isConnected || main.querySelector('.br-slide')) return;

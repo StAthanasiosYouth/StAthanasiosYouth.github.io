@@ -131,3 +131,13 @@ test('a day with no program: the next occasion within two weeks («نحب نفك
   await done(r);
   await w.startOn(prog.id, dayAdd(cairoDay(), -2));
 });
+
+test('no program published at all (the files empty): the slide still shows while the section is open; no card', async () => {
+  await set({});
+  w.staticOff = true;   // the static index missing → gate.js says closed (no card, no menu link)
+  const r = await home();
+  w.staticOff = false;
+  assert.equal(r.slides[0], 'bread', JSON.stringify(r.slides));
+  assert.equal(await r.page.$('.br-home'), null);
+  await done(r);
+});
