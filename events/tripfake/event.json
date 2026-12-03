@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "v": "35949c5f3a8d",
+  "id": "evt-d3f3bdd6",
+  "slug": "tripfake",
+  "kind": "trip",
+  "kindLabel": "رحلة",
+  "title": "رحلة لسفاجا",
+  "shortTitle": "رحلة لبيتك في مكانك",
+  "summary": "",
+  "body": "دي التفاصيل المش موجودة",
+  "theme": "azure",
+  "cover": {
+    "src": "media/2026/img-bcc3f824.webp",
+    "thumb": "media/2026/img-bcc3f824-480.webp",
+    "w": 1122,
+    "h": 1402,
+    "alt": "",
+    "color": "#075b71"
+  },
+  "gallery": [],
+  "startAt": "2026-12-04T10:00",
+  "endAt": "2026-12-18T23:59",
+  "location": {
+    "name": "سفاجا",
+    "url": null
+  },
+  "terms": "",
+  "partner": null,
+  "booking": null,
+  "publishedAt": "2026-12-03T16:07"
+}

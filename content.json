@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "revision": "098b49623487",
-  "publishedAt": "2026-12-03T14:03:58.736Z",
+  "revision": "375ffa4d6e23",
+  "publishedAt": "2026-12-03T14:07:01.335Z",
   "timezone": "Africa/Cairo",
   "site": {
     "name": "أسرة البابا أثناسيوس لخدمة شعب كنيستها الحبيبة في سفاجا",
@@ -439,6 +439,34 @@
       "displayMobile": "",
       "competition": "tgrba-msabqa-msh-hqyqya-lkhdam",
       "ctaLabel": "ابدأ المسابقة"
+    },
+    {
+      "id": "act-0bd6574b",
+      "type": "trip",
+      "section": "activities",
+      "title": "رحلة لسفاجا",
+      "subtitle": "",
+      "description": "",
+      "image": {
+        "src": "media/2026/img-bcc3f824.webp",
+        "thumb": "media/2026/img-bcc3f824-480.webp",
+        "w": 1122,
+        "h": 1402,
+        "alt": "",
+        "color": "#075b71"
+      },
+      "icon": "",
+      "cta": null,
+      "location": "سفاجا",
+      "startAt": "2026-12-04T10:00",
+      "endAt": "2026-12-18T23:59",
+      "visibleFrom": "",
+      "visibleUntil": "2026-12-19T11:59",
+      "display": "",
+      "displayMobile": "",
+      "event": "tripfake",
+      "ctaLabel": "",
+      "booking": null
     }
   ],
   "types": [
@@ -454,6 +482,13 @@
       "label": "مسابقة",
       "icon": "trophy",
       "theme": "ember",
+      "banner": null
+    },
+    {
+      "key": "trip",
+      "label": "رحلة",
+      "icon": "bus",
+      "theme": "azure",
       "banner": null
     }
   ],
@@ -665,6 +700,30 @@
       },
       "partner": "bug",
       "v": "756764ceda61"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt-d3f3bdd6",
+      "slug": "tripfake",
+      "kind": "trip",
+      "kindLabel": "رحلة",
+      "title": "رحلة لسفاجا",
+      "shortTitle": "رحلة لبيتك في مكانك",
+      "summary": "",
+      "cover": {
+        "src": "media/2026/img-bcc3f824.webp",
+        "thumb": "media/2026/img-bcc3f824-480.webp",
+        "w": 1122,
+        "h": 1402,
+        "alt": "",
+        "color": "#075b71"
+      },
+      "startAt": "2026-12-04T10:00",
+      "endAt": "2026-12-18T23:59",
+      "booking": null,
+      "partner": null,
+      "v": "35949c5f3a8d"
     }
   ],
   "partners": {
