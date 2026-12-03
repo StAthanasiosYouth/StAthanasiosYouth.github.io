@@ -89,7 +89,7 @@ async function placeSection(main, live, file, day) {
           <li><a href="${PAGE}"><img src="${IMG}logo-b-512.webp" alt="" loading="lazy">كلمة النهارده<small>آية وموضوع كل يوم</small></a></li>
           <li><a href="${PAGE}?s=church"><img src="${IMG}church-logo-256.webp" alt="" loading="lazy">مناسبات كنيستنا<small>أعيادنا وذكرياتنا</small></a></li>
           <li><a href="${PAGE}?s=reminders"><img src="${IMG}mark-128.webp" alt="" loading="lazy">فكّرني<small>في الميعاد اللي يناسبك</small></a></li>
-          <li><a href="${PAGE}"><img src="${IMG}family-seal.webp" alt="" loading="lazy">تأملك<small>اكتب اللي لمسك</small></a></li>
+          <li><a href="${PAGE}#reflect"><img src="${IMG}family-seal.webp" alt="" loading="lazy">تأملك<small>اكتب اللي لمسك</small></a></li>
         </ul>
         <div class="p7c__go"><a class="p7c__btn" href="${PAGE}">ادخل خبزنا اليومي ←</a>${line !== SLOGAN ? `<span class="p7c__next">${line.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])}</span>` : ''}</div>
       </div></div>`;
