@@ -51,6 +51,52 @@ function dots(main, n) {
   box.hidden = n < 2;
 }
 
+let styled = null;
+function styles() {
+  // the section wears «حول كنيستنا»'s look (the two sit near each other on the page, owner: «متناسقة»)
+  return (styled ||= new Promise(ok => {
+    if (document.querySelector('link[data-our-church]')) { ok(); return; }
+    const l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = ROOT + 'assets/css/our-church/home.css'; l.dataset.ourChurch = '';
+    l.onload = l.onerror = () => ok();
+    document.head.append(l);
+  }));
+}
+
+/*
+ * its own section on the home page (owner 2026-12-03): where «الصفحة ← ترتيب الصفحة» puts «خبزنا اليومي» (default:
+ * above «خدماتنا»); content older than that section: above «خدماتنا»; switched off there: none.
+ */
+async function placeSection(main, live, file, day) {
+  if (main.querySelector('#brs')) return;
+  const slot = main.querySelector('[data-slot="bread"]');
+  const known = (main.dataset.homeKeys || '').split(' ').includes('bread');
+  const services = main.querySelector('.s2-rail--sv')?.closest('.widget');
+  if (!slot && (known || !services)) return;
+  await styles();
+  if (!main.isConnected || main.querySelector('#brs')) return;
+  const sec = document.createElement('section');
+  sec.className = 'widget p7c br-sec'; sec.id = 'brs'; sec.setAttribute('aria-labelledby', 'brs-t');
+  const line = slideText(live, file, day);
+  sec.innerHTML = `<div class="p7c__grid">
+      <a class="p7c__art" href="${PAGE}" tabindex="-1" aria-hidden="true"><img src="${IMG}home-slide-1280.webp" alt="" loading="lazy"></a>
+      <div class="p7c__w">
+        <p class="p7c__k">✝ خبزنا اليومي</p>
+        <h2 class="p7c__t" id="brs-t">خبزنا اليومي</h2>
+        <p class="p7c__s">${SLOGAN}</p>
+        <p class="p7c__p">كل يوم كلمة من الإنجيل تقوّيك وموضوع تعيش بيه يومك، وتأمل قصير تكتبه، ومناسبات كنيستنا وأعياد قديسينا في يومها. ولو تحب، يفكّرك في الميعاد اللي يناسبك.</p>
+        <ul class="p7c__doors">
+          <li><a href="${PAGE}"><img src="${IMG}logo-b-512.webp" alt="" loading="lazy">كلمة النهارده<small>آية وموضوع كل يوم</small></a></li>
+          <li><a href="${PAGE}?s=church"><img src="${IMG}church-logo-256.webp" alt="" loading="lazy">مناسبات كنيستنا<small>أعيادنا وذكرياتنا</small></a></li>
+          <li><a href="${PAGE}?s=reminders"><img src="${IMG}mark-128.webp" alt="" loading="lazy">فكّرني<small>في الميعاد اللي يناسبك</small></a></li>
+          <li><a href="${PAGE}"><img src="${IMG}family-seal.webp" alt="" loading="lazy">تأملك<small>اكتب اللي لمسك</small></a></li>
+        </ul>
+        <div class="p7c__go"><a class="p7c__btn" href="${PAGE}">ادخل خبزنا اليومي ←</a>${line !== SLOGAN ? `<span class="p7c__next">${line.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])}</span>` : ''}</div>
+      </div></div>`;
+  if (slot) slot.replaceWith(sec);
+  else services.before(sec);
+}
+
 /** the slide into the home page `main`, after `before` (the church's own slide) settles; quiet when closed or off */
 export async function placeSlide(main, before = Promise.resolve()) {
   const [gate, st] = await Promise.all([breadGate(), churchState()]);
@@ -59,12 +105,13 @@ export async function placeSlide(main, before = Promise.resolve()) {
   const open = st.bread ? true : st.offline ? gate.on : false;
   if (!open) return;
   const where = (st.bread && st.bread.slide) || 'first';
-  if (where === 'off') return;
   const day = cairoDay();
   const { live } = gate.index ? programsOn(gate.index, day) : { live: null };
   const file = live ? null : await loadOccasions().catch(() => null);
   await before.catch(() => {});
-  if (!main.isConnected || main.querySelector('.br-slide')) return;
+  if (!main.isConnected) return;
+  await placeSection(main, live, file, day);
+  if (where === 'off' || main.querySelector('.br-slide')) return;
   const track = main.querySelector('.s2-sugg__track');
   const model = track && (track.querySelector('.featured.has-banner:not(.p7-slide)') || track.firstElementChild);
   if (!model) return;

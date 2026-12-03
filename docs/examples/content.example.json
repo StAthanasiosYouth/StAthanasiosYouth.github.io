@@ -1,6 +1,6 @@
 {
   "schema": 3,
-  "revision": "efeb586b9dab",
+  "revision": "f9da808301c2",
   "publishedAt": "2026-10-08T09:00:00.000Z",
   "timezone": "Africa/Cairo",
   "site": {
@@ -402,6 +402,28 @@
       "key": "share",
       "kind": "share",
       "title": "شارك الصفحة",
+      "subtitle": "",
+      "icon": "",
+      "theme": "",
+      "banner": null,
+      "visibleFrom": "",
+      "visibleUntil": ""
+    },
+    {
+      "key": "bread",
+      "kind": "bread",
+      "title": "خبزنا اليومي",
+      "subtitle": "",
+      "icon": "",
+      "theme": "",
+      "banner": null,
+      "visibleFrom": "",
+      "visibleUntil": ""
+    },
+    {
+      "key": "church",
+      "kind": "church",
+      "title": "حول كنيستنا",
       "subtitle": "",
       "icon": "",
       "theme": "",

@@ -687,6 +687,7 @@ function apiSaveSection(input, isNew) {
     // someone else is editing it right now (Presence.gs; API mode only)
     assertUnlocked_(isNew ? '' : 'sections:' + key);
 
+    if (!isNew && builtin) ensureBuiltinRows_();
     var rows = sortRows_(readTable_('Sections'));
     var exists = rows.some(function (row) { return row.key === key; });
     var before = rows.filter(function (row) { return row.key === key; })[0] || null;
@@ -758,6 +759,7 @@ function apiSetSectionEnabled(key, enabled) {
 
     // someone else is editing it right now (Presence.gs; API mode only)
     assertUnlocked_('sections:' + key);
+    if (builtinSection_(key)) ensureBuiltinRows_();
     var row = activityBefore_('Sections', 'key', key);
     if (!row) {
       throw builtinSection_(key)
@@ -806,12 +808,29 @@ function apiDeleteSection(key) {
 }
 
 
+/* a built-in section with no row yet («خبزنا اليومي», «حول كنيستنا» added 2026-12-03): its row, where the page shows it */
+function ensureBuiltinRows_() {
+
+  var rows = readTable_('Sections');
+  var none = function () { return ''; };
+  var quiet = function () {};
+  var same = function (where, value) { return value; };
+  var layout = resolveLayout_(rows, none, quiet, same);
+
+  layout.rows.filter(function (row) { return row.virtual && row.kind !== 'meeting'; }).forEach(function (row) {
+    upsertRow_('Sections', 'key', { key: row.key, kind: row.kind, title: row.title, order: row.order, enabled: true });
+  });
+
+}
+
+
 function apiMoveSection(key, direction) {
 
   assertAdmin_();
   validId_(key);
 
   return mutate_('section.move', key + ' ' + direction, function () {
+    ensureBuiltinRows_();
     moveWithin_('Sections', sortRows_(readTable_('Sections')), key, direction);
     activityNote_({ action: 'reorder', type: 'sections', id: '', title: '' });
   });

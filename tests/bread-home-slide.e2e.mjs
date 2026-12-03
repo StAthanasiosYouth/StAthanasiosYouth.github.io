@@ -21,8 +21,17 @@ const SLOGAN = 'كلمة تحيينا... وكنيسة تجمعنا';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let w, browser, prog;
+// «ترتيب الصفحة» (owner 2026-12-03): the published content as the admin would publish it after moving the two sections
+let layoutPatch = null;
+const patchContent = (file, body) => {
+  if (!layoutPatch || !/[\\/]content\.json$/.test(file)) return body;
+  const c = JSON.parse(body.toString());
+  layoutPatch(c);
+  return Buffer.from(JSON.stringify(c));
+};
+const entry = (key) => ({ key, kind: key, title: key === 'bread' ? 'خبزنا اليومي' : 'حول كنيستنا', subtitle: '', icon: '', theme: '', banner: null, visibleFrom: '', visibleUntil: '' });
 test.before(async () => {
-  w = await startWorld({ sitePort: 4798, apiPort: 4799 });
+  w = await startWorld({ sitePort: 4798, apiPort: 4799, siteFixups: patchContent });
   await w.h.db.prepare("INSERT INTO published_revisions (id, kind, key, rev, hash, body, live, publish_id, published_at) VALUES ('rev-oc', 'bread', 'occasions', 1, 'x', ?, 1, 'p', 0)")
     .bind(readFileSync(join(ROOT, 'daily-bread/data/occasions.json'), 'utf8')).run();
   await w.setting('BREAD_OCCASIONS', '1');
@@ -59,6 +68,13 @@ async function home({ width = 390, height = 844 } = {}) {
 }
 // the shots show the bread slide itself (the slides turn every 5 s)
 const toSlide = async page => { await page.evaluate(() => { const t = document.querySelector('.s2-sugg__track'); const s = t.querySelector('.br-slide'); t.scrollTo({ left: s.offsetLeft - t.offsetLeft - (t.clientWidth - s.clientWidth) / 2, behavior: 'instant' }); }); await sleep(400); };
+// the top-level blocks of the page, in order: «خدماتنا», the map, the two sections
+const blocks = page => page.evaluate(() => {
+  const main = document.getElementById('main');
+  const top = el => { while (el && el.parentElement !== main) el = el.parentElement; return el; };
+  const at = el => (el ? [...main.children].indexOf(top(el)) : -1);
+  return { services: at(document.querySelector('.s2-rail--sv')), map: at(document.querySelector('#location-map')), news: at(document.querySelector('[data-area="s2-sugg"]')), bread: at(document.querySelector('#brs')), church: at(document.querySelector('#p7c')) };
+});
 const done = async (r) => {
   assert.ok(await r.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, 'no sideways scroll');
   assert.deepEqual(r.errors, []);
@@ -86,6 +102,14 @@ test('open, the defaults: the slide first (before the church\'s), the cover, the
   assert.equal(await r.page.$('.br-slide .s2-slide__tag'), null, 'no tag over the cover');
   assert.match(await r.page.$eval('.br-slide .featured__cta', c => c.textContent), /ادخل خبزنا اليومي/);
   await r.page.waitForSelector('.br-home', { timeout: 8000 });
+  // content older than the two sections: «خبزنا اليومي» right above «خدماتنا», «حول كنيستنا» right under it
+  await r.page.waitForSelector('#brs', { timeout: 8000 });
+  let b = await blocks(r.page);
+  assert.equal(b.bread, b.services - 1, JSON.stringify(b));
+  assert.equal(b.church, b.services + 1, JSON.stringify(b));
+  assert.match(await r.page.$eval('#brs .p7c__btn', a => a.getAttribute('href')), /daily-bread\/$/);
+  assert.equal(await r.page.$$eval('#brs .p7c__doors a', l => l.length), 4);
+  if (process.env.SLIDE_SHOTS) { await r.page.$eval('#brs', n => n.scrollIntoView({ block: 'start' })); await sleep(600); await r.page.screenshot({ path: '../docs/daily-bread/home-slide/section-m.png' }); }
   if (process.env.SLIDE_SHOTS) { await toSlide(r.page); await r.page.screenshot({ path: '../docs/daily-bread/home-slide/built-m.png' }); }
   await done(r);
   if (process.env.SLIDE_SHOTS) {
@@ -117,6 +141,33 @@ test('the admin\'s place: last; after the featured slides; off. The card off', a
   assert.ok(!r.slides.includes('bread'));
   await r.page.waitForSelector('.br-home', { timeout: 8000 });
   await done(r);
+});
+
+test('«ترتيب الصفحة»: both sections where the admin put them; switched off there: none', async () => {
+  await set({ church: '1' });
+  // moved: «حول كنيستنا» above «خدماتنا», «خبزنا اليومي» under the map
+  layoutPatch = c => {
+    const at = k => c.layout.findIndex(s => s.key === k);
+    c.layout.splice(at('services'), 0, entry('church'));
+    c.layout.splice(at('location') + 1, 0, entry('bread'));
+  };
+  let r = await home();
+  await r.page.waitForSelector('#brs', { timeout: 8000 });
+  await r.page.waitForSelector('#p7c', { timeout: 8000 });
+  let b = await blocks(r.page);
+  assert.equal(b.church, b.services - 1, JSON.stringify(b));
+  assert.equal(b.bread, b.map + 1, JSON.stringify(b));
+  assert.equal(await r.page.$('.home-slot'), null, 'no place holder left');
+  await done(r);
+  // switched off in «ترتيب الصفحة»: not in the layout, named in homeOff → no section (the slide stays: its own setting)
+  layoutPatch = c => { c.layout.splice(c.layout.findIndex(s => s.key === 'services'), 0, entry('church')); c.homeOff = ['bread']; };
+  r = await home();
+  await r.page.waitForSelector('#p7c', { timeout: 8000 });
+  await sleep(1000);
+  assert.equal(await r.page.$('#brs'), null, JSON.stringify(await r.page.evaluate(() => [document.getElementById('main').dataset.homeKeys, !!document.querySelector('[data-slot]')])));
+  assert.equal(r.slides[0], 'bread');
+  await done(r);
+  layoutPatch = null;
 });
 
 test('a day with no program: the next occasion within two weeks («نحب نفكّرك»), else the slogan', async () => {

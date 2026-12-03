@@ -116,6 +116,9 @@ export async function placeChurch(main) {
         </ul>
         <div class="p7c__go"><a class="p7c__btn" href="${PAGE}">ادخل كنيستنا ←</a>${line ? `<span class="p7c__next">${line}</span>` : ''}</div>
       </div></div>`;
-  const after = sv || main.querySelector('.s2-sugg');
-  if (after) after.after(sec);
+  // where «ترتيب الصفحة» put it; content older than that section: under «خدماتنا», as before; switched off there: none
+  const slot = main.querySelector('[data-slot="church"]');
+  const known = (main.dataset.homeKeys || '').split(' ').includes('church');
+  if (slot) slot.replaceWith(sec);
+  else if (!known) { const after = sv || main.querySelector('.s2-sugg'); if (after) after.after(sec); }
 }

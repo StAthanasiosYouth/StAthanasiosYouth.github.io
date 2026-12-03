@@ -157,7 +157,8 @@ test('the home page: the church slide first, the chip, its section; none of it w
     }
     else {
       await page.waitForSelector('#p7c', { timeout: 10000 });
-      const first = await page.$eval('.s2-sugg__track', t => t.firstElementChild.className);
+      // «خبزنا اليومي» goes first by default (bread_slide); the church's is the first after it
+      const first = await page.$eval('.s2-sugg__track', t => [...t.children].find(s => !s.classList.contains('br-slide')).className);
       assert.match(first, /p7-slide/);
       assert.match(await page.$eval('.p7-slide .featured__title a', a => a.getAttribute('href')), /our-church\/$/);
       assert.match(await page.$eval('.s2-chips', c => c.firstElementChild.textContent), /كنيستنا/);

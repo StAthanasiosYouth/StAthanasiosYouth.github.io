@@ -248,7 +248,7 @@ function missingBuiltins_() {
 
   readTable_('Sections').forEach(function (r) { keys[contentLine_(r.key).toLowerCase()] = true; });
 
-  return BUILTIN_SECTIONS.filter(function (b) { return !keys[b.key]; });
+  return BUILTIN_SECTIONS.filter(function (b) { return !b.lazy && !keys[b.key]; });
 
 }
 

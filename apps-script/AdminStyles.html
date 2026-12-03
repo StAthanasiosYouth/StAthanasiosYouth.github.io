@@ -15290,6 +15290,8 @@ html[data-mode="light"] .p8-table th { background: var(--p-surface-2); }
 .fin8 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
 .fin8 > *, .fin8-bar > *, .fin8-two > * { min-width: 0; }
 .fin8-tabs { justify-self: start; }
+/* owner 2026-12-03: the filters' words in full («نحب نفكّرك» was cut by the 72px button); each as wide as its word */
+.p8-filter .filter-chip.seg__btn { width: auto; min-width: 72px; padding: 0 16px; font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .fin8-tabs .seg__btn, .fin8-kinds .seg__btn { width: auto; height: 34px; padding: 0 16px; font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .fin8-kinds { justify-self: start; gap: 6px; padding: 0; border: 0; background: none; }
 .fin8-kinds .seg__btn { height: 28px; padding: 0 12px; border: 1px solid var(--p-line-3); border-radius: 999px; font-size: 12px; }

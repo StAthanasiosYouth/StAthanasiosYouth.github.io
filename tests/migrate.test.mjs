@@ -101,7 +101,9 @@ test('migrate: backups first, nothing lost, everything added, same page', () => 
   social.links.pop();
   assert.deepEqual(pageAfter.rest, pageBefore.rest);
   const order = w.gs.buildPublicContent(w.gs.readDraft_(), { now: '2026-10-08T12:00' }).content.layout.map(s => s.key);
-  assert.deepEqual(plain(order), ['meeting', 'featured', 'news', 'games', 'competitions', 'activities', 'location', 'social', 'contacts', 'support', 'share']);
+  // «خبزنا اليومي» / «حول كنيستنا» (owner 2026-12-03): built-ins the site fills, no rows until first used, shown by default
+  assert.ok(['bread', 'church'].every(k => order.includes(k)));
+  assert.deepEqual(plain(order).filter(k => k !== 'bread' && k !== 'church'), ['meeting', 'featured', 'news', 'games', 'competitions', 'activities', 'location', 'social', 'contacts', 'support', 'share']);
 
   // 5. logged
   assert.ok(w.spreadsheet.getSheetByName('Log').data.some(r => r[2] === 'migrate'));
@@ -204,7 +206,8 @@ test('only social + one item showing: everything else off', () => {
   }
   const { content, errors } = build(w);
   assert.deepEqual(errors, []);
-  assert.deepEqual(content.layout.map(s => s.key), ['news', 'social']);
+  // (the two the site fills have no rows to switch off here: they stay, filled only while their own switches are on)
+  assert.deepEqual(content.layout.map(s => s.key).filter(k => k !== 'bread' && k !== 'church'), ['news', 'social']);
   assert.equal(content.meeting, null);
   assert.equal(content.location, null);
   assert.deepEqual(content.contacts, []);

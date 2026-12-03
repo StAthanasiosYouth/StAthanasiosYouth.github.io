@@ -18,7 +18,7 @@ import { journeyElement } from './journey.js';
 import { describeMeeting, formatDate, DAY_SHORT } from './words.js';
 import { bannerWidget, newsSection, gamesSection, liveGameWidget, meetingTopic, visibleNews, gameStates, sectionBanner, sharpenVisibleBanners } from './hub.js';
 import { updateBell, visibleNotifications } from './bell.js';
-import { liveSections } from './layout.js';
+import { liveSections, pageLayout } from './layout.js';
 import { itemsSection, visibleItems } from './items.js';
 import { wake } from './motion.js';
 import { choreograph, motionTier } from './feel.js';
@@ -992,6 +992,9 @@ export function renderPage(content, clock, actions, { animate = false } = {}) {
 
   meetingHandle = null;
   gameCards = [];
+  // «خبزنا اليومي» / «حول كنيستنا» (owner 2026-12-03): every key the admin's order knows (shown now or not) and the ones
+  // switched off; the two modules use it to tell «not here now» from content older than them (their old places)
+  main.dataset.homeKeys = [...pageLayout(content).map(s => s.key), ...(Array.isArray(content.homeOff) ? content.homeOff : [])].join(' ');
 
   const banner = parts.pinned ? bannerWidget(parts.pinned) : parts.announcement ? announcementWidget(parts.announcement) : null;
   const gamesLayout = parts.sections.find(s => s.key === 'games') || {};
@@ -1069,6 +1072,12 @@ export function renderPage(content, clock, actions, { animate = false } = {}) {
 
       case 'share':
         add(shareWidget(actions), 'share');
+        break;
+
+      // filled by the site itself while their own switches are on: a place holder where the admin put them
+      case 'bread':
+      case 'church':
+        add(h('div', { class: 'home-slot', 'data-slot': section.kind, hidden: true }), section.kind, null);
         break;
 
       case 'items': {

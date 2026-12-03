@@ -403,7 +403,8 @@ export function startHome(main) {
   // «حول كنيستنا» (P7): its slide, chip and section, only while OUR_CHURCH = 1; the slides start turning once it is in
   const church = import('./our-church/home.js').then(m => m.placeChurch(main)).catch(error => console.warn(error));
   // «خبزنا اليومي»: its slide where the admin put it (after the church's), only while the section is open (bread/gate.js)
-  const bread = sugg ? import('./bread/home-slide.js').then(m => m.placeSlide(main, church)).catch(error => console.warn(error)) : null;
+  // and its own section where «ترتيب الصفحة» put it (bread/home-slide.js), with or without the Suggestions
+  const bread = import('./bread/home-slide.js').then(m => m.placeSlide(main, church)).catch(error => console.warn(error));
   if (sugg) Promise.allSettled([church, bread]).then(() => { if (sugg.isConnected) turnSlides(sugg); });
   else clearInterval(slideTimer);
 

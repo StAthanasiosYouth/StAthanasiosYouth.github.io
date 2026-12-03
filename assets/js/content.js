@@ -28,7 +28,7 @@ const POSTER_PATH = /^media\/\d{4}\/vid-[a-z0-9]{8}-480\.(webp|jpg)$/;
 
 const NOTIFICATION_TYPES = ['general', 'meeting', 'news', 'game', 'important', 'competition', 'activity'];
 
-const SECTION_KINDS = ['meeting', 'featured', 'news', 'games', 'items', 'location', 'links', 'contacts', 'support', 'share'];
+const SECTION_KINDS = ['meeting', 'featured', 'news', 'games', 'items', 'location', 'links', 'contacts', 'support', 'share', 'bread', 'church'];
 
 const SECTION_THEMES = ['gold', 'ember', 'azure', 'rose', 'emerald', 'night'];
 
@@ -635,6 +635,8 @@ export function sanitizeContent(raw) {
   return {
     ...cleanHub(raw),
     layout,
+    // «خبزنا اليومي» / «حول كنيستنا» switched off in «ترتيب الصفحة» (owner 2026-12-03)
+    homeOff: Array.isArray(raw.homeOff) ? raw.homeOff.filter(k => k === 'bread' || k === 'church') : [],
     revision: text(raw.revision, 40),
     publishedAt: text(raw.publishedAt, 40),
     timezone: text(raw.timezone, 40) || 'Africa/Cairo',

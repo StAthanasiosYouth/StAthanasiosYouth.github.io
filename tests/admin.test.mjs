@@ -167,13 +167,32 @@ test('sections: add, guard against deleting a used section, reorder', () => {
   assert.deepEqual(order, ['meeting', 'featured', 'news', 'games', 'competitions', 'activities', 'location', 'social', 'links', 'events', 'contacts', 'support', 'share']);
   state = plain(gs.apiMoveSection('events', -1));
   order = state.draft.sections.sort((a, b) => a.order - b.order).map(s => s.key);
-  assert.deepEqual(order.slice(7, 10), ['social', 'events', 'links']);
+  // a move writes the rows of «خبزنا اليومي» (65) and «حول كنيستنا» (75), the built-ins the site fills (owner 2026-12-03)
+  assert.ok(['bread', 'church'].every(k => order.includes(k)));
+  assert.deepEqual(order.filter(k => k !== 'bread' && k !== 'church').slice(7, 10), ['social', 'events', 'links']);
   // built-in sections can be hidden, not deleted
   assert.throws(() => gs.apiDeleteSection('meeting'), /مينفعش يتمسح/);
   state = plain(gs.apiSetSectionEnabled('meeting', false));
   assert.equal(state.layout.find(s => s.key === 'meeting').enabled, false);
+  // «حول كنيستنا» switched off in «ترتيب الصفحة»: out of the layout, named in homeOff (the site leaves it out)
+  let content = plain(gs.apiPreview()).content;
+  assert.equal(content.homeOff, undefined);
+  assert.ok(['bread', 'church'].every(k => content.layout.some(s => s.key === k)));
+  gs.apiSetSectionEnabled('church', false);
+  content = plain(gs.apiPreview()).content;
+  assert.deepEqual(content.homeOff, ['church']);
+  assert.ok(!content.layout.some(s => s.key === 'church'));
   state = plain(gs.apiDeleteSection('events'));
   assert.ok(!state.draft.sections.some(s => s.key === 'events'));
+});
+
+test('«خبزنا اليومي» switched off before any move: its row is written, the others keep their places', () => {
+  const gs = configuredWorld().as(ADMIN).gs;
+  const state = plain(gs.apiSetSectionEnabled('bread', false));
+  const bread = state.layout.find(s => s.key === 'bread');
+  assert.equal(bread.enabled, false);
+  assert.equal(bread.virtual, false);
+  assert.deepEqual(plain(gs.apiPreview()).content.homeOff, ['bread']);
 });
 
 test('contacts: phone validation and normalization', () => {

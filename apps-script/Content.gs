@@ -41,7 +41,7 @@ var ICON_NAMES = [
  * item sections ("items": competitions, activities...). A section can be
  * switched off or scheduled; switched off, nothing inside it is published.
  */
-var SECTION_KINDS = ['meeting', 'featured', 'news', 'games', 'items', 'location', 'links', 'contacts', 'support', 'share'];
+var SECTION_KINDS = ['meeting', 'featured', 'news', 'games', 'items', 'location', 'links', 'contacts', 'support', 'share', 'bread', 'church'];
 
 /* what a link may open first: '' (auto), 'none', or a key of PLATFORMS
    (Platforms.gs, generated from assets/js/platforms.js). A function, not a
@@ -65,6 +65,12 @@ var BUILTIN_SECTIONS = [
   { key: 'games', kind: 'games', title: 'تحديات وألعاب', place: 'before' },
   { key: 'competitions', kind: 'items', title: 'المسابقات', place: 'before' },
   { key: 'activities', kind: 'items', title: 'الفعاليات', place: 'before' },
+  // owner 2026-12-03: «خبزنا اليومي» above «خدماتنا» (70), «حول كنيستنا» between «خدماتنا» and the map (80); the site fills
+  // them (assets/js/bread/home-slide.js, assets/js/our-church/home.js) while their switches are on. `order`: where they go
+  // when their row does not exist yet (the first move / save / switch writes the row)
+  // `lazy`: no row from the data upgrade (Migrate.gs): their row comes with the first move / save / switch
+  { key: 'bread', kind: 'bread', title: 'خبزنا اليومي', place: 'before', order: 65, lazy: true },
+  { key: 'church', kind: 'church', title: 'حول كنيستنا', place: 'before', order: 75, lazy: true },
   { key: 'location', kind: 'location', title: 'مكان الاجتماع', place: 'before' },
   { key: 'contacts', kind: 'contacts', title: 'تواصل مع الخدمة', place: 'after' },
   { key: 'support', kind: 'support', title: 'الدعم الفني', place: 'after' },
@@ -1200,6 +1206,13 @@ function buildPublicContent(draft, options) {
     layout: publicLayout_(layout.rows, sections, banners)
   };
 
+  // «خبزنا اليومي» / «حول كنيستنا» switched off here: the site leaves them out (content without these keys at all is
+  // older than them, and the site keeps their old places). Only when there is one: other content stays byte-identical.
+  var homeOff = ['bread', 'church'].filter(function (k) { return layout.byKey[k] && !layout.byKey[k].enabled; });
+  if (homeOff.length) {
+    content.homeOff = homeOff;
+  }
+
   // additive (schema stays 3), and only when there is one: content without
   // competitions stays byte-identical. `v` = each definition's hash, so any
   // change to a competition's public files changes the revision.
@@ -1302,7 +1315,13 @@ function builtinSection_(key) {
  */
 function builtinOrder_(key, firstLinks, lastLinks) {
 
-  var before = BUILTIN_SECTIONS.filter(function (b) { return b.place === 'before'; }).map(function (b) { return b.key; });
+  var own = builtinSection_(key);
+
+  if (own && own.order !== undefined) {
+    return own.order;
+  }
+
+  var before = BUILTIN_SECTIONS.filter(function (b) { return b.place === 'before' && b.order === undefined; }).map(function (b) { return b.key; });
   var after = BUILTIN_SECTIONS.filter(function (b) { return b.place === 'after'; }).map(function (b) { return b.key; });
   var i = before.indexOf(key);
 

@@ -7045,7 +7045,10 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     links: { label: 'مجموعة روابط', icon: 'link', publicTitle: true, titleHint: 'بيظهر فوق الروابط في الموقع', bannerHint: 'بيظهر فوق الروابط دي' },
     contacts: { label: 'تواصل مع الخدمة', icon: 'phone', bannerHint: 'بيظهر فوق كروت التواصل' },
     support: { label: 'الدعم الفني', icon: 'info', bannerHint: 'بيظهر فوق الدعم الفني' },
-    share: { label: 'شارك الصفحة', icon: 'share', bannerHint: 'بيظهر فوق «شارك الصفحة»' }
+    share: { label: 'شارك الصفحة', icon: 'share', bannerHint: 'بيظهر فوق «شارك الصفحة»' },
+    // owner 2026-12-03: the two sections the site fills itself, each while its own switch is on («خبزنا اليومي ← الإعدادات»)
+    bread: { label: 'خبزنا اليومي', icon: 'book', bannerHint: 'القسم بيظهر بغلافه هو، طول ما «خبزنا اليومي» مفتوح' },
+    church: { label: 'حول كنيستنا', icon: 'church', bannerHint: 'القسم بيظهر بغلافه هو، طول ما «حول كنيستنا» مفتوحة' }
   };
 
   A.KIND_INFO = KIND_INFO;
@@ -7069,6 +7072,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       case 'links': return d.links.filter(function (l) { return !bool(l.featured) && l.section === s.key && on(l); }).length;
       case 'contacts': return d.contacts.filter(function (c) { return c.kind !== 'support' && on(c); }).length;
       case 'support': return d.contacts.filter(function (c) { return c.kind === 'support' && on(c); }).length;
+      case 'bread': case 'church': return 1;   // filled by the site while their own switches are on
       default: return 1;
     }
 
@@ -7155,7 +7159,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var info = KIND_INFO[s.kind] || KIND_INFO.links;
     var count = sectionCount(s);
     var enabled = bool(s.enabled);
-    var locked = s.virtual;
+    // «خبزنا اليومي» / «حول كنيستنا» (2026-12-03): their row is written on the first move / switch (ensureBuiltinRows_)
+    var locked = s.virtual && s.kind !== 'bread' && s.kind !== 'church';
     var v = A.visibility(enabled, s.visibleFrom, s.visibleUntil);
     var timed = !!(s.visibleFrom || s.visibleUntil);
     var empty = enabled && count === 0;
