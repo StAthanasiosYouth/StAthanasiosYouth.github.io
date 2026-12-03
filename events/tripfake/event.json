@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "v": "ffe976e68bd1",
+  "v": "634b3338b100",
   "id": "evt-d3f3bdd6",
   "slug": "tripfake",
   "kind": "trip",
@@ -36,7 +36,7 @@
     "showLeftBelow": 20,
     "perBookingMax": 10,
     "collectNames": true,
-    "participants": false,
+    "participants": true,
     "bookerAge": {
       "min": 18,
       "max": 30
@@ -45,7 +45,7 @@
     "contactOnPage": true,
     "contactAfter": false,
     "pricing": {
-      "mode": "group",
+      "mode": "single",
       "categories": [
         {
           "key": "applicant",
@@ -53,8 +53,8 @@
           "group": "adult",
           "price": 10,
           "seat": true,
-          "min": 1,
-          "max": 1,
+          "min": 0,
+          "max": 10,
           "note": ""
         }
       ]
@@ -104,5 +104,5 @@
       }
     ]
   },
-  "publishedAt": "2026-12-03T16:11"
+  "publishedAt": "2026-12-03T16:14"
 }
