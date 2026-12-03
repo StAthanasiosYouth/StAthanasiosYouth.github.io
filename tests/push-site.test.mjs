@@ -101,6 +101,55 @@ test('sw.js: push and taps, and a cache for «خبزنا اليومي» only —
   assert.equal(ask(`${O}/assets/css/main.css`, { referrer: `${O}/daily-bread/` }), true, 'a site file for the section\'s page');
 });
 
+test('sw.js: range requests (206) and cache.put errors never fail live media playback', async () => {
+  const putCalls = [];
+  const listeners = {};
+  const self = {
+    location: new URL(`${ORIGIN}/sw.js`),
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    skipWaiting: () => {},
+    registration: { showNotification: async () => {} },
+    clients: { claim: async () => {}, matchAll: async () => [], openWindow: async () => {} }
+  };
+  const caches = {
+    open: async () => ({
+      put: async (k, r) => {
+        putCalls.push({ k, status: r.status });
+        throw new TypeError("Failed to execute 'put' on 'Cache': Partial response (status code 206) is unsupported");
+      },
+      match: async () => null,
+      keys: async () => [],
+      delete: async () => true
+    })
+  };
+  let nextResponse;
+  const fetch = async () => nextResponse;
+  vm.runInNewContext(readFileSync(`${ROOT}sw.js`, 'utf8'), { self, URL, console, caches, fetch }, { filename: 'sw.js' });
+
+  // 1) Range request returning 206 Partial Content: must not call cache.put and must return the 206 response
+  nextResponse = { ok: true, status: 206, clone: () => ({ status: 206 }) };
+  let responded;
+  listeners.fetch({
+    request: { url: `${ORIGIN}/assets/media/bread/mercurius-open.m4a`, method: 'GET', referrer: `${ORIGIN}/our-church/`, headers: new Headers({ range: 'bytes=0-' }) },
+    clientId: 'c1',
+    respondWith: p => { responded = p; }
+  });
+  const res206 = await responded;
+  assert.equal(res206.status, 206);
+  assert.equal(putCalls.length, 0);
+
+  // 2) Full 200 response where cache.put throws (e.g. quota): must still return the 200 response
+  nextResponse = { ok: true, status: 200, clone: () => ({ status: 200 }) };
+  listeners.fetch({
+    request: { url: `${ORIGIN}/daily-bread/data/index.json`, method: 'GET', referrer: `${ORIGIN}/daily-bread/`, headers: new Headers() },
+    clientId: 'c1',
+    respondWith: p => { responded = p; }
+  });
+  const res200 = await responded;
+  assert.equal(res200.status, 200);
+  assert.equal(putCalls.length, 1);
+});
+
 test('sw.js: an FCM data message becomes an Arabic RTL notification with the item\'s link', async () => {
   const sw = worker();
   await sw.push({

@@ -76,7 +76,21 @@ export async function startWorld({ sitePort, apiPort, module = true, siteFixups 
       let body = readFileSync(join(ROOT, file));
       if (file.endsWith('.html')) body = body.toString().replace("connect-src 'self'", `connect-src 'self' ${API}`);
       if (siteFixups) body = siteFixups(file, body);
-      res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+      if (typeof body === 'string') body = Buffer.from(body);
+      const type = TYPES[extname(file)] || 'application/octet-stream';
+      const range = req.headers.range;
+      if (range && /^bytes=\d*-\d*$/.test(range)) {
+        const [a, b] = range.slice(6).split('-');
+        const start = a ? Number(a) : Math.max(0, body.length - Number(b));
+        const end = b ? Math.min(body.length - 1, Number(b)) : body.length - 1;
+        if (start <= end && start < body.length) {
+          const slice = body.subarray(start, end + 1);
+          res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}`, 'content-length': slice.length, 'cache-control': 'no-cache' });
+          res.end(slice);
+          return;
+        }
+      }
+      res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': body.length, 'cache-control': 'no-cache' });
       res.end(body);
     }
     catch {

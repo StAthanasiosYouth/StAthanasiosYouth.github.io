@@ -44,7 +44,7 @@ export function runGate({ hold = null } = {}) {
     const KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
     const stopScroll = e => { if (e.type !== 'keydown' || (KEYS.has(e.key) && !e.target.closest?.('button'))) e.preventDefault(); };
     for (const t of ['wheel', 'touchmove', 'keydown']) addEventListener(t, stopScroll, { passive: false });
-    const release = () => { for (const t of ['wheel', 'touchmove', 'keydown']) removeEventListener(t, stopScroll, { passive: false }); };
+    const release = () => { for (const t of ['wheel', 'touchmove', 'keydown']) removeEventListener(t, stopScroll, { passive: false }); removeEventListener('pageshow', onPageShow); };
     scrollTo(0, 0);
     const vids = [...g.querySelectorAll('video')];
     const words = [...g.querySelectorAll('[data-s]')];
@@ -53,6 +53,9 @@ export function runGate({ hold = null } = {}) {
     let source = 0;
     let audio = hold == null ? new Audio(sources[source]) : null;
     if (audio) audio.preload = 'auto';
+    if (hold == null && navigator.serviceWorker?.getRegistration) {
+      navigator.serviceWorker.getRegistration('/').then(reg => reg?.update?.()).catch(() => {});
+    }
     let raf = 0, ended = false, starting = false, started = false;
     function paint(t) {   // t = the recording's own seconds
       for (const w of words) w.classList.toggle('is-in', t >= Number(w.dataset.s) - 0.05);
@@ -89,6 +92,7 @@ export function runGate({ hold = null } = {}) {
       starting = true;
       button.disabled = true;
       button.querySelector('span').textContent = 'جارٍ تشغيل الصوت…';
+      if (audio.error) audio.load();
       audio.volume = 0.9;
       audio.play().then(() => {
         if (ended) { audio.pause(); return; }
@@ -112,6 +116,20 @@ export function runGate({ hold = null } = {}) {
       });
     }
     button.addEventListener('click', play);
+    // If restored from bfcache while the gate was still active, reset to a fresh clickable state
+    const onPageShow = e => {
+      if (!e.persisted || ended || !g.isConnected) return;
+      cancelAnimationFrame(raf);
+      starting = false;
+      started = false;
+      button.disabled = false;
+      button.querySelector('span').textContent = 'ادخل إلى كنيستنا';
+      g.classList.remove('is-playing', 'is-saint', 'is-cover', 'is-bloom');
+      words.forEach(w => w.classList.remove('is-in'));
+      vids.forEach(v => { v.pause(); v.classList.remove('is-in'); });
+      if (audio) { audio.pause(); try { audio.currentTime = 0; } catch { /* */ } }
+    };
+    addEventListener('pageshow', onPageShow);
     let lastTap = 0;   // two taps (or clicks) within 350 ms, anywhere on the entrance
     if (hold == null) g.addEventListener('pointerup', e => { if (e.button > 0) return; const now = performance.now(); if (now - lastTap < 350) finish(true); lastTap = now; });
     if (hold != null) {

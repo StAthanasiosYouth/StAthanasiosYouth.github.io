@@ -201,11 +201,18 @@ async function breadFetch(request) {
 
   const cache = await caches.open(BREAD_CACHE);
   const key = keyOf(new URL(request.url));
+  const ranged = Boolean(request.headers && request.headers.has('range'));
   try {
     const response = await fetch(request);
-    if (response.ok) {
-      await cache.put(key, response.clone());
-      if (BREAD_DAY.test(new URL(key).pathname)) await prune(cache);
+    // Cache API forbids 206 Partial Content; only cache full 200 responses and never let cache.put reject a live response
+    if (!ranged && response.status === 200) {
+      try {
+        await cache.put(key, response.clone());
+        if (BREAD_DAY.test(new URL(key).pathname)) await prune(cache);
+      }
+      catch {
+        // best-effort offline cache
+      }
     }
     return response;
   }
@@ -245,7 +252,7 @@ self.addEventListener('message', event => {
         const key = keyOf(url);
         if (await cache.match(key)) continue;
         const response = await fetch(url.href, { credentials: 'omit' });
-        if (response.ok) await cache.put(key, response);
+        if (response.status === 200) await cache.put(key, response);
       }
       catch {
         // offline right now: the next visit keeps it

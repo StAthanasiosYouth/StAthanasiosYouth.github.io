@@ -240,3 +240,74 @@ test('the «كنيستنا» tab: the card to the page, only while OUR_CHURCH = 
     await ctx.close();
   }
 });
+
+test('gate audio plays on first tap after visiting other pages with active sw.js and HTTP 206 range responses', async () => {
+  await w.setting('BREAD_MODULE', '1');
+  await sw({ church: true, films: false });
+  for (const width of [390, 1280]) {
+    const ctx = await browser.createBrowserContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    const mediaResponses = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon/.test(m.text())) errors.push(m.text()); });
+    page.on('response', res => {
+      if (res.url().includes('mercurius-open.')) mediaResponses.push({ url: res.url(), status: res.status() });
+    });
+    await page.setViewport({ width, height: width < 700 ? 844 : 900, isMobile: width < 700, hasTouch: width < 700 });
+    await page.setRequestInterception(true);
+    page.on('request', r => (r.url().startsWith(PROD) ? r.abort() : r.continue()));
+    await prime(page, w.API, { extra: { 'bread.fx': 'off' } });
+
+    // 1) Visit daily-bread first so /sw.js is registered and controlling the scope
+    await page.goto(w.LOCAL + '/daily-bread/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => navigator.serviceWorker.controller != null, { timeout: 15000 });
+
+    // 2) Navigate to /our-church/ and verify first-tap playback under active SW + 206
+    await page.evaluateOnNewDocument(() => {
+      const original = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (...args) {
+        if (this.tagName === 'AUDIO') window.__gateAudio = this;
+        return original.apply(this, args);
+      };
+    });
+    await page.goto(w.LOCAL + '/our-church/', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.ak-gate__go', { visible: true, timeout: 15000 });
+    await sleep(500);
+    await page.click('.ak-gate__go');
+    await page.waitForFunction(() => document.querySelector('.ak-gate')?.classList.contains('is-playing'), { timeout: 10000 });
+    await page.waitForFunction(() => window.__gateAudio && !window.__gateAudio.paused && window.__gateAudio.currentTime > 0.1, { timeout: 5000 });
+    assert.ok(w.requests.some(p => p.includes('mercurius-open.m4a')) || mediaResponses.some(r => r.url.includes('mercurius-open.m4a') && (r.status === 200 || r.status === 206)), 'm4a loaded');
+
+    // 3) Leave /our-church/ and go back (browser back), then forward -> first-tap still works
+    await page.goto(w.LOCAL + '/index.html', { waitUntil: 'domcontentloaded' });
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.ak-gate__go', { visible: true, timeout: 15000 });
+    await page.waitForFunction(() => !document.querySelector('.ak-gate')?.classList.contains('is-playing'), { timeout: 5000 });
+    await sleep(400);
+    await page.click('.ak-gate__go');
+    await page.waitForFunction(() => document.querySelector('.ak-gate')?.classList.contains('is-playing'), { timeout: 10000 });
+    await page.waitForFunction(() => window.__gateAudio && !window.__gateAudio.paused && window.__gateAudio.currentTime > 0.1, { timeout: 5000 });
+
+    await page.goForward({ waitUntil: 'domcontentloaded' });
+    await sleep(300);
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.ak-gate__go', { visible: true, timeout: 15000 });
+    await page.waitForFunction(() => !document.querySelector('.ak-gate')?.classList.contains('is-playing'), { timeout: 5000 });
+    await sleep(500);
+    await page.click('.ak-gate__go');
+    await page.waitForFunction(() => document.querySelector('.ak-gate')?.classList.contains('is-playing'), { timeout: 10000 });
+    await page.waitForFunction(() => window.__gateAudio && !window.__gateAudio.paused && window.__gateAudio.currentTime > 0.1, { timeout: 5000 });
+
+    // 4) Reload /our-church/ -> first-tap still works
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.ak-gate__go', { visible: true, timeout: 15000 });
+    await sleep(500);
+    await page.click('.ak-gate__go');
+    await page.waitForFunction(() => document.querySelector('.ak-gate')?.classList.contains('is-playing'), { timeout: 10000 });
+    await page.waitForFunction(() => window.__gateAudio && !window.__gateAudio.paused && window.__gateAudio.currentTime > 0.1, { timeout: 5000 });
+
+    assert.deepEqual(errors, [], `width ${width}: ${errors.join('; ')}`);
+    await ctx.close();
+  }
+});
