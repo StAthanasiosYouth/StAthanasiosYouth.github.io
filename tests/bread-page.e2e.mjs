@@ -343,3 +343,39 @@ test('offline: sw.js keeps today\'s reading; the network gone, the page still re
   assert.ok(!handled.some(p => p === '/index.html' || p === '/content.json'), handled.join(', '));
   await ctx.close();
 });
+
+test('reading layout stays within the viewport for long Arabic text and every font size', async () => {
+  for (const width of [320, 360, 375, 390, 414, 440, 768, 1280]) {
+    const { page, ctx, errors } = await open('/daily-bread/?intro=0', { width });
+    await page.waitForSelector('.br-paper', { timeout: 20000 });
+    await page.evaluate(() => document.fonts.ready);
+    const results = await page.evaluate(() => {
+      const measure = () => {
+        const vw = document.documentElement.clientWidth;
+        const outside = [...document.querySelectorAll('.br-main *, .br-dawn *')].filter(el => {
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return box.width && box.height && style.position !== 'absolute' && (box.left < -1 || box.right > vw + 1);
+        }).map(el => el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]).slice(0, 5);
+        return { scroll: document.documentElement.scrollWidth, viewport: vw, outside };
+      };
+      const results = [{ kind: 'published text', ...measure() }];
+      const long = 'وَٱلرَّبُّيُعْطِينَاٱلرَّجَاءَوَٱلسَّلَامَ'.repeat(18);
+      for (const sel of ['.br-title', '.br-verse q', '.br-ref', '.br-paper__label b', '.br-reading', '.br-med p', '.br-q__text', '.br-feast__name']) {
+        const el = document.querySelector(sel);
+        if (el) el.textContent = long;
+      }
+      for (const size of ['1', '2', '3', '4']) {
+        document.documentElement.dataset.size = size;
+        results.push({ kind: 'long text, size ' + size, ...measure() });
+      }
+      return results;
+    });
+    for (const result of results) {
+      assert.ok(result.scroll <= result.viewport + 1, `${width}px ${result.kind}: scroll ${result.scroll} > ${result.viewport}`);
+      assert.deepEqual(result.outside, [], `${width}px ${result.kind}: ${result.outside.join(', ')}`);
+    }
+    assert.deepEqual(errors, [], `${width}px browser errors`);
+    await ctx.close();
+  }
+});

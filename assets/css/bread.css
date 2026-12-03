@@ -1565,6 +1565,23 @@ html.ot-open { overflow: hidden; }
 .oc-more:hover { border-color: rgba(var(--gold-hi-rgb), .55); }
 .oc-more__pic { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; filter: sepia(.15); box-shadow: 0 0 0 1px rgba(var(--gold-hi-rgb), .3); }
 .oc-more__w { display: grid; gap: 2px; min-width: 0; }
+
+/* Dynamic readings must not set the minimum width of the mobile grid track.
+   Keep the reading controls at their tap size; move them to a second line when
+   a reference grows, and allow long Arabic words/references to wrap intact. */
+.br-main { grid-template-columns: minmax(0, 1fr); }
+.br-main > .br-side, .br-side > .br-paper, .br-side > .br-card { min-width: 0; max-width: 100%; }
+.br-paper__head { flex-wrap: wrap; }
+.br-paper__label, .br-paper__label > span { min-width: 0; }
+.br-paper__label b { white-space: normal; overflow-wrap: anywhere; }
+.br-tools { flex: none; }
+.br-reading, .br-verse, .br-title, .br-ref,
+.br-card p, .br-card h2, .br-card h3, .br-card a,
+.br-paper__foot, .br-paper__foot a { overflow-wrap: anywhere; }
+.br-ref { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+@media (min-width: 980px) {
+  .br-main { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
 .oc-more__w small { color: var(--text-2); font-size: .8rem; line-height: 1.6; }
 .oc-more__w small:first-child { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-hi); font-weight: 800; }
 .oc-more__w small .icon { width: 15px; height: 15px; }
