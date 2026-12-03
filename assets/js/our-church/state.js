@@ -28,7 +28,7 @@ export function churchState() {
     }
     catch {
       // the local preview (tools/serve.mjs) cannot reach the Worker: the page shows as open there, never on the site
-      const local = /^(localhost|127.0.0.1)$/.test(location.hostname);
+      const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
       return { api, church: local || get(ON_KEY) === '1', films: false, list: [], bread: null, offline: true };
     }
     finally { clearTimeout(t); }
