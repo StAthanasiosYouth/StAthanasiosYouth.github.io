@@ -352,7 +352,8 @@
 
 /* ---------- the entrance: the youth's videos in a gold arch, the hymn's words, then light ---------- */
 .ak-gated { overflow: hidden; }
-.ak-gate { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; color: #fff6e4; --p: 0; }
+.ak-gate { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; color: #fff6e4; --p: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.ak-gate * { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .ak-gate__veil { position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 42%, #3d2a14 0%, #1d130b 62%, #120b05 100%); transition: background 1.2s; }
 .ak-gate__leak { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(40% 35% at 20% 20%, rgba(255, 180, 90, .25), transparent 70%), radial-gradient(35% 30% at 85% 75%, rgba(255, 140, 80, .2), transparent 70%); mix-blend-mode: screen; transition: opacity 2s; }
 .ak-gate.is-playing .ak-gate__leak { opacity: 1; animation: akLeak 9s ease-in-out infinite alternate; }

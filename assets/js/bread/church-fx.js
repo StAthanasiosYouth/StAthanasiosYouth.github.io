@@ -17,6 +17,7 @@ const A = p => new URL(p, ROOT).href;
 const html = document.documentElement;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+const fxOff = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && store.get('bread.fx') === 'off';
 const canSound = () => soundEnabled() && (!navigator.userActivation || navigator.userActivation.hasBeenActive);
 
 /* ---------- quiet sounds, made in the browser ---------- */
@@ -55,7 +56,7 @@ const own = svg => { const p = 'cl' + (++nth) + '-'; return { p, svg: svg.replac
 const E = 'cubic-bezier(.22, 1, .36, 1)';
 export async function entrance(day, { force = false, every = false, then = null } = {}) {
   if (every && html.classList.contains('ch-entering')) return;   // one at a time (a second tap while it plays)
-  if (!force && ((!every && store.get('bread.ch.in') === day) || store.get('bread.fx') === 'off')) { if (then) then(); return; }
+  if (!force && ((!every && store.get('bread.ch.in') === day) || fxOff())) { if (then) then(); return; }
   if (!force) store.set('bread.ch.in', day);
   // owner 2026-12-01: nothing of the tab shows before its entrance (the logo is fetched first: the page waits hidden)
   html.classList.add('ch-entering');
@@ -150,7 +151,7 @@ function attach(card, run) {
 
 /* ---------- each card by its nature, once a day ---------- */
 export function reveal(root, day, { force = false } = {}) {
-  if (!force && store.get('bread.fx') === 'off') return;   // the tests (and nobody else) turn the effects off
+  if (!force && fxOff()) return;   // the tests (and nobody else) turn the effects off
   if (!force && html.classList.contains('ch-entering')) return;   // the entrance first; it reveals the cards when it ends
   for (const card of root.querySelectorAll('.oc[data-occasion]:not(.oc--fx)')) {
     card.classList.add('oc--fx');
