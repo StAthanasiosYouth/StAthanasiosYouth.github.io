@@ -43,6 +43,10 @@ test('files: nothing while FILMS = 0 or the film is a draft; then the file, with
   assert.equal(m.headers.get('content-type'), 'application/vnd.apple.mpegurl');
   assert.match(m.headers.get('cache-control'), /immutable/);
   assert.equal(m.headers.get('access-control-allow-origin'), ORIGIN);
+  assert.equal(m.headers.get('vary'), 'Origin');
+  const noOrigin = await w.h.call('/films/hekayet-ab/v1/master.m3u8', { headers: { origin: '' } });
+  assert.equal(noOrigin.headers.get('access-control-allow-origin'), null);
+  assert.equal(noOrigin.headers.get('vary'), 'Origin', 'a no-Origin cache entry must not be reused for CORS');
   const s = await w.h.call('/films/hekayet-ab/v1/v720/seg_001.m4s');
   assert.equal(s.status, 200); assert.equal(s.bytes.length, 1000); assert.equal(s.headers.get('content-type'), 'video/iso.segment');
   assert.equal((await w.h.call('/films/hekayet-ab/v1/teaser-720.mp4')).headers.get('content-type'), 'video/mp4');

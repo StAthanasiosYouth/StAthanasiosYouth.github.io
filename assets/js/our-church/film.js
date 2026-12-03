@@ -35,6 +35,9 @@ export const fi = (n, c = '') => `<svg class="fp-ic ${c}" viewBox="0 0 24 24" fi
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const QUALITIES = [['auto', 'تلقائي'], ['1080', '1080p', 'HD'], ['720', '720p'], ['540', '540p'], ['360', '360p', 'استهلاك أقل']];
+// v1 media may already be in a visitor's immutable browser cache without CORS headers.
+// Change the URL once for every HLS request; the Worker keeps R2 paths unchanged.
+const mediaUrl = url => { const next = new URL(url, location.href); next.searchParams.set('cors', '1'); return next.href; };
 
 export function mountFilm(root, film, { show = '', at = null, onView = null } = {}) {
   const KEY = `film:${film.slug}:pos`;
@@ -144,10 +147,11 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
   function ensureSrc() {
     if (srcP) return srcP;
     srcP = (async () => {
-      if (native) { video.src = film.hls; return; }
+      if (native) { video.src = mediaUrl(film.hls); return; }
       const Hls = await loadHls();
-      if (!Hls || !Hls.isSupported()) { video.src = film.hls; return; }
-      hls = new Hls({ capLevelToPlayerSize: true, startPosition: S.t - OFF, maxBufferLength: 30 });
+      if (!Hls || !Hls.isSupported()) { video.src = mediaUrl(film.hls); return; }
+      hls = new Hls({ capLevelToPlayerSize: true, startPosition: S.t - OFF, maxBufferLength: 30,
+        xhrSetup: (xhr, url) => xhr.open('GET', mediaUrl(url), true) });
       S.hlsjs = true;
       hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => { S.level = hls.levels[d.level] && hls.levels[d.level].height; if (S.menu === 'q') paintMenu(); });
       hls.on(Hls.Events.ERROR, (_, d) => {
@@ -205,7 +209,7 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     if (qv) {
       S.q = qv.dataset.qv; S.menu = '';
       if (hls) hls.currentLevel = S.q === 'auto' ? -1 : hls.levels.findIndex(l => String(l.height) === S.q);
-      else if (native && video.src) { const cur = video.currentTime, was = S.playing; video.src = S.q === 'auto' ? film.hls : film.hls.replace('master.m3u8', `v${S.q}/index.m3u8`); setAt(cur); if (was) video.play().catch(() => {}); }
+      else if (native && video.src) { const cur = video.currentTime, was = S.playing; video.src = mediaUrl(S.q === 'auto' ? film.hls : film.hls.replace('master.m3u8', `v${S.q}/index.m3u8`)); setAt(cur); if (was) video.play().catch(() => {}); }
       paint(); return;
     }
     if (e.target.closest('[data-full]')) {

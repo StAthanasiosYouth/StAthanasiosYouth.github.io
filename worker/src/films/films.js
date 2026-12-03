@@ -58,6 +58,7 @@ export async function filmFile(ctx) {
     'x-content-type-options': 'nosniff',
     'cross-origin-resource-policy': 'cross-origin',
     'x-request-id': ctx.rid,
+    vary: 'Origin',
     ...corsHeaders(ctx.request, ctx.env)
   });
   if (headers.has('access-control-expose-headers')) headers.set('access-control-expose-headers', 'content-range, content-length, accept-ranges, etag');
