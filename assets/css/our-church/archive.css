@@ -30,8 +30,8 @@ html[data-ak="dark"] .ak-sec--father { background: radial-gradient(55% 45% at 50
 .ak-fr__pic { position: relative; margin: 0; padding: 12px; }
 .ak-fr__pic .ak-arch { display: block; border: 6px solid #fffaf0; box-shadow: 0 0 0 1px var(--ak-line2), 0 34px 60px -34px rgba(80, 50, 15, .7); }
 .ak-fr__pic .ak-arch img { object-position: 50% 30%; }
-.ak-fr[data-anim="draw"] .ak-arch img { opacity: 0; }
-.ak-fr[data-anim="draw"].in .ak-arch img { opacity: 1; transition: opacity 1.2s ease-out .35s, clip-path 1.4s cubic-bezier(.65, 0, .35, 1) .35s; }
+.ak-fr[data-anim="draw"] .ak-arch img { clip-path: none; opacity: 0; }
+.ak-fr[data-anim="draw"].in .ak-arch img { clip-path: none; opacity: 1; transition: opacity .8s ease-out .6s; }
 .ak-fr__pic .ak-archline { inset: 0; }
 html[data-ak="dark"] .ak-fr__pic .ak-arch { border-color: var(--ak-card); }
 .ak-fr__w { display: grid; gap: 22px; justify-items: start; }
