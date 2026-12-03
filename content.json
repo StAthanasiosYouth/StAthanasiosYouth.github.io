@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "revision": "99764e93b52b",
-  "publishedAt": "2026-12-03T13:55:09.819Z",
+  "revision": "098b49623487",
+  "publishedAt": "2026-12-03T14:03:58.736Z",
   "timezone": "Africa/Cairo",
   "site": {
     "name": "أسرة البابا أثناسيوس لخدمة شعب كنيستها الحبيبة في سفاجا",
@@ -419,6 +419,26 @@
       "ctaLabel": "شاهد أعمالنا",
       "watch": true,
       "partner": "bug"
+    },
+    {
+      "id": "act-b3c5e48e",
+      "type": "competition",
+      "section": "competitions",
+      "title": "تجربة مسابقة مش حقيقية لخدام",
+      "subtitle": "",
+      "description": "",
+      "image": null,
+      "icon": "",
+      "cta": null,
+      "location": "",
+      "startAt": "2026-12-03T16:00",
+      "endAt": "",
+      "visibleFrom": "",
+      "visibleUntil": "",
+      "display": "",
+      "displayMobile": "",
+      "competition": "tgrba-msabqa-msh-hqyqya-lkhdam",
+      "ctaLabel": "ابدأ المسابقة"
     }
   ],
   "types": [
@@ -427,6 +447,13 @@
       "label": "خدمة",
       "icon": "theatre",
       "theme": "night",
+      "banner": null
+    },
+    {
+      "key": "competition",
+      "label": "مسابقة",
+      "icon": "trophy",
+      "theme": "ember",
       "banner": null
     }
   ],
@@ -593,6 +620,17 @@
       "banner": null,
       "visibleFrom": "",
       "visibleUntil": ""
+    }
+  ],
+  "competitions": [
+    {
+      "id": "cmp-df4a30d9",
+      "slug": "tgrba-msabqa-msh-hqyqya-lkhdam",
+      "title": "تجربة مسابقة مش حقيقية لخدام",
+      "shortTitle": "",
+      "startAt": "2026-12-03T16:00",
+      "endAt": "",
+      "v": "5dc84b2fd7f6137a"
     }
   ],
   "pages": [
