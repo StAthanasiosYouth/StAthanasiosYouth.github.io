@@ -87,6 +87,9 @@ const draft = () => ls.get(draftKey()) || '';
 
 function badgeFace() {
   const name = firstName();
+  // owner 2026-12-03: the account's photo, like the rest of the site (link.js paintFace); else the first letter
+  const f = S.acct !== 'none' ? face() : null;
+  if (f && f.photo && /^data:image\/(?:webp|jpeg);base64,/.test(f.photo)) return `<img src="${f.photo}" alt="" width="40" height="44">`;
   return S.acct !== 'none' && name ? `<b class="br-acct-i">${esc(Array.from(name)[0])}</b>` : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4.4 4-6 8-6s7 1.6 8 6"></path></svg>';
 }
 function topbar() {
@@ -527,6 +530,8 @@ function signinSheet() {
 function view() {
   if (S.view === 'boot') return `${topbar()}<main id="main" aria-busy="true"></main>`;
   if (S.screen === 'church' && S.occ && S.view !== 'closed') return renderChurch();
+  // owner 2026-12-03: «إعداداتي» opens even with no program running (the notifications can be set ahead)
+  if (S.view === 'rest' && S.screen === 'reminders') return renderReminders();
   if (S.view === 'closed' || S.view === 'rest') return renderRest();
   return S.screen === 'reminders' ? renderReminders() : renderToday();
 }
