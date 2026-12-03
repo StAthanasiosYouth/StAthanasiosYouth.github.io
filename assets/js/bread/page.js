@@ -889,7 +889,9 @@ async function boot() {
     dropCover();
     return;
   }
-  if (playOnLoad) intro(); else dropCover();
+  // owner 2026-12-03: opened on «مناسبات كنيستنا» (?s=church): its own entrance (the church logo), not the bread intro
+  const churchFirst = playOnLoad && S.screen === 'church';
+  if (playOnLoad && !churchFirst) intro(); else if (!churchFirst) dropCover();
   const occP = loadOccasions();
   const { live, next, last } = programsOn(index, S.day);
   S.program = live; S.next = next; S.last = last;
@@ -920,6 +922,11 @@ async function boot() {
   if (S.screen === 'church' && !S.occ) S.screen = 'today';
   S.view = S.topic ? 'today' : 'rest';
   render();
+  if (churchFirst) {
+    if (S.screen === 'church') churchEntrance(S.day, { every: true, then: () => { if (S.screen === 'church') churchReveal(app, S.day); } });
+    else intro();
+    requestAnimationFrame(() => requestAnimationFrame(dropCover));
+  }
   fillFeastPraise();
   fillSeason();
   if (S.occ) startTalk();
