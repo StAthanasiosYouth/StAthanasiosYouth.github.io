@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<!-- «خبزنا اليومي» slide cover options (owner 2026-12-03): the section's logo B + «مناسبات كنيستنا», one designed cover. ?v=a|b|c, rendered 1600×900 by render.mjs -->
+<style>
+@font-face { font-family: Ruqaa; src: url(../../../assets/fonts/aref-ruqaa-arabic.woff2); }
+@font-face { font-family: Cairo; src: url(../../../assets/fonts/cairo-arabic.woff2); font-weight: 200 1000; }
+html, body { margin: 0; width: 1600px; height: 900px; overflow: hidden; }
+.c { position: relative; width: 1600px; height: 900px; overflow: hidden; font-family: Cairo; color: #fff3d6; }
+.seal { position: absolute; border-radius: 50%; }
+.t { position: absolute; font-family: Ruqaa; color: #ffe2a0; text-shadow: 0 4px 24px rgba(0,0,0,.45); }
+.s { position: absolute; font-weight: 700; color: rgba(255, 236, 190, .85); }
+/* A — the two seals side by side on one night-and-gold sky, light rising between them */
+.a { background: radial-gradient(ellipse 60% 70% at 50% 62%, rgba(255,196,96,.38), transparent 70%), linear-gradient(180deg, #0b1a3a 0%, #13284f 55%, #2a1d16 100%); }
+.a .rays { position: absolute; inset: 0; background: repeating-conic-gradient(from 0deg at 50% 70%, rgba(255,220,150,.10) 0 4deg, transparent 4deg 12deg); mask: radial-gradient(circle at 50% 70%, #000 0, transparent 62%); }
+.a .seal { top: 140px; width: 560px; height: 560px; box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 6px rgba(231,189,92,.55); }
+.a .s1 { right: 190px; } .a .s2 { left: 190px; }
+.a .plus { position: absolute; left: 50%; top: 380px; transform: translate(-50%,-50%); width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(circle, #ffe9b8, #d9a441); color: #3a2208; display: grid; place-items: center; font: 900 64px/1 Cairo; box-shadow: 0 0 40px rgba(255,210,120,.7); }
+.a .s { bottom: 46px; width: 100%; text-align: center; font-size: 40px; }
+/* B — dawn: blue (the bread) melting into crimson (the occasions); the bread seal large, the occasions seal beside it */
+.b { background: linear-gradient(100deg, #6e1420 0%, #8a2a1c 30%, #c98a3a 50%, #2a4f86 72%, #0d2149 100%); }
+.b::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 40% 60% at 50% 100%, rgba(255,230,170,.55), transparent 70%), linear-gradient(0deg, rgba(10,12,30,.55), transparent 40%); }
+.b .seal { z-index: 1; box-shadow: 0 24px 70px rgba(0,0,0,.55), 0 0 0 5px rgba(255,226,160,.6); }
+.b .s1 { right: 120px; top: 110px; width: 640px; height: 640px; }
+.b .s2 { left: 150px; top: 250px; width: 470px; height: 470px; }
+.b .t { z-index: 2; left: 0; right: 0; top: 18px; text-align: center; font-size: 100px; }
+.b .s { z-index: 2; bottom: 40px; left: 150px; width: 470px; text-align: center; font-size: 34px; }
+/* C — an altar arch: the two seals inside one gold arch, the title above, stars */
+.c3 { background: radial-gradient(ellipse at 50% 30%, #1d3564, #0a1430 70%); }
+.c3 .stars { position: absolute; inset: 0; background-image: radial-gradient(1.5px 1.5px at 10% 20%, #fff8, transparent), radial-gradient(1.5px 1.5px at 30% 70%, #fff6, transparent), radial-gradient(2px 2px at 80% 15%, #fff9, transparent), radial-gradient(1.5px 1.5px at 90% 60%, #fff5, transparent), radial-gradient(1.5px 1.5px at 60% 85%, #fff6, transparent), radial-gradient(1.5px 1.5px at 20% 45%, #fff5, transparent); }
+.c3 .arch { position: absolute; left: 50%; transform: translateX(-50%); top: 60px; width: 1180px; height: 900px; border-radius: 590px 590px 0 0; border: 6px solid #e7bd5c; border-bottom: 0; background: linear-gradient(180deg, rgba(231,189,92,.16), rgba(231,189,92,.04) 60%, transparent); box-shadow: inset 0 0 0 18px rgba(231,189,92,.12); }
+.c3 .seal { top: 345px; width: 440px; height: 440px; box-shadow: 0 24px 60px rgba(0,0,0,.6), 0 0 0 5px rgba(231,189,92,.6); }
+.c3 .s1 { right: 320px; } .c3 .s2 { left: 320px; }
+.c3 .t { left: 0; right: 0; top: 120px; text-align: center; font-size: 96px; }
+.c3 .s { left: 0; right: 0; top: 250px; text-align: center; font-size: 30px; }
+</style></head><body>
+<script>
+const v = new URLSearchParams(location.search).get('v') || 'a';
+const B = '../../../assets/img/bread/logo-b-512.webp', O = '../../../assets/img/bread/church-logo-512.webp';
+const H = {
+  a: `<div class="c a"><div class="rays"></div><img class="seal s1" src="${B}"><img class="seal s2" src="${O}"><div class="plus">✝</div><div class="s">كلمة من الإنجيل كل يوم · ومناسبات كنيستنا في يومها</div></div>`,
+  b: `<div class="c b"><img class="seal s1" src="${B}"><img class="seal s2" src="${O}"><div class="t">خبزنا اليومي</div></div>`,
+  c: `<div class="c c3"><div class="stars"></div><div class="arch"></div><div class="t">خبزنا اليومي</div><div class="s">كلمة كل يوم ... ومناسبات كنيستنا</div><img class="seal s1" src="${B}"><img class="seal s2" src="${O}"></div>`
+};
+document.body.innerHTML = H[v];
+</script></body></html>

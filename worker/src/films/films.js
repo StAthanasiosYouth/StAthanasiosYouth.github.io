@@ -5,7 +5,8 @@
  * (304), `immutable` (every path carries the film's version), CORS for the site's origins, the right MIME type.
  * Served only while FILMS = '1' and only for a published film at its current version. Which films are published is read
  * from D1 at most once a minute per isolate (never a D1 read per segment).
- * GET /v1/films/state → the page's and the home's switches (OUR_CHURCH, FILMS) and the published films.
+ * GET /v1/films/state → the page's and the home's switches (OUR_CHURCH, FILMS) and the published films; also the home's
+ *   «خبزنا اليومي» slide and card (`bread`: { slide, card } while BREAD_MODULE = 1, else null), read in the same minute.
  * POST /v1/films/:slug/view → +1 on today's views (one request when a viewing starts, not per segment).
  */
 
@@ -16,18 +17,21 @@ import { limit, clientIp } from '../lib/ratelimit.js';
 const MIME = { m3u8: 'application/vnd.apple.mpegurl', m4s: 'video/iso.segment', mp4: 'video/mp4', jpg: 'image/jpeg', webp: 'image/webp', vtt: 'text/vtt; charset=utf-8' };
 const SAFE = /^[a-z0-9][a-z0-9._-]{0,80}$/;   // every part of a film path
 const TTL = 60 * 1000;
-let memo = null;   // { at, films: bool, church: bool, list: Map(slug → { ver, title, duration }) }
+let memo = null;   // { at, films: bool, church: bool, bread: { slide, card } | null, list: Map(slug → { ver, title, duration }) }
+const SLIDES = ['first', 'after', 'last', 'off'];
 
 export const cairoDay = (ms = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 
 export async function filmsState(env, now = Date.now(), fresh = false) {
   if (!fresh && memo && now - memo.at < TTL) return memo;
   const [s, f] = await retry(() => env.DB.batch([
-    env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('FILMS', 'OUR_CHURCH')"),
+    env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('FILMS', 'OUR_CHURCH', 'BREAD_MODULE', 'bread_slide', 'bread_home_card')"),
     env.DB.prepare("SELECT slug, title, ver, duration FROM films WHERE status = 'published'")
   ]));
   const k = Object.fromEntries(s.results.map(r => [r.key, r.value]));
-  memo = { at: now, films: k.FILMS === '1', church: k.OUR_CHURCH === '1', list: new Map(f.results.map(r => [r.slug, { ver: r.ver, title: r.title, duration: r.duration }])) };
+  memo = { at: now, films: k.FILMS === '1', church: k.OUR_CHURCH === '1',
+    bread: k.BREAD_MODULE === '1' ? { slide: SLIDES.includes(k.bread_slide) ? k.bread_slide : 'first', card: k.bread_home_card !== '0' } : null,
+    list: new Map(f.results.map(r => [r.slug, { ver: r.ver, title: r.title, duration: r.duration }])) };
   return memo;
 }
 export const forgetFilmsState = () => { memo = null; };
@@ -73,7 +77,7 @@ export async function filmFile(ctx) {
 export async function filmsPublicState(ctx) {
   const st = await filmsState(ctx.env);
   const films = st.films ? [...st.list].map(([slug, f]) => ({ slug, ver: f.ver, title: f.title, duration: f.duration })) : [];
-  return { church: st.church, films: st.films, list: films, __cache: 'public, max-age=60' };
+  return { church: st.church, films: st.films, bread: st.bread, list: films, __cache: 'public, max-age=60' };
 }
 
 /* POST /v1/films/:slug/view */

@@ -6,6 +6,7 @@
 import { breadGate } from './gate.js';
 import { AR, cairoDay, programsOn, dayOf, newSeed, SEED } from './model.js';
 import { loadDay } from './api.js';
+import { churchState } from '../our-church/state.js';
 
 const ROOT = new URL('../../../', import.meta.url);
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine */ } } };
@@ -27,8 +28,9 @@ function styles() {
 let card = null;
 /** puts the card into the home page `main` (again after a re-render); quiet when the section is closed */
 export async function placeCard(main) {
-  const gate = await breadGate();
+  const [gate, st] = await Promise.all([breadGate(), churchState()]);
   if (!gate.on || !gate.index) return;
+  if (st.bread && st.bread.card === false) return;   // the admin turned it off («خبزنا اليومي ← الإعدادات»)
   const day = cairoDay();
   const { live } = programsOn(gate.index, day);
   if (!live) return;
