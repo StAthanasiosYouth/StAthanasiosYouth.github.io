@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "v": "35949c5f3a8d",
+  "v": "712ec009ce50",
   "id": "evt-d3f3bdd6",
   "slug": "tripfake",
   "kind": "trip",
@@ -27,6 +27,82 @@
   },
   "terms": "",
   "partner": null,
-  "booking": null,
-  "publishedAt": "2026-12-03T16:07"
+  "booking": {
+    "online": true,
+    "opensAt": "",
+    "closesAt": "",
+    "capacity": null,
+    "showLeft": true,
+    "showLeftBelow": 20,
+    "perBookingMax": 10,
+    "collectNames": true,
+    "participants": false,
+    "bookerAge": {
+      "min": 18,
+      "max": 30
+    },
+    "ageStrict": true,
+    "contactOnPage": true,
+    "contactAfter": false,
+    "pricing": {
+      "mode": "group",
+      "categories": [
+        {
+          "key": "applicant",
+          "label": "الحاجز",
+          "group": "adult",
+          "price": 10,
+          "seat": true,
+          "min": 1,
+          "max": 1,
+          "note": ""
+        }
+      ]
+    },
+    "payment": {
+      "mode": "full",
+      "minFirst": 0,
+      "finalDueAt": ""
+    },
+    "methods": [
+      {
+        "key": "cash",
+        "label": "كاش",
+        "icon": "",
+        "needsProof": false,
+        "online": false
+      },
+      {
+        "key": "instapay",
+        "label": "إنستاباي",
+        "icon": "",
+        "needsProof": true,
+        "online": true
+      }
+    ],
+    "servants": [
+      {
+        "id": "srv-ea2aaa46",
+        "name": "مينا زكريا عطاالله متى",
+        "role": "مشرف عام",
+        "image": null,
+        "wa": "https://wa.me/201276162016",
+        "methods": [
+          "cash"
+        ]
+      },
+      {
+        "id": "srv-adcd5647",
+        "name": "فادي يوسف",
+        "role": "",
+        "image": null,
+        "wa": null,
+        "methods": [
+          "cash",
+          "instapay"
+        ]
+      }
+    ]
+  },
+  "publishedAt": "2026-12-03T16:10"
 }
