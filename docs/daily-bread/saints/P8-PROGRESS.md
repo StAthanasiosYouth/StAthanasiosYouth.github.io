@@ -58,3 +58,7 @@
   - `gold-tokens`: ألوان ذهبي مكتوبة في `tour.css`.
   - `activities` رقم 12: مرتبط بالتاريخ.
   - `grants` رقم 511: `bread.reflections`.
+
+## Player and entrance fixes (2026-12-03, LIVE `ec0ee68`)
+
+Arch line drawn whole; double tap skips the entrance (soft fade); bar time tip above the screen; the logo plays the promo any time (asks while the film plays, returns to the same moment); the logo play badge fades softly; promo tapped before its first frame no longer leaves the logo hidden and the bar dim. Rollback: `git revert ec0ee68`.
