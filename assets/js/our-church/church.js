@@ -149,9 +149,11 @@ function father() {
     <div class="ak-alb"><h3 class="ak-h3" data-anim="head">${CROSS}${F.albumWord}</h3><div class="ak-alb__tabs" role="tablist">${ALBUM.map(tab).join('')}</div>${ALBUM.map(group).join('')}</div>`);
 }
 
-/* the photo, large (owner 2026-12-03: «تجيلي مش تكبر فجأة… واطلع ترجع لمكانها»): the print lifts from its place in the
-   album and flies to the middle, straightening as it comes; another photo turns in like a page; on close it flies back
-   into its place and settles. A paper sound with each (paper.js). Arrows, keys, swipe and the little prints walk the set. */
+/* the photo, large (owner 2026-12-03): the print lifts from its place in the album and flies to the middle; on close it
+   flies back into its place. Next / previous: the photo is thrown aside (owner: «لما اقلب ناحية اليمين الصورة تترمي ناحية
+   الشمال») and the next one is there under it. While it is open the page does not move: the wheel (or two fingers)
+   zooms into the photo, and a zoomed photo can be dragged. The owner's two sounds: 2 going (open, the right button),
+   1 coming back (close, the left button). Keys, swipe and the little prints walk the set too. */
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.2, .8, .2, 1)';
 function lightbox(key, from) {
@@ -162,10 +164,11 @@ function lightbox(key, from) {
   const d = document.createElement('dialog');
   d.className = 'ak-lb';
   const many = list.length > 1;
-  d.innerHTML = `<button class="ak-sheet__x ak-lb__x" type="button" data-x aria-label="إغلاق">✕</button><figure class="ak-lb__f"><div class="ak-lb__stage"><img alt=""></div><figcaption><span data-cap></span><small data-d></small><small data-n></small></figcaption></figure>
+  d.innerHTML = `<button class="ak-sheet__x ak-lb__x" type="button" data-x aria-label="إغلاق">✕</button><figure class="ak-lb__f"><div class="ak-lb__stage"><div class="ak-lb__zoom"><img alt="" draggable="false"></div></div><figcaption><span data-cap></span><small data-d></small><small data-n></small></figcaption></figure>
     ${many ? `<button class="ak-lb__go ak-lb__go--prev" type="button" data-go="-1" aria-label="السابقة">›</button><button class="ak-lb__go ak-lb__go--next" type="button" data-go="1" aria-label="التالية">‹</button>
     <ol class="ak-lb__th">${list.map((p, j) => `<li><button type="button" data-to="${j}" aria-label="${j + 1}"><img src="${p.small}" alt="" loading="lazy" decoding="async"></button></li>`).join('')}</ol>` : ''}`;
-  const img = d.querySelector('.ak-lb__f img'), cap = d.querySelector('[data-cap]'), dt = d.querySelector('[data-d]'), num = d.querySelector('[data-n]');
+  const img = d.querySelector('.ak-lb__f img'), stage = d.querySelector('.ak-lb__stage'), zoomBox = d.querySelector('.ak-lb__zoom');
+  const cap = d.querySelector('[data-cap]'), dt = d.querySelector('[data-d]'), num = d.querySelector('[data-n]');
   const words = d.querySelector('figcaption');
   const ths = [...d.querySelectorAll('[data-to]')];
   // the photo's size on screen, known before it loads (its width and height are in the data), so it can fly at once
@@ -184,13 +187,49 @@ function lightbox(key, from) {
     num.textContent = many ? `${i + 1} من ${list.length}` : '';
     ths.forEach((b, j) => { b.toggleAttribute('aria-current', j === i); if (j === i) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
   };
+
+  /* zoom: the wheel or two fingers, around the pointer; drag when zoomed; double click / double tap in and out */
+  let z = 1, tx = 0, ty = 0;
+  const paint = () => { zoomBox.style.transform = z === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${z})`; d.classList.toggle('is-zoomed', z > 1); };
+  const clampPan = () => {
+    const w = zoomBox.offsetWidth, h = zoomBox.offsetHeight;
+    tx = Math.min(0, Math.max(w - w * z, tx)); ty = Math.min(0, Math.max(h - h * z, ty));
+  };
+  const zoomAt = (nz, cx, cy) => {
+    nz = Math.min(5, Math.max(1, nz));
+    const r = stage.getBoundingClientRect(), ox = cx - r.left - zoomBox.offsetLeft, oy = cy - r.top - zoomBox.offsetTop;
+    tx = ox - (ox - tx) * (nz / z); ty = oy - (oy - ty) * (nz / z); z = nz;
+    if (z === 1) { tx = 0; ty = 0; } else clampPan();
+    paint();
+  };
+  const unzoom = () => { z = 1; tx = 0; ty = 0; paint(); };
+  d.addEventListener('wheel', e => { e.preventDefault(); zoomAt(z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022)), e.clientX, e.clientY); }, { passive: false });
+  d.addEventListener('dblclick', e => { if (!e.target.closest('.ak-lb__stage')) return; zoomAt(z > 1 ? 1 : 2.5, e.clientX, e.clientY); });
+  const pts = new Map(); let pinch = null, pan = null, tapT = 0, moved = false;
+  stage.addEventListener('pointerdown', e => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); stage.setPointerCapture(e.pointerId); moved = false;
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; pan = null; }
+    else if (z > 1) pan = { x: e.clientX - tx, y: e.clientY - ty };
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; zoomAt(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); moved = true; }
+    else if (pan) { tx = e.clientX - pan.x; ty = e.clientY - pan.y; clampPan(); paint(); moved = true; }
+  });
+  const up = e => {
+    pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) pan = null;
+    if (e.pointerType === 'touch' && !moved && e.type === 'pointerup') { const now = performance.now(); if (now - tapT < 300) { zoomAt(z > 1 ? 1 : 2.5, e.clientX, e.clientY); tapT = 0; } else tapT = now; }
+  };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+
   // the print on the page for photo j of this set (the one that was tapped, else any print of it in view)
   const printOf = j => {
     if (j === Number(n) && from && from.isConnected && from.querySelector('img')) return from;
     return [...app.querySelectorAll(`[data-lb="${k}:${j}"]:has(img)`)].find(b => { const r = b.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight; }) || null;
   };
-  // the move from a print's rectangle to the photo's (or back): translate + scale + the print's own tilt
-  const flight = (el, src) => {
+  // the move from a print's rectangle to the photo's: translate + scale + the print's own tilt
+  const flight = src => {
     const a = src.querySelector('img').getBoundingClientRect(), b = img.getBoundingClientRect();
     const m = new DOMMatrix(getComputedStyle(src.closest('.ak-print') || src).transform), deg = Math.atan2(m.b, m.a) * 180 / Math.PI;
     const sx = a.width / b.width, sy = a.height / b.height;
@@ -202,45 +241,48 @@ function lightbox(key, from) {
   let hiddenPrint = null;
   const hide = el => { if (hiddenPrint) hiddenPrint.style.visibility = ''; hiddenPrint = el; if (el) el.style.visibility = 'hidden'; };
 
+  const lock = html.style.overflow;
+  html.style.overflow = 'hidden';   // the page stays where it is while a photo is open
   show(); document.body.append(d); d.showModal();
   const src0 = printOf(i);
-  paper.lift();
+  paper.go();
   if (!still()) {
     d.animate([{ backgroundColor: 'rgba(25, 16, 8, 0)' }, { backgroundColor: 'rgba(25, 16, 8, .95)' }], { duration: 520, easing: 'ease-out' });
     for (const el of d.querySelectorAll('.ak-lb__x, .ak-lb__go, .ak-lb__th, figcaption')) el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 380, easing: 'ease-out', fill: 'backwards' });
-    if (src0) { hide(src0); img.animate(flight(img, src0), { duration: 760, easing: EASE }); }
+    if (src0) { hide(src0); img.animate(flight(src0), { duration: 760, easing: EASE }); }
     else img.animate([{ opacity: 0, transform: 'scale(.85) rotate(-2deg)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: EASE });
   }
 
-  // a page turned: the photo lifts off one side, the next comes in from the other (RTL: «التالية» is on the left)
-  const go = async s => {
-    if (busy) return; busy = true;
-    paper.turn();
-    const was = i; i = (i + s + list.length) % list.length;
-    const stage = d.querySelector('.ak-lb__stage');
+  // next / previous: the photo is thrown to one side (a copy of it flies off), the other is already there under it.
+  // side −1 = thrown to the left (the right button, «السابقة» in RTL), +1 = thrown to the right.
+  const go = (s, side = s > 0 ? 1 : -1) => {
+    if (busy || !many) return;
+    (side < 0 ? paper.go : paper.back)();
+    unzoom(); hide(null);
+    i = (i + s + list.length) % list.length;
     if (!still()) {
-      const out = s > 0 ? 1 : -1;   // next: the old page turns away to the right, the new one comes from the left
-      await Promise.all([
-        stage.animate([{ transform: 'none', opacity: 1 }, { transform: `perspective(1400px) translateX(${out * 18}%) rotateY(${out * 55}deg) rotateZ(${out * 2}deg)`, opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.5, 0, .75, 0)' }).finished,
-        words.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished
-      ]).catch(() => {});
+      const r = img.getBoundingClientRect(), fly = img.cloneNode();
+      fly.className = 'ak-lb__fly'; fly.removeAttribute('draggable');
+      Object.assign(fly.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      d.append(fly);
+      const far = side * (innerWidth * 0.75 + r.width / 2);
+      fly.animate([{ transform: 'none', opacity: 1 },
+        { transform: `translate(${far * 0.18}px, -26px) rotate(${side * 5}deg)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(${far}px, 50px) rotate(${side * 24}deg)`, opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.4, 0, .7, .4)' }).finished.then(() => fly.remove(), () => fly.remove());
       show();
-      stage.animate([{ transform: `perspective(1400px) translateX(${-out * 18}%) rotateY(${-out * 55}deg) rotateZ(${-out * 2}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: EASE });
-      words.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 160, easing: 'ease-out', fill: 'both' });
+      stage.animate([{ transform: 'scale(.94)', opacity: 0.4, filter: 'brightness(.7)' }, { transform: 'none', opacity: 1, filter: 'none' }], { duration: 420, easing: EASE });
+      words.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 120, easing: 'ease-out', fill: 'both' });
     } else show();
-    if (was !== i) hide(null);
-    busy = false;
   };
-  const jump = j => { if (j === i) return; go(j - i); };
+  const jump = j => { if (j !== i) go(j - i); };
 
   // close: the photo flies back into its print, which then shows again
   const shut = async () => {
     if (busy) return; busy = true;
-    paper.lay();
+    paper.back(); unzoom();
     const dest = printOf(i);
     if (!still()) {
-      if (dest) dest.scrollIntoView({ block: 'nearest' });
-      const back = dest ? flight(img, dest).reverse().map((f, j, a) => ({ ...f, offset: j === 1 ? 0.45 : f.offset == null ? undefined : j / (a.length - 1) })) : [{ opacity: 1 }, { opacity: 0, transform: 'scale(.9)' }];
+      const back = dest ? flight(dest).reverse().map((f, j) => ({ ...f, offset: j === 1 ? 0.45 : undefined })) : [{ opacity: 1 }, { opacity: 0, transform: 'scale(.9)' }];
       if (dest) hide(dest);
       for (const el of d.querySelectorAll('.ak-lb__x, .ak-lb__go, .ak-lb__th, figcaption')) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
       d.animate([{ backgroundColor: 'rgba(25, 16, 8, .95)' }, { backgroundColor: 'rgba(25, 16, 8, 0)' }], { duration: 600, easing: 'ease-in', fill: 'forwards' });
@@ -249,14 +291,16 @@ function lightbox(key, from) {
     hide(null);
     const landed = dest && dest.closest('.ak-print');
     if (landed && !still()) landed.animate([{ transform: 'translateY(-3px) scale(1.015)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out', composite: 'add' });
-    d.close(); d.remove();
+    d.close(); d.remove(); html.style.overflow = lock;
   };
   d.addEventListener('cancel', e => { e.preventDefault(); shut(); });   // Esc flies it back too
   d.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { go(Number(g.dataset.go)); return; } const t = e.target.closest('[data-to]'); if (t) { jump(Number(t.dataset.to)); return; } if (e.target.closest('[data-x]') || e.target === d) shut(); });
   d.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(1); else if (e.key === 'ArrowRight') go(-1); });   // RTL: left is the next one
+  // a swipe throws the photo the way the finger goes (not while zoomed or with two fingers)
   let x0 = null;
-  d.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
-  d.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1); x0 = null; });
+  d.addEventListener('touchstart', e => { x0 = e.touches.length === 1 && z === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  d.addEventListener('touchmove', e => { if (e.touches.length > 1) x0 = null; }, { passive: true });
+  d.addEventListener('touchend', e => { if (x0 == null || z > 1) { x0 = null; return; } const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1, dx > 0 ? 1 : -1); x0 = null; });
 }
 
 /* the rows of prints: split into balanced rows (the fewest rows near the target height, then the split whose rows are
@@ -359,9 +403,8 @@ app.addEventListener('click', e => {
   const lb = e.target.closest('[data-lb]');
   if (lb) { lightbox(lb.dataset.lb, lb); return; }
   const al = e.target.closest('[data-alb]');
-  if (al) {   // another group: a light rustle, and its prints develop again one after the other
+  if (al) {   // another group: its prints develop again one after the other
     if (al.getAttribute('aria-selected') === 'true') return;
-    paper.flick();
     app.querySelectorAll('[data-alb]').forEach(b => b.setAttribute('aria-selected', String(b === al)));
     app.querySelectorAll('[data-alb-at]').forEach(g => { const on = g.dataset.albAt === al.dataset.alb; g.hidden = !on; if (on) { const ul = g.querySelector('[data-anim]'); ul.classList.remove('in'); void ul.offsetWidth; ul.classList.add('in'); } });
     return;
