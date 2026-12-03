@@ -27,13 +27,9 @@ export function churchState() {
       return { api, church: b.church, films: !!b.films, list: Array.isArray(b.list) ? b.list : [], bread: b.bread && typeof b.bread === 'object' ? b.bread : null };
     }
     catch {
-<<<<<<< HEAD
       // the local preview (tools/serve.mjs) cannot reach the Worker: the page shows as open there, never on the site
-      const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-      return { api, church: local || get(ON_KEY) === '1', films: false, list: [], offline: true };
-=======
-      return { api, church: get(ON_KEY) === '1', films: false, list: [], bread: null, offline: true };
->>>>>>> origin/main
+      const local = /^(localhost|127.0.0.1)$/.test(location.hostname);
+      return { api, church: local || get(ON_KEY) === '1', films: false, list: [], bread: null, offline: true };
     }
     finally { clearTimeout(t); }
   })();
