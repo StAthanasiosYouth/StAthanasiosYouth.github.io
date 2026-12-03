@@ -514,12 +514,14 @@ await Promise.race([app.querySelector('.ak-hero__art img').decode().catch(() => 
 /* the entrance: every visit (owner 2026-12-02); the shots skip it with ?gate=0 or open a section */
 // a reload starts at the top of the page, not where the visitor was (owner 2026-12-02); a link to a section still goes there
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-if (!q.get('at')) scrollTo(0, 0);
-const direct = q.get('gate') === '0' || q.get('at') || q.get('hymn') || q.get('bio') || show;
+// owner 2026-12-03: a door from the home page (?at=) plays the entrance too, then goes to its section
+const atGate = q.get('at') && q.get('gate') !== '0' && !q.get('hymn') && !q.get('bio') && !show;
+if (!q.get('at') || atGate) scrollTo(0, 0);
+const direct = q.get('gate') === '0' || (q.get('at') && !atGate) || q.get('hymn') || q.get('bio') || show;
 if (direct) { html.classList.add('ak-risen'); for (const el of app.querySelectorAll('[data-anim]')) if (q.get('at') || q.get('gate') === '0') { el.classList.add('in'); countUp(el); } }
-else runGate({ hold: q.get('gate') === 'hold' ? Number(q.get('gt') || 9) : null }).then(() => html.classList.add('ak-risen'));
+else runGate({ hold: q.get('gate') === 'hold' ? Number(q.get('gt') || 9) : null }).then(() => { html.classList.add('ak-risen'); if (atGate) document.getElementById(q.get('at'))?.scrollIntoView({ behavior: 'smooth' }); });
 if (q.get('alb')) app.querySelector(`[data-alb="${q.get('alb')}"]`)?.click();
-if (q.get('at')) document.getElementById(q.get('at'))?.scrollIntoView();
+if (q.get('at') && !atGate) document.getElementById(q.get('at'))?.scrollIntoView();
 if (q.get('lb')) lightbox(q.get('lb'));
 if (q.get('hymn')) await openHymn(q.get('hymn'), { hold: q.get('ht') ? Number(q.get('ht')) : null });
 if (q.get('bio')) bio();

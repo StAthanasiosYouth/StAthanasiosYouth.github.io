@@ -40,7 +40,15 @@ function trySound(src, muted) {
   const a = new Audio(src);
   a.preload = 'auto';
   a.volume = 0.85;
-  return a.play().then(() => true, () => false);
+  return a.play().then(() => true, () => {
+    // owner 2026-12-03: the browser refused it (no tap on this page yet): it plays on the first touch, while the intro is still up
+    const until = Date.now() + 4000;
+    const evs = ['pointerdown', 'keydown', 'touchstart'];
+    const once = () => { evs.forEach(e => removeEventListener(e, once, true)); if (Date.now() < until && document.querySelector('.br-intro')) a.play().then(() => document.querySelector('.br-intro__mute')?.classList.remove('is-on'), () => {}); };
+    evs.forEach(e => addEventListener(e, once, { capture: true, passive: true }));
+    setTimeout(once, 4100);
+    return false;
+  });
 }
 
 /**

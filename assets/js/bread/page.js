@@ -106,7 +106,9 @@ function topbar() {
         // owner 2026-12-03: on a computer (no tab bar) the same button takes you back to «خبزنا اليومي»
         ? `<a class="topbar__btn br-church-top" href="?" data-nav="today" aria-label="خبزنا اليومي">${bi('bread')}<span>خبزنا اليومي</span></a>`
         : `<a class="topbar__btn br-church-top" href="?s=church" data-nav="church" aria-label="مناسبات كنيستنا">${si('church')}<span>مناسبات كنيستنا</span></a>`) : ''}
-      ${S.view === 'closed' ? '' : `<a class="topbar__btn" href="?s=reminders" data-nav="reminders" aria-label="إعداداتي">${bi('remind')}</a>`}
+      ${S.view === 'closed' ? '' : S.screen === 'reminders'
+        ? `<a class="topbar__btn br-church-top br-back-top" href="?" data-nav="today" aria-label="خبزنا اليومي">${bi('bread')}<span>خبزنا اليومي</span></a>`
+        : `<a class="topbar__btn" href="?s=reminders" data-nav="reminders" aria-label="إعداداتي">${bi('remind')}</a>`}
       <a class="acct-badge topbar__btn" href="${ROOT.href}account/" data-acct aria-label="${S.acct === 'none' ? 'سجّل دخولك' : 'حسابي'}"><span class="acct-badge__face">${badgeFace()}</span></a>
     </div>
   </div></header>`;
