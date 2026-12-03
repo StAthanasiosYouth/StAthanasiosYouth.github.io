@@ -27,6 +27,22 @@ export function mountTeaser(player, film, section) {
   if (auto) { wrap.hidden = false; wrap.classList.add('is-pre'); root.classList.add('is-tz-pre'); }
   const v = wrap.querySelector('video');
   let state = 'wait', vis = false, end = 0, ran = false;   // wait → play → out → done (→ play again from the logo)
+  let volumeFrame = 0, volumeTarget = 1;
+  const stopVolumeRamp = () => { cancelAnimationFrame(volumeFrame); volumeFrame = 0; };
+  const rampVolume = (target, duration) => {
+    if (volumeTarget === target) return;
+    stopVolumeRamp();
+    volumeTarget = target;
+    const from = v.volume, begun = performance.now();
+    const step = now => {
+      if (state !== 'play') return;
+      const progress = Math.min(1, (now - begun) / duration);
+      const ease = progress * progress * (3 - 2 * progress);
+      v.volume = from + (target - from) * ease;
+      volumeFrame = progress < 1 ? requestAnimationFrame(step) : 0;
+    };
+    volumeFrame = requestAnimationFrame(step);
+  };
 
   // the family logo becomes the «watch the promo again» button
   const img = root.querySelector('.fp-mark');
@@ -45,6 +61,7 @@ export function mountTeaser(player, film, section) {
     if (state === 'wait' && wrap.classList.contains('is-pre')) { state = 'play'; root.classList.remove('is-tz-pre'); wrap.classList.remove('is-pre'); wrap.classList.add('is-on'); }   // tapped or failed before it began
     if (state !== 'play') return;
     state = 'out';
+    stopVolumeRamp();
     root.classList.remove('is-tz-pre'); wrap.classList.remove('is-pre');   // also when tapped before its first frame played (the logo and the bar stayed dim)
     root.classList.add('is-tz-out');
     root.classList.remove('is-tz', 'is-tz-mark');
@@ -60,6 +77,7 @@ export function mountTeaser(player, film, section) {
     if (state === 'play' || state === 'out' || (root.classList.contains('is-started') && !over)) return;
     if (!byHand && (state !== 'wait' || !vis || ran)) return;
     clearTimeout(end);
+    stopVolumeRamp(); volumeTarget = 1;
     state = 'play'; ran = true;
     wrap.hidden = false; wrap.classList.remove('is-on');
     if (byHand) { wrap.classList.remove('is-pre'); root.classList.remove('is-tz-pre'); }   // seen only once the first frame really plays: no black blink
@@ -120,8 +138,8 @@ export function mountTeaser(player, film, section) {
   const seen = new IntersectionObserver(es => es.forEach(e => {
     vis = e.isIntersecting && e.intersectionRatio >= 0.75;
     if (auto && vis && state === 'wait') settle(section.classList.contains('in') ? 900 : 1300);
-    else if (!e.isIntersecting && state === 'play') v.volume = 0.35;
-    else if (vis && state === 'play' && !v.muted) v.volume = 1;
+    else if (!e.isIntersecting && state === 'play') rampVolume(0.35, 700);
+    else if (vis && state === 'play') rampVolume(1, 950);
   }), { threshold: [0, 0.75] });
   seen.observe(stage);
 }
