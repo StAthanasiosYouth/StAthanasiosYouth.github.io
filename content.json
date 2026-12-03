@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "revision": "afba838a481f",
-  "publishedAt": "2026-12-03T05:00:43.476Z",
+  "revision": "e669c7b711ca",
+  "publishedAt": "2026-12-03T13:50:31.180Z",
   "timezone": "Africa/Cairo",
   "site": {
     "name": "أسرة البابا أثناسيوس لخدمة شعب كنيستها الحبيبة في سفاجا",
@@ -284,10 +284,78 @@
       }
     }
   ],
-  "sessions": [],
+  "sessions": [
+    {
+      "date": "2026-12-06",
+      "time": "",
+      "topic": "الشذوذ الجنسي",
+      "speaker": "مكان أسم الأب الكاهن",
+      "description": "هنا بيكون الكلام الهيكون له علاقة بموضوعه",
+      "image": {
+        "src": "media/2026/img-bcc3f824.webp",
+        "thumb": "media/2026/img-bcc3f824-480.webp",
+        "w": 1122,
+        "h": 1402,
+        "alt": "",
+        "color": "#075b71"
+      },
+      "icon": "",
+      "status": "normal",
+      "note": "",
+      "visibleFrom": "",
+      "durationMinutes": null,
+      "program": [
+        {
+          "title": "صلاه",
+          "start": "2026-12-06T20:00",
+          "end": "2026-12-06T20:15"
+        },
+        {
+          "title": "2",
+          "start": "2026-12-06T20:15",
+          "end": "2026-12-06T20:30"
+        },
+        {
+          "title": "3",
+          "start": "2026-12-06T20:30",
+          "end": "2026-12-06T20:45"
+        },
+        {
+          "title": "هنا بيكون فقرات الشغالة",
+          "start": "2026-12-06T20:45",
+          "end": "2026-12-06T21:00"
+        },
+        {
+          "title": "لما بيجي معاد الفرة بتظهر علي الموقع",
+          "start": "2026-12-06T21:00",
+          "end": "2026-12-06T22:00"
+        }
+      ]
+    }
+  ],
   "news": [],
   "games": [],
-  "notifications": [],
+  "notifications": [
+    {
+      "id": "notif-session-2026-12-06",
+      "type": "meeting",
+      "title": "موضوع الاجتماع الجاي",
+      "message": "الشذوذ الجنسي — مكان أسم الأب الكاهن",
+      "target": {
+        "kind": "meeting"
+      },
+      "image": {
+        "src": "media/2026/img-bcc3f824.webp",
+        "thumb": "media/2026/img-bcc3f824-480.webp",
+        "w": 1122,
+        "h": 1402,
+        "alt": "",
+        "color": "#075b71"
+      },
+      "publishAt": "2026-12-03T15:50",
+      "expireAt": "2026-12-06T23:59"
+    }
+  ],
   "activities": [
     {
       "id": "act-2f7f8204",
