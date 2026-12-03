@@ -99,7 +99,10 @@ function topbar() {
     </a>
     <div class="topbar__actions">
       <button class="topbar__btn" type="button" data-act="sound" aria-pressed="${on}" aria-label="أصوات الواجهة: ${on ? 'شغالة' : 'مقفولة'}">${bi(on ? 'sound' : 'soundOff')}</button>
-      ${S.occ && S.view !== 'closed' ? `<a class="topbar__btn br-church-top" href="?s=church" data-nav="church" ${S.screen === 'church' ? 'aria-current="page"' : ''} aria-label="كنيستنا">${si('church')}<span>كنيستنا</span></a>` : ''}
+      ${S.occ && S.view !== 'closed' ? (S.screen === 'church'
+        // owner 2026-12-03: on a computer (no tab bar) the same button takes you back to «خبزنا اليومي»
+        ? `<a class="topbar__btn br-church-top" href="?" data-nav="today" aria-label="خبزنا اليومي">${bi('bread')}<span>خبزنا اليومي</span></a>`
+        : `<a class="topbar__btn br-church-top" href="?s=church" data-nav="church" aria-label="مناسبات كنيستنا">${si('church')}<span>مناسبات كنيستنا</span></a>`) : ''}
       ${S.view === 'closed' ? '' : `<a class="topbar__btn" href="?s=reminders" data-nav="reminders" aria-label="إعداداتي">${bi('remind')}</a>`}
       <a class="acct-badge topbar__btn" href="${ROOT.href}account/" data-acct aria-label="${S.acct === 'none' ? 'سجّل دخولك' : 'حسابي'}"><span class="acct-badge__face">${badgeFace()}</span></a>
     </div>
@@ -108,7 +111,7 @@ function topbar() {
 function tabbar(on) {
   const tab = (key, icon, word, href) => `<a class="tabbar__tab" href="${href}" data-tab="${key}" ${key === on ? 'aria-current="page"' : ''}>${icon}<span class="tabbar__word">${word}</span></a>`;
   return `<nav class="tabbar" aria-label="أقسام خبزنا اليومي"><span class="tabbar__lens" aria-hidden="true"></span><div class="tabbar__slots">
-    ${tab('today', bi('bread'), 'النهارده', '?')}${S.occ && S.view !== 'closed' ? tab('church', si('church'), 'كنيستنا', '?s=church') : ''}${S.view === 'closed' ? '' : tab('reminders', bi('remind'), 'إعداداتي', '?s=reminders')}${tab('site', bi('home'), 'الموقع', ROOT.href)}
+    ${tab('today', bi('bread'), 'النهارده', '?')}${S.occ && S.view !== 'closed' ? tab('church', si('church'), 'مناسبات كنيستنا', '?s=church') : ''}${S.view === 'closed' ? '' : tab('reminders', bi('remind'), 'إعداداتي', '?s=reminders')}${tab('site', bi('home'), 'الموقع', ROOT.href)}
   </div><a class="acct-badge tabbar__tab tabbar__fixed" href="${ROOT.href}account/" data-acct data-tab="account"><span class="acct-badge__face">${badgeFace()}</span><span class="tabbar__word">حسابي</span></a></nav>`;
 }
 function placeLens() {
@@ -530,6 +533,7 @@ function view() {
 function render() {
   document.body.className = 'br-page';
   const focus = document.activeElement && document.activeElement.matches('.br-field textarea') ? { sel: document.activeElement.selectionStart } : null;
+  const was = app.querySelector('.tabbar__lens'), from = was && was.style.transform ? { width: was.style.width, height: was.style.height, transform: was.style.transform, opacity: 1 } : null;
   app.innerHTML = `<div class="backdrop" aria-hidden="true"><div class="backdrop__glow"></div><div class="backdrop__lattice"></div></div>${view()}${S.sheet === 'share' ? shareSheet() : ''}${S.sheet === 'signin' ? signinSheet() : ''}<p class="br-toast" id="toast" role="status"></p>`;
   paintRings();
   paintFrames(app);
@@ -539,6 +543,8 @@ function render() {
   if (S.occ) churchReveal(app, S.day);
   // P7: «اعرف أكتر عن كنيستنا» under «مناسباتنا الجاية», only while OUR_CHURCH = 1
   if (app.querySelector('main.ch')) import('../our-church/tab-card.js').then(m => m.placeTabCard(app)).catch(() => {});
+  const lens = from && app.querySelector('.tabbar__lens');
+  if (lens) { lens.style.transition = 'none'; Object.assign(lens.style, from); void lens.offsetWidth; lens.style.transition = ''; }
   requestAnimationFrame(placeLens);
   if (focus) { const ta = app.querySelector('.br-field textarea'); if (ta) { ta.focus(); try { ta.setSelectionRange(focus.sel, focus.sel); } catch { /* fine */ } } }
   if (S.sheet) app.querySelector('.br-sheet')?.focus();
@@ -569,7 +575,7 @@ function go(screen, { replace = false } = {}) {
   history[replace ? 'replaceState' : 'pushState']({ bread: screen }, '', url);
   // P5 identity: the «كنيستنا» entrance, the first visit of the day; decided BEFORE the page is drawn, so the tab and its
   // card are never seen before it (owner 2026-12-01); the cards' reveal comes when it ends
-  if (screen === 'church' && S.occ) churchEntrance(S.day, { then: () => { if (S.screen === 'church') churchReveal(app, S.day); } });
+  if (screen === 'church' && S.occ) churchEntrance(S.day, { every: true, then: () => { if (S.screen === 'church') churchReveal(app, S.day); } });
   render();
   scrollTo(0, 0);
   if (screen === 'reminders') loadReminders();

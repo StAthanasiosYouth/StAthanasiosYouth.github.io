@@ -53,8 +53,9 @@ const logo = () => (svgText ||= fetch(A('assets/img/bread/church-logo.svg')).the
 let nth = 0;
 const own = svg => { const p = 'cl' + (++nth) + '-'; return { p, svg: svg.replace(/^<\?xml[^>]*>\s*/, '').replace(/id="([^"]+)"/g, `id="${p}$1"`).replace(/url\(#([^)]+)\)/g, `url(#${p}$1)`).replace(/href="#([^"]+)"/g, `href="#${p}$1"`) }; };
 const E = 'cubic-bezier(.22, 1, .36, 1)';
-export async function entrance(day, { force = false, then = null } = {}) {
-  if (!force && (store.get('bread.ch.in') === day || store.get('bread.fx') === 'off')) { if (then) then(); return; }
+export async function entrance(day, { force = false, every = false, then = null } = {}) {
+  if (every && html.classList.contains('ch-entering')) return;   // one at a time (a second tap while it plays)
+  if (!force && ((!every && store.get('bread.ch.in') === day) || store.get('bread.fx') === 'off')) { if (then) then(); return; }
   if (!force) store.set('bread.ch.in', day);
   // owner 2026-12-01: nothing of the tab shows before its entrance (the logo is fetched first: the page waits hidden)
   html.classList.add('ch-entering');

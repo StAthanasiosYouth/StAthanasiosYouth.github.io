@@ -195,7 +195,7 @@ test('the «كنيستنا» tab: the card to the page, only while OUR_CHURCH = 
     else {
       await page.waitForSelector('.oc-more', { timeout: 8000 });
       assert.match(await page.$eval('.oc-more', a => a.getAttribute('href')), /our-church\/$/);
-      assert.match(await page.$eval('.oc-more', a => a.textContent), /تعرّف على كنيستنا/);
+      assert.match(await page.$eval('.oc-more', a => a.textContent), /تاريخ وحكاية كنيستنا/);
       if (process.env.CHURCH_SHOTS) { await page.$eval('.oc-more', n => n.scrollIntoView({ block: 'center' })); await sleep(300); await page.screenshot({ path: '../docs/daily-bread/saints/p7/shots/tab-built-m.png' }); }
     }
     assert.equal(await noScroll(page), 0);

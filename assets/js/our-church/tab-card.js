@@ -17,7 +17,7 @@ export async function placeTabCard(app) {
   a.className = 'oc-more';
   a.href = ROOT + 'our-church/';
   a.innerHTML = `<img class="oc-more__pic" src="${ROOT}media/2026/img-7e55bbcd.webp" alt="" loading="lazy">
-    <span class="oc-more__w"><small>${iconSvg('church')}حول كنيستنا</small><b>تعرّف على كنيستنا</b><small>تاريخها منذ الكنيسة الخشبية الأولى، وآباؤها الرعاة، وفيلم «حكاية أب» عن الأنبا ثاؤفيلس</small></span>
+    <span class="oc-more__w"><small>${iconSvg('church')}كنيستنا</small><b>تاريخ وحكاية كنيستنا</b><small>تاريخها منذ الكنيسة الخشبية الأولى، وآباؤها الرعاة، وفيلم «حكاية أب» عن الأنبا ثاؤفيلس</small></span>
     <span class="oc-more__go" aria-hidden="true">‹</span>`;
   const next = main.querySelector('.ch-next');
   if (next) next.after(a); else main.append(a);
