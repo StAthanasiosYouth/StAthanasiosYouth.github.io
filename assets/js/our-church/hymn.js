@@ -46,10 +46,12 @@ export async function openHymn(id, { autoplay = false, hold = null, from = null 
   const audio = new Audio(L(S.audio.replace(/^local\//, '')));
   let cur = -1, raf = 0, first = true;
   function paint(t) {
-    for (const w of words) { const s = Number(w.dataset.s); w.classList.toggle('is-sung', t >= s); }
+    // Advance the highlight slightly to compensate for display and audio output latency.
+    const sungAt = t + 0.35;
+    for (const w of words) { const s = Number(w.dataset.s); w.classList.toggle('is-sung', sungAt >= s); }
     // the word being sung: the last one started
-    let now = null; for (const w of words) if (Number(w.dataset.s) <= t) now = w;
-    words.forEach(w => w.classList.toggle('is-now', w === now && t - Number(w.dataset.s) < 2.2));
+    let now = null; for (const w of words) if (Number(w.dataset.s) <= sungAt) now = w;
+    words.forEach(w => w.classList.toggle('is-now', w === now && sungAt - Number(w.dataset.s) < 2.2));
     let k = 0; sts.forEach((s, i) => { if (Number(s.dataset.s) <= t + 0.4) k = i; });
     if (k !== cur) { cur = k; sts.forEach((s, i) => { s.classList.toggle('is-on', i === k); s.classList.toggle('is-past', i < k); }); const s = sts[k]; body.scrollTo({ top: s.offsetTop - body.clientHeight / 2 + s.clientHeight / 2, behavior: hold == null && !first ? 'smooth' : 'instant' }); first = false; }
     d.querySelector('[data-fill]').style.width = (t / S.dur * 100) + '%';

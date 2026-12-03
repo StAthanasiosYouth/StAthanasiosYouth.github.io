@@ -42,6 +42,8 @@ export async function placeCard(main) {
     const info = dayOf(live, day, seed, ls.get('bread.joined.' + live.id));
     const [topic] = await Promise.all([info ? loadDay(live.id, info.n) : null, styles()]);
     if (!topic) return;
+    // Another render may have finished the same asynchronous build first.
+    if (card) return placeCard(main);
     const read = ls.get('bread.read') === day;
     card = document.createElement('a');
     card.className = 'widget br-home';
@@ -55,7 +57,7 @@ export async function placeCard(main) {
         ? '<span class="br-home__done"><svg class="icon icon--line" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>قريتها النهارده</span><span class="btn btn--small br-home__again">افتح تاني</span>'
         : '<span class="btn btn--primary btn--small">اقرا كلمة النهارده<svg class="icon icon--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></span>'}</div>`;
   }
-  if (card.isConnected) return;
+  if (!main.isConnected || main.contains(card)) return;
   const side = main.querySelector('.s2-side');
   const meet = main.querySelector('.s2-side .widget.meeting, .widget.meeting');
   if (meet && meet.parentNode) meet.parentNode.insertBefore(card, meet);

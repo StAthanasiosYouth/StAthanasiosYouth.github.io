@@ -139,7 +139,7 @@ function father() {
   const tab = (g, i) => `<button type="button" role="tab" aria-selected="${i === 0}" data-alb="${g.k}"><b>${g.title}</b><small>${g.pics.length}</small></button>`;
   const group = (g, gi) => `<div class="ak-alb__g" data-alb-at="${g.k}"${gi ? ' hidden' : ''}><p class="ak-alb__sub">${g.sub}</p>${prints(g.k, g.pics)}</div>`;
   return sec('father', head('father', F.kicker, F.name, F.intro)
-    + `<div class="ak-fr" data-anim="draw"><figure class="ak-fr__pic"><span class="ak-arch"><img src="${F.pic}" alt="${esc(F.alt)}" loading="lazy"></span>${ARCH('ak-fr__line')}</figure>
+    + `<div class="ak-fr" data-anim="draw"><figure class="ak-fr__pic"><span class="ak-arch"><img src="${F.pic}" alt="${esc(F.alt)}" loading="eager"></span>${ARCH('ak-fr__line')}</figure>
       <div class="ak-fr__w"><blockquote class="ak-fr__verse"><p>«${F.verse}»</p><cite>${F.verseRef}</cite></blockquote>
         <dl class="ak-fr__d">${F.rows.map(([k, d]) => `<div><dt>${k}</dt><dd><b>${gDate(d)}</b><small>${cDate(d)}</small></dd></div>`).join('')}</dl>
         <button class="ak-btn ak-btn--gold" type="button" data-seek="${F.film}">${fi('play')}${F.filmWord}<small class="ak-fr__t">24:37</small></button></div></div>

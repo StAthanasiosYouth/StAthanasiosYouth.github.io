@@ -89,7 +89,7 @@ function badgeFace() {
   const name = firstName();
   // owner 2026-12-03: the account's photo, like the rest of the site (link.js paintFace); else the first letter
   const f = S.acct !== 'none' ? face() : null;
-  if (f && f.photo && /^data:image\/(?:webp|jpeg);base64,/.test(f.photo)) return `<img src="${f.photo}" alt="" width="40" height="44">`;
+  if (f && f.photo && /^data:image\/(?:webp|jpeg);base64,/.test(f.photo)) return `<img src="${esc(f.photo)}" alt="" width="40" height="44">`;
   return S.acct !== 'none' && name ? `<b class="br-acct-i">${esc(Array.from(name)[0])}</b>` : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4.4 4-6 8-6s7 1.6 8 6"></path></svg>';
 }
 function topbar() {
@@ -249,8 +249,12 @@ function field(value, label, placeholder = 'اكتب تأملك هنا…') {
 function hello(small) {
   const name = firstName();
   const initial = name ? esc(Array.from(name)[0]) : bi('pen');
-  if (S.acct === 'guest') return `<div class="br-hello"><span class="br-arch">${initial}</span><div><b>أهلاً بيك${name ? ' يا ' + esc(name) : ''} 🤍 <span class="br-tag br-tag--guest">ضيف</span></b><small>${small || 'مبسوطين إنك معانا. تأملك بيوصل لخدام الأسرة بس.'}</small></div></div>`;
-  return `<div class="br-hello"><span class="br-arch">${initial}</span><div><b>أهلاً${name ? ' يا ' + esc(name) : ''} 👋</b><small>${small || 'اكتب اللي جه في بالك، ولو سطر واحد.'}</small></div></div>`;
+  const photo = S.acct !== 'none' && face()?.photo;
+  const hasPhoto = photo && /^data:image\/(?:webp|jpeg);base64,/.test(photo);
+  const portrait = hasPhoto ? `<img src="${esc(photo)}" alt="" width="42" height="48">` : initial;
+  const arch = `<span class="br-arch${hasPhoto ? ' br-arch--photo' : ''}">${portrait}</span>`;
+  if (S.acct === 'guest') return `<div class="br-hello">${arch}<div><b>أهلاً بيك${name ? ' يا ' + esc(name) : ''} 🤍 <span class="br-tag br-tag--guest">ضيف</span></b><small>${small || 'مبسوطين إنك معانا. تأملك بيوصل لخدام الأسرة بس.'}</small></div></div>`;
+  return `<div class="br-hello">${arch}<div><b>أهلاً${name ? ' يا ' + esc(name) : ''} 👋</b><small>${small || 'اكتب اللي جه في بالك، ولو سطر واحد.'}</small></div></div>`;
 }
 const now = () => Date.now() + S.clockSkew;
 function ring(left) {

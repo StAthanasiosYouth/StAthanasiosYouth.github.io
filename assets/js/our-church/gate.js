@@ -74,11 +74,14 @@ export function runGate({ hold = null } = {}) {
     }
     function play() {
       g.classList.add('is-playing');
-      const ext = document.createElement('audio').canPlayType('audio/ogg; codecs=opus') ? '.opus' : '.m4a';
-      audio = new Audio(A('assets/media/bread/mercurius-open' + ext));
+      // AAC is the common path across browsers. If this file fails, try the Opus copy.
+      audio = new Audio(A('assets/media/bread/mercurius-open.m4a'));
       audio.volume = 0.9;
       t0 = performance.now();
-      audio.play().catch(() => { audio = null; });
+      audio.play().catch(() => {
+        audio.src = A('assets/media/bread/mercurius-open.opus');
+        audio.play().catch(() => { audio = null; });
+      });
       const tick = () => {
         const t = audio && !audio.paused ? FROM + audio.currentTime : FROM + (performance.now() - t0) / 1000;
         paint(t);

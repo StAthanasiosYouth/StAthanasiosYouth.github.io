@@ -26,7 +26,7 @@ export function mountTeaser(player, film, section) {
   // curtains: the cover is seen only after the teaser (owner 2026-12-02)
   if (auto) { wrap.hidden = false; wrap.classList.add('is-pre'); root.classList.add('is-tz-pre'); }
   const v = wrap.querySelector('video');
-  let state = 'wait', vis = false, gone = 0, end = 0, ran = false;   // wait → play → out → done (→ play again from the logo)
+  let state = 'wait', vis = false, end = 0, ran = false;   // wait → play → out → done (→ play again from the logo)
 
   // the family logo becomes the «watch the promo again» button
   const img = root.querySelector('.fp-mark');
@@ -107,7 +107,7 @@ export function mountTeaser(player, film, section) {
     state = 'done'; clearTimeout(settling); wrap.hidden = true; wrap.classList.remove('is-pre'); root.classList.remove('is-tz-pre'); root.classList.add('is-tz-done');
   }, true);
 
-  // fetch it as the section comes near; play it once the curtains have begun to part; stop it when it leaves
+  // fetch it as the section comes near; play it once the curtains have begun to part.
   if (auto) {
     const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { v.preload = 'auto'; v.load(); near.disconnect(); } }, { rootMargin: '120% 0px' });
     near.observe(section);
@@ -120,7 +120,8 @@ export function mountTeaser(player, film, section) {
   const seen = new IntersectionObserver(es => es.forEach(e => {
     vis = e.isIntersecting && e.intersectionRatio >= 0.75;
     if (auto && vis && state === 'wait') settle(section.classList.contains('in') ? 900 : 1300);
-    else if (!e.isIntersecting && state === 'play') { clearTimeout(gone); gone = setTimeout(() => { if (!vis && state === 'play') finish(true); }, 700); }
+    else if (!e.isIntersecting && state === 'play') v.volume = 0.35;
+    else if (vis && state === 'play' && !v.muted) v.volume = 1;
   }), { threshold: [0, 0.75] });
   seen.observe(stage);
 }
