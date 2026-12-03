@@ -3,6 +3,8 @@
 // settles into the cover, the play button rises. By itself once per visit of the page.
 // Tap the teaser (or «تخطَّ») → the cover at once. Leaves the screen → the cover. Reduced motion / Save-Data → it does not
 // start by itself. The family logo on the cover is a button: it plays the promo again (owner: for whoever was moved by it).
+// Owner 2026-12-03: the logo plays the promo at any time, also once the film has begun; if the film is playing it asks
+// first («سيتم تشغيل البرومو…»), and when the promo ends the film is back where it was (playing again if it was).
 // Sound: on if the visitor has already tapped the page (the entrance button, or the logo), else muted with a sound button.
 // The cuts: tools/teaser.mjs.
 export function mountTeaser(player, film, section) {
@@ -43,14 +45,19 @@ export function mountTeaser(player, film, section) {
     if (state === 'wait' && wrap.classList.contains('is-pre')) { state = 'play'; root.classList.remove('is-tz-pre'); wrap.classList.remove('is-pre'); wrap.classList.add('is-on'); }   // tapped or failed before it began
     if (state !== 'play') return;
     state = 'out';
+    root.classList.remove('is-tz-pre'); wrap.classList.remove('is-pre');   // also when tapped before its first frame played (the logo and the bar stayed dim)
     root.classList.add('is-tz-out');
     root.classList.remove('is-tz', 'is-tz-mark');
     const fade = () => { const k = Math.max(0, v.volume - 0.08); v.volume = k; if (k > 0 && !v.paused) setTimeout(fade, 60); else v.pause(); };
     fade();
-    end = setTimeout(() => { state = 'done'; wrap.hidden = true; root.classList.remove('is-tz-out'); root.classList.add('is-tz-done'); }, fast ? 900 : 1700);
+    end = setTimeout(() => {
+      state = 'done'; wrap.hidden = true; root.classList.remove('is-tz-out'); root.classList.add('is-tz-done');
+      if (back) { const b = back; back = null; player.seek(b.t, b.play); }   // the film, where it was
+    }, fast ? 900 : 1700);
   };
-  const start = (byHand) => {
-    if (state === 'play' || state === 'out' || root.classList.contains('is-started')) return;
+  let back = null;   // the film's place while the promo plays over it: { t, play }
+  const start = (byHand, over = false) => {
+    if (state === 'play' || state === 'out' || (root.classList.contains('is-started') && !over)) return;
     if (!byHand && (state !== 'wait' || !vis || ran)) return;
     clearTimeout(end);
     state = 'play'; ran = true;
@@ -76,8 +83,29 @@ export function mountTeaser(player, film, section) {
     if (e.target.closest('[data-tz-snd]')) { v.muted = !v.muted; if (!v.muted) v.volume = 1; paintSound(); return; }
     finish(true);
   });
-  again.addEventListener('click', e => { e.stopPropagation(); start(true); });
+  // over a film that has begun: ask first if it is playing, then the promo, then back to the same moment
+  const ask = document.createElement('div');
+  ask.className = 'ak-ask'; ask.hidden = true; ask.setAttribute('role', 'alertdialog'); ask.setAttribute('aria-label', 'تشغيل البرومو');
+  ask.innerHTML = '<p>سيتم تشغيل البرومو، ثم يعود الفيلم إلى النقطة نفسها.</p><div><button type="button" class="ak-ask__yes" data-ask="1">شغّل البرومو</button><button type="button" class="ak-ask__no" data-ask="0">إلغاء</button></div>';
+  stage.append(ask);
+  let askT = 0;
+  const closeAsk = () => { clearTimeout(askT); ask.classList.remove('is-on'); setTimeout(() => { if (!ask.classList.contains('is-on')) ask.hidden = true; }, 300); };
+  const over = play => { back = { t: player.t, play }; player.pause(); start(true, true); };
+  ask.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-ask]'); if (!b) return; closeAsk(); if (b.dataset.ask === '1') over(player.playing); });
+  again.addEventListener('click', e => {
+    e.stopPropagation();
+    if (state === 'play' || state === 'out') return;
+    if (!root.classList.contains('is-started')) { start(true); return; }
+    if (!player.playing) { over(false); return; }
+    ask.hidden = false; requestAnimationFrame(() => ask.classList.add('is-on'));
+    clearTimeout(askT); askT = setTimeout(closeAsk, 7000);
+  });
   root.addEventListener('fp:chapter', () => { if (root.classList.contains('is-started')) finish(true); });
+  // the film started before the promo played by itself: the waiting first frame goes, the logo and the bar come back
+  root.addEventListener('click', e => {
+    if (state !== 'wait' || !e.target.closest('[data-play], [data-go]')) return;
+    state = 'done'; clearTimeout(settling); wrap.hidden = true; wrap.classList.remove('is-pre'); root.classList.remove('is-tz-pre'); root.classList.add('is-tz-done');
+  }, true);
 
   // fetch it as the section comes near; play it once the curtains have begun to part; stop it when it leaves
   if (auto) {

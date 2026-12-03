@@ -108,6 +108,7 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     $('[data-hd]').textContent = S.q === 'auto' ? 'تلقائي' : AR(S.q) + 'p';
     $('[data-poster]').hidden = S.started;
     root.classList.toggle('is-started', S.started);
+    root.classList.toggle('is-playing', !!S.playing);
     root.classList.toggle('is-full', S.full);
     $('[data-full]').innerHTML = fi(S.full ? 'unfull' : 'full');
     const r = $('[data-resume]');
@@ -238,5 +239,5 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
   addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.full && !show) { S.full = false; paint(); } });
 
   paint();
-  return { seek: (t, play) => { if (play) { S.t = t; start(); } else seek(t); }, get t() { return S.t; }, root };
+  return { seek: (t, play) => { if (play) { S.t = t; start(); } else seek(t); }, get t() { return S.t; }, get playing() { return !!S.playing; }, pause: () => { if (S.playing) { video.pause(); S.playing = false; paint(); } }, root };
 }

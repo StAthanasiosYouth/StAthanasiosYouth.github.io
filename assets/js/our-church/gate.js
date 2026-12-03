@@ -5,6 +5,8 @@
  * the cymbals, the youth's Tasbeha, the candles, Fr Ibrahim praising with the youth, the people standing in praise.
  * At «فيلوباتير مرقوريوس» the saint himself comes slowly out of the light. Then the light opens onto the cover.
  * Reduced motion: the words and the cover, no movement.
+ * Owner 2026-12-03: a double tap anywhere skips it («للتخطي اضغط مرتين», bottom right); the entrance then fades away
+ * softly onto the page (the hymn fades too), never a cut.
  *   runGate({ hold })   hold = seconds after the tap: frozen there, for the screenshots
  */
 const A = p => new URL(`../../../${p}`, import.meta.url).href;
@@ -34,7 +36,8 @@ export function runGate({ hold = null } = {}) {
         <button class="ak-gate__go" type="button"><span>ادخل إلى كنيستنا</span></button>
       </div>
       <div class="ak-gate__words" aria-hidden="true">${LINES.map((l, i) => `<p${i === 3 ? ' class="ak-gate__name"' : ''}>${l.map(([w, s]) => `<span data-s="${s}">${w}</span>`).join(' ')}</p>`).join('')}</div>
-      <span class="ak-gate__light" aria-hidden="true"></span>`;
+      <span class="ak-gate__light" aria-hidden="true"></span>
+      <p class="ak-gate__skip" aria-hidden="true">للتخطي اضغط مرتين</p>`;
     document.body.append(g);
     html.classList.add('ak-gated');
     // no scrolling under the entrance (owner 2026-12-02): wheel, touch and the scrolling keys are held while it plays
@@ -54,8 +57,16 @@ export function runGate({ hold = null } = {}) {
       if (t >= COVER) html.classList.add('ak-risen');
       g.classList.toggle('is-bloom', t >= BLOOM);
     }
-    function finish() {
+    function finish(skip = false) {
       if (ended) return; ended = true;
+      if (skip) {   // a double tap: the page rises under it and the entrance fades away slowly
+        cancelAnimationFrame(raf);
+        if (audio) { const a = audio; const fade = setInterval(() => { a.volume = Math.max(0, a.volume - 0.05); if (a.volume <= 0.02) { clearInterval(fade); a.pause(); } }, 60); }
+        html.classList.add('ak-risen'); html.classList.remove('ak-gated'); release();
+        g.classList.add('is-skip');
+        setTimeout(() => { vids.forEach(v => v.pause()); g.remove(); done(); }, reduced ? 0 : 1300);
+        return;
+      }
       cancelAnimationFrame(raf);
       if (audio) { const a = audio; const fade = setInterval(() => { a.volume = Math.max(0, a.volume - 0.06); if (a.volume <= 0.02) { clearInterval(fade); a.pause(); } }, 70); }
       g.classList.add('is-open'); html.classList.remove('ak-gated'); release();
@@ -77,6 +88,8 @@ export function runGate({ hold = null } = {}) {
       tick();
     }
     g.querySelector('.ak-gate__go').addEventListener('click', play);
+    let lastTap = 0;   // two taps (or clicks) within 350 ms, anywhere on the entrance
+    if (hold == null) g.addEventListener('pointerup', e => { if (e.button > 0) return; const now = performance.now(); if (now - lastTap < 350) finish(true); lastTap = now; });
     if (hold != null) {
       g.classList.add('is-playing', 'is-held');
       paint(FROM + hold);
