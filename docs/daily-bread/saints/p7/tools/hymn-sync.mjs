@@ -21,7 +21,7 @@ function sim(a, b) {   // 1 − normalised edit distance
 }
 
 const SRC = {
-  mercurius: () => ({ title: 'مديح الشهيد العظيم أبي سيفين', by: 'التسجيل: قناة CTV · الكلام زي ما هو متقال (بيتراجع)', words: `${WORK}/mercurius-chunks.json`, audio: 'local/mercurius-full.m4a',
+  mercurius: () => ({ title: 'مديح الشهيد العظيم أبي سيفين', by: 'التسجيل: قناة CTV · الكلام زي ما هو متقال (بيتراجع)', words: `${WORK}/mercurius-chunks.json`, audio: 'local/mercurius-full.m4a', dur: 703.29,
     stanzas: JSON.parse(readFileSync(`${WORK}/mercurius-text.json`, 'utf8')) }),
   athanasius: () => ({ title: 'مديح البابا أثناسيوس الرسولي', by: 'التسجيل: الشماس بولس ملاك · قناة ME Sat · الكلام من التسجيل (بيتراجع)', words: `${WORK}/athanasius-words.json`, audio: 'local/athanasius-full.m4a',
     stanzas: JSON.parse(readFileSync(`${WORK}/athanasius-text.json`, 'utf8')) })
@@ -51,12 +51,17 @@ for (let k = 0; k < n; k++) if (exp[k].t == null) {
   exp[k].t = p == null ? exp[q].t - (q - k) * 0.6 : q == null ? exp[p].t + (k - p) * 0.6 : exp[p].t + (exp[q].t - exp[p].t) * (k - p) / (q - p);
 }
 for (let k = 1; k < n; k++) if (exp[k].t < exp[k - 1].t) exp[k].t = exp[k - 1].t + 0.05;
-const dur = Number((asr.at(-1).e + 4).toFixed(1));
+const dur = S.dur ?? Number((asr.at(-1).e + 4).toFixed(1));
 const stanzas = S.stanzas.map((st, a) => st.map((l, b) => ({ w: exp.filter(e => e.a === a && e.b === b).map(e => [e.w, Number(e.t.toFixed(2))]) })));
 // the words' own times where the chunked ASR is thin: re-heard with faster-whisper on the span, no VAD (2026-12-02);
 // [stanza, line] → the line's word times, in order
 const PIN = {
   mercurius: {
+    // The chunked recognizer missed the opening; use the full pass's clear word onsets there.
+    '0,0': [4.05, 5.03, 6.53], '0,1': [8.09, 9.93, 10.97],
+    '0,2': [12.25, 12.85, 13.31, 14.79, 15.45], '0,3': [16.81, 19.15],
+    '1,0': [21.41, 21.89, 22.69, 23.4, 24.23], '1,1': [25.55, 26.07, 27.73, 28.59],
+    '1,2': [29.91, 31.13, 32.21, 33.65], '1,3': [34.39, 36.53],
     '36,0': [632.36, 632.9, 634.3, 635.12], '36,1': [636.48, 637.88, 638.92, 640.2], '36,2': [640.54, 642.22, 643.62, 644.16, 644.48], '36,3': [646.1, 647.5],
     '37,0': [650.08, 651.1, 651.78, 652.34], '37,1': [653.96, 655.0, 656.9], '37,2': [657.6, 659.54, 660.4, 661.32], '37,3': [663.56, 664.96]
   }

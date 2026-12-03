@@ -28,7 +28,7 @@ export function runGate({ hold = null } = {}) {
     const g = document.createElement('div');
     g.className = 'ak-gate';
     g.innerHTML = `<div class="ak-gate__veil"></div>
-      <div class="ak-gate__moments" aria-hidden="true">${MOMENTS.map(([c, , pos], i) => `<video class="ak-gate__m ak-gate__m--${pos}" data-m="${i}" src="${V(c + '.mp4')}" muted playsinline preload="auto" poster="${V(c + '.jpg')}"></video>`).join('')}</div>
+      <div class="ak-gate__moments" aria-hidden="true">${MOMENTS.map(([c, , pos], i) => `<video class="ak-gate__m ak-gate__m--${pos}" data-m="${i}" src="${V(c + '.mp4')}" muted playsinline preload="none" poster="${V(c + '.jpg')}"></video>`).join('')}</div>
       <div class="ak-gate__saint" aria-hidden="true"><span class="ak-gate__halo"></span><img src="${V('../abusefein-full.webp')}" alt=""></div>
       <div class="ak-gate__c">
         <img class="ak-gate__seal" src="${A('assets/img/bread/church-logo-256.webp')}" alt="" width="132" height="132">
@@ -48,7 +48,12 @@ export function runGate({ hold = null } = {}) {
     scrollTo(0, 0);
     const vids = [...g.querySelectorAll('video')];
     const words = [...g.querySelectorAll('[data-s]')];
-    let audio = null, t0 = 0, raf = 0, ended = false;
+    const button = g.querySelector('.ak-gate__go');
+    const sources = [A('assets/media/bread/mercurius-open.m4a'), A('assets/media/bread/mercurius-open.opus')];
+    let source = 0;
+    let audio = hold == null ? new Audio(sources[source]) : null;
+    if (audio) audio.preload = 'auto';
+    let raf = 0, ended = false, starting = false, started = false;
     function paint(t) {   // t = the recording's own seconds
       for (const w of words) w.classList.toggle('is-in', t >= Number(w.dataset.s) - 0.05);
       MOMENTS.forEach(([, at], i) => { const on = t >= at; if (on && !vids[i].classList.contains('is-in')) { vids[i].classList.add('is-in'); if (hold == null) vids[i].play().catch(() => {}); } });
@@ -62,9 +67,9 @@ export function runGate({ hold = null } = {}) {
       if (skip) {   // a double tap: the page rises under it and the entrance fades away slowly
         cancelAnimationFrame(raf);
         if (audio) { const a = audio; const fade = setInterval(() => { a.volume = Math.max(0, a.volume - 0.05); if (a.volume <= 0.02) { clearInterval(fade); a.pause(); } }, 60); }
-        html.classList.add('ak-risen'); html.classList.remove('ak-gated'); release();
+        html.classList.add('ak-risen', 'ak-skip-ready'); html.classList.remove('ak-gated'); release();
         g.classList.add('is-skip');
-        setTimeout(() => { vids.forEach(v => v.pause()); g.remove(); done(); }, reduced ? 0 : 1300);
+        setTimeout(() => { vids.forEach(v => v.pause()); g.remove(); html.classList.remove('ak-skip-ready'); done(); }, reduced ? 0 : 500);
         return;
       }
       cancelAnimationFrame(raf);
@@ -72,30 +77,47 @@ export function runGate({ hold = null } = {}) {
       g.classList.add('is-open'); html.classList.remove('ak-gated'); release();
       setTimeout(() => { vids.forEach(v => v.pause()); g.remove(); done(); }, reduced ? 0 : 700);
     }
-    function play() {
-      g.classList.add('is-playing');
-      // AAC is the common path across browsers. If this file fails, try the Opus copy.
-      audio = new Audio(A('assets/media/bread/mercurius-open.m4a'));
-      audio.volume = 0.9;
-      t0 = performance.now();
-      audio.play().catch(() => {
-        audio.src = A('assets/media/bread/mercurius-open.opus');
-        audio.play().catch(() => { audio = null; });
-      });
-      const tick = () => {
-        const t = audio && !audio.paused ? FROM + audio.currentTime : FROM + (performance.now() - t0) / 1000;
-        paint(t);
-        if (t >= END - 0.15) { finish(); return; }
-        raf = requestAnimationFrame(tick);
-      };
-      tick();
+    function tick() {
+      if (ended || !audio) return;
+      const t = FROM + audio.currentTime;
+      paint(t);
+      if (t >= END - 0.15) { finish(); return; }
+      raf = requestAnimationFrame(tick);
     }
-    g.querySelector('.ak-gate__go').addEventListener('click', play);
+    function play() {
+      if (starting || started || ended) return;
+      starting = true;
+      button.disabled = true;
+      button.querySelector('span').textContent = 'جارٍ تشغيل الصوت…';
+      audio.volume = 0.9;
+      audio.play().then(() => {
+        if (ended) { audio.pause(); return; }
+        starting = false;
+        started = true;
+        g.classList.add('is-playing');
+        tick();
+      }).catch(error => {
+        if (ended) return;
+        if (source === 0 && error.name !== 'NotAllowedError') {
+          source = 1;
+          audio = new Audio(sources[source]);
+          audio.preload = 'auto';
+          starting = false;
+          play();
+          return;
+        }
+        starting = false;
+        button.disabled = false;
+        button.querySelector('span').textContent = 'الصوت ما اشتغلش — اضغط للمحاولة';
+      });
+    }
+    button.addEventListener('click', play);
     let lastTap = 0;   // two taps (or clicks) within 350 ms, anywhere on the entrance
     if (hold == null) g.addEventListener('pointerup', e => { if (e.button > 0) return; const now = performance.now(); if (now - lastTap < 350) finish(true); lastTap = now; });
     if (hold != null) {
       g.classList.add('is-playing', 'is-held');
       paint(FROM + hold);
+      vids.forEach(v => v.load());
       Promise.all(vids.map(v => new Promise(r => (v.readyState >= 2 ? r() : v.addEventListener('loadeddata', r, { once: true }))))).then(() => done());
     }
   });

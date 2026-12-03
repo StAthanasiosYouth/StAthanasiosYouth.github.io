@@ -337,9 +337,9 @@
 .ak-st.is-past { opacity: .28; }
 .ak-st.is-on { opacity: 1; transform: none; }
 .ak-st p { font-family: var(--font-display); font-size: clamp(1.55rem, 4.6vw, 2.5rem); line-height: 1.75; }
-.ak-st span { color: rgba(255, 255, 255, .55); transition: color .25s, text-shadow .25s; }
+.ak-st span { color: rgba(255, 255, 255, .55); transition: color .08s, text-shadow .08s; }
 .ak-st span.is-sung { color: #f1cf7c; }
-.ak-st span.is-now { color: #fff7dc; text-shadow: 0 0 18px rgba(255, 214, 120, .65), 0 0 2px #fff3d6; }
+.ak-st span.is-now { color: #ffe195; text-shadow: 0 0 18px rgba(255, 214, 120, .8), 0 0 2px #fff3d6; }
 .ak-hymn__end { text-align: center; color: var(--ak-goldhi); font-size: 1.6rem; }
 .ak-hymn__bar { display: flex; align-items: center; gap: 14px; padding: 14px clamp(16px, 4vw, 40px) calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(0deg, rgba(29, 19, 11, .9), transparent); }
 .ak-hymn__play { width: 62px; height: 62px; border-radius: 50%; border: 0; display: grid; place-items: center; background: linear-gradient(180deg, #ffe7a6, #e7bd5c 50%, #c48f32); color: #3a2508; cursor: pointer; flex: none; }

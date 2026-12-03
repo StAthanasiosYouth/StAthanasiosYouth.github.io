@@ -110,6 +110,43 @@ test('the entrance still opens the page (every visit)', async () => {
   await ctx.close();
 });
 
+test('the entrance waits for audible playback and a double tap reveals the page', async () => {
+  await sw({ church: true, films: false });
+  const { page, ctx, errors } = await open('/our-church/');
+  await page.waitForSelector('.ak-gate__go', { visible: true });
+  await page.evaluate(() => {
+    const original = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (...args) {
+      if (this.tagName === 'AUDIO') window.__gateAudio = this;
+      return original.apply(this, args);
+    };
+  });
+  await page.click('.ak-gate__go');
+  await page.waitForFunction(() => document.querySelector('.ak-gate')?.classList.contains('is-playing'), { timeout: 12000 });
+  await page.waitForFunction(() => window.__gateAudio && !window.__gateAudio.paused && window.__gateAudio.currentTime > 0.1, { timeout: 5000 });
+  await page.mouse.click(190, 350);
+  await sleep(90);
+  await page.mouse.click(190, 350);
+  await page.waitForFunction(() => !document.querySelector('.ak-gate'), { timeout: 3000 });
+  assert.equal(await page.$eval('.ak-hero__art', n => getComputedStyle(n).opacity), '1');
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ak-gated')), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the first sung word of the hymn is gold at its actual onset', async () => {
+  await sw({ church: true, films: false });
+  const { page, ctx, errors } = await open('/our-church/?gate=0&hymn=mercurius&ht=4.1');
+  await page.waitForSelector('.ak-hymn[open] .ak-st span.is-now');
+  await sleep(150);
+  const word = await page.$eval('.ak-st span', n => ({ text: n.textContent, time: Number(n.dataset.s), color: getComputedStyle(n).color }));
+  assert.equal(word.text, 'تعالوا');
+  assert.equal(word.time, 4.05);
+  assert.equal(word.color, 'rgb(255, 225, 149)');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('FILMS = 1 and published: the teaser from the Worker; a tap plays the film through hls.js; one view', { skip: !HAVE_MEDIA && 'the P1 sample is not on this machine' }, async () => {
   await sw({ church: true, films: true, published: true });
   const { page, ctx, errors } = await open('/our-church/?gate=0');

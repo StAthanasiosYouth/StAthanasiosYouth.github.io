@@ -197,8 +197,9 @@ html[data-ak="dark"] .ak-alb__tabs [aria-selected="true"] { background: #8e2a2f;
 /* the entrance: «للتخطي اضغط مرتين» bottom right, and the soft fade when it is skipped (owner 2026-12-03) */
 .ak-gate__skip { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); margin: 0; padding: 7px 14px; border-radius: 999px; background: rgba(20, 12, 5, .38); border: 1px solid rgba(255, 246, 228, .22); color: rgba(255, 246, 228, .82); font-size: .82rem; font-weight: 700; pointer-events: none; z-index: 5; opacity: 0; animation: akSkipIn .8s ease 1.2s forwards; }
 @keyframes akSkipIn { to { opacity: 1; } }
-.ak-gate.is-skip { animation: none; opacity: 0; transition: opacity 1.25s ease; pointer-events: none; }
+.ak-gate.is-skip { animation: none; opacity: 0; transition: opacity .45s ease; pointer-events: none; }
 .ak-gate.is-skip .ak-gate__skip { animation: none; opacity: 0; transition: opacity .3s; }
+.ak-skip-ready .ak-hero__art, .ak-skip-ready .ak-hero__words > * { opacity: 1; transform: none; filter: none; transition: none; }
 @media (prefers-reduced-motion: reduce) { .ak-gate__skip { animation: none; opacity: 1; } }
 
 /* ---------- the film's player (owner 2026-12-03) ---------- */
