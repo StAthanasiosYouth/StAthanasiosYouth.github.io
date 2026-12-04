@@ -8,14 +8,40 @@
 import { churchState } from './state.js';
 
 const html = document.documentElement;
+let theme = null;
+try { theme = localStorage.getItem('ak:theme'); } catch { /* private mode */ }
+html.dataset.ak = new URLSearchParams(location.search).get('theme') || theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+const app = document.getElementById('ak');
+const loading = document.createElement('p');
+loading.className = 'ak-loading';
+loading.setAttribute('role', 'status');
+loading.textContent = 'جاري تحميل صفحة حول كنيستنا…';
+app.append(loading);
 const st = el => { el.style.cssText += ';' + el.dataset.st; el.removeAttribute('data-st'); };
 const sweep = root => { if (root.dataset && root.dataset.st != null) st(root); for (const el of root.querySelectorAll('[data-st]')) st(el); };
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) sweep(n); })
   .observe(document.documentElement, { childList: true, subtree: true });
 
 const state = await churchState();
-if (state.church) await import('./church.js');
-else soon();
+if (state.church) {
+  // Give the page's own faces a short head start without holding the page
+  // indefinitely on a stalled connection. The visible loading state remains
+  // until church.js replaces it with the approved page and entrance.
+  const fonts = Promise.allSettled([
+    document.fonts.load('400 16px Cairo', 'كنيستنا ١٩٨٨ 2026 ABC xyz «».'),
+    document.fonts.load('700 32px "Aref Ruqaa"', 'أبونا إبراهيم'),
+    document.fonts.load('400 24px Amiri', '«أبونا إبراهيم: ١٩٨٨.»')
+  ]);
+  await Promise.race([fonts, new Promise(resolve => setTimeout(resolve, 2500))]);
+  // If the budget expires, keep each still-missing face on a stable fallback
+  // for this visit. A very late download must not redraw text mid-animation.
+  const pending = family => [...document.fonts].some(face => face.family === family && face.status === 'loading');
+  if (pending('Cairo')) html.classList.add('ak-font-fallback-ui');
+  if (pending('Aref Ruqaa')) html.classList.add('ak-font-fallback-display');
+  if (pending('Amiri')) html.classList.add('ak-font-fallback-amiri');
+  await import('./church.js');
+}
+else { loading.remove(); soon(); }
 
 function soon() {
   const robots = document.createElement('meta');

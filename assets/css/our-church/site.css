@@ -7,3 +7,12 @@
 .fp-soon { position: absolute; inset-inline: 0; bottom: clamp(16px, 5%, 34px); margin-inline: auto; width: max-content; max-width: 90%;
   padding: 10px 20px; border-radius: 999px; font-weight: 900; font-size: clamp(.9rem, 2.4vw, 1.05rem); color: #3a2508; text-align: center;
   background: linear-gradient(180deg, #ffe7a6, #e7bd5c 55%, #c48f32); box-shadow: 0 0 0 4px rgba(231, 189, 92, .18), 0 14px 30px -12px rgba(0, 0, 0, .6); }
+.ak-loading { min-height: calc(100svh - 60px); display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--ak-ink2); font-weight: 700; }
+/* Network-only fallback: preserve each type role when a font misses the short load budget. */
+html.ak-font-fallback-ui .ak-body { --font-ui: system-ui, "Segoe UI", Tahoma, sans-serif; }
+html.ak-font-fallback-display .ak-body { --font-display: "Traditional Arabic", serif; }
+html.ak-font-fallback-amiri .ak-fr__verse p,
+html.ak-font-fallback-amiri .ak-mem--wed .ak-mem__p,
+html.ak-font-fallback-amiri .ak-begin__more { font-family: "Traditional Arabic", serif; }
+html.ak-font-fallback-ui .ak-h3 small,
+html.ak-font-fallback-ui .ak-strip .ak-h3 { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; }

@@ -1,5 +1,7 @@
 # Project handoff — Phase 7 (Apps Script retired)
 
+Final polish handoff (2026-12-04): `docs/FINAL-POLISH-2026-12-04.md` records the completed registration hint and `/our-church/` font fix, tests, staging limit and pending production approval. Do not redo these two tasks.
+
 Written 2026-10-21 at the close of Phase 1.5; updated 2026-10-22 at the close of Phase 2, then by the plan review of Phases 0–9 (§4.1), then at the close of Phase 3 (§4.2), and at the close of Phase 6 (§5.1, 2026-11-03). Read this first in a fresh session, then the docs it names.
 Progress rule (owner, 2026-10-22): nothing is gated or scheduled by a number of days. A step is done when its checks pass; functional time rules (retention, expiry, reminders, provider deadlines) stay.
 Owner: Mena Zakaria. The owner approves every production release; nothing reaches production without an explicit "approved".

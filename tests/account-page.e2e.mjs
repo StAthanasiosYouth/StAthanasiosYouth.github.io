@@ -167,6 +167,32 @@ async function axe(page, name) {
   assert.deepEqual(result.violations.map(v => v.id + ': ' + v.nodes[0].target.join(' ')), [], name);
 }
 
+test('registration name hint is advisory and Arabic and English names still proceed', async () => {
+  for (const [width, name] of [[390, 'Mina Sami Fawzi'], [1280, 'مينا سامي فوزي']]) {
+    const { page, ctx, problems } = await open('/account/', { width });
+    await page.waitForSelector('[data-create-new]');
+    await page.click('[data-create-new]');
+    await page.waitForSelector('#acct-name');
+    const hint = await page.$eval('[data-field="name"] .field__hint', n => ({
+      text: n.textContent, color: getComputedStyle(n).color, display: getComputedStyle(n).display
+    }));
+    assert.equal(hint.text, 'يُفضّل كتابة اسمك باللغة العربية لتسهيل البحث عن حسابك والتعرّف عليك.');
+    assert.notEqual(hint.display, 'none');
+    assert.ok(hint.color);
+    await set(page, '#acct-reg-email', `hint${width}@example.com`);
+    await set(page, '#acct-phone', '01234567890');
+    await set(page, '#acct-name', name);
+    await page.select('#acct-day', '12');
+    await page.select('#acct-month', '3');
+    await page.select('#acct-year', '2000');
+    await fits(page, 'registration ' + width);
+    await page.$eval('form', f => f.requestSubmit());
+    await page.waitForSelector('[data-send]');
+    assert.deepEqual(problems, []);
+    await ctx.close();
+  }
+});
+
 test('a valid session opens the account at once; the question comes only when the session ended', async () => {
   const m = await member();
   const { page, ctx, problems } = await open();
@@ -300,6 +326,9 @@ test('the photo: refuse a wrong file, crop, save small, stays after a reload, de
   const { page, ctx, problems } = await open();
   await signIn(page, m);
   await home(page);
+  // The arch itself animates on arrival. Click its settled live button so the
+  // test exercises the photo sheet rather than a moving view-transition frame.
+  await page.waitForFunction(() => { const b = document.querySelector('.ac-hero .ac-arch'); return b && b.getAnimations({ subtree: true }).every(a => a.playState !== 'running'); }, { timeout: 5000 });
   await page.click('.ac-hero .ac-arch');
   await page.waitForSelector('[data-photo-sheet][open]');
   await axe(page, 'sheet');
@@ -663,7 +692,10 @@ test('what the first page costs: one API call, no competition query, and a light
   await next.waitForSelector('[data-home]');
   assert.equal(calls.filter(c => c === '/v1/account/summary').length, 1, 'kept for a minute');
   assert.ok(!calls.includes('/v1/comp/me'));
-  const sizes = ['assets/js/account/app.js', 'assets/js/account/home.js', 'assets/js/account/parts.js', 'assets/js/account/motion.js', 'assets/js/account/model.js', 'assets/css/account.css'].map(f => readFileSync(join(ROOT, f)).length);
+  // GitHub Pages serves the LF blobs from Git. Normalize checkout CRLF on
+  // Windows so this gate measures the deployed bytes, with the same 140 KiB cap.
+  const sizes = ['assets/js/account/app.js', 'assets/js/account/home.js', 'assets/js/account/parts.js', 'assets/js/account/motion.js', 'assets/js/account/model.js', 'assets/css/account.css']
+    .map(f => Buffer.byteLength(readFileSync(join(ROOT, f), 'utf8').replace(/\r\n/g, '\n')));
   assert.ok(sizes.reduce((a, b) => a + b) < 140 * 1024, 'sizes ' + sizes);
   await ctx.close();
 });

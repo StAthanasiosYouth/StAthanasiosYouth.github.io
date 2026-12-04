@@ -404,7 +404,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       typo ? h('p', { class: 'acct__notice', role: 'status' }, 'قصدك ', h('span', { dir: 'ltr' }, typo), '؟ ', textBtn('أيوه، صلّحه', () => { S.email = typo; viewRegister(); })) : null,
       errs.email && !needEmail ? h('p', { class: 'field__error', role: 'alert' }, errs.email) : null,
       field('رقم الموبايل', phone, { id: 'phone', error: errs.phone }),
-      field('الاسم الثلاثي أو الرباعي', name, { id: 'name', error: errs.name }),
+      field('الاسم الثلاثي أو الرباعي', name, { id: 'name', hint: 'يُفضّل كتابة اسمك باللغة العربية لتسهيل البحث عن حسابك والتعرّف عليك.', error: errs.name }),
       h('fieldset', { class: 'acct__dob', 'data-field': 'birthDate' },
         h('legend', { class: 'field__label' }, 'تاريخ الميلاد'),
         h('div', { class: 'acct__dobrow' }, day, month, year),

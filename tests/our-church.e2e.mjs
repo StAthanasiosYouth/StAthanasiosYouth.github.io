@@ -48,7 +48,7 @@ async function sw({ church, films, published }) {
   await w.h.db.prepare("UPDATE films SET status = ?, files = 30 WHERE slug = 'hekayet-ab'").bind(published ? 'published' : 'draft').run();
   forgetFilmsState();
 }
-async function open(path, { width = 390, height = 844 } = {}) {
+async function open(path, { width = 390, height = 844, fontMode = '' } = {}) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   const errors = [];
@@ -56,7 +56,15 @@ async function open(path, { width = 390, height = 844 } = {}) {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon/.test(m.text())) errors.push(m.text()); });
   await page.setViewport({ width, height, isMobile: width < 700, hasTouch: width < 700 });
   await page.setRequestInterception(true);
-  page.on('request', r => (r.url().startsWith(PROD) ? r.abort() : r.continue()));
+  page.on('request', r => {
+    if (r.url().startsWith(PROD)) return r.abort();
+    if (fontMode && /\.woff2(?:\?|$)/.test(r.url())) {
+      if (fontMode === 'fail') return r.abort();
+      setTimeout(() => r.abort().catch(() => {}), 9000);
+      return;
+    }
+    return r.continue();
+  });
   await prime(page, w.API);
   w.calls.length = 0;
   await page.goto(w.LOCAL + path, { waitUntil: 'domcontentloaded' });
@@ -82,7 +90,15 @@ test('OUR_CHURCH = 1, FILMS = 0: the whole page; the film says «قريبًا»;
   await sw({ church: true, films: false });
   for (const width of [390, 1280]) {
     const { page, ctx, errors } = await open('/our-church/?gate=0', { width, height: width < 700 ? 844 : 900 });
-    for (const id of ['patrons', 'story', 'shepherds', 'years', 'film']) assert.ok(await page.$('#' + id), id);
+    for (const id of ['patrons', 'story', 'shepherds', 'father', 'years', 'film']) assert.ok(await page.$('#' + id), id);
+    const fonts = await page.evaluate(() => ({
+      statuses: [...document.fonts].filter(f => ['Cairo', 'Aref Ruqaa', 'Amiri'].includes(f.family)).map(f => f.status),
+      verse: getComputedStyle(document.querySelector('.ak-fr__verse p')).fontFamily,
+      heading: getComputedStyle(document.querySelector('#father .ak-h')).fontFamily
+    }));
+    assert.ok(fonts.statuses.length >= 6 && fonts.statuses.every(s => s === 'loaded'), 'all page font subsets loaded before the sections render');
+    assert.match(fonts.verse, /^Amiri/);
+    assert.match(fonts.heading, /Aref Ruqaa/);
     assert.equal(await page.$('meta[name=robots]'), null);
     assert.ok(await page.$('.fp-soon'));
     assert.equal(await page.$('.fp-big'), null);
@@ -95,6 +111,22 @@ test('OUR_CHURCH = 1, FILMS = 0: the whole page; the film says «قريبًا»;
     assert.match(await page.$eval('[data-toast]', n => n.textContent), /قريبًا/);
     assert.ok(!w.calls.some(c => c.path.startsWith('/films/')), 'no film file');
     assert.equal(await noScroll(page), 0, 'width ' + width);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('a stalled or failed font never leaves the church page blank', async () => {
+  await sw({ church: true, films: false });
+  for (const fontMode of ['stall', 'fail']) {
+    const start = Date.now();
+    const { page, ctx, errors } = await open('/our-church/?gate=0', { fontMode });
+    assert.ok(Date.now() - start < 6000, fontMode + ': bounded time to content');
+    assert.equal(await page.$eval('#ak', n => n.querySelectorAll('.ak-sec').length), 6);
+    if (fontMode === 'stall') {
+      assert.equal(await page.$eval('.ak-fr__verse p', n => getComputedStyle(n).fontFamily), '"Traditional Arabic", serif');
+      assert.ok(await page.evaluate(() => document.documentElement.classList.contains('ak-font-fallback-amiri')));
+    }
     assert.deepEqual(errors, []);
     await ctx.close();
   }
