@@ -64,6 +64,7 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
       </div>
       <img class="fp-mark" src="${esc(film.logos.family)}" alt="أسرة البابا أثناسيوس">
       <div class="fp-toast" data-toast hidden></div>
+      <div class="fp-seek-flash" data-seek-flash hidden aria-live="polite"></div>
       <div class="fp-chip" data-chip hidden></div>
     </div>
     <div class="fp-bar" data-bar>
@@ -91,6 +92,39 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
 
   const $ = s => root.querySelector(s);
   const video = $('[data-video]');
+  const stage = $('[data-stage]');
+  let controlsTimer = 0, tapTimer = 0, lastTap = null, seekFlashTimer = 0;
+  let menuSignature = '';
+  const portraitPhone = () => matchMedia('(max-width: 760px) and (orientation: portrait)').matches;
+  function showControls() {
+    root.classList.remove('is-controls-hidden');
+    clearTimeout(controlsTimer);
+    if (S.full && S.playing && !S.menu && !root.querySelector(':focus-visible')) {
+      controlsTimer = setTimeout(() => root.classList.add('is-controls-hidden'), 2600);
+    }
+  }
+  function syncRotation() { root.classList.toggle('is-rotated', S.full && portraitPhone()); }
+  async function setFull(full) {
+    if (!full && S.full && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      root.classList.add('is-full-exiting');
+      await new Promise(resolve => setTimeout(resolve, 180));
+      root.classList.remove('is-full-exiting');
+    }
+    S.full = full;
+    document.documentElement.classList.toggle('fp-has-full', full);
+    syncRotation();
+    paint();
+    showControls();
+    if (full) {
+      try { if (root.requestFullscreen && !show) await root.requestFullscreen(); } catch { /* CSS fills the screen */ }
+      try { if (screen.orientation?.lock && portraitPhone()) await screen.orientation.lock('landscape'); } catch { /* rotate the player instead */ }
+      syncRotation();
+    } else {
+      if (document.fullscreenElement === root) document.exitFullscreen().catch(() => {});
+      try { screen.orientation?.unlock?.(); } catch { /* optional browser API */ }
+      root.classList.remove('is-controls-hidden');
+    }
+  }
   // Safari (and the iPhone) play HLS themselves; every other browser through hls.js (MSE)
   const native = !!video.canPlayType('application/vnd.apple.mpegurl') && (/^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent) || !('MediaSource' in window || 'ManagedMediaSource' in window));
   let hls = null;
@@ -105,7 +139,8 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     $('[data-now]').textContent = S.started ? `${AR(k + 1)}. ${film.chapters[k].title}` : '';
     for (const b of root.querySelectorAll('[data-play]')) {
       if (b.classList.contains('fp-big')) continue;
-      b.innerHTML = fi(S.playing ? 'pause' : 'play'); b.setAttribute('aria-label', S.playing ? 'إيقاف مؤقت' : 'تشغيل');
+      const icon = S.playing ? 'pause' : 'play';
+      if (b.dataset.icon !== icon) { b.innerHTML = fi(icon); b.dataset.icon = icon; b.setAttribute('aria-label', S.playing ? 'إيقاف مؤقت' : 'تشغيل'); }
     }
     $('[data-speed]').textContent = AR(String(S.speed)) + '×';
     $('[data-hd]').textContent = S.q === 'auto' ? 'تلقائي' : AR(S.q) + 'p';
@@ -113,7 +148,8 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     root.classList.toggle('is-started', S.started);
     root.classList.toggle('is-playing', !!S.playing);
     root.classList.toggle('is-full', S.full);
-    $('[data-full]').innerHTML = fi(S.full ? 'unfull' : 'full');
+    const fullButton = $('[data-full]'), fullIcon = S.full ? 'unfull' : 'full';
+    if (fullButton.dataset.icon !== fullIcon) { fullButton.innerHTML = fi(fullIcon); fullButton.dataset.icon = fullIcon; fullButton.setAttribute('aria-label', S.full ? 'تصغير الشاشة' : 'ملء الشاشة'); }
     const r = $('[data-resume]');
     if (!S.started && saved && saved > 30) { r.hidden = false; r.innerHTML = `<button class="fp-resume__go" type="button" data-go="${saved}">${fi('play')}استكمل من ${clock(saved)}</button><button class="fp-resume__no" type="button" data-go="0">من البداية</button>`; }
     else r.hidden = true;
@@ -127,8 +163,12 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     const box = $('[data-menu-box]');
     box.hidden = !S.menu;
     for (const b of root.querySelectorAll('[data-menu]')) b.setAttribute('aria-expanded', String(S.menu === b.dataset.menu));
-    if (S.menu === 's') box.innerHTML = `<p class="fp-menu__h">سرعة التشغيل</p>` + SPEEDS.map(v => `<button type="button" role="menuitemradio" aria-checked="${S.speed === v}" data-speedv="${v}">${S.speed === v ? fi('check') : '<i></i>'}${v === 1 ? 'عادية' : AR(String(v)) + '×'}</button>`).join('');
-    if (S.menu === 'q') box.innerHTML = `<p class="fp-menu__h">الجودة</p>` + QUALITIES.map(([v, w, n]) => `<button type="button" role="menuitemradio" aria-checked="${S.q === v}" data-qv="${v}">${S.q === v ? fi('check') : '<i></i>'}${AR(w)}${v === 'auto' ? ` <small>حسب سرعة الاتصال${S.level ? ` · الآن ${AR(S.level)}p` : ''}</small>` : n ? ` <small>${n}</small>` : ''}</button>`).join('') + (native && !S.hlsjs ? '<p class="fp-menu__note">على الآيفون الجودة بتتظبط لوحدها حسب النت.</p>' : '');
+    const signature = [S.menu, S.speed, S.q, S.level, S.hlsjs].join('|');
+    if (signature === menuSignature) return;
+    menuSignature = signature;
+    const heading = title => `<div class="fp-menu__head"><p class="fp-menu__h">${title}</p><button type="button" class="fp-menu__close" data-menu-close aria-label="إغلاق القائمة">إغلاق</button></div>`;
+    if (S.menu === 's') box.innerHTML = heading('سرعة التشغيل') + SPEEDS.map(v => `<button type="button" role="menuitemradio" aria-checked="${S.speed === v}" data-speedv="${v}">${S.speed === v ? fi('check') : '<i></i>'}${v === 1 ? 'عادية' : AR(String(v)) + '×'}</button>`).join('');
+    if (S.menu === 'q') box.innerHTML = heading('الجودة') + QUALITIES.map(([v, w, n]) => `<button type="button" role="menuitemradio" aria-checked="${S.q === v}" data-qv="${v}">${S.q === v ? fi('check') : '<i></i>'}${AR(w)}${v === 'auto' ? ` <small>حسب سرعة الاتصال${S.level ? ` · الآن ${AR(S.level)}p` : ''}</small>` : n ? ` <small>${n}</small>` : ''}</button>`).join('') + (native && !S.hlsjs ? '<p class="fp-menu__note">على الآيفون الجودة بتتظبط لوحدها حسب النت.</p>' : '');
   }
   let toastT = 0;
   function toast(msg) { const el = $('[data-toast]'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
@@ -182,7 +222,7 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     paint();
     await ensureSrc();
     setAt(S.t - OFF); video.playbackRate = S.speed;
-    video.play().then(() => { S.realPlay = true; S.playing = true; paint(); }).catch(() => { S.playing = false; paint(); });
+    video.play().then(() => { S.realPlay = true; S.playing = true; paint(); showControls(); }).catch(() => { S.playing = false; paint(); });
   }
   video.addEventListener('playing', () => { if (!S.viewed) { S.viewed = true; if (onView) onView(); } });
   video.addEventListener('timeupdate', () => {
@@ -196,13 +236,22 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
   video.addEventListener('pause', () => { S.playing = false; paint(); });
 
   root.addEventListener('click', e => {
+    const pressed = e.target.closest('.fp-btn');
+    if (pressed && !pressed.disabled) {
+      pressed.classList.remove('is-tapped');
+      void pressed.offsetWidth;
+      pressed.classList.add('is-tapped');
+      clearTimeout(pressed.tapTimer);
+      pressed.tapTimer = setTimeout(() => pressed.classList.remove('is-tapped'), 300);
+    }
     const go = e.target.closest('[data-go]');
+    if (e.target.closest('[data-menu-close]')) { S.menu = ''; paint(); showControls(); return; }
     if (go) { S.t = Number(go.dataset.go); start(); return; }
     if (e.target.closest('[data-play]')) { if (S.playing) { video.pause(); S.playing = false; paint(); } else start(); return; }
     const sk = e.target.closest('[data-skip]');
     if (sk) { seek(S.t + Number(sk.dataset.skip)); return; }
     const m = e.target.closest('[data-menu]');
-    if (m) { S.menu = S.menu === m.dataset.menu ? '' : m.dataset.menu; paint(); return; }
+    if (m) { S.menu = S.menu === m.dataset.menu ? '' : m.dataset.menu; paint(); showControls(); return; }
     const sv = e.target.closest('[data-speedv]');
     if (sv) { S.speed = Number(sv.dataset.speedv); video.playbackRate = S.speed; S.menu = ''; paint(); return; }
     const qv = e.target.closest('[data-qv]');
@@ -212,12 +261,7 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
       else if (native && video.src) { const cur = video.currentTime, was = S.playing; video.src = mediaUrl(S.q === 'auto' ? film.hls : film.hls.replace('master.m3u8', `v${S.q}/index.m3u8`)); setAt(cur); if (was) video.play().catch(() => {}); }
       paint(); return;
     }
-    if (e.target.closest('[data-full]')) {
-      S.full = !S.full;
-      if (S.full && root.requestFullscreen && !show) root.requestFullscreen().catch(() => {});
-      else if (!S.full && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      paint(); return;
-    }
+    if (e.target.closest('[data-full]')) { setFull(!S.full); return; }
     if (e.target.closest('[data-pip]')) { if (video.requestPictureInPicture && S.realPlay) video.requestPictureInPicture().catch(() => {}); else toast('تعمل خاصية «صورة داخل صورة» أثناء المشاهدة.'); return; }
     if (S.menu && !e.target.closest('[data-menu-box]')) { S.menu = ''; paint(); }
   });
@@ -226,11 +270,11 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
   let drag = false;
   const preview = t => { S.t = Math.max(0, Math.min(film.duration - 1, t)); paint(); };
   track.style.touchAction = 'none';
-  track.addEventListener('pointerdown', ev => { drag = true; track.setPointerCapture(ev.pointerId); preview(tAt(ev)); });
+  track.addEventListener('pointerdown', ev => { drag = true; root.classList.add('is-scrubbing'); track.setPointerCapture(ev.pointerId); preview(tAt(ev)); });
   track.addEventListener('pointermove', ev => { if (drag) preview(tAt(ev)); });
-  const drop = ev => { if (!drag) return; drag = false; seek(tAt(ev)); };
+  const drop = ev => { if (!drag) return; drag = false; root.classList.remove('is-scrubbing'); seek(tAt(ev)); };
   track.addEventListener('pointerup', drop);
-  track.addEventListener('pointercancel', () => { drag = false; });
+  track.addEventListener('pointercancel', () => { drag = false; root.classList.remove('is-scrubbing'); });
   track.addEventListener('mousemove', ev => { const tip = $('[data-tip]'); const t = Math.max(0, Math.min(film.duration, tAt(ev))); tip.hidden = false; tip.style.setProperty('--x', (t / film.duration * 100) + '%'); tip.innerHTML = `<b>${clock(t)}</b>${esc(film.chapters[chapAt(t)].title)}`; });
   track.addEventListener('mouseleave', () => { $('[data-tip]').hidden = true; });
   root.addEventListener('keydown', e => {
@@ -240,8 +284,50 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     if (e.key === 'ArrowRight') seek(S.t - 10);
     if (e.key === 'f' || e.key === 'F') $('[data-full]').click();
   });
-  addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.full && !show) { S.full = false; paint(); } });
+  root.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && S.full) showControls(); });
+  root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && S.full) showControls(); });
+  root.addEventListener('focusin', () => { clearTimeout(controlsTimer); root.classList.remove('is-controls-hidden'); });
+  root.addEventListener('focusout', () => setTimeout(showControls, 0));
+  root.addEventListener('pointerdown', e => { if (S.full && e.target.closest('[data-bar]')) showControls(); });
+  stage.addEventListener('pointerup', e => {
+    if (e.pointerType !== 'touch' || !S.full || !S.started || e.target.closest('button, .ak-tz, .ak-ask')) return;
+    const rect = stage.getBoundingClientRect();
+    const ratio = root.classList.contains('is-rotated') ? (e.clientY - rect.top) / rect.height : (e.clientX - rect.left) / rect.width;
+    const side = ratio < .35 ? 'left' : ratio > .65 ? 'right' : 'middle';
+    const now = performance.now();
+    if (side !== 'middle' && lastTap?.side === side && now - lastTap.at < 420) {
+      clearTimeout(tapTimer);
+      lastTap = { side, at: now };
+      const amount = side === 'left' ? 5 : -5;
+      seek(S.t + amount);
+      const flash = $('[data-seek-flash]');
+      flash.textContent = `${amount > 0 ? '+' : '−'}5 ثوانٍ`;
+      flash.dataset.side = side;
+      flash.hidden = false;
+      clearTimeout(seekFlashTimer);
+      seekFlashTimer = setTimeout(() => { flash.hidden = true; }, 650);
+      showControls();
+      return;
+    }
+    lastTap = side === 'middle' ? null : { side, at: now };
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => {
+      if (root.classList.contains('is-controls-hidden')) showControls();
+      else if (S.playing && !S.menu) { clearTimeout(controlsTimer); root.classList.add('is-controls-hidden'); }
+    }, side === 'middle' ? 0 : 420);
+  });
+  addEventListener('resize', syncRotation);
+  addEventListener('orientationchange', syncRotation);
+  addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && S.full && !show && document.fullscreenEnabled) {
+      S.full = false; document.documentElement.classList.remove('fp-has-full'); root.classList.remove('is-controls-hidden'); syncRotation(); paint();
+      try { screen.orientation?.unlock?.(); } catch { /* optional browser API */ }
+    }
+  });
+  video.addEventListener('play', showControls);
+  video.addEventListener('pause', () => { clearTimeout(controlsTimer); root.classList.remove('is-controls-hidden'); });
 
   paint();
+  if (S.full) { document.documentElement.classList.add('fp-has-full'); syncRotation(); }
   return { seek: (t, play) => { if (play) { S.t = t; start(); } else seek(t); }, get t() { return S.t; }, get playing() { return !!S.playing; }, pause: () => { if (S.playing) { video.pause(); S.playing = false; paint(); } }, root };
 }

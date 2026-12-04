@@ -445,6 +445,38 @@ eraFollow();
 
 /* the chapter rail follows the scroll; its thread fills with the reading */
 const marks = [...app.querySelectorAll('[data-chap]')];
+let railFrame = 0;
+const stopRailScroll = () => { if (railFrame) cancelAnimationFrame(railFrame); railFrame = 0; };
+function scrollToChapter(id) {
+  const section = document.getElementById(id);
+  if (!section) return;
+  stopRailScroll();
+  const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+  const max = document.documentElement.scrollHeight - innerHeight;
+  const target = Math.max(0, Math.min(max, scrollY + section.getBoundingClientRect().top - margin));
+  const from = scrollY, distance = target - from;
+  if (Math.abs(distance) < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) { scrollTo(0, target); return; }
+  const duration = Math.min(1600, Math.max(450, Math.sqrt(Math.abs(distance)) * 18));
+  const begun = performance.now();
+  const tick = now => {
+    const p = Math.min(1, (now - begun) / duration);
+    const eased = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    scrollTo(0, from + distance * eased);
+    railFrame = p < 1 ? requestAnimationFrame(tick) : 0;
+  };
+  railFrame = requestAnimationFrame(tick);
+}
+app.querySelector('.ak-rail2').addEventListener('click', e => {
+  const link = e.target.closest('[data-chap]');
+  if (!link) return;
+  e.preventDefault();
+  html.classList.remove('ak-pill-open');
+  if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+  scrollToChapter(link.dataset.chap);
+});
+for (const type of ['wheel', 'touchstart']) addEventListener(type, stopRailScroll, { passive: true });
+addEventListener('keydown', e => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) stopRailScroll(); });
+addEventListener('popstate', () => { const id = decodeURIComponent(location.hash.slice(1)); if (marks.some(a => a.dataset.chap === id)) scrollToChapter(id); });
 const prog = app.querySelector('[data-progress]'), pillp = app.querySelector('[data-pillp]'), pillw = app.querySelector('[data-pillw]');
 const heroImg = app.querySelector('.ak-hero__art img');
 const onScroll = () => {
