@@ -117,7 +117,7 @@ function likeBtn(c, closed) {
   return `<div class="ot-likewrap">
     <button class="ot-act ot-act--like${m ? ' is-' + k : ''}" type="button" data-ot-like="${c.key}" aria-pressed="${!!m}" aria-haspopup="menu" ${closed ? 'disabled' : ''}>
       <span class="ot-act__e${m ? '' : ' ot-act__e--off'}" aria-hidden="true">${m ? m.e : '👍'}</span><span>${m ? m.w : 'أعجبني'}</span></button>
-    ${T.pick === c.key && !closed ? `<div class="ot-pick" role="menu" aria-label="اختار تفاعلك">${KINDS.map(([x, e, w]) => `<button class="ot-pick__b${k === x ? ' is-on' : ''}" type="button" role="menuitem" data-ot-kind="${x}" data-key="${c.key}" aria-label="${w}"><span class="ot-pick__e">${e}</span><span class="ot-pick__w">${w}</span></button>`).join('')}</div>` : ''}
+    ${T.pick === c.key && !closed ? pickerHtml(c.key) : ''}
   </div>`;
 }
 function comment(c, key) {
@@ -204,12 +204,16 @@ async function react(key, kind) {
     });
   }
   const r = await post('/v1/bread/talk/react', { key, seed: T.seed, kind: next }, { token: tok() });
-  if (r.ok) { c.counts = r.body.counts; T.mine[key] = { ...mineOf(key), kind: r.body.mine }; }
+  if (r.ok) {
+    const same = r.body.mine === next && JSON.stringify(r.body.counts) === JSON.stringify(c.counts);
+    c.counts = r.body.counts; T.mine[key] = { ...mineOf(key), kind: r.body.mine };
+    if (!same) redrawBars(key);
+  }
   else {
     c.counts = before; T.mine[key] = { ...mineOf(key), kind: was };
     toast(r.body.code === 'session' ? 'ادخل بحسابك علشان تتفاعل.' : (r.body.message || 'النت فاصل؟ جرّب تاني.'));
+    redrawBars(key);
   }
-  redrawBars(key);
 }
 
 /* ---------- the sheets (the page's own br-sheet) ---------- */
@@ -236,10 +240,21 @@ async function openSheet(type, key, focus = false) {
   }
   drawSheet();
 }
+let closeTimer = null;
 function closeSheet() {
   T.sheet = null; T.ask = null;
-  if (T.host) T.host.innerHTML = '';
   document.documentElement.classList.remove('ot-open');
+  if (!T.host) return;
+  const scrim = T.host.querySelector('.br-scrim'), sheet = T.host.querySelector('.br-sheet');
+  if (!sheet || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    T.host.innerHTML = ''; delete T.host.dataset.sheet; return;
+  }
+  scrim?.classList.add('is-closing');
+  sheet.classList.add('is-closing');
+  clearTimeout(closeTimer);
+  closeTimer = setTimeout(() => {
+    if (!T.sheet && T.host) { T.host.innerHTML = ''; delete T.host.dataset.sheet; }
+  }, 230);
 }
 function commentsSheet(key) {
   const c = T.cards.get(key) || (T.closed && T.closed.get(key)) || { key, counts: {}, comments: 0 };
@@ -277,14 +292,25 @@ const signinSheet = () => `<div class="br-scrim" data-ot-close></div><div class=
 
 function drawSheet() {
   const h = host();
-  if (!T.sheet) { h.innerHTML = ''; return; }
+  clearTimeout(closeTimer);
+  if (!T.sheet) { h.innerHTML = ''; delete h.dataset.sheet; return; }
   const keepScroll = h.querySelector('.ot-sheet__list')?.scrollTop || 0;
-  h.innerHTML = T.sheet === 'comments' ? commentsSheet(T.sheetKey) : T.sheet === 'share' ? shareSheet(T.sheetKey) : signinSheet();
+  const markup = T.sheet === 'comments' ? commentsSheet(T.sheetKey) : T.sheet === 'share' ? shareSheet(T.sheetKey) : signinSheet();
+  const existing = h.querySelector('.br-sheet:not(.is-closing)');
+  if (existing && h.dataset.sheet === T.sheet) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = markup;
+    const next = tmp.querySelector('.br-sheet');
+    if (next) existing.innerHTML = next.innerHTML;
+  } else {
+    h.innerHTML = markup;
+    h.dataset.sheet = T.sheet;
+  }
   document.documentElement.classList.add('ot-open');
   const list = h.querySelector('.ot-sheet__list'); if (list) list.scrollTop = keepScroll;
   const ta = h.querySelector('#ot-text');
   if (ta) { autosize(ta); if (T.focus) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); T.focus = false; } }
-  else h.querySelector('.br-sheet')?.focus();
+  else if (!existing) h.querySelector('.br-sheet')?.focus();
 }
 const autosize = ta => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight + 2) + 'px'; };
 function toast(t) {
@@ -344,12 +370,35 @@ export function talkResume(key) {
 
 /* ---------- events (once) ---------- */
 let bound = false;
-let hold = null, held = false, hover = null;
+let hold = null, held = false, openHover = null, closeHover = null;
+function pickerHtml(key) {
+  const k = mineOf(key).kind;
+  return `<div class="ot-pick" role="menu" aria-label="اختار تفاعلك">${KINDS.map(([x, e, w]) => `<button class="ot-pick__b${k === x ? ' is-on' : ''}" type="button" role="menuitem" data-ot-kind="${x}" data-key="${key}" aria-label="${w}"><span class="ot-pick__e">${e}</span><span class="ot-pick__w">${w}</span></button>`).join('')}</div>`;
+}
+function openPick(key, kb = false) {
+  clearTimeout(openHover); clearTimeout(closeHover);
+  if (T.pick && T.pick !== key) closePick(T.pick, true);
+  T.pick = key;
+  document.querySelectorAll(`.ot[data-key="${key}"] .ot-likewrap`).forEach(w => {
+    let p = w.querySelector('.ot-pick');
+    if (!p) { w.insertAdjacentHTML('beforeend', pickerHtml(key)); p = w.querySelector('.ot-pick'); }
+    else p.classList.remove('is-out');
+  });
+  if (kb) document.querySelector(`.ot[data-key="${key}"] .ot-pick__b`)?.focus({ preventScroll: true });
+}
+function closePick(key, instant = false) {
+  clearTimeout(openHover); clearTimeout(closeHover);
+  if (T.pick === key) T.pick = null;
+  document.querySelectorAll(`.ot[data-key="${key}"] .ot-pick`).forEach(p => {
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { p.remove(); return; }
+    p.classList.add('is-out');
+    setTimeout(() => { if (p.classList.contains('is-out')) p.remove(); }, 160);
+  });
+}
 function bind() {
   if (bound) return;
   bound = true;
   // the keyboard's way in moves the focus into the five; a long press or the mouse leaves it where it is
-  const openPick = (key, kb = false) => { T.pick = key; redrawBars(key); if (kb) document.querySelector(`.ot[data-key="${key}"] .ot-pick__b`)?.focus({ preventScroll: true }); };
   document.addEventListener('pointerdown', e => {
     const b = e.target.closest('[data-ot-like]');
     if (!b || b.disabled) return;
@@ -361,17 +410,22 @@ function bind() {
   document.addEventListener('pointercancel', () => clearTimeout(hold));
   document.addEventListener('contextmenu', e => { if (e.target.closest('[data-ot-like], .ot-pick')) e.preventDefault(); });
   document.addEventListener('mouseover', e => {
+    if (matchMedia('(hover: none)').matches) return;
+    const w = e.target.closest('.ot-likewrap');
+    if (w) clearTimeout(closeHover);
     const b = e.target.closest('[data-ot-like]');
-    if (!b || b.disabled || matchMedia('(hover: none)').matches) return;
-    clearTimeout(hover);
-    hover = setTimeout(() => { if (T.pick !== b.dataset.otLike) openPick(b.dataset.otLike); }, 550);
+    if (!b || b.disabled) return;
+    clearTimeout(openHover);
+    openHover = setTimeout(() => { if (T.pick !== b.dataset.otLike) openPick(b.dataset.otLike); }, 380);
   });
   document.addEventListener('mouseout', e => {
-    if (e.target.closest('[data-ot-like]') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.ot-likewrap'))) clearTimeout(hover);
     const w = e.target.closest('.ot-likewrap');
-    if (w && T.pick && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.ot-likewrap'))) {
-      clearTimeout(hover);
-      hover = setTimeout(() => { if (T.pick) { const k = T.pick; T.pick = null; redrawBars(k); } }, 700);
+    if (!w || (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.ot-likewrap'))) return;
+    clearTimeout(openHover);
+    if (T.pick) {
+      const k = T.pick;
+      clearTimeout(closeHover);
+      closeHover = setTimeout(() => { if (T.pick === k) closePick(k); }, 320);
     }
   });
   document.addEventListener('click', e => {
@@ -385,7 +439,7 @@ function bind() {
       react(lb.dataset.otLike, mineOf(lb.dataset.otLike).kind ? null : 'like');
       return;
     }
-    if (T.pick && !t.closest('.ot-pick')) { const k = T.pick; T.pick = null; redrawBars(k); }
+    if (T.pick && !t.closest('.ot-pick')) closePick(T.pick);
     const o = t.closest('[data-ot-open]');
     if (o) { e.preventDefault(); openSheet(o.dataset.otOpen, o.dataset.key, !!o.dataset.focus); return; }
     if (t.closest('[data-ot-close]')) { closeSheet(); return; }
@@ -417,7 +471,7 @@ function bind() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && (T.pick || T.sheet)) {
       e.stopPropagation();
-      if (T.pick) { const k = T.pick; T.pick = null; redrawBars(k); } else closeSheet();
+      if (T.pick) closePick(T.pick); else closeSheet();
       return;
     }
     const lb = e.target.closest && e.target.closest('[data-ot-like]');

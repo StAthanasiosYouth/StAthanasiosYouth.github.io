@@ -133,9 +133,29 @@ function attach(card, run) {
   const ev = card.querySelector('.oc-ev'), words = [...ev.querySelectorAll('[data-t]')], last = o.end - o.from;
   const nameAt = +ev.querySelector('.oc-ev__l--name [data-t]').dataset.t, img = ev.querySelector('.oc-ev__face');
   const finish = () => {
+    if (run.done && (!ev.isConnected || ev.classList.contains('is-out'))) return;
     run.done = true;
-    // the opening gives its place to the card itself, which rises in
-    ev.remove(); card.classList.remove('oc--event'); card.classList.add('oc--shown');
+    if (reduced()) {
+      ev.remove(); card.classList.remove('oc--event'); card.classList.add('oc--shown');
+      return;
+    }
+    // Smooth fluid handoff: cross-dissolve the hymn overlay while the card's height & content glide into place
+    const fromH = card.getBoundingClientRect().height;
+    card.classList.remove('oc--event');
+    card.classList.add('oc--handoff');
+    const toH = card.getBoundingClientRect().height;
+    const hAnim = Math.abs(fromH - toH) > 2
+      ? card.animate([{ height: fromH + 'px', overflow: 'hidden' }, { height: toH + 'px', overflow: 'hidden' }], { duration: 800, easing: E })
+      : null;
+    void ev.offsetHeight;
+    ev.classList.add('is-out');
+    Promise.all([
+      hAnim ? hAnim.finished.catch(() => {}) : Promise.resolve(),
+      new Promise(r => setTimeout(r, 850))
+    ]).then(() => {
+      ev.remove();
+      card.classList.remove('oc--handoff');
+    });
   };
   const paint = now => { words.forEach(w => w.classList.toggle('on', now >= +w.dataset.t)); if (img) img.classList.toggle('on', now >= nameAt); return now >= last - 0.2; };
   const tick = () => {
