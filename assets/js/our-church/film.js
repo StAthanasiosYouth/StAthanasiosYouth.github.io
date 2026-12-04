@@ -93,7 +93,8 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
   const $ = s => root.querySelector(s);
   const video = $('[data-video]');
   const stage = $('[data-stage]');
-  let controlsTimer = 0, tapTimer = 0, lastTap = null, seekFlashTimer = 0;
+  let lastStagePointerType = '';
+  let controlsTimer = 0, tapTimer = 0, lastTap = null, seekFlashTimer = 0, suppressTouchClickUntil = 0;
   let menuSignature = '';
   const portraitPhone = () => matchMedia('(max-width: 760px) and (orientation: portrait)').matches;
   function showControls() {
@@ -215,14 +216,21 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     else if (S.realPlay || play) { if (play) { start(); return; } ensureSrc().then(() => setAt(t - OFF)); }
     paint();
   }
+  let starting = false;
   async function start() {
     if (film.soon) { toast('الفيلم هيتعرض هنا قريبًا.'); return; }
+    if (starting) return;
+    starting = true;
     S.started = true;
     if (film.sample && (S.t < OFF || S.t >= END)) { S.t = OFF; }
     paint();
-    await ensureSrc();
-    setAt(S.t - OFF); video.playbackRate = S.speed;
-    video.play().then(() => { S.realPlay = true; S.playing = true; paint(); showControls(); }).catch(() => { S.playing = false; paint(); });
+    try {
+      await ensureSrc();
+      setAt(S.t - OFF); video.playbackRate = S.speed;
+      await video.play();
+      S.realPlay = true; S.playing = true; paint(); showControls();
+    } catch { S.playing = false; paint(); }
+    finally { starting = false; }
   }
   video.addEventListener('playing', () => { if (!S.viewed) { S.viewed = true; if (onView) onView(); } });
   video.addEventListener('timeupdate', () => {
@@ -264,7 +272,18 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     if (e.target.closest('[data-full]')) { setFull(!S.full); return; }
     if (e.target.closest('[data-pip]')) { if (video.requestPictureInPicture && S.realPlay) video.requestPictureInPicture().catch(() => {}); else toast('تعمل خاصية «صورة داخل صورة» أثناء المشاهدة.'); return; }
     if (S.menu && !e.target.closest('[data-menu-box]')) { S.menu = ''; paint(); }
+    if (e.target.closest('[data-stage]') && !e.target.closest('button, .ak-tz, .ak-ask, .fp-toast')) {
+      if (performance.now() < suppressTouchClickUntil) return;
+      if (!S.playing) start();
+      else if (S.full) showControls();
+    }
   });
+  stage.addEventListener('dblclick', e => {
+    if (e.target.closest('button, .ak-tz, .ak-ask') || lastStagePointerType === 'touch' || matchMedia('(pointer: coarse)').matches) return;
+    e.preventDefault();
+    setFull(!S.full);
+  });
+  stage.addEventListener('pointerdown', e => { lastStagePointerType = e.pointerType; });
   const track = $('[data-track]');
   const tAt = ev => { const r = track.getBoundingClientRect(); return (r.right - ev.clientX) / r.width * film.duration; };   // RTL: the start is the right end
   let drag = false;
@@ -297,6 +316,7 @@ export function mountFilm(root, film, { show = '', at = null, onView = null } = 
     const now = performance.now();
     if (side !== 'middle' && lastTap?.side === side && now - lastTap.at < 420) {
       clearTimeout(tapTimer);
+      suppressTouchClickUntil = now + 500;
       lastTap = { side, at: now };
       const amount = side === 'left' ? 5 : -5;
       seek(S.t + amount);

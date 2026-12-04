@@ -107,7 +107,7 @@
 .fp.is-full .fp-bar { opacity: 1; transform: translateY(0); transition: opacity .42s ease, transform .42s cubic-bezier(.16, 1, .3, 1); }
 .fp.is-full.is-controls-hidden .fp-bar { opacity: 0; transform: translateY(16px); pointer-events: none; }
 .fp.is-full.is-controls-hidden { cursor: none; }
-.fp-stage { touch-action: manipulation; }
+.fp-stage { touch-action: manipulation; cursor: pointer; user-select: none; }
 html.fp-has-full { overflow: hidden; }
 .fp-seek-flash { position: absolute; z-index: 5; top: 50%; left: 50%; translate: -50% -50%; padding: 10px 16px; border-radius: 999px; background: rgba(2, 9, 20, .76); color: #fff3d6; font-weight: 800; pointer-events: none; }
 .fp-seek-flash[data-side="left"] { left: 23%; }
