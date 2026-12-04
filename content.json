@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "revision": "e96cf7309c32",
-  "publishedAt": "2026-12-03T14:14:29.784Z",
+  "revision": "a9d24aabf81f",
+  "publishedAt": "2026-12-04T06:17:47.495Z",
   "timezone": "Africa/Cairo",
   "site": {
     "name": "أسرة البابا أثناسيوس لخدمة شعب كنيستها الحبيبة في سفاجا",
@@ -729,7 +729,7 @@
         "closesAt": ""
       },
       "partner": null,
-      "v": "634b3338b100"
+      "v": "bca4bb97fd15"
     }
   ],
   "partners": {
