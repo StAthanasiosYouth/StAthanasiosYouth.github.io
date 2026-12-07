@@ -2260,7 +2260,17 @@ function pagesFolder_(kind, slug) {
  * leave. The fixed pages come first (keep in sync with the committed sitemap.xml;
  * tests/seo.test.mjs checks). Private pages (account, points, admin) are never listed.
  */
-var SITEMAP_FIXED_PATHS = ['', 'about/', 'events/', 'services/', 'news/', 'about-site/', 'privacy/', 'terms/', 'daily-bread/', 'your-voice-matters/', 'our-church/'];
+/*
+ * Stage 01: the logos and section marks beside the page they belong to (Google Images reads image:image), so the
+ * family logo, «خبزنا اليومي», «مناسبات كنيستنا» and the games' logo can each be found with their page.
+ */
+var SITEMAP_IMAGES = {
+  '': ['assets/img/logo-512.png', 'assets/img/games-logo-960.webp'],
+  'about/': ['assets/img/logo-512.png'],
+  'daily-bread/': ['assets/img/bread/logo-b-512.webp', 'assets/img/bread/church-logo-512.webp'],
+  'competitions/': ['assets/img/games-logo-960.webp']
+};
+var SITEMAP_FIXED_PATHS = ['','about/', 'events/', 'services/', 'news/', 'about-site/', 'privacy/', 'terms/', 'daily-bread/', 'your-voice-matters/', 'our-church/'];
 
 function siteSitemapXml_(content, siteUrl) {
 
@@ -2280,9 +2290,12 @@ function siteSitemapXml_(content, siteUrl) {
   slugs(content && content.competitions).forEach(function (slug) { add('competition/' + slug + '/'); });
 
   return '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
     paths.map(function (path) {
-      return '  <url><loc>' + compEscapeHtml_(base + path) + '</loc></url>';
+      var images = (SITEMAP_IMAGES[path] || []).map(function (src) {
+        return '<image:image><image:loc>' + compEscapeHtml_(base + src) + '</image:loc></image:image>';
+      }).join('');
+      return '  <url><loc>' + compEscapeHtml_(base + path) + '</loc>' + images + '</url>';
     }).join('\n') + '\n' +
     '</urlset>\n';
 

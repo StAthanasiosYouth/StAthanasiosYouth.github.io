@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://stathanasiosyouthsafaga.social/</loc></url>
-  <url><loc>https://stathanasiosyouthsafaga.social/about/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url><loc>https://stathanasiosyouthsafaga.social/</loc><image:image><image:loc>https://stathanasiosyouthsafaga.social/assets/img/logo-512.png</image:loc></image:image><image:image><image:loc>https://stathanasiosyouthsafaga.social/assets/img/games-logo-960.webp</image:loc></image:image></url>
+  <url><loc>https://stathanasiosyouthsafaga.social/about/</loc><image:image><image:loc>https://stathanasiosyouthsafaga.social/assets/img/logo-512.png</image:loc></image:image></url>
   <url><loc>https://stathanasiosyouthsafaga.social/events/</loc></url>
   <url><loc>https://stathanasiosyouthsafaga.social/services/</loc></url>
   <url><loc>https://stathanasiosyouthsafaga.social/news/</loc></url>
   <url><loc>https://stathanasiosyouthsafaga.social/about-site/</loc></url>
   <url><loc>https://stathanasiosyouthsafaga.social/privacy/</loc></url>
   <url><loc>https://stathanasiosyouthsafaga.social/terms/</loc></url>
-  <url><loc>https://stathanasiosyouthsafaga.social/daily-bread/</loc></url>
+  <url><loc>https://stathanasiosyouthsafaga.social/daily-bread/</loc><image:image><image:loc>https://stathanasiosyouthsafaga.social/assets/img/bread/logo-b-512.webp</image:loc></image:image><image:image><image:loc>https://stathanasiosyouthsafaga.social/assets/img/bread/church-logo-512.webp</image:loc></image:image></url>
   <url><loc>https://stathanasiosyouthsafaga.social/your-voice-matters/</loc></url>
   <url><loc>https://stathanasiosyouthsafaga.social/our-church/</loc></url>
   <url><loc>https://stathanasiosyouthsafaga.social/black-theatre/</loc></url>
   <url><loc>https://stathanasiosyouthsafaga.social/silenttheatre/</loc></url>
   <url><loc>https://stathanasiosyouthsafaga.social/events/tripfake/</loc></url>
-  <url><loc>https://stathanasiosyouthsafaga.social/competitions/</loc></url>
+  <url><loc>https://stathanasiosyouthsafaga.social/competitions/</loc><image:image><image:loc>https://stathanasiosyouthsafaga.social/assets/img/games-logo-960.webp</image:loc></image:image></url>
   <url><loc>https://stathanasiosyouthsafaga.social/competition/tgrba-msabqa-msh-hqyqya-lkhdam/</loc></url>
 </urlset>
