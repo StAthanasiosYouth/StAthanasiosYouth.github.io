@@ -45,12 +45,14 @@ const badge = size => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewB
 
 /*
  * The whole logo (diameter `d` of the side, centred at `c`) and the badge (diameter `b`) at the bottom corner,
- * on the diagonal, placed so the two circles never touch: gap ≥ 2 % of the side. Throws if a layout would overlap
+ * on the diagonal, snug against the logo's rim (owner, Stage 01 review: beside it, not off on its own) but never over it:
+ * the gap between the two circles is GAP of the side. Throws if a layout would overlap
  * or leave the canvas, so a bad number can never ship a gear over the logo.
  */
+const GAP = 0.006;
 async function icon(size, { d, c, b, background = null }) {
   const R = (d * size) / 2, r = (b * size) / 2, C = c * size;
-  const gap = 0.02 * size;
+  const gap = GAP * size;
   const bc = C + (R + r + gap) / Math.SQRT2;            // badge centre on the diagonal, just outside the logo
   if (bc + r > size || C - R < 0) throw new Error('icon layout leaves the canvas: ' + size);
   const inner = Math.round(2 * R), mark = Math.round(2 * r);
@@ -66,20 +68,20 @@ async function icon(size, { d, c, b, background = null }) {
 
 /* maskable: logo + badge both inside the safe circle (radius 40 % around the centre) */
 function safe({ d, c, b }) {
-  const R = d / 2, r = b / 2, bc = c + (R + r + 0.02) / Math.SQRT2;
+  const R = d / 2, r = b / 2, bc = c + (R + r + GAP) / Math.SQRT2;
   const far = Math.max(Math.hypot(c - 0.5, c - 0.5) + R, Math.hypot(bc - 0.5, bc - 0.5) + r);
   if (far > 0.4) throw new Error('maskable layout leaves the safe zone: ' + far.toFixed(3));
   return { d, c, b };
 }
 
-const ANY = { d: 0.78, c: 0.4, b: 0.27 };
+const ANY = { d: 0.84, c: 0.46, b: 0.26 };
 const files = {
   'icon-192.png': await icon(192, ANY),
   'icon-512.png': await icon(512, ANY),
   // Android crops to a circle (or a squircle) inside the middle 80 %: all of it in there
-  'icon-maskable-512.png': await icon(512, { ...safe({ d: 0.5, c: 0.44, b: 0.17 }), background: RING }),
+  'icon-maskable-512.png': await icon(512, { ...safe({ d: 0.52, c: 0.46, b: 0.17 }), background: RING }),
   'apple-touch-icon.png': await icon(180, { ...ANY, background: RING }),
-  'favicon-32.png': await icon(32, { d: 0.74, c: 0.38, b: 0.36 })
+  'favicon-32.png': await icon(32, { d: 0.8, c: 0.42, b: 0.34 })
 };
 
 for (const [name, pipeline] of Object.entries(files)) {

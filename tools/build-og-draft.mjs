@@ -11,10 +11,13 @@ const dataUrl = (file, type) => `data:${type};base64,${readFileSync(file).toStri
 const html = readFileSync(`${ROOT}tools/og-draft.html`, 'utf8')
   .replaceAll('{{CAIRO}}', dataUrl(`${ROOT}assets/fonts/cairo-arabic.woff2`, 'font/woff2'))
   .replaceAll('{{RUQAA}}', dataUrl(`${ROOT}assets/fonts/aref-ruqaa-arabic.woff2`, 'font/woff2'))
-  .replaceAll('{{LOGO}}', dataUrl(`${ROOT}assets/img/logo-384.webp`, 'image/webp'))
+  .replaceAll('{{LOGO}}', dataUrl(`${ROOT}assets/img/intro/logo-848.webp`, 'image/webp'))
   .replaceAll('{{BREAD}}', dataUrl(`${ROOT}assets/img/bread/logo-b-512.webp`, 'image/webp'))
-  .replaceAll('{{OCC}}', dataUrl(`${ROOT}assets/img/bread/church-logo-256.webp`, 'image/webp'))
-  .replaceAll('{{GAMES}}', dataUrl(`${ROOT}assets/img/games-logo-480.webp`, 'image/webp'));
+  .replaceAll('{{OCC}}', dataUrl(`${ROOT}assets/img/bread/church-logo-512.webp`, 'image/webp'))
+  .replaceAll('{{GAMES}}', dataUrl(`${ROOT}assets/img/games-logo-480.webp`, 'image/webp'))
+  .replaceAll('{{ATHANASIUS}}', dataUrl(`${ROOT}assets/img/intro/saint-athanasius.webp`, 'image/webp'))
+  .replaceAll('{{SEFEIN}}', dataUrl(`${ROOT}assets/img/intro/saint-sefein.webp`, 'image/webp'))
+  .replaceAll('{{CHURCH}}', dataUrl(`${ROOT}assets/img/intro/church-soft.webp`, 'image/webp'));
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true });
 const page = await browser.newPage();
 await page.setViewport({ width: 1200, height: 630, deviceScaleFactor: 1 });
