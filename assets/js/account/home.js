@@ -403,7 +403,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
         h('dl', { class: 'ac-facts' },
           b.startAt ? fact('الميعاد', whenText(b.startAt)) : null,
           fact('رقم الحجز', b.ref, true),
-          b.companion ? fact('انت في الحجز ده', 'مرافق (الدفع والتعديل مع صاحب الحجز)') : null,
+          b.companion ? fact('دورك', 'مرافق') : null,
           b.total ? fact('المطلوب', money(b.total)) : null,
           b.total ? fact('المدفوع', money(b.paid)) : null),
         payBar(b),
@@ -426,30 +426,19 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     });
   }
 
-  /* Stage 01: the companion's one-time link → the booking joins this account (worker/src/book/companions.js) */
+  /* Stage 01: a companion's one-time link joins the booking to this account (worker/src/book/companions.js) */
   async function viewCompanion(token, kind) {
     const mine = route;
     put(skeleton(), kind);
-    const reply = await authed('POST', '/v1/account/companions/confirm', { token });
+    const r = await authed('POST', '/v1/account/companions/confirm', { token });
     if (mine !== route || !S.account) return;
-    if (reply.code === 'session') {
-      sessionOver();
-      return;
-    }
-    if (reply.ok) forget('/v1/account/bookings', '/v1/account/summary');
-    const view = reply.ok
-      ? h('div', { class: 'ac-view' }, head('حجز باسمك', '#me'),
-        h('div', { class: 'ac-empty', 'data-companion': 'linked' }, h('span', { class: 'ac-empty__ic' }, ic('ticket')),
-          h('h1', { class: 'ac-empty__t', tabindex: '-1' }, reply.already ? 'الحجز ده مربوط بحسابك من قبل' : 'تمام، الحجز اتربط بحسابك'),
-          h('p', { class: 'ac-empty__s', role: 'status' }, (reply.event ? '«' + reply.event + '»: ' : '') + 'هتلاقيه في «حجوزاتي»، وهيوصلك كل جديد عنه (التأكيد، أي تغيير في الميعاد أو المكان، أو الإلغاء) زي صاحب الحجز بالظبط.'),
-          h('a', { class: 'btn btn--primary', href: '#me/bookings/' + reply.ref }, 'شوف الحجز')))
-      : h('div', { class: 'ac-view' }, head('حجز باسمك', '#me'),
-        h('div', { class: 'ac-empty', 'data-companion': 'failed' }, h('span', { class: 'ac-empty__ic' }, ic('ticket')),
-          h('h1', { class: 'ac-empty__t', tabindex: '-1' }, 'مقدرناش نربط الحجز'),
-          h('p', { class: 'ac-empty__s', role: 'alert' }, reply.message || FAIL),
-          h('a', { class: 'btn', href: '#me/bookings' }, 'حجوزاتي')));
-    if (!reply.ok) cue('nope', { passive: true });
-    put(view, kind ? '' : 'fade');
+    if (r.code === 'session') return sessionOver();
+    if (r.ok) forget('/v1/account/bookings', '/v1/account/summary');
+    else cue('nope', { passive: true });
+    put(h('div', { class: 'ac-view' }, head('حجز باسمك', '#me'), h('div', { class: 'ac-empty', 'data-companion': r.ok ? 'linked' : 'failed' }, h('span', { class: 'ac-empty__ic' }, ic('ticket')),
+      h('h1', { class: 'ac-empty__t', tabindex: '-1' }, !r.ok ? 'مقدرناش نربط الحجز' : r.already ? 'الحجز مربوط بحسابك من قبل' : 'تمام، الحجز اتربط بحسابك'),
+      h('p', { class: 'ac-empty__s', role: r.ok ? 'status' : 'alert' }, r.ok ? 'هتلاقيه في «حجوزاتي»، وهيوصلك كل جديد عنه زي صاحب الحجز.' : r.message || FAIL),
+      h('a', { class: 'btn btn--primary', href: '#me/bookings' + (r.ok ? '/' + r.ref : '') }, r.ok ? 'شوف الحجز' : 'حجوزاتي'))), kind ? '' : 'fade');
   }
 
   const isPast = b => !!b.startAt && b.startAt.slice(0, 10) < new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
