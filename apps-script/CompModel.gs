@@ -1057,7 +1057,7 @@ function compStubHead_(def, siteUrl) {
   var title = def.title + ' | ' + COMP_SITE_NAME;
   var description = compLine_(def.description || def.shortTitle || def.title).slice(0, 200);
   var banner = def.banner && def.banner.src ? def.banner : null;
-  var image = banner ? base + banner.src : base + 'assets/img/og-image.png';
+  var image = banner ? base + banner.src : base + 'assets/img/og-image.png?v=s01';
   var alt = banner ? (banner.alt || def.title) : 'شعار أسرة البابا أثناسيوس الرسولي مع اسم الخدمة';
   var e = compEscapeHtml_;
 

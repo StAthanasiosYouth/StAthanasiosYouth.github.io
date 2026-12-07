@@ -28,7 +28,7 @@ const index = `${ROOT}index.html`;
 const html = readFileSync(index, 'utf8')
   .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${url}$2`)
   .replace(/(<meta property="og:url" content=")[^"]*(")/, `$1${url}$2`)
-  .replace(/(<meta property="og:image" content=")[^"]*(assets\/img\/og-image\.png")/, `$1${url}$2`);
+  .replace(/(<meta property="og:image" content=")[^"]*(assets\/img\/og-image\.png[^"]*")/, `$1${url}$2`);
 
 writeFileSync(index, html);
 

@@ -2179,7 +2179,7 @@ function pageStubHead_(kind, def, siteUrl) {
   // a short line alone says little to a search engine: who and where (site wave 3)
   if (description.length < 70) description = (description ? description + ' — ' : '') + (kind === 'event' ? 'فعالية من ' : 'خدمة من ') + 'أسرة البابا أثناسيوس الرسولي للشباب، كنيسة أبي سيفين بسفاجا.';
   var picture = def.cover && def.cover.src ? def.cover : null;
-  var imageUrl = picture ? base + picture.src : base + 'assets/img/og-image.png';
+  var imageUrl = picture ? base + picture.src : base + 'assets/img/og-image.png?v=s01';
   var alt = picture ? (picture.alt || def.title) : 'شعار أسرة البابا أثناسيوس الرسولي مع اسم الخدمة';
   var e = compEscapeHtml_;
 

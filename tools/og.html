@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <!--
-  Open Graph image template (1200x630), rendered by tools/build-assets.mjs.
-  The CAIRO, RUQAA and LOGO placeholders are replaced with data URLs at build time.
+  The Open Graph / share cover (1200x630), Stage 01, approved by the owner on 2026-12-08 after four review rounds:
+  the family logo in the middle (it survives WhatsApp's square crop) with «مناسبات كنيستنا» and «خبزنا اليومي» as
+  medallions and the games logo under it, on the «تاريخ وحكاية كنيستنا» cover kept deep dark (only the two saints show
+  on the wings; the fathers in the middle are hidden on purpose), the site's offers along the bottom.
+  Rendered by tools/build-assets.mjs to assets/img/og-image.png. {{…}} are data URLs at build time.
 -->
 <style>
   @font-face { font-family: "Cairo"; font-weight: 400 800; src: url("{{CAIRO}}") format("woff2"); }
@@ -12,138 +15,257 @@
 
   * { box-sizing: border-box; margin: 0; }
 
+  :root { --gold: #f2d28b; --gold-deep: #d7aa50; --navy: #061a31; }
+
   body {
+    position: relative;
     width: 1200px;
     height: 630px;
     overflow: hidden;
     font-family: "Cairo", sans-serif;
     color: #f5f7fb;
-    background: radial-gradient(120% 90% at 85% 0%, #0e3560 0%, #061a31 50%, #020914 100%);
+    background: #020914;
   }
 
-  .lattice {
+  /* the church's own interior, dim, behind everything */
+  .church {
     position: absolute;
     inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M20.6 15h2.8l-.8 6.4 6.4-.8v2.8l-6.4-.8.8 6.4h-2.8l.8-6.4-6.4.8v-2.8l6.4.8Z' fill='none' stroke='%23f2d28b' stroke-opacity='.12' stroke-width='.8'/%3E%3C/svg%3E");
-    -webkit-mask-image: radial-gradient(ellipse 60% 90% at 80% 30%, #000 10%, transparent 75%);
+    background: url("{{CHURCH}}") center 30% / cover no-repeat;
+    opacity: .55;   /* owner round 4: the picture lower, the cover deep dark */
   }
 
+  .shade {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(34% 62% at 50% 52%, rgba(6, 26, 49, .97) 30%, rgba(6, 26, 49, .9) 55%, rgba(6, 26, 49, 0) 100%),
+      /* owner round 4: the fathers in the middle and the photos along the top are hidden; only the two saints show */
+      linear-gradient(90deg, transparent 4%, #020914 28%, #020914 72%, transparent 96%),
+      linear-gradient(180deg, #020914 0%, #020914 22%, rgba(2, 9, 20, 0) 40%, rgba(2, 9, 20, 0) 60%, #020914 82%);
+  }
+
+  /* golden light falling from the logo */
+  .rays {
+    position: absolute;
+    left: 50%;
+    top: 300px;
+    width: 1300px;
+    height: 1300px;
+    transform: translate(-50%, -50%);
+    background: repeating-conic-gradient(from 0deg, rgba(242, 210, 139, .16) 0deg 3deg, transparent 3deg 12deg);
+    -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 46%);
+  }
+
+  .dust {
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(circle at 18% 30%, rgba(242, 210, 139, .9) 0 1.2px, transparent 2px),
+      radial-gradient(circle at 31% 72%, rgba(242, 210, 139, .7) 0 1px, transparent 2px),
+      radial-gradient(circle at 67% 22%, rgba(242, 210, 139, .8) 0 1.4px, transparent 2.2px),
+      radial-gradient(circle at 82% 64%, rgba(242, 210, 139, .7) 0 1px, transparent 2px),
+      radial-gradient(circle at 44% 16%, rgba(242, 210, 139, .6) 0 1px, transparent 2px),
+      radial-gradient(circle at 58% 84%, rgba(242, 210, 139, .6) 0 1px, transparent 2px),
+      radial-gradient(circle at 9% 58%, rgba(242, 210, 139, .5) 0 1px, transparent 2px),
+      radial-gradient(circle at 92% 36%, rgba(242, 210, 139, .6) 0 1.2px, transparent 2px);
+  }
+
+  /* gilded frame with Coptic crosses in the corners */
   .frame {
     position: absolute;
-    inset: 26px;
-    border: 2px solid rgba(242, 210, 139, .35);
-    border-radius: 36px;
+    inset: 16px;
+    border: 2px solid rgba(242, 210, 139, .55);
+    border-radius: 26px;
+    box-shadow: inset 0 0 0 7px rgba(2, 9, 20, .6), inset 0 0 0 8px rgba(242, 210, 139, .22);
   }
 
-  .frame::after {
-    content: "";
+  .corner {
     position: absolute;
-    inset: 9px;
-    border: 1px solid rgba(242, 210, 139, .15);
-    border-radius: 28px;
-  }
-
-  .layout {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    gap: 64px;
-    padding: 0 96px 0 110px;
-  }
-
-  .arch {
-    position: relative;
-    flex: none;
-    display: grid;
-    place-items: end center;
-    width: 268px;
-    height: 318px;
-    padding-bottom: 22px;
-    border: 2px solid rgba(242, 210, 139, .45);
-    border-radius: 134px 134px 40px 40px;
-    background: radial-gradient(circle at 50% 62%, rgba(215, 170, 80, .25), transparent 62%), linear-gradient(180deg, #0b2a4c, #041127);
-    box-shadow: 0 0 0 12px rgba(2, 9, 20, .55), 0 0 0 14px rgba(242, 210, 139, .14), 0 0 90px -10px rgba(215, 170, 80, .35);
-  }
-
-  .arch::before {
-    content: "";
-    position: absolute;
-    top: -46px;
-    left: 50%;
     width: 30px;
     height: 30px;
-    transform: translateX(-50%);
-    background: #d7aa50;
+    background: var(--gold-deep);
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.2 3h3.6l-.9 8.1 8.1-.9v3.6l-8.1-.9.9 8.1h-3.6l.9-8.1-8.1.9v-3.6l8.1.9Z'/%3E%3C/svg%3E") center / contain no-repeat;
   }
+  .corner--tl { top: 4px; left: 4px; }
+  .corner--tr { top: 4px; right: 4px; }
+  .corner--bl { bottom: 4px; left: 4px; }
+  .corner--br { bottom: 4px; right: 4px; }
 
-  .arch img {
-    width: 226px;
-    height: 226px;
-    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .6));
+  /* title */
+  .title {
+    position: absolute;
+    top: 30px;
+    left: 0;
+    right: 0;
+    text-align: center;
   }
 
-  .text {
-    display: grid;
+  .title h1 {
+    font-family: "Aref Ruqaa", serif;
+    font-weight: 700;
+    font-size: 50px;
+    line-height: 1.2;
+    /* the gold fill is clipped to the box: room above and below so no dot or descender is cut (owner round 5) */
+    padding: 16px 20px 22px;
+    margin: -16px 0 -22px;
+    background: linear-gradient(180deg, #fff3cf 10%, #f2d28b 45%, #c9953a 95%);
+    -webkit-background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 3px 10px rgba(0, 0, 0, .7));
+  }
+
+  .title p {
+    margin-top: 2px;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    color: #e9dcbc;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .8);
+  }
+
+  .title p::before, .title p::after {
+    content: "";
+    display: inline-block;
+    width: 70px;
+    height: 1.5px;
+    margin: 0 14px;
+    vertical-align: middle;
+    background: linear-gradient(90deg, transparent, var(--gold));
+  }
+  .title p::after { background: linear-gradient(270deg, transparent, var(--gold)); }
+
+  /* the medallions beside the logo */
+  .medal {
+    position: absolute;
+    top: 196px;
+    width: 150px;
+    text-align: center;
+  }
+  .medal img {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px rgba(2, 9, 20, .8), 0 0 0 6px rgba(242, 210, 139, .55), 0 16px 30px rgba(0, 0, 0, .7), 0 0 40px rgba(215, 170, 80, .3);
+  }
+  .medal b {
+    display: block;
+    width: max-content;
+    margin: 10px auto 0;
+    padding: 2px 14px;
+    border-radius: 999px;
+    background: rgba(2, 9, 20, .75);
+    font-size: 19px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 2px 8px #000;
+  }
+  .medal--r { right: 248px; }
+  .medal--l { left: 248px; }
+
+  .heart {
+    position: absolute;
+    left: 50%;
+    top: 300px;
+    width: 290px;
+    height: 290px;
+    transform: translate(-50%, -50%);
+  }
+
+  .heart::before {
+    content: "";
+    position: absolute;
+    inset: -16px;
+    border-radius: 50%;
+    border: 2px solid rgba(242, 210, 139, .7);
+    box-shadow: 0 0 0 7px rgba(2, 9, 20, .55), 0 0 0 9px rgba(242, 210, 139, .25), 0 0 80px 10px rgba(215, 170, 80, .45);
+  }
+
+  .heart::after {
+    content: "";
+    position: absolute;
+    inset: -34px;
+    border-radius: 50%;
+    border: 1.5px dashed rgba(242, 210, 139, .35);
+  }
+
+  .heart img {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .8));
+  }
+
+  .games {
+    position: absolute;
+    left: 50%;
+    top: 474px;
+    width: 172px;
+    transform: translateX(-50%) rotate(-3deg);
+    z-index: 2;
+    filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .8));
+  }
+
+  /* what the site offers */
+  .offers {
+    position: absolute;
+    bottom: 34px;
+    display: flex;
     gap: 10px;
   }
+  .offers--r { right: 50px; }
+  .offers--l { left: 50px; }
 
-  .lead {
-    font-family: "Aref Ruqaa", serif;
-    font-weight: 700;
-    font-size: 84px;
-    line-height: 1.25;
-    color: #f2d28b;
-    text-shadow: 0 4px 40px rgba(215, 170, 80, .3);
-  }
-
-  .rest {
-    font-family: "Aref Ruqaa", serif;
-    font-weight: 700;
-    font-size: 44px;
-    line-height: 1.4;
-    color: #e7cf9c;
-  }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 26px;
-  }
-
-  .chip {
-    padding: 8px 22px;
-    border: 1.5px solid rgba(242, 210, 139, .35);
+  .offers span {
+    padding: 6px 16px;
+    border: 1.5px solid rgba(242, 210, 139, .45);
     border-radius: 999px;
-    font-size: 26px;
-    font-weight: 700;
+    font-size: 17px;
+    font-weight: 800;
+    white-space: nowrap;
     color: #f5f7fb;
-    background: rgba(6, 26, 49, .7);
+    background: rgba(6, 26, 49, .82);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .5);
   }
 
-  .chip--gold {
+  .offers span.gold {
     border-color: transparent;
     color: #1b1306;
-    background: #d7aa50;
+    background: linear-gradient(180deg, #f6dc9e, #d7aa50);
   }
 </style>
 </head>
 <body>
-  <div class="lattice"></div>
-  <div class="frame"></div>
-  <div class="layout">
-    <div class="arch"><img src="{{LOGO}}" alt=""></div>
-    <div class="text">
-      <p class="lead">أسرة البابا أثناسيوس</p>
-      <p class="rest">لخدمة شعب كنيستها الحبيبة في سفاجا</p>
-      <div class="chips">
-        <span class="chip chip--gold">معاد الاجتماع</span>
-        <span class="chip">المكان</span>
-        <span class="chip">صوتك يهمنا</span>
-      </div>
-    </div>
+  <div class="church"></div>
+  <div class="rays"></div>
+  <div class="shade"></div>
+  <div class="dust"></div>
+  <div class="frame">
+    <i class="corner corner--tl"></i><i class="corner corner--tr"></i>
+    <i class="corner corner--bl"></i><i class="corner corner--br"></i>
+  </div>
+
+  <header class="title">
+    <h1>أسرة البابا أثناسيوس الرسولي للشباب</h1>
+    <p>كنيسة الشهيد العظيم أبي سيفين بسفاجا</p>
+  </header>
+
+  <figure class="medal medal--r"><img src="{{BREAD}}" alt=""><b>خبزنا اليومي</b></figure>
+  <figure class="medal medal--l"><img src="{{OCC}}" alt=""><b>مناسبات كنيستنا</b></figure>
+
+  <div class="heart"><img src="{{LOGO}}" alt=""></div>
+  <img class="games" src="{{GAMES}}" alt="">
+
+  <div class="offers offers--r">
+    <span class="gold">معاد الاجتماع</span>
+    <span>الرحلات والحجز</span>
+    <span>حول كنيستنا</span>
+  </div>
+  <div class="offers offers--l">
+    <span>الأخبار</span>
+    <span>صوتك يهمنا</span>
+    <span>نقاطي وحسابي</span>
   </div>
 </body>
 </html>
