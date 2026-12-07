@@ -1,6 +1,9 @@
-// Builds the icons the web app manifest and push notifications use:
-//   assets/img/icon-192.png, icon-512.png   the logo on navy ("any": install, notifications)
-//   assets/img/icon-maskable-512.png        the logo inside the 80 % safe zone (Android adaptive icons)
+// Builds the icons the web app manifest and push notifications use (Stage 01, owner: the family logo exactly as on
+// the site, whole and alone; never redrawn, cropped or recoloured):
+//   assets/img/icon-192.png, icon-512.png   the whole logo alone on transparent ("any": install, notifications)
+//   assets/img/icon-maskable-512.png        the whole logo inside the 80 % safe zone, on the site's dark navy,
+//                                           so a circle or squircle mask never cuts the logo (Android adaptive icons)
+//   assets/img/apple-touch-icon.png         180 px, opaque (iOS adds no transparency): the logo on the site's dark navy
 //   assets/img/push-badge.png               96 px white bell on transparent: Android's
 //                                           status-bar badge (only the alpha channel is used)
 //
@@ -13,6 +16,8 @@ import { ROOT } from './lib/gs.mjs';
 const SRC = `${ROOT}tools/source/logo.png`;
 const OUT = `${ROOT}assets/img/`;
 const NAVY = '#061a31';
+// the opaque tiles (maskable, iOS) use the site's background so the logo's circle reads exactly as on the site
+const RING = '#061a31';   // the site's dark navy: the logo's own circle edge stays visible on it
 
 const meta = await sharp(SRC).metadata();
 const side = Math.max(meta.width, meta.height);
@@ -27,12 +32,12 @@ const square = await sharp(SRC)
   .png()
   .toBuffer();
 
-/* the logo, `ratio` of the side, centered on navy */
-async function onNavy(size, ratio) {
+/* the logo, `ratio` of the side, centered on `background` (transparent when null) */
+async function onField(size, ratio, background) {
   const inner = Math.round(size * ratio);
-  return sharp({ create: { width: size, height: size, channels: 4, background: NAVY } })
+  return sharp({ create: { width: size, height: size, channels: 4, background: background || { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite([{ input: await sharp(square).resize(inner, inner, { kernel: 'lanczos3' }).png().toBuffer(), gravity: 'center' }])
-    .png({ compressionLevel: 9, palette: true, quality: 92, effort: 10 });
+    .png({ compressionLevel: 9, palette: true, quality: 95, effort: 10 });
 }
 
 const BADGE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="96" height="96">
@@ -41,9 +46,11 @@ const BADGE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width
 </svg>`;
 
 const files = {
-  'icon-192.png': await onNavy(192, 0.86),
-  'icon-512.png': await onNavy(512, 0.86),
-  'icon-maskable-512.png': await onNavy(512, 0.76),
+  'icon-192.png': await onField(192, 0.96, null),
+  'icon-512.png': await onField(512, 0.96, null),
+  // the safe zone is the middle circle of radius 40 %: the logo's circle (≈ 78 % wide) sits fully inside it
+  'icon-maskable-512.png': await onField(512, 0.78, RING),
+  'apple-touch-icon.png': await onField(180, 0.9, RING),
   'push-badge.png': sharp(Buffer.from(BADGE)).resize(96, 96).png({ compressionLevel: 9 })
 };
 

@@ -372,7 +372,7 @@ test('manifest: installable, standalone, Arabic RTL, every icon present at its s
   assert.match(readFileSync(`${ROOT}index.html`, 'utf8'), new RegExp(`<meta name="apple-mobile-web-app-title" content="${NAME}">`));
   assert.match(readFileSync(`${ROOT}sw.js`, 'utf8'), new RegExp(`const SITE_NAME = '${NAME}';`));
   for (const icon of manifest.icons) {
-    const file = `${ROOT}${icon.src.slice(1)}`;
+    const file = `${ROOT}${icon.src.slice(1).replace(/[?].*$/, "")}`;
     assert.ok(existsSync(file), icon.src);
     const meta = await sharp(file).metadata();
     assert.equal(`${meta.width}x${meta.height}`, icon.sizes, icon.src);

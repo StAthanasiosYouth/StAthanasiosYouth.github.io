@@ -52,7 +52,7 @@ test('manifest: the admin icons exist at their sizes, and they are not the site\
   const admin = JSON.parse(read('admin/manifest.webmanifest'));
   assert.ok(admin.icons.some(i => i.purpose === 'maskable'));
   for (const icon of admin.icons) {
-    const path = icon.src.replace(/^\//, '');
+    const path = icon.src.replace(/^\//, '').replace(/[?].*$/, '');
     assert.ok(existsSync(`${ROOT}${path}`), path);
     const meta = await sharp(`${ROOT}${path}`).metadata();
     assert.equal(`${meta.width}x${meta.height}`, icon.sizes, path);

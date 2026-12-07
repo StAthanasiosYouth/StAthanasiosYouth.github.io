@@ -1,7 +1,6 @@
 // Builds the ADMIN app's icons (admin/manifest.webmanifest, iOS, admin
-// notifications) — a variant of the site's icon that is easy to tell apart
-// on a home screen: the same logo on GOLD (the site's is on navy), with a
-// navy gear badge.
+// notifications). Stage 01 (owner): the same family logo, whole and unchanged, with a small clear gear badge
+// BESIDE it, outside the logo's circle (never over any part of the logo), so the admin app is easy to tell apart.
 //   admin/icon-192.png, icon-512.png    "any": install, notifications
 //   admin/icon-maskable-512.png         logo + badge inside the 80 % safe zone (Android adaptive icons)
 //   admin/apple-touch-icon.png          180 px, opaque (iOS «إضافة إلى الشاشة الرئيسية»)
@@ -31,15 +30,10 @@ const square = await sharp(SRC)
   .png()
   .toBuffer();
 
-/* a gold field: light at the top, deeper at the bottom */
-const field = size => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#f2d28b"/><stop offset=".55" stop-color="#d7aa50"/><stop offset="1" stop-color="#a87a2e"/>
-  </linearGradient></defs>
-  <rect width="${size}" height="${size}" fill="url(#g)"/>
-</svg>`);
+// the opaque tiles (maskable, iOS) use the site's background so the logo's circle reads exactly as on the site
+const RING = '#061a31';   // the site's dark navy: the logo's own circle edge stays visible on it
 
-/* the badge: a navy disc with a gold gear (the admin's own "gear" icon) */
+/* the badge: a navy disc with a gold ring and gear (the admin's own "gear" icon) */
 const badge = size => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="${size}" height="${size}">
   <circle cx="24" cy="24" r="22.5" fill="${NAVY}" stroke="#f2d28b" stroke-width="3"/>
   <g transform="translate(12 12)" fill="none" stroke="#f2d28b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -50,34 +44,42 @@ const badge = size => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewB
 </svg>`);
 
 /*
- * The logo (`ratio` of the side) on gold, the badge (`badgeRatio`) with its
- * center at `at` (fraction of the side, from the top-left).
+ * The whole logo (diameter `d` of the side, centred at `c`) and the badge (diameter `b`) at the bottom corner,
+ * on the diagonal, placed so the two circles never touch: gap ≥ 2 % of the side. Throws if a layout would overlap
+ * or leave the canvas, so a bad number can never ship a gear over the logo.
  */
-async function icon(size, ratio, badgeRatio, at) {
-
-  const inner = Math.round(size * ratio);
-  const b = Math.round(size * badgeRatio);
-  const center = Math.round(size * at);
+async function icon(size, { d, c, b, background = null }) {
+  const R = (d * size) / 2, r = (b * size) / 2, C = c * size;
+  const gap = 0.02 * size;
+  const bc = C + (R + r + gap) / Math.SQRT2;            // badge centre on the diagonal, just outside the logo
+  if (bc + r > size || C - R < 0) throw new Error('icon layout leaves the canvas: ' + size);
+  const inner = Math.round(2 * R), mark = Math.round(2 * r);
   const logo = await sharp(square).resize(inner, inner, { kernel: 'lanczos3' }).png().toBuffer();
-  const mark = await sharp(badge(b)).resize(b, b).png().toBuffer();
-
-  return sharp(field(size))
+  const gear = await sharp(badge(mark)).resize(mark, mark).png().toBuffer();
+  return sharp({ create: { width: size, height: size, channels: 4, background: background || { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite([
-      { input: logo, gravity: 'center' },
-      { input: mark, left: center - Math.round(b / 2), top: center - Math.round(b / 2) }
+      { input: logo, left: Math.round(C - R), top: Math.round(C - R) },
+      { input: gear, left: Math.round(bc - r), top: Math.round(bc - r) }
     ])
-    .flatten({ background: '#d7aa50' })
-    .png({ compressionLevel: 9, palette: true, quality: 92, effort: 10 });
-
+    .png({ compressionLevel: 9, palette: true, quality: 95, effort: 10 });
 }
 
+/* maskable: logo + badge both inside the safe circle (radius 40 % around the centre) */
+function safe({ d, c, b }) {
+  const R = d / 2, r = b / 2, bc = c + (R + r + 0.02) / Math.SQRT2;
+  const far = Math.max(Math.hypot(c - 0.5, c - 0.5) + R, Math.hypot(bc - 0.5, bc - 0.5) + r);
+  if (far > 0.4) throw new Error('maskable layout leaves the safe zone: ' + far.toFixed(3));
+  return { d, c, b };
+}
+
+const ANY = { d: 0.78, c: 0.4, b: 0.27 };
 const files = {
-  'icon-192.png': await icon(192, 0.84, 0.34, 0.8),
-  'icon-512.png': await icon(512, 0.84, 0.34, 0.8),
+  'icon-192.png': await icon(192, ANY),
+  'icon-512.png': await icon(512, ANY),
   // Android crops to a circle (or a squircle) inside the middle 80 %: all of it in there
-  'icon-maskable-512.png': await icon(512, 0.68, 0.22, 0.7),
-  'apple-touch-icon.png': await icon(180, 0.84, 0.34, 0.8),
-  'favicon-32.png': await icon(32, 0.9, 0.5, 0.74)
+  'icon-maskable-512.png': await icon(512, { ...safe({ d: 0.5, c: 0.44, b: 0.17 }), background: RING }),
+  'apple-touch-icon.png': await icon(180, { ...ANY, background: RING }),
+  'favicon-32.png': await icon(32, { d: 0.74, c: 0.38, b: 0.36 })
 };
 
 for (const [name, pipeline] of Object.entries(files)) {
