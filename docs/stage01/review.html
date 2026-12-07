@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>مراجعة المرحلة الأولى — الغلاف والأيقونات</title>
+<style>
+  body { margin: 0; padding: 24px; font: 16px/1.7 system-ui, "Segoe UI", Tahoma, sans-serif; background: #0b1626; color: #eef3fb; }
+  h1 { margin: 0 0 6px; font-size: 1.5rem; }
+  h2 { margin: 36px 0 10px; font-size: 1.2rem; color: #f2d28b; }
+  p { margin: 0 0 12px; color: #b9c7dc; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  figure { margin: 0; padding: 12px; border: 1px solid #24364f; border-radius: 14px; background: #101f35; }
+  figcaption { margin-bottom: 8px; font-weight: 700; }
+  figure.new figcaption { color: #8fe3a8; }
+  img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .tile img { width: 128px; height: 128px; }
+  .mask img { width: 128px; height: 128px; border-radius: 50%; }
+  .tile small { display: block; text-align: center; color: #b9c7dc; }
+  .light { background: #f3f5f8; border-radius: 8px; padding: 4px; }
+  .light small { color: #2b3d55; }
+</style>
+</head>
+<body>
+  <h1>مراجعة المرحلة الأولى: الغلاف والأيقونات</h1>
+  <p>الصفحة دي للمراجعة بس، على جهازك. مفيش حاجة منها اترفعت على الموقع.</p>
+
+  <h2>١. غلاف المشاركة (اللي بيظهر لما حد يبعت رابط الموقع)</h2>
+  <div class="pair">
+    <figure><figcaption>الحالي</figcaption><img src="../../assets/img/og-image.png" alt="الغلاف الحالي"></figure>
+    <figure class="new"><figcaption>الجديد (مسودة، محتاج موافقتك)</figcaption><img src="og-cover-draft.png" alt="الغلاف الجديد"></figure>
+  </div>
+
+  <h2>٢. أيقونة تطبيق الأعضاء</h2>
+  <div class="pair">
+    <figure><figcaption>الحالية</figcaption><div class="tiles">
+      <span class="tile"><img src="old/site-icon-512.png" alt=""><small>عادية</small></span>
+      <span class="tile mask"><img src="old/site-maskable-512.png" alt=""><small>أندرويد (دايرة)</small></span></div></figure>
+    <figure class="new"><figcaption>الجديدة: اللوجو كامل لوحده</figcaption><div class="tiles">
+      <span class="tile"><img src="../../assets/img/icon-512.png" alt=""><small>عادية</small></span>
+      <span class="tile light"><img src="../../assets/img/icon-512.png" alt=""><small>على خلفية فاتحة</small></span>
+      <span class="tile mask"><img src="../../assets/img/icon-maskable-512.png" alt=""><small>أندرويد (دايرة)</small></span></div></figure>
+  </div>
+
+  <h2>٣. أيقونة تطبيق الأدمن</h2>
+  <div class="pair">
+    <figure><figcaption>الحالية (الترس فوق اللوجو)</figcaption><div class="tiles">
+      <span class="tile"><img src="old/admin-icon-512.png" alt=""><small>عادية</small></span>
+      <span class="tile mask"><img src="old/admin-maskable-512.png" alt=""><small>أندرويد (دايرة)</small></span></div></figure>
+    <figure class="new"><figcaption>الجديدة: نفس اللوجو والترس جنبه من برّه</figcaption><div class="tiles">
+      <span class="tile"><img src="../../admin/icon-512.png" alt=""><small>عادية</small></span>
+      <span class="tile light"><img src="../../admin/icon-512.png" alt=""><small>على خلفية فاتحة</small></span>
+      <span class="tile mask"><img src="../../admin/icon-maskable-512.png" alt=""><small>أندرويد (دايرة)</small></span>
+      <span class="tile"><img src="../../admin/apple-touch-icon.png" alt=""><small>آيفون</small></span></div></figure>
+  </div>
+</body>
+</html>

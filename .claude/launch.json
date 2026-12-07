@@ -66,6 +66,15 @@
         "8788"
       ],
       "port": 8788
+    },
+    {
+      "name": "stage01-review",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "docs/stage01/serve.mjs",
+        "4350"
+      ],
+      "port": 4350
     }
   ]
 }
