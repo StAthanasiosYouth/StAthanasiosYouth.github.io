@@ -33,6 +33,7 @@
     position: absolute;
     inset: 0;
     background: url("{{CHURCH}}") center 30% / cover no-repeat;
+    opacity: .55;   /* owner round 4: the picture lower, the cover deep dark */
   }
 
   .shade {
@@ -40,8 +41,9 @@
     inset: 0;
     background:
       radial-gradient(34% 62% at 50% 52%, rgba(6, 26, 49, .97) 30%, rgba(6, 26, 49, .9) 55%, rgba(6, 26, 49, 0) 100%),
-      linear-gradient(90deg, transparent 18%, rgba(2, 9, 20, .55) 34%, rgba(2, 9, 20, .55) 66%, transparent 82%),
-      linear-gradient(180deg, rgba(2, 9, 20, .92) 0%, rgba(2, 9, 20, .35) 24%, transparent 40%, transparent 66%, rgba(2, 9, 20, .9) 86%, rgba(2, 9, 20, .97) 100%);
+      /* owner round 4: the fathers in the middle and the photos along the top are hidden; only the two saints show */
+      linear-gradient(90deg, transparent 4%, #020914 28%, #020914 72%, transparent 96%),
+      linear-gradient(180deg, #020914 0%, #020914 22%, rgba(2, 9, 20, 0) 40%, rgba(2, 9, 20, 0) 60%, #020914 82%);
   }
 
   /* golden light falling from the logo */
