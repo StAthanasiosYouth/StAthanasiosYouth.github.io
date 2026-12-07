@@ -5,7 +5,7 @@
 <!--
   Stage 01 DRAFT of the new Open Graph cover (1200x630), round 2 (owner: "an artist's design", the family logo
   first, with the other logos and what the site offers, and «حول كنيستنا»). An iconostasis: the family logo in the
-  middle (it survives WhatsApp's square crop), the two saints of the church in their gilded arches on the wings,
+  middle (it survives WhatsApp's square crop), «تاريخ وحكاية كنيستنا» cover behind (round 3: its two saints stay bright on the wings),
   «مناسبات كنيستنا» and «خبزنا اليومي» as medallions, the games logo under the logo, the church's own interior
   behind. Rendered by tools/build-og-draft.mjs to docs/stage01/og-cover-draft.png; assets/img/og-image.png stays
   as it is until the owner approves. {{…}} are data URLs at build time.
@@ -32,18 +32,16 @@
   .church {
     position: absolute;
     inset: 0;
-    background: url("{{CHURCH}}") center 40% / cover no-repeat;
-    opacity: .5;
-    filter: saturate(1.1);
+    background: url("{{CHURCH}}") center 30% / cover no-repeat;
   }
 
   .shade {
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(42% 60% at 50% 50%, rgba(215, 170, 80, .30), transparent 70%),
-      radial-gradient(120% 80% at 50% 50%, transparent 30%, rgba(2, 9, 20, .92) 85%),
-      linear-gradient(180deg, rgba(2, 9, 20, .85) 0%, rgba(2, 9, 20, .25) 30%, rgba(2, 9, 20, .35) 70%, rgba(2, 9, 20, .95) 100%);
+      radial-gradient(34% 62% at 50% 52%, rgba(6, 26, 49, .97) 30%, rgba(6, 26, 49, .9) 55%, rgba(6, 26, 49, 0) 100%),
+      linear-gradient(90deg, transparent 18%, rgba(2, 9, 20, .55) 34%, rgba(2, 9, 20, .55) 66%, transparent 82%),
+      linear-gradient(180deg, rgba(2, 9, 20, .92) 0%, rgba(2, 9, 20, .35) 24%, transparent 40%, transparent 66%, rgba(2, 9, 20, .9) 86%, rgba(2, 9, 20, .97) 100%);
   }
 
   /* golden light falling from the logo */
@@ -159,33 +157,37 @@
 
   .medal {
     position: absolute;
-    top: 182px;
-    width: 172px;
+    top: 196px;
+    width: 150px;
     text-align: center;
   }
   .medal img {
-    width: 172px;
-    height: 172px;
+    width: 150px;
+    height: 150px;
     border-radius: 50%;
     box-shadow: 0 0 0 4px rgba(2, 9, 20, .8), 0 0 0 6px rgba(242, 210, 139, .55), 0 16px 30px rgba(0, 0, 0, .7), 0 0 40px rgba(215, 170, 80, .3);
   }
   .medal b {
     display: block;
-    margin-top: 12px;
-    font-size: 20px;
+    width: max-content;
+    margin: 10px auto 0;
+    padding: 2px 14px;
+    border-radius: 999px;
+    background: rgba(2, 9, 20, .75);
+    font-size: 19px;
     font-weight: 800;
     color: #fff;
     text-shadow: 0 2px 8px #000;
   }
-  .medal--r { right: 262px; }
-  .medal--l { left: 262px; }
+  .medal--r { right: 300px; }
+  .medal--l { left: 300px; }
 
   .heart {
     position: absolute;
     left: 50%;
     top: 300px;
-    width: 280px;
-    height: 280px;
+    width: 290px;
+    height: 290px;
     transform: translate(-50%, -50%);
   }
 
@@ -267,9 +269,6 @@
     <h1>أسرة البابا أثناسيوس الرسولي للشباب</h1>
     <p>كنيسة الشهيد العظيم أبي سيفين بسفاجا</p>
   </header>
-
-  <figure class="saint saint--r"><img src="{{ATHANASIUS}}" alt=""><b>البابا أثناسيوس الرسولي</b></figure>
-  <figure class="saint saint--l"><img src="{{SEFEIN}}" alt=""><b>الشهيد أبي سيفين</b></figure>
 
   <figure class="medal medal--r"><img src="{{BREAD}}" alt=""><b>خبزنا اليومي</b></figure>
   <figure class="medal medal--l"><img src="{{OCC}}" alt=""><b>مناسبات كنيستنا</b></figure>
