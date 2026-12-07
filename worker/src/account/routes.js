@@ -26,6 +26,7 @@ import { CODE_MINUTES, isTestInbox, codesReady, codeRow, sendCode } from './mail
 import { memberEmailStmt, GROUPS, ALWAYS_ON } from '../notify/member.js';
 import { memberPoints } from '../points/ledger.js';
 import { accountBookings, accountBookingLink } from '../book/account.js';
+import { companionConfirm } from '../book/companions.js';
 import { storeOf } from '../store/shop.js';
 import { wallOf } from '../comp/model.js';
 
@@ -349,6 +350,12 @@ export async function accountBookingsList(ctx) {
   const settings = await gate(ctx);
   const { account } = await requireAccount(ctx, settings);
   return accountBookings(ctx, account);
+}
+
+/* POST /v1/account/companions/confirm { token }: Stage 01, a companion links someone's booking to their own account */
+export async function accountCompanionConfirm(ctx) {
+  const { account } = await requireAccount(ctx, await gate(ctx));
+  return companionConfirm(ctx, account);
 }
 
 /* POST /v1/account/bookings/link { token } */

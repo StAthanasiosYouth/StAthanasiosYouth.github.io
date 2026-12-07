@@ -89,7 +89,8 @@ const WHY = {
   admin: 'وصلك الإيميل ده لأنك من خدام لوحة التحكم في الخدمة. تقدر تختار اللي يوصلك من «تنبيهاتي» في لوحة التحكم.',
   code: 'وصلك الإيميل ده لأن حد طلب كود بالإيميل ده على موقع الخدمة. لو مش انت، تجاهله ومش هيحصل حاجة.',
   security: 'وصلك الإيميل ده علشان تعرف بأي تغيير مهم في حسابك على موقع الخدمة.',
-  booking: 'وصلك الإيميل ده لأنك عامل حجز على موقع الخدمة.'
+  booking: 'وصلك الإيميل ده لأنك عامل حجز على موقع الخدمة.',
+  companion: 'وصلك الإيميل ده لأن حد كتب الإيميل بتاعك وهو بيحجز لك على موقع الخدمة. لو الحجز مش ليك، تجاهل الإيميل ومش هيحصل أي حاجة.'
 };
 
 /* ---------------- the HTML building blocks (email-safe: tables + inline styles) ---------------- */
@@ -614,6 +615,25 @@ export function ageOutEmail({ date, url, prefs = false, support = null }) {
       prefs,
       support,
       why: WHY.security
+    })
+  };
+}
+
+/* Stage 01: someone booked for this member as a companion; one-time link to confirm (book/companions.js) */
+export function companionInviteEmail({ name = '', booker = '', as = '', event = '', when = '', ref = '', url, until = '', support = null }) {
+  return {
+    subject: 'حد حجزلك' + (event ? ' في ' + clip(event, 60) : '') + ' – ' + BRAND,
+    ...layout({
+      audience: 'member',
+      kicker: 'حجز باسمك',
+      heading: 'حد حجزلك معاه',
+      intro: (name ? 'أهلاً يا ' + clip(name, 30) + '، ' : '') + (booker ? clip(booker, 30) + ' ' : 'حد ') + 'عمل حجز وكتبك فيه كمرافق' + (as ? ' باسم «' + clip(as, 40) + '»' : '') + '. لو الحجز ده يخصك، أكّد من الزرار تحت: الحجز هيظهر في «حجوزاتي» في حسابك، وهيوصلك كل جديد عنه زي صاحب الحجز بالظبط.',
+      facts: [['الفعالية', event || '—']].concat(when ? [['الميعاد', when]] : []).concat(ref ? [['رقم الحجز', { text: ref, ltr: true }]] : []),
+      next: { title: 'مش ليك؟', text: 'تجاهل الإيميل ده ومش هيحصل أي حاجة: مفيش حاجة بتتربط بحسابك من غير ما انت تأكّد.' },
+      notes: until ? ['الرابط لمرة واحدة بس، وشغال لحد ' + until + '. لازم تكون داخل بحسابك اللي وصله الإيميل ده.'] : ['الرابط لمرة واحدة بس.'],
+      link: { label: 'أكّد إن الحجز يخصني', url },
+      support,
+      why: WHY.companion
     })
   };
 }

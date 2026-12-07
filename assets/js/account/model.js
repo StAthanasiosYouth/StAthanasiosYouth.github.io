@@ -137,6 +137,8 @@ export function cleanRoute(hash) {
   if (/^#me\/results\/[a-z0-9-]{2,40}$/.test(value)) return value;
   if (/^#me\/orders\/r-[0-9a-f]{10}$/.test(value)) return value;
   if (/^#me\/bookings\/[A-Z0-9-]{3,20}(?:\/payments)?$/.test(value)) return value;
+  // Stage 01: a companion's one-time link from the booking email (kept through the sign-in)
+  if (/^#me\/companion\/bc1\.[\w-]{8,200}\.[\w-]{20,100}$/.test(value)) return value;
   // a section this version doesn't have yet opens the account's first page
   return /^#me(?:\/[\w/-]{0,80})?$/.test(value) ? '#me' : '';
 }

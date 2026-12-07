@@ -419,7 +419,11 @@ export function submitBody(event, draft, { hp = '', revision = '', turnstile = '
   };
   if (booking.bookerAge) body.bookerDob = dobText(draft.fields.dob);
   if (booking.participants) {
-    body.participants = (draft.people || []).map(p => ({ name: line(p.name, NAME_MAX), age: Number(p.age) }));
+    // Stage 01: a companion's optional email (their own account on the site gets a link to confirm)
+    body.participants = (draft.people || []).map((p, i) => {
+      const email = i > 0 ? String(p.email || '').trim().slice(0, 120) : '';
+      return email ? { name: line(p.name, NAME_MAX), age: Number(p.age), email } : { name: line(p.name, NAME_MAX), age: Number(p.age) };
+    });
     body.counts = peopleCounts(booking, draft.people);
   }
   else if (booking.collectNames) body.names = (draft.names || []).slice(0, peopleCount(booking, counts)).map(n => line(n, NAME_MAX));
@@ -520,7 +524,7 @@ export function storeDraft(draft, now) {
     pay: draft.pay || '',
     payPlan: draft.payPlan || '',
     payAmount: draft.payAmount || '',
-    people: (draft.people || []).map(p => ({ name: p.name, age: String(p.age) })),
+    people: (draft.people || []).map(p => ({ name: p.name, age: String(p.age), email: String(p.email || '').slice(0, 120) })),
     note: draft.note,
     requestKey: draft.requestKey,
     proofs: draft.proofs.map(p => ({ proofId: p.proofId, claim: p.claim })),

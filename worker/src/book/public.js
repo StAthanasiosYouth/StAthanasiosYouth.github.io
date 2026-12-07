@@ -24,6 +24,7 @@ import {
 } from './model.js';
 import { checkBooker, checkCompanions, ageRule } from './age.js';
 import { bookingForToken, payableWhy, claimForStatus, payRequestsOn } from './claims.js';
+import { companionEmails, companionAccounts, inviteStmts } from './companions.js';
 
 const KEY = /^[A-Za-z0-9_.:-]{8,100}$/;
 const TOKEN_LIFE_MS = 60 * 24 * 3600 * 1000;      // §6: event end + 60 days
@@ -188,6 +189,8 @@ export async function bookSubmit(ctx) {
   }
 
   const priceChanged = !!(body.revision && body.revision !== event.revision);
+  // Stage 01: companions' optional emails → only existing accounts, invited to confirm (book/companions.js)
+  const matches = party && await accountsOn(ctx.env) ? await companionAccounts(ctx.env.DB, companionEmails(body.participants), account ? account.id : null) : [];
   const id = randomId('bkg-', 6);
   const createdAt = cairoText(now);
 
@@ -220,6 +223,7 @@ export async function bookSubmit(ctx) {
         ON CONFLICT(event_id) DO UPDATE SET unsent = book_news.unsent + 1, title = excluded.title,
           first_ms = COALESCE(book_news.first_ms, excluded.first_ms), last_ms = excluded.last_ms`)
       .bind(event.id, event.title.slice(0, 120), now, now, id));
+    stmts.push(...inviteStmts(db, { bookingId: id, list: party ? party.list : null, matches, endMs: event.endMs, now }));
     stmts.push(...bookMailStmts(db, { id, participant_id: account ? account.id : null }, 'book.received', { guard: 'EXISTS (SELECT 1 FROM bookings WHERE id = ?)', guardBinds: [id], dedupe: 'book:received:' + id, now }));
     try {
       const r = await retry(() => db.batch(stmts));

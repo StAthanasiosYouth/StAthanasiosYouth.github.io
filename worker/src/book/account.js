@@ -15,6 +15,7 @@ import { requireAccount } from '../account/session.js';
 import { readStatusToken, statusToken } from './token.js';
 import { paidOf, amountDueOf, stampMs } from './model.js';
 import { bookerPush } from '../push/send.js';
+import { COMPANION_KINDS, companionMailStmt } from './companions.js';
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
@@ -51,15 +52,18 @@ export async function bookerAccount(ctx, booking) {
 
 /* a booking's email, in the same batch as the change it reports; only when the booking has an account */
 export function bookMailStmts(db, b, kind, { guard, guardBinds, dedupe, now = Date.now(), entityVersion = null, entityType = 'booking', entityId = b.id, expires = null }) {
-  if (!b.participant_id) return [];
-  return [memberEmailStmt(db, { kind, participantId: b.participant_id, entityType, entityId, entityVersion, dedupeKey: dedupe, now, guard, guardBinds, expires })];
+  const out = b.participant_id ? [memberEmailStmt(db, { kind, participantId: b.participant_id, entityType, entityId, entityVersion, dedupeKey: dedupe, now, guard, guardBinds, expires })] : [];
+  // Stage 01: the booking's important updates reach its linked companions too (book/companions.js)
+  if (COMPANION_KINDS.includes(kind)) out.push(companionMailStmt(db, { kind, bookingId: b.id, entityType, entityId, entityVersion, dedupe, now, guard, guardBinds: guardBinds || [], expires, ttl: 72 * HOUR }));
+  return out;
 }
 
 /* GET /v1/account/bookings: «حجوزاتي» of the signed-in account */
 export async function accountBookings(ctx, account) {
   const db = ctx.env.DB;
   const rows = (await retry(() => db.prepare(`SELECT b.*, e.title, e.slug, e.start_at, e.end_ms, e.booking AS cfg FROM bookings b LEFT JOIN event_cfg e ON e.id = b.event_id
-    WHERE b.participant_id = ? ORDER BY b.created_ms DESC LIMIT 50`).bind(account.id).all())).results;
+    WHERE b.participant_id = ? OR b.id IN (SELECT booking_id FROM booking_companions WHERE participant_id = ? AND status = 'linked')
+    ORDER BY b.created_ms DESC LIMIT 50`).bind(account.id, account.id).all())).results;
   if (!rows.length) return { bookings: [] };
   const pays = (await retry(() => db.prepare(`SELECT * FROM payments WHERE booking_id IN (${rows.map(() => '?').join(',')})`).bind(...rows.map(r => r.id)).all())).results;
   return {
@@ -68,11 +72,13 @@ export async function accountBookings(ctx, account) {
       const total = amountDueOf(b);
       let due = '';
       try { const cfg = b.cfg ? JSON.parse(b.cfg) : null; due = cfg && cfg.payment && cfg.payment.mode === 'installments' ? cfg.payment.finalDueAt || '' : ''; } catch { due = ''; }
+      // a linked companion follows the booking; paying and the status link stay the booker's
+      const companion = b.participant_id !== account.id;
       return {
-        ref: b.ref, status: b.status, event: b.title || '', startAt: b.start_at || '', total, paid, left: Math.max(0, total - paid), dueAt: due,
+        ref: b.ref, status: b.status, companion, event: b.title || '', startAt: b.start_at || '', total, paid, left: Math.max(0, total - paid), dueAt: due,
         reason: b.status === 'rejected' ? b.reject_reason || '' : b.status === 'cancelled' ? b.cancel_reason || '' : '',
         // the booking's own status page, where the member pays what is left: their booking, their token
-        slug: b.slug || '', statusToken: b.slug ? await statusToken(ctx.env, b.id, (b.end_ms || b.created_ms) + STATUS_TOKEN_MS).catch(() => '') : ''
+        slug: b.slug || '', statusToken: b.slug && !companion ? await statusToken(ctx.env, b.id, (b.end_ms || b.created_ms) + STATUS_TOKEN_MS).catch(() => '') : ''
       };
     }))
   };

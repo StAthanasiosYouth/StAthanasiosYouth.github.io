@@ -22,8 +22,10 @@ import { activityStmt } from '../lib/activity.js';
 import { gmailConfigured, sendMail, GmailError } from './gmail.js';
 import { allowed, budget, quotaOf, hourKey, countStmt } from './email.js';
 import { backoffMs, MAX_ATTEMPTS } from './claim.js';
-import { securityEmail, bookingEmail, pointsEmail, resultEmail, storeEmail, ageOutEmail, dayText, whenText, SITE } from './templates.js';
+import { securityEmail, bookingEmail, pointsEmail, resultEmail, storeEmail, ageOutEmail, companionInviteEmail, dayText, whenText, SITE } from './templates.js';
 import { isTestInbox } from '../account/mail.js';
+import { isLinkedCompanion } from '../book/companions.js';
+import { companionToken } from '../book/token.js';
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -60,6 +62,8 @@ export const KINDS = {
   'book.due': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, book: 'due_changed', still: ['confirmed'] },
   'book.eventChange': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, book: 'event_change', still: ['pending', 'confirmed'] },
   'book.reminder': { tier: 2, cls: 'member_tx', ttl: 7 * DAY, group: 'bookings', book: 'balance', still: ['confirmed'], owing: true },
+  // Stage 01: an existing account named as a companion in someone's booking; one-time link to confirm (book/companions.js)
+  'book.companionInvite': { tier: 1, cls: 'member_tx', ttl: 14 * DAY, companion: true },
   'pay.recorded': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, book: 'payment_recorded' },
   'pay.voided': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, book: 'payment_voided' },
   'pay.request': { tier: 2, cls: 'member_tx', ttl: 72 * HOUR, group: 'bookings', book: 'request_received' },
@@ -194,6 +198,10 @@ async function render(db, row, p, support, entity) {
     const balance = await retry(() => db.prepare("SELECT COALESCE(SUM(l.amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND NOT EXISTS (SELECT 1 FROM submissions x WHERE 'sub:' || x.id = l.ref AND x.released_ms IS NULL)").bind(p.id, season).first('n'));
     return storeEmail({ kind: k.store, item: r.item_name, cost: r.cost, balance, note: k.store === 'cancelled' ? r.note : '', url: account('orders/' + r.id), prefs, support });
   }
+  if (k.companion) {
+    const c = entity.c;
+    return companionInviteEmail({ name: p.name.split(/\s+/)[0], booker: String(c.booker || '').split(/\s+/)[0], as: c.name, event: c.title || '', when: c.start_at ? whenText(plainStart(c.start_at)) : '', ref: c.ref, url: account('companion/' + entity.token), until: dayText(cairoText(c.expires_ms).slice(0, 10)), support });
+  }
   if (k.age) return ageOutEmail({ date: row.entity_id, url: account('points'), prefs, support });
   const x = entity;
   const counts = JSON.parse(x.b.actual || x.b.requested || '{}');
@@ -262,7 +270,7 @@ export async function memberSend(env, ids, now = Date.now()) {
       }
       if (k.book) {
         entity = await bookingOf(db, row);
-        const stale = !entity || entity.b.participant_id !== p.id
+        const stale = !entity || (entity.b.participant_id !== p.id && !(await isLinkedCompanion(db, entity.b.id, p.id)))
           || (k.still && !k.still.includes(entity.b.status))
           || (k.owing && (entity.total - entity.paid <= 0 || entity.openClaim));
         if (stale) {
@@ -270,6 +278,16 @@ export async function memberSend(env, ids, now = Date.now()) {
           out.superseded++;
           continue;
         }
+      }
+      if (k.companion) {
+        const c = await retry(() => db.prepare(`SELECT c.*, b.name AS booker, b.ref, b.status AS booking_status, e.title, e.start_at FROM booking_companions c
+          JOIN bookings b ON b.id = c.booking_id LEFT JOIN event_cfg e ON e.id = b.event_id WHERE c.id = ?`).bind(row.entity_id).first());
+        if (!c || c.participant_id !== p.id || c.status !== 'invited' || c.expires_ms < now || ['cancelled', 'rejected'].includes(c.booking_status)) {
+          await setStatus(db, row.id, 'superseded', null);
+          out.superseded++;
+          continue;
+        }
+        entity = { c, token: await companionToken(env, c.id, c.expires_ms) };
       }
       if (k.fresh && !k.fresh(p, row)) {
         await setStatus(db, row.id, 'superseded', null);

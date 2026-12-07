@@ -82,7 +82,7 @@ import { adminComps, adminCompBadges, adminCompSubmissions, adminCompSubmission,
 import { shopRedeem, shopCancel, adminStoreItems, adminStoreItemSave, adminStoreItemDelete, adminRedemptions, adminRedemptionStatus, adminStoreSchedule, adminStoreScheduleSave, syncStoreImport } from './store/shop.js';
 import { accountSummary } from './account/summary.js';
 import { AVATAR_MAX_BYTES, accountAvatarSave, accountAvatarRead, accountAvatarDelete, adminAvatarRead } from './account/avatar.js';
-import { accountOnboarded, accountConfig, accountSignin, accountRegisterStart, accountRegisterVerify, accountMe, accountBookingsList, accountBookingsLink, accountPoints, accountSecurity, accountPrefs, accountPrefsSave, accountLogout, accountForgot, accountForgotVerify } from './account/routes.js';
+import { accountOnboarded, accountConfig, accountSignin, accountRegisterStart, accountRegisterVerify, accountMe, accountBookingsList, accountBookingsLink, accountCompanionConfirm, accountPoints, accountSecurity, accountPrefs, accountPrefsSave, accountLogout, accountForgot, accountForgotVerify } from './account/routes.js';
 
 /* GET /v1/admin/publish/status — the last publishes + the shadow gate (docs/PUBLISH-SEPARATION-PLAN.md P2-2) */
 async function publishStatus(ctx) {
@@ -428,6 +428,7 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/account/avatar/delete', auth: 'public', maxBytes: 1024, handler: accountAvatarDelete },
   { method: 'GET', path: '/v1/account/bookings', auth: 'public', handler: accountBookingsList },
   { method: 'POST', path: '/v1/account/bookings/link', auth: 'public', maxBytes: 4 * 1024, handler: accountBookingsLink },
+  { method: 'POST', path: '/v1/account/companions/confirm', auth: 'public', maxBytes: 4 * 1024, handler: accountCompanionConfirm },
   { method: 'GET', path: '/v1/account/points', auth: 'public', handler: accountPoints },
   { method: 'GET', path: '/v1/account/security', auth: 'public', handler: accountSecurity },
   { method: 'GET', path: '/v1/account/prefs', auth: 'public', handler: accountPrefs },

@@ -101,7 +101,10 @@ export function mountBooking({ event, rootUrl, announce = () => {}, reduced = fa
   const session = accountSession();
   let account = null;
   let accountAsked = false;
+  // Stage 01: the companions' optional email field shows only while accounts are on
+  let accountsOpen = false;
   async function loadAccount(state) {
+    if (state && state.account && state.account.on) accountsOpen = true;
     if (accountAsked || !state || !state.account || !state.account.on || !session) return;
     accountAsked = true;
     try {
@@ -641,6 +644,8 @@ export function mountBooking({ event, rootUrl, announce = () => {}, reduced = fa
         price.textContent = cat ? `${cat.label} · ${money(cat.price)}` : 'اكتب السن';
       };
       pName.addEventListener('input', () => { p.name = pName.value; saveSoon(); });
+      const pMail = i > 0 && accountsOpen ? h('input', { class: 'bk-input bk-input--ltr', id: `bk-person-mail-${i}`, type: 'email', inputmode: 'email', maxlength: 120, dir: 'ltr', autocomplete: 'off', value: p.email || '', placeholder: 'name@example.com' }) : null;
+      if (pMail) pMail.addEventListener('input', () => { p.email = pMail.value; saveSoon(); });
       pAge.addEventListener('input', () => { p.age = pAge.value.replace(/[^0-9]/g, '').slice(0, 3); showPrice(); syncPeople(); saveSoon(); });
       const remove = draft.people.length > 1
         ? h('button', { class: 'btn bk-proof__btn', type: 'button', 'aria-label': `شيل الفرد ${n}`, 'data-act': 'remove-person', onclick: () => { draft.people.splice(i, 1); renderPeople(); saveSoon(); announce('اتشال فرد'); } }, 'شيل')
@@ -650,7 +655,9 @@ export function mountBooking({ event, rootUrl, announce = () => {}, reduced = fa
         h('p', { class: 'bk-person__head' }, h('strong', {}, i === 0 ? `الفرد ${n} (انت)` : `الفرد ${n}`), price, remove),
         h('div', { class: 'bk-person__fields' },
           h('div', { class: 'bk-field' }, h('label', { class: 'bk-field__label', for: pName.id }, 'الاسم'), pName),
-          h('div', { class: 'bk-field bk-person__age-field' }, h('label', { class: 'bk-field__label', for: pAge.id }, 'السن'), pAge)));
+          h('div', { class: 'bk-field bk-person__age-field' }, h('label', { class: 'bk-field__label', for: pAge.id }, 'السن'), pAge)),
+        pMail ? h('div', { class: 'bk-field' }, h('label', { class: 'bk-field__label', for: pMail.id }, 'إيميله (اختياري)'), pMail,
+          h('p', { class: 'bk-field__hint' }, 'لو عنده حساب على موقع الأسرة بالإيميل ده، هيوصله إيميل يأكّد منه إن الحجز يخصّه، وبعدها هيوصله كل جديد عن الحجز. مفيش حاجة بتتربط من غير موافقته.')) : null);
     }
 
     function renderPeople() {

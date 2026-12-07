@@ -55,6 +55,24 @@ export async function readStatusToken(env, token, now = Date.now()) {
   return data.b;
 }
 
+/* Stage 01: a companion's one-time link   bc1.<b64url {c, e}>.<sig>   c = booking_companions id, e = expiry ms.
+   One-time by the row's status (invited → linked); the link itself carries no account or booking detail. */
+export async function companionToken(env, companionId, expMs) {
+  const body = b64url(enc.encode(JSON.stringify({ c: companionId, e: expMs })));
+  return 'bc1.' + body + '.' + await sign(env, 'bc1.' + body);
+}
+
+/* → the companion row's id, or throws expired (tampered, malformed or past its date) */
+export async function readCompanionToken(env, token, now = Date.now()) {
+  const m = /^bc1\.([A-Za-z0-9_-]{8,200})\.([A-Za-z0-9_-]{20,100})$/.exec(String(token || ''));
+  if (!m) throw new ApiError('expired', 'shape');
+  if (!same(m[2], await sign(env, 'bc1.' + m[1]))) throw new ApiError('expired', 'signature');
+  let data;
+  try { data = JSON.parse(new TextDecoder().decode(fromB64url(m[1]))); } catch { throw new ApiError('expired', 'payload'); }
+  if (!data || typeof data.c !== 'string' || !(data.e > now)) throw new ApiError('expired', 'expired');
+  return data.c;
+}
+
 export async function proofClaim(env, proofId) {
   return (await sign(env, 'claim.' + proofId)).slice(0, 32);
 }
