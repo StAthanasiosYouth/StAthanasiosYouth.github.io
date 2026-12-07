@@ -5,10 +5,10 @@
 ## الزتونة (آخر حالة)
 
 <!-- zatona:start -->
-- **الحالة:** ⏳ لسه
-- **آخر فحص:** 2026-12-01 (أوتوماتيك من GitHub)
-- **المطلوب منك:** مفيش. استنى.
-<!-- state: {"canonical":"https://stathanasiosyouth.github.io/","coverage":"Duplicate, Google chose different canonical than user"} -->
+- **الحالة:** ✅ اتحلت
+- **آخر فحص:** 2026-12-08 (أوتوماتيك من GitHub)
+- **المطلوب منك:** ابعت لـ Claude: «جرّب تضيف لينك الموقع لصفحة الكنيسة على خرائط جوجل». وبعدها ممكن توقف المراقبة.
+<!-- state: {"canonical":"https://stathanasiosyouthsafaga.social/","coverage":"Submitted and indexed"} -->
 <!-- zatona:end -->
 
 ---
@@ -51,6 +51,13 @@
 ## السجل (الأحدث فوق)
 
 <!-- log:start -->
+
+### 2026-12-08
+- **الحالة:** ✅ اتحلت
+- الرئيسية الجديدة: متأرشفة («Submitted and indexed»). العنوان الأصلي حسب جوجل: `https://stathanasiosyouthsafaga.social/`. آخر زيارة من جوجل: 2026-12-06.
+- صفحة «عن الأسرة»: «Duplicate, Google chose different canonical than user»، الأصل: `https://stathanasiosyouth.github.io/about/`.
+- الموقع: الرئيسية سليم ✅، التحويل من القديم سليم ✅، «صوتك يهمنا» سليم ✅، robots سليم ✅.
+- الجديد: جوجل غيّر العنوان الأصلي للرئيسية من `https://stathanasiosyouth.github.io/` لـ `https://stathanasiosyouthsafaga.social/`.
 
 ### 2026-12-01
 - **الحالة:** ⏳ لسه
