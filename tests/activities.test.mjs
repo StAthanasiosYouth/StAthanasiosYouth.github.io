@@ -8,8 +8,13 @@ import { createWorld } from './fakes/gas.mjs';
 const ADMIN = 'menazakmena@gmail.com';
 const plain = value => JSON.parse(JSON.stringify(value));
 
+// the fixtures are dated October 2026: the world's clock stands at the build's «now» (2026-10-08 12:00 Cairo), so
+// an item saved «now» is not already over when the real clock has passed those dates
+const TODAY = Date.parse('2026-10-08T12:00:00+03:00');
+
 function world() {
   const w = createWorld();
+  w.advance(TODAY - w.now());
   w.as(ADMIN).gs.setup();
   return w;
 }

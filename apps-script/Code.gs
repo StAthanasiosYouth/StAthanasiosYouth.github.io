@@ -398,7 +398,8 @@ function nextOrder_(rows, filter) {
 
 function nowStamp_() {
 
-  return Utilities.formatDate(new Date(), CONTENT_TIMEZONE, 'yyyy-MM-dd HH:mm');
+  // Date.now(), not new Date(): the same instant, but the tests' fake world can set it (tests/fakes/gas.mjs)
+  return Utilities.formatDate(new Date(Date.now()), CONTENT_TIMEZONE, 'yyyy-MM-dd HH:mm');
 
 }
 

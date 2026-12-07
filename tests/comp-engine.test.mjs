@@ -339,7 +339,9 @@ test('content.js: competitions index, activity competition slug, competition not
   assert.deepEqual(c.activities.map(a => a.competition), ['quiz-1', '', '']);
   assert.deepEqual(c.notifications.map(n => n.target), [{ kind: 'competition', slug: 'quiz-1' }, null, { kind: 'competition', slug: 'quiz-2' }]);
   assert.deepEqual(c.competitions, [{ id: 'cmp-1', slug: 'quiz-1', title: 'مسابقة', shortTitle: 'م', startAt: '2026-10-11T10:00', endAt: '', v: 'abc123' }]);
-  assert.deepEqual(sanitizeContent(seed).competitions, [], 'older content: no competitions');
+  // content.json is the live published file and now carries competitions: «older content» is that file without the key
+  const { competitions: _published, ...older } = seed;
+  assert.deepEqual(sanitizeContent(older).competitions, [], 'older content: no competitions');
 });
 
 test('router: #competition/<slug> and #points are other pages; sheets unchanged', () => {

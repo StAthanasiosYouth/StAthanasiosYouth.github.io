@@ -108,6 +108,12 @@ test('pull: Worker down → last-good; no last-good → allowlist alone; a miss 
 
 // ---------- the matrix ----------
 
+test('the .gs fallback list of Primary-only permissions equals the Worker\'s PRIMARY_DEFAULT', () => {
+  const gs = readFileSync(new URL('../apps-script/Grants.gs', import.meta.url), 'utf8');
+  const list = JSON.parse(gs.match(/var GRANTS_PRIMARY_DEFAULT = (\[[^\]]*\])/)[1].replace(/'/g, '"'));
+  assert.deepEqual(list, [...PRIMARY_DEFAULT]);
+});
+
 test('matrix: enforce off = everything but the Primary defaults; on = grants only; Primary = all; own scope', () => {
   const off = world(snap({ enforce: false }));
   for (const p of PERMS) assert.equal(scope(off, B, p), PRIMARY_DEFAULT.includes(p) ? '' : 'all', 'off ' + p);
