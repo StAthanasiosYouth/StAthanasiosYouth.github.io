@@ -8,6 +8,10 @@
 import { churchState } from './state.js';
 
 const html = document.documentElement;
+// The header and the loading line are on the page before any font. The header stays hidden (site.css) until the
+// faces settle and the loading line uses the system face, so neither draws in one face and redraws in another.
+const FONT_BUDGET_MS = 4000;
+const fontsSettled = () => html.classList.add('ak-fonts');
 let theme = null;
 try { theme = localStorage.getItem('ak:theme'); } catch { /* private mode */ }
 html.dataset.ak = new URLSearchParams(location.search).get('theme') || theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -27,21 +31,28 @@ if (state.church) {
   // Give the page's own faces a short head start without holding the page
   // indefinitely on a stalled connection. The visible loading state remains
   // until church.js replaces it with the approved page and entrance.
-  const fonts = Promise.allSettled([
-    document.fonts.load('400 16px Cairo', 'كنيستنا ١٩٨٨ 2026 ABC xyz «».'),
-    document.fonts.load('700 32px "Aref Ruqaa"', 'أبونا إبراهيم'),
-    document.fonts.load('400 24px Amiri', '«أبونا إبراهيم: ١٩٨٨.»')
-  ]);
-  await Promise.race([fonts, new Promise(resolve => setTimeout(resolve, 2500))]);
-  // If the budget expires, keep each still-missing face on a stable fallback
-  // for this visit. A very late download must not redraw text mid-animation.
-  const pending = family => [...document.fonts].some(face => face.family === family && face.status === 'loading');
-  if (pending('Cairo')) html.classList.add('ak-font-fallback-ui');
-  if (pending('Aref Ruqaa')) html.classList.add('ak-font-fallback-display');
-  if (pending('Amiri')) html.classList.add('ak-font-fallback-amiri');
+  const faces = [
+    ['400 16px Cairo', 'كنيستنا ١٩٨٨ 2026 ABC xyz «».', 'ui'],
+    ['700 32px "Aref Ruqaa"', 'أبونا إبراهيم', 'display'],
+    ['400 24px Amiri', '«أبونا إبراهيم: ١٩٨٨.»', 'amiri']
+  ];
+  const fonts = Promise.allSettled(faces.map(([d, s]) => document.fonts.load(d, s)));
+  await Promise.race([fonts, new Promise(resolve => setTimeout(resolve, FONT_BUDGET_MS))]);
+  // If the budget expires, keep each still-missing face on a stable fallback for this visit: a late download must
+  // not redraw text mid-animation. Safari reports FontFace.family quoted ('"Aref Ruqaa"'), so the old exact-name
+  // comparison never matched there and the late face swapped in mid-page: compare unquoted names, and also ask
+  // document.fonts.check(), which each engine answers for its own faces.
+  const bare = n => String(n).replace(/^["']|["']$/g, '');
+  const stillLoading = family => [...document.fonts].some(f => bare(f.family) === family && f.status === 'loading');
+  for (const [d, s, role] of faces) {
+    let ok = true;
+    try { ok = document.fonts.check(d, s); } catch { /* old engine: rely on the status check */ }
+    if (!ok || stillLoading(bare(d.replace(/^\d+ \d+px /, '')))) html.classList.add('ak-font-fallback-' + role);
+  }
+  fontsSettled();
   await import('./church.js');
 }
-else { loading.remove(); soon(); }
+else { fontsSettled(); loading.remove(); soon(); }
 
 function soon() {
   const robots = document.createElement('meta');
