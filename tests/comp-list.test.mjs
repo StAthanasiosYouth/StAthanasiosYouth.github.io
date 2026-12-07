@@ -54,5 +54,5 @@ test('the page: its own SEO head; the sitemap lists it only while a competition 
   const none = gs.siteSitemapXml_({ pages: [], events: [], competitions: [] }, SITE);
   assert.doesNotMatch(none, /competitions\//);
   const some = gs.siteSitemapXml_({ pages: [], events: [], competitions: [{ slug: 'quiz' }] }, SITE);
-  assert.match(some, /<loc>https:\/\/stathanasiosyouth\.github\.io\/competitions\/<\/loc><\/url>\n {2}<url><loc>https:\/\/stathanasiosyouth\.github\.io\/competition\/quiz\/<\/loc>/);
+  assert.match(some, /<loc>https:\/\/stathanasiosyouth\.github\.io\/competitions\/<\/loc>(?:<image:image>.*?<\/image:image>)*<\/url>\n {2}<url><loc>https:\/\/stathanasiosyouth\.github\.io\/competition\/quiz\/<\/loc>/);
 });

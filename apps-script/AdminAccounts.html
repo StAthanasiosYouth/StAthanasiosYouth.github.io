@@ -341,7 +341,7 @@
     var confirm = A.textInput('', { ltr: true, max: 200 });
     confirm.addEventListener('paste', function (event) { event.preventDefault(); });
     var check = select([['', 'اختار…']].concat(EMAIL_CHECKS), '', 'اتأكدت إزاي');
-    var override = can.viewPassword && p.emailChangedRecently ? A.checkbox('غيّره رغم إنه اتغير من أقل من ٧ أيام', false) : null;
+    var override = can.viewPassword && p.emailChangedRecently ? A.checkbox('غيّره رغم إنه اتغير من أقل من ٧ أيام', false, 'تغيير الإيميل مرتين ورا بعض ممكن يكون حد بيحاول ياخد الحساب. اتأكد من صاحبه الأول.') : null;
     formSheet({
       title: 'تصحيح الإيميل', path: 'participants/' + p.id + '/email',
       intro: 'الجديد بيتأكد إداريًا، وكل الأجهزة بتخرج، وبيوصل إشعار للإيميل القديم والجديد.',
@@ -897,7 +897,7 @@
     var per = A.textInput(i.perPerson === null || i.perPerson === undefined ? '' : String(i.perPerson), { ltr: true, max: 4, placeholder: 'من غير حد' });
     var category = A.textInput(i.category || '', { max: 30 });
     var order = A.textInput(String(i.order || 0), { ltr: true, max: 4 });
-    var active = A.checkbox('معروضة في المتجر', i.active !== false);
+    var active = A.checkbox('معروضة في المتجر', i.active !== false, 'لو قفلتها بتختفي من المتجر. الطلبات القديمة عليها بتفضل زي ما هي.');
     var picture = A.imagePicker ? A.imagePicker(i.image || null, { label: 'الصورة' }) : null;
     var share = el('span', { class: 'field__hint', 'data-item-share': '' });
     function shareNow() {
@@ -970,7 +970,7 @@
       var mode = select([['auto', 'بالمواعيد'], ['open', 'مفتوح'], ['preview', 'للفرجة بس'], ['closed', 'مقفول']], s.mode, 'حالة المتجر');
       var opens = el('input', { class: 'input', type: 'datetime-local', value: s.opensAt || '', 'aria-label': 'يفتح' });
       var closes = el('input', { class: 'input', type: 'datetime-local', value: s.closesAt || '', 'aria-label': 'يقفل' });
-      var cancel = A.checkbox('المشترك يقدر يلغي طلبه', s.allowCancel);
+      var cancel = A.checkbox('المشترك يقدر يلغي طلبه', s.allowCancel, 'من حسابه، قبل ما الطلب يتسلّم، ونقطه بترجع له. لو مقفولة، الإلغاء من هنا بس.');
       var notify = s.notify || {};
       var ticks = STORE_NOTIFY.map(function (n) {
         var c = A.checkbox(n.label, !!notify[n.key]);

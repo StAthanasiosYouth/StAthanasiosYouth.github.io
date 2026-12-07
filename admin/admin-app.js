@@ -18863,7 +18863,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var confirm = A.textInput('', { ltr: true, max: 200 });
     confirm.addEventListener('paste', function (event) { event.preventDefault(); });
     var check = select([['', 'اختار…']].concat(EMAIL_CHECKS), '', 'اتأكدت إزاي');
-    var override = can.viewPassword && p.emailChangedRecently ? A.checkbox('غيّره رغم إنه اتغير من أقل من ٧ أيام', false) : null;
+    var override = can.viewPassword && p.emailChangedRecently ? A.checkbox('غيّره رغم إنه اتغير من أقل من ٧ أيام', false, 'تغيير الإيميل مرتين ورا بعض ممكن يكون حد بيحاول ياخد الحساب. اتأكد من صاحبه الأول.') : null;
     formSheet({
       title: 'تصحيح الإيميل', path: 'participants/' + p.id + '/email',
       intro: 'الجديد بيتأكد إداريًا، وكل الأجهزة بتخرج، وبيوصل إشعار للإيميل القديم والجديد.',
@@ -19419,7 +19419,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var per = A.textInput(i.perPerson === null || i.perPerson === undefined ? '' : String(i.perPerson), { ltr: true, max: 4, placeholder: 'من غير حد' });
     var category = A.textInput(i.category || '', { max: 30 });
     var order = A.textInput(String(i.order || 0), { ltr: true, max: 4 });
-    var active = A.checkbox('معروضة في المتجر', i.active !== false);
+    var active = A.checkbox('معروضة في المتجر', i.active !== false, 'لو قفلتها بتختفي من المتجر. الطلبات القديمة عليها بتفضل زي ما هي.');
     var picture = A.imagePicker ? A.imagePicker(i.image || null, { label: 'الصورة' }) : null;
     var share = el('span', { class: 'field__hint', 'data-item-share': '' });
     function shareNow() {
@@ -19492,7 +19492,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       var mode = select([['auto', 'بالمواعيد'], ['open', 'مفتوح'], ['preview', 'للفرجة بس'], ['closed', 'مقفول']], s.mode, 'حالة المتجر');
       var opens = el('input', { class: 'input', type: 'datetime-local', value: s.opensAt || '', 'aria-label': 'يفتح' });
       var closes = el('input', { class: 'input', type: 'datetime-local', value: s.closesAt || '', 'aria-label': 'يقفل' });
-      var cancel = A.checkbox('المشترك يقدر يلغي طلبه', s.allowCancel);
+      var cancel = A.checkbox('المشترك يقدر يلغي طلبه', s.allowCancel, 'من حسابه، قبل ما الطلب يتسلّم، ونقطه بترجع له. لو مقفولة، الإلغاء من هنا بس.');
       var notify = s.notify || {};
       var ticks = STORE_NOTIFY.map(function (n) {
         var c = A.checkbox(n.label, !!notify[n.key]);
@@ -20541,7 +20541,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var clipField = el('div', { class: 'form' }, clipHolder, trim.node, upload.node, sound.node);
     var fullUrl = A.textInput(m.fullUrl, { ltr: true, type: 'url', placeholder: 'https://youtube.com/…' });
     var ctaLabel = A.textInput(m.ctaLabel, { max: limits.ctaLabel || 30, placeholder: 'شاهد المسرحية كاملة' });
-    var enabled = A.checkbox('ظاهر في الصفحة', m.enabled !== false);
+    var enabled = A.checkbox('ظاهر في الصفحة', m.enabled !== false, 'لو قفلته بيختفي من الصفحة بعد النشر، من غير ما يتمسح.');
     var save = el('button', { class: 'btn btn--primary', type: 'button', text: isNew ? 'إضافة' : 'حفظ' });
 
     clipField.hidden = (m.source || 'clip') !== 'clip';
@@ -21022,9 +21022,9 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         var price = number(row.price, 0, 200000, 'جنيه');
         var group = first ? null : select(GROUPS, row.group || 'adult', 'الفئة');
         var max = first ? null : number(row.max, 1, 30, '١٠');
-        var seat = first ? null : A.checkbox('بياخد مكان', row.seat !== false);
+        var seat = first ? null : A.checkbox('بياخد مكان', row.seat !== false, 'بيتحسب من «العدد المتاح». اقفلها لفئة مش بتاخد كرسي (مثلاً طفل على الرجل).');
         // age eligibility (§4.9): switched off = companions in this category are refused (the price stays for the record)
-        var allowed = first ? null : A.checkbox('متاحة في الفعالية دي', row.allowed !== false);
+        var allowed = first ? null : A.checkbox('متاحة في الفعالية دي', row.allowed !== false, 'لو قفلتها، اللي في الفئة دي بيترفضوا كمرافقين. السعر بيفضل محفوظ.');
         var note = first ? null : A.textInput(row.note, { max: 60, placeholder: 'ملاحظة: من ٤ لـ ١٢ سنة' });
         // with «كل فرد باسمه وسنه»: the price for these ages (everyone else pays the first price)
         var ageMin = first ? null : number(row.ageMin, 0, 120, 'من سن');
@@ -21210,8 +21210,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var closesAt = A.dateTimeInput(booking ? booking.closesAt : '', { emptyText: 'لحد ميعاد الفعالية' });
     var capacity = number(booking ? booking.capacity : '', 1, 100000, 'من غير حد');
     var perBooking = number(booking ? booking.perBookingMax : 10, 1, 30, '١٠');
-    var collectNames = A.checkbox('اطلب أسماء كل الأفراد', booking ? !!booking.collectNames : false);
-    var participants = A.checkbox('كل فرد باسمه وسنه («إضافة فرد»)', booking ? !!booking.participants : false, 'الزائر بيضيف الأفراد واحد واحد؛ السعر بيتحسب لكل فرد حسب سنه («من سن / لحد سن» في الفئات)، والباقي بالسعر الأول');
+    var collectNames = A.checkbox('اطلب أسماء كل الأفراد (من غير سن)', booking ? !!booking.collectNames : false, 'الزائر بيختار العدد وبيكتب أسماء اللي جايين بس. لو فعّلت «كل فرد باسمه وسنه» أو حطيت شرط سن، الأسماء بتتطلب لوحدها ومش محتاج ده.');
+    var participants = A.checkbox('كل فرد باسمه وسنه («إضافة فرد»)', booking ? !!booking.participants : false, 'الزائر بيضيف الأفراد واحد واحد (اسم + سن)؛ السعر بيتحسب لكل فرد حسب سنه («من سن / لحد سن» في الفئات)، والباقي بالسعر الأول. بيتفعل لوحده لو فيه شرط سن على كل المشاركين.');
     var pricing = pricingEditor(booking ? booking.pricing : null);
     // age eligibility (§4.9): the main booker's age at the event (a date of birth on the form); empty = no limit
     var bookerMin = number(booking && booking.bookerAge ? booking.bookerAge.min : '', 0, 120, 'من غير حد');
@@ -21225,6 +21225,16 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var mailReminders = A.checkbox('تذكير بالإيميل قبل آخر ميعاد للدفع', !!(booking && booking.mailReminders), 'للي حاجزين بحساب بس: قبلها بـ٣ أيام ويوم الميعاد.');
     var ageCompanionsFree = A.checkbox('المرافقين مش ملزمين بشرط السن', booking ? booking.ageCompanionsFree === true : false, 'استثناء: الشرط بيتطبق على صاحب الحجز بس، والمرافقين بأي سن (مثلاً رحلة أسر فيها أطفال). سيبها مقفولة عشان الشرط يتطبق على الكل.');
     var ageStrict = A.checkbox('المرافقين لازم سنهم يطابق فئة متاحة', booking ? booking.ageStrict === true : false, 'مع «كل فرد باسمه وسنه»: اللي سنه برّه كل الفئات المتاحة بيترفض (الفئة اللي من غير سن بتقبل أي سن)');
+    // Stage 01: show only the options that matter for what's chosen (nothing is removed or changed by hiding)
+    function paintAge() {
+      var ranged = String(bookerMin.value || '').trim() !== '' || String(bookerMax.value || '').trim() !== '';
+      collectNames.node.hidden = participants.input.checked || ranged;
+      ageCompanionsFree.node.hidden = !ranged;
+      ageStrict.node.hidden = !participants.input.checked && !(ranged && !ageCompanionsFree.input.checked);
+    }
+    [bookerMin, bookerMax].forEach(function (x) { x.addEventListener('input', paintAge); });
+    participants.input.addEventListener('change', paintAge);
+    ageCompanionsFree.input.addEventListener('change', paintAge);
     // where the servants' WhatsApp shows (only servants whose number is approved for visitors, from «الخدام»)
     var contactOnPage = A.checkbox('واتساب الخادم يظهر في صفحة الفعالية', booking ? booking.contactOnPage !== false : true, 'في كل الأوقات: قبل الحجز، وبعد ما الحجز يقفل أو العدد يكمل');
     var contactAfter = A.checkbox('واتساب الخادم يظهر بعد ما الزائر يخلّص الحجز', booking ? booking.contactAfter === true : false, 'زرار «كلّم الخادم» في شاشة «طلبك وصل» للخادم اللي اختاره');
@@ -21248,16 +21258,16 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
     var bookingBox = el('div', { class: 'form', hidden: !booking },
       el('div', { class: 'row' }, A.field('الحجز يفتح', opensAt.node), A.field('الحجز يقفل', closesAt.node, 'آخره ميعاد بداية الفعالية: بعد ما تبدأ الحجز من الموقع بيقفل')),
-      el('div', { class: 'row' }, A.field('العدد المتاح', capacity, 'المؤكدين بس هما اللي بياخدوا أماكن'), A.field('أقصى عدد في الحجز الواحد', perBooking)),
+      el('div', { class: 'row' }, A.field('العدد المتاح', capacity, 'المؤكدين بس هما اللي بياخدوا أماكن'), A.field('أقصى عدد في الحجز الواحد', perBooking, 'شامل صاحب الحجز')),
       collectNames.node,
       participants.node,
       el('fieldset', { class: 'fieldset' }, el('legend', { text: 'الأسعار' }), pricing.node),
       el('fieldset', { class: 'fieldset' }, el('legend', { text: 'شروط السن' }),
-        el('div', { class: 'row' }, A.field('سن الحاجز من', bookerMin), A.field('لحد', bookerMax)),
+        el('div', { class: 'row' }, A.field('السن من', bookerMin, 'اختياري'), A.field('لحد سن', bookerMax, 'اختياري')),
         el('p', { class: 'note', text: 'السن بيتحسب يوم الفعالية. لو حطيت سن، الشرط بيتطبق على صاحب الحجز وكل المرافقين: صاحب الحجز بيكتب تاريخ ميلاده، وكل مرافق بيتكتب اسمه وسنه، واللي برّه السن بيترفض برسالة واضحة. سيبهم فاضيين = مفيش شرط سن. الأدمن بصلاحية «يدير · الحجوزات» يقدر يتجاوز الشرط مع كتابة السبب.' }),
         ageCompanionsFree.node,
         ageStrict.node,
-        A.field('الحجز محتاج حساب؟', requireAccount)),
+        A.field('الحجز محتاج حساب؟', requireAccount, 'حساب على موقع الأسرة. «تلقائي» = لازم حساب لو فيه شرط سن (عشان السن يتحسب من تاريخ الميلاد اللي في الحساب)، ومفتوح للكل لو مفيش.')),
       el('fieldset', { class: 'fieldset' }, el('legend', { text: 'الدفع' }), payMode.node || payMode, installments, mailReminders.node),
       el('fieldset', { class: 'fieldset' }, el('legend', { text: 'الخدام اللي بيتحجز معاهم' }),
         servantRows.length ? el('div', {}, servantRows.map(function (s) { return s.node; })) : el('p', { class: 'note', text: 'مفيش خدام لسه — زوّدهم من «الخدام».' }),
@@ -21265,6 +21275,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         contactOnPage.node, contactAfter.node));
 
     hasBooking.input.addEventListener('change', function () { bookingBox.hidden = !hasBooking.input.checked; });
+    paintAge();
 
     var enabled = A.checkbox('الفعالية شغالة', ev.enabled !== false, 'لو قفلتها وانشرت: الرابط بيقول إنها مش متاحة والكارت بيختفي');
     var partner = A.checkbox('بإشراف Brave Under Grace – B.U.G.', ev.partner === 'bug', 'شعار B.U.G. بيظهر جنب شعارنا فوق الصفحة، وعلامة صغيرة على كارت الصفحة الرئيسية، ومقدمة قصيرة أول ما حد يفتح الصفحة (مرة في الزيارة).');
@@ -21402,15 +21413,15 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
           A.col(A.field('الحجز يفتح', opensAt.node), 6),
           A.col(A.field('الحجز يقفل', closesAt.node, 'آخره ميعاد بداية الفعالية: بعد ما تبدأ الحجز من الموقع بيقفل'), 6),
           A.col(A.field('العدد المتاح', capacity, 'المؤكدين بس هما اللي بياخدوا أماكن'), 6),
-          A.col(A.field('أقصى عدد في الحجز الواحد', perBooking), 6),
-          A.col(A.field('الحجز محتاج حساب؟', requireAccount), 6),
+          A.col(A.field('أقصى عدد في الحجز الواحد', perBooking, 'شامل صاحب الحجز'), 6),
+          A.col(A.field('الحجز محتاج حساب؟', requireAccount, 'حساب على موقع الأسرة. «تلقائي» = لازم حساب لو فيه شرط سن (عشان السن يتحسب من تاريخ الميلاد اللي في الحساب)، ومفتوح للكل لو مفيش.'), 6),
           A.col(collectNames.node, 12),
           A.col(participants.node, 12)), 12)
       ]),
       A.msec('الأسعار والسن', 'wallet', 'الفئات وأسعارها، وسن الحاجز والمرافقين', [
         A.col(pricing.node, 12),
-        A.col(A.field('سن الحاجز من', bookerMin), 6),
-        A.col(A.field('لحد', bookerMax), 6),
+        A.col(A.field('السن من', bookerMin, 'اختياري'), 6),
+        A.col(A.field('لحد سن', bookerMax, 'اختياري'), 6),
         A.col(el('p', { class: 'note', text: 'السن بيتحسب يوم الفعالية. لو حطيت سن، الشرط بيتطبق على صاحب الحجز وكل المرافقين: صاحب الحجز بيكتب تاريخ ميلاده، وكل مرافق بيتكتب اسمه وسنه، واللي برّه السن بيترفض برسالة واضحة. سيبهم فاضيين = مفيش شرط سن. الأدمن بصلاحية «يدير · الحجوزات» يقدر يتجاوز الشرط مع كتابة السبب.' }), 12),
         A.col(ageCompanionsFree.node, 12),
         A.col(ageStrict.node, 12)
@@ -21438,8 +21449,11 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       bookingGrid.hidden = !on;
       sections.children[4].hidden = !on;
       sections.children[5].hidden = !on;
+      sections.children[6].hidden = !on;   // the servants people book with: booking only
     }
     hasBooking.input.addEventListener('change', paintBooking);
+    paintBooking();
+    paintAge();
 
     A.dirty = false;
     A.openSheet(isNew ? 'فعالية جديدة' : 'تعديل: ' + ev.title, [box, sections], A.sheetFooter(save), { help: 'event-edit',
@@ -21687,9 +21701,9 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     function drawMethods(methods) {
       var rows = methods.map(function (m) {
         var label = A.textInput(m.label, { max: 24 });
-        var proof = A.checkbox('محتاج إثبات دفع', !!m.needsProof);
+        var proof = A.checkbox('محتاج إثبات دفع', !!m.needsProof, 'الزائر لازم يرفع صورة التحويل مع الحجز.');
         var online = A.checkbox('الزوار يدفعوا بيها من الموقع', m.online === true, 'مقفولة: بتظهر للزوار للمعلومة بس (زي الكاش)، والخادم يسجّل الحجز من لوحة التحكم بعد ما يستلم');
-        var on = A.checkbox('متاحة', m.active !== false);
+        var on = A.checkbox('متاحة', m.active !== false, 'لو قفلتها، الطريقة دي مش هتظهر في أي فعالية جديدة ولا في الحجز.');
         return { key: m.key, label: label, proof: proof, online: online, on: on, node: el('div', { class: 'pages-method' }, el('code', { text: m.key }), A.field('الاسم', label), proof.node, online.node, on.node) };
       });
       var save = el('button', { class: 'btn btn--small btn--primary', type: 'button', text: 'حفظ طرق الدفع', onclick: function () {
@@ -21775,7 +21789,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       var role = A.counted('الدور', s.role, 40, '', { placeholder: 'اختياري، مثلاً: مسؤول الرحلة' });
       var image = A.imagePicker(s.image || '', { label: 'الصورة', hint: 'اختياري' });
       var publicWa = A.checkbox('رقمه يظهر للزوار على واتساب', !!s.publicWa, 'بموافقته بس: بيظهر زرار واتساب في صفحات الفعاليات والفرق');
-      var active = A.checkbox('متاح', s.active !== false);
+      var active = A.checkbox('متاح', s.active !== false, 'لو قفلته، الخادم مش هيظهر للحجز معاه في الفعاليات. بياناته بتفضل محفوظة.');
       var note = A.counted('ملاحظة (للأدمن بس)', s.note, 200, '', { placeholder: 'مبتظهرش في الموقع' });
 
       // «أرقام الدفع» (PayDest.gs): own numbers or the phone; shown to visitors only once the primary admin approves
