@@ -3,7 +3,6 @@
 //   assets/img/icon-192.png, icon-512.png   the whole logo alone on transparent ("any": install, notifications)
 //   assets/img/icon-maskable-512.png        the whole logo inside the 80 % safe zone, on the site's dark navy,
 //                                           so a circle or squircle mask never cuts the logo (Android adaptive icons)
-//   assets/img/apple-touch-icon.png         180 px, opaque (iOS adds no transparency): the logo on the site's dark navy
 //   assets/img/push-badge.png               96 px white bell on transparent: Android's
 //                                           status-bar badge (only the alpha channel is used)
 //
@@ -50,7 +49,6 @@ const files = {
   'icon-512.png': await onField(512, 0.96, null),
   // the safe zone is the middle circle of radius 40 %: the logo's circle (≈ 78 % wide) sits fully inside it
   'icon-maskable-512.png': await onField(512, 0.78, RING),
-  'apple-touch-icon.png': await onField(180, 0.9, RING),
   'push-badge.png': sharp(Buffer.from(BADGE)).resize(96, 96).png({ compressionLevel: 9 })
 };
 
