@@ -680,7 +680,9 @@ export function mountBooking({ event, rootUrl, announce = () => {}, reduced = fa
           : i === 0 && booking.pricing.categories.filter(x => x.allowed !== false).length > 1 ? h('span', { class: 'price__note' }, 'باقي الأعمار') : (c.note ? h('span', { class: 'price__note' }, c.note) : null)),
       h('span', { class: 'price__amount' }, money(c.price))))).filter(Boolean);
 
+    const ageAll = booking.bookerAge && booking.ageCompanionsFree !== true ? booking.bookerAge : null;
     const peopleBlock = booking.participants ? group('participants', 'الأفراد',
+      ageAll ? h('p', { class: 'bk-field__hint' }, `شرط السن (${ageAll.min != null && ageAll.max != null ? `من ${arabicDigits(ageAll.min)} لـ ${arabicDigits(ageAll.max)} سنة` : ageAll.min != null ? `من ${arabicDigits(ageAll.min)} سنة وأكبر` : `لحد ${arabicDigits(ageAll.max)} سنة`}) بيتطبق عليك وعلى كل مرافق، والسن بيتحسب يوم الفعالية.`) : null,
       h('ul', { class: 'prices__list', 'aria-label': 'الأسعار حسب السن' }, priceRules),
       peopleList,
       addPerson,

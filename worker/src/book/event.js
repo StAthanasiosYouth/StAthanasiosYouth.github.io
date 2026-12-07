@@ -37,6 +37,9 @@ export function rowFromJson(json, source, now = Date.now()) {
   if (b && (!b.pricing || !Array.isArray(b.pricing.categories) || !b.pricing.categories.length)) throw new ApiError('bad', 'pricing');
   const endMs = stampMs(json.endAt) || stampMs(json.startAt);
   if (!endMs) throw new ApiError('bad', 'startAt');
+  const bookerAge = b ? parseBookerAge(b.bookerAge) : null;
+  // Stage 01: the booker's range binds every companion (each gives an age) unless the admin freed them
+  const ageAll = !!bookerAge && b.ageCompanionsFree !== true && (Number(b.perBookingMax) || 10) > 1;
   const booking = b ? {
     online: b.online === true,
     opensAt: b.opensAt || '', closesAt: b.closesAt || '',
@@ -44,11 +47,12 @@ export function rowFromJson(json, source, now = Date.now()) {
     showLeft: b.showLeft !== false,
     showLeftBelow: b.showLeftBelow == null ? 20 : Number(b.showLeftBelow),
     perBookingMax: Number(b.perBookingMax) || 10,
-    collectNames: b.collectNames === true,
-    participants: b.participants === true,
+    collectNames: b.collectNames === true || ageAll,
+    participants: b.participants === true || ageAll,
     // age eligibility (§4.9): absent on older events = no limits, every category allowed
-    bookerAge: parseBookerAge(b.bookerAge),
+    bookerAge,
     ageStrict: b.ageStrict === true,
+    ageCompanionsFree: !!bookerAge && b.ageCompanionsFree === true,
     // YOUTH-ACCOUNTS-PLAN §18.1: true / false as the admin chose; null = on when there is a booker range
     requireAccount: b.requireAccount === true ? true : b.requireAccount === false ? false : null,
     // MEMBER-NOTIFICATIONS-PLAN §4.2: the deadline reminder emails (off by default)

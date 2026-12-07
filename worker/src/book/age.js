@@ -16,8 +16,14 @@ export const AGE_MSG = {
   booker: (min, max) => 'الفعالية دي للسن ' + rangeText(min, max) + '.',
   dob: 'اكتب تاريخ ميلادك صح.',
   companion: 'السن ده مش مسموح للمرافقين في الفعالية دي — كلّم الخادم المسؤول.',
-  category: 'الفئة دي مش متاحة في الفعالية دي — كلّم الخادم المسؤول.'
+  category: 'الفئة دي مش متاحة في الفعالية دي — كلّم الخادم المسؤول.',
+  // Stage 01: the event's range binds every companion
+  companionRange: (name, age, min, max) => 'مينفعش تضيف «' + name + '»: سنه ' + ar(age) + ' سنة يوم الفعالية، والفعالية دي للسن ' + rangeText(min, max) + ' لكل المشاركين (صاحب الحجز والمرافقين). شيله من الحجز أو كلّم الخادم المسؤول.',
+  companionAges: 'الفعالية دي ليها شرط سن على كل المشاركين، فلازم يتكتب اسم وسن كل مرافق.'
 };
+
+/* does the booker's range bind the companions too? (the default whenever the event has a range) */
+export const companionsBound = booking => !!(booking && booking.bookerAge && booking.ageCompanionsFree !== true);
 const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 function rangeText(min, max) {
   if (min != null && max != null) return 'من ' + ar(min) + ' لـ ' + ar(max) + ' سنة';
@@ -43,7 +49,7 @@ export function ageRule(booking) {
   const off = cats.filter(c => c.allowed === false).map(c => c.key);
   const bookerAge = booking && booking.bookerAge ? booking.bookerAge : null;
   if (!bookerAge && !off.length && !(booking && booking.ageStrict)) return null;
-  return { bookerAge, strict: !!(booking && booking.ageStrict), allowed: cats.filter(c => c.allowed !== false).map(c => c.key) };
+  return { bookerAge, ...(companionsBound(booking) ? { companions: true } : {}), strict: !!(booking && booking.ageStrict), allowed: cats.filter(c => c.allowed !== false).map(c => c.key) };
 }
 
 /* 'YYYY-MM-DD' → { y, m, d } for a real past date, else null */
@@ -90,8 +96,10 @@ export function checkBooker(booking, startAt, dobText, now = Date.now()) {
 export function checkCompanions(booking, { list = null, counts = null } = {}) {
   const cats = (booking && booking.pricing && booking.pricing.categories) || [];
   const allowed = cats.filter(c => c.allowed !== false);
+  const bound = companionsBound(booking) ? booking.bookerAge : null;
   if (list) {
     for (const p of list.slice(1)) {
+      if (bound && !inRange(p.age, bound)) return { field: 'participants', message: AGE_MSG.companionRange(p.name, p.age, bound.min, bound.max) };
       const priced = cats.find(c => c.key === p.cat);
       if (priced && priced.allowed === false) return { field: 'participants', message: AGE_MSG.companion };
       if (booking.ageStrict && !allowed.some(c => fits(c, p.age))) return { field: 'participants', message: AGE_MSG.companion };
@@ -99,6 +107,8 @@ export function checkCompanions(booking, { list = null, counts = null } = {}) {
     return null;
   }
   if (counts) {
+    // no ages to judge: a bound event takes the booker alone this way (the page sends people one by one)
+    if (bound && Object.values(counts).reduce((n, v) => n + (Number(v) || 0), 0) > 1) return { field: 'counts', message: AGE_MSG.companionAges };
     for (const c of cats) if (c.allowed === false && Number(counts[c.key]) > 0) return { field: 'counts', message: AGE_MSG.category };
   }
   return null;

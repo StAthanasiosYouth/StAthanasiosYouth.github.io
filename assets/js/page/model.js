@@ -333,6 +333,9 @@ function cleanBooking(raw) {
 
   const pay = isObject(raw.payment) ? raw.payment : {};
   const capacity = int(raw.capacity, 1, 100000);
+  const bookerAge = cleanAgeRange(raw.bookerAge);
+  // Stage 01: the range binds every companion unless the admin freed them (worker/src/book/event.js)
+  const ageAll = !!bookerAge && raw.ageCompanionsFree !== true && (int(raw.perBookingMax, 1, 50) ?? 10) > 1;
 
   return {
     // online booking (booking.js) only when the publish says so; otherwise the servants' WhatsApp (§17.6)
@@ -343,12 +346,13 @@ function cleanBooking(raw) {
     closesAt: stamp(raw.closesAt),
     capacity,
     perBookingMax: int(raw.perBookingMax, 1, 50) ?? 10,
-    collectNames: raw.collectNames === true,
-    // «إضافة فرد»: people one by one (name + age), each priced by age
-    participants: raw.participants === true,
-    // age eligibility: the main booker's age range at the event (a date of birth on the form), strict companions
-    bookerAge: cleanAgeRange(raw.bookerAge),
+    collectNames: raw.collectNames === true || ageAll,
+    // «إضافة فرد»: people one by one (name + age), each priced by age; always when the age range binds everyone
+    participants: raw.participants === true || ageAll,
+    // age eligibility: the event's age range at the event (the booker's date of birth, each companion's age)
+    bookerAge,
     ageStrict: raw.ageStrict === true,
+    ageCompanionsFree: !!bookerAge && raw.ageCompanionsFree === true,
     // the servants' WhatsApp (approved public contact only): on the page (default on) / after booking (default off)
     contactOnPage: raw.contactOnPage !== false,
     contactAfter: raw.contactAfter === true,

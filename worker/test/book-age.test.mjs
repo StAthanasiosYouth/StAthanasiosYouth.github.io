@@ -10,8 +10,9 @@ import { rowFromJson } from '../src/book/event.js';
 
 const A = 'admin@example.com';
 const START = '2026-12-10T08:00';
+// the older scenarios: the range binds the booker only (the admin's «المرافقين مش ملزمين بشرط السن»)
 const AGE_EVENT = eventJson({ startAt: START, endAt: '2026-12-11T20:00' }, {
-  bookerAge: { min: 18, max: 30 },
+  bookerAge: { min: 18, max: 30 }, ageCompanionsFree: true,
   pricing: { mode: 'group', categories: [
     { key: 'applicant', label: 'الحاجز', group: 'adult', price: 1500, seat: true, min: 1, max: 1, note: '' },
     { key: 'adult', label: 'فرد إضافي', group: 'adult', price: 1500, seat: true, min: 0, max: 5, note: '' },
@@ -19,7 +20,7 @@ const AGE_EVENT = eventJson({ startAt: START, endAt: '2026-12-11T20:00' }, {
   ] }
 });
 const PEOPLE_EVENT = eventJson({ startAt: START, endAt: '2026-12-11T20:00' }, {
-  bookerAge: { min: 18, max: 30 }, participants: true, ageStrict: true,
+  bookerAge: { min: 18, max: 30 }, ageCompanionsFree: true, participants: true, ageStrict: true,
   pricing: { mode: 'group', categories: [
     { key: 'applicant', label: 'فرد', group: 'adult', price: 100, seat: true, min: 0, max: 6, note: '', ageMin: 16, ageMax: 40 },
     { key: 'child', label: 'طفل', group: 'child', price: 50, seat: true, min: 0, max: 6, note: '', ageMin: 4, ageMax: 12 }
@@ -138,4 +139,50 @@ test('admin edit of a confirmed booking\'s counts: a switched-off category needs
   d = await w.admin('GET', '/v1/admin/book/bookings/' + id);
   assert.equal(d.body.booking.age.ruleChanged, true);
   assert.equal(d.body.booking.status, 'confirmed');
+});
+
+// Stage 01 (owner): the event's range binds every companion unless the admin frees them
+const ALL_EVENT = eventJson({ startAt: START, endAt: '2026-12-11T20:00' }, {
+  bookerAge: { min: 18, max: 30 },
+  pricing: { mode: 'single', categories: [{ key: 'applicant', label: 'فرد', group: 'adult', price: 100, seat: true, min: 0, max: 6, note: '' }] }
+});
+
+test('the range binds every companion: people one by one forced, a 40-year-old companion refused by name, counts cannot bypass it', async () => {
+  const row = rowFromJson(ALL_EVENT, 't');
+  const bk = JSON.parse(row.booking);
+  assert.equal(bk.participants, true, 'a bound event always asks the age of each person');
+  assert.equal(bk.ageCompanionsFree, false);
+  const w = await bookWorld({ event: ALL_EVENT });
+  const old = await w.submit({ bookerDob: '2000-05-05', participants: [{ name: 'مينا', age: 26 }, { name: 'عم جرجس', age: 40 }] });
+  assert.equal(old.status, 400);
+  assert.equal(old.body.code, 'age');
+  assert.equal(old.body.field, 'participants');
+  assert.match(old.body.message, /«عم جرجس»: سنه ٤٠ سنة/);
+  assert.match(old.body.message, /من ١٨ لـ ٣٠ سنة لكل المشاركين/);
+  const young = await w.submit({ phone: '01099997777', bookerDob: '2000-05-05', participants: [{ name: 'مينا', age: 26 }, { name: 'بيتر', age: 17 }] });
+  assert.equal(young.body.field, 'participants');
+  const counts = await w.submit({ phone: '01099996666', bookerDob: '2000-05-05', counts: { applicant: 3 } });
+  assert.equal(counts.status, 400, 'counts without ages never pass a bound event');
+  assert.equal((await w.db.prepare('SELECT COUNT(*) AS n FROM bookings').first()).n, 0);
+  const ok = await w.submit({ phone: '01099995555', bookerDob: '2000-05-05', participants: [{ name: 'مينا', age: 26 }, { name: 'مريم', age: 30 }, { name: 'بولا', age: 18 }] });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  const r = await w.db.prepare('SELECT age_rule FROM bookings').first();
+  assert.equal(JSON.parse(r.age_rule).companions, true);
+});
+
+test('admin booking on a bound event: companions by count need the override with a reason', async () => {
+  const w = await bookWorld({ event: ALL_EVENT });
+  const base = { eventId: 'evt-alex01', name: 'حجز بالتليفون', phone: '01011112222', counts: { applicant: 2 }, bookerDob: '2000-01-01' };
+  const ask = await w.admin('POST', '/v1/admin/book/bookings', { ...base, requestKey: w.key('adm') });
+  assert.equal(ask.body.code, 'needs_override', JSON.stringify(ask.body));
+  assert.match(ask.body.warnings[0].message, /سن كل مرافق/);
+  const one = await w.admin('POST', '/v1/admin/book/bookings', { ...base, counts: { applicant: 1 }, requestKey: w.key('adm') });
+  assert.equal(one.status, 200, JSON.stringify(one.body));
+});
+
+test('freed companions: the range binds the booker only, as before', () => {
+  const bk = JSON.parse(rowFromJson(AGE_EVENT, 't').booking);
+  assert.equal(bk.ageCompanionsFree, true);
+  assert.equal(bk.participants, false);
+  assert.equal(ageRule(bk).companions, undefined);
 });

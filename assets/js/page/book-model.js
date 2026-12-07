@@ -339,7 +339,8 @@ export const AGE_WORDS = {
   dob: 'اكتب تاريخ ميلادك صح.',
   companion: 'السن ده مش مسموح للمرافقين في الفعالية دي — كلّم الخادم المسؤول.',
   category: 'الفئة دي مش متاحة في الفعالية دي — كلّم الخادم المسؤول.',
-  booker: (min, max) => `الفعالية دي للسن ${rangeText(min, max)}.`
+  booker: (min, max) => `الفعالية دي للسن ${rangeText(min, max)}.`,
+  companionRange: (name, age, min, max) => `مينفعش تضيف «${name}»: سنه ${arabicDigits(age)} سنة يوم الفعالية، والفعالية دي للسن ${rangeText(min, max)} لكل المشاركين (صاحب الحجز والمرافقين). شيله من الحجز أو كلّم الخادم المسؤول.`
 };
 
 /** { d, m, y } (numbers or strings) → 'YYYY-MM-DD' for a real date, else '' */
@@ -382,10 +383,12 @@ export function companionProblemAt(booking, people) {
   const cats = booking.pricing.categories;
   const allowed = cats.filter(c => c.allowed !== false);
   const fits = (c, age) => (c.ageMin == null && c.ageMax == null) || ((c.ageMin == null || age >= c.ageMin) && (c.ageMax == null || age <= c.ageMax));
+  const r = booking.bookerAge && booking.ageCompanionsFree !== true ? booking.bookerAge : null;
   for (const [i, p] of (people || []).entries()) {
     if (i === 0) continue;
     const age = Number(p && p.age);
     if (String(p && p.age).trim() === '' || !Number.isInteger(age)) continue;
+    if (r && ((r.min != null && age < r.min) || (r.max != null && age > r.max))) return { index: i, part: 'age', message: AGE_WORDS.companionRange(line(p.name, NAME_MAX) || `الفرد ${arabicDigits(i + 1)}`, age, r.min, r.max) };
     if (categoryForAge(booking, age).allowed === false || (booking.ageStrict && !allowed.some(c => fits(c, age)))) return { index: i, part: 'age', message: AGE_WORDS.companion };
   }
   return null;

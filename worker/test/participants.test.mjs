@@ -394,7 +394,7 @@ test('season close: totals frozen, the next starts at 0; a moved number refuses;
 
 /* ---------- bookings and accounts (§18.1) ---------- */
 
-async function bookingWorld({ event = eventJson({}, { bookerAge: { min: 18, max: 30 } }), accounts = 'on' } = {}) {
+async function bookingWorld({ event = eventJson({}, { bookerAge: { min: 18, max: 30 }, ageCompanionsFree: true }), accounts = 'on' } = {}) {
   const w = await bookWorld({ event, env: { ENVIRONMENT: 'staging', ...KEYS } });
   await w.h?.db;
   await w.db.prepare("UPDATE settings SET value = ? WHERE key = 'accounts_mode'").bind(accounts).run();
@@ -430,7 +430,7 @@ test('a ranged event needs an account by default; signed out is refused, self-de
 });
 
 test('the event can open itself, or demand an account without a range', async () => {
-  const open = await bookingWorld({ event: eventJson({}, { bookerAge: { min: 18, max: 30 }, requireAccount: false }) });
+  const open = await bookingWorld({ event: eventJson({}, { bookerAge: { min: 18, max: 30 }, ageCompanionsFree: true, requireAccount: false }) });
   assert.equal((await open.pub('GET', '/v1/book/state?slug=alex-trip')).body.account.required, false);
   assert.equal((await open.submit({ bookerDob: '2000-01-01', counts: { applicant: 1 } })).status, 200);
   const closed = await bookingWorld({ event: eventJson({}, { requireAccount: true }) });
@@ -480,7 +480,7 @@ test('an admin DOB correction changes the next booking only; the confirm screen 
 });
 
 test('linking an older booking: by its status link or an admin, never by phone; different DOBs flag it', async () => {
-  const w = await bookingWorld({ event: eventJson({}, { bookerAge: { min: 18, max: 30 }, requireAccount: false }) });
+  const w = await bookingWorld({ event: eventJson({}, { bookerAge: { min: 18, max: 30 }, ageCompanionsFree: true, requireAccount: false }) });
   const made = await w.submit({ bookerDob: '1999-01-01', counts: { applicant: 1 } });
   const a = await member(w);
   assert.equal((await w.db.prepare('SELECT participant_id FROM bookings').first()).participant_id, null, 'the same phone links nothing');

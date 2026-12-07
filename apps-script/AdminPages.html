@@ -1634,6 +1634,7 @@
       return el('option', { value: o.v, selected: o.v === saved ? 'selected' : null, text: o.t });
     }));
     var mailReminders = A.checkbox('تذكير بالإيميل قبل آخر ميعاد للدفع', !!(booking && booking.mailReminders), 'للي حاجزين بحساب بس: قبلها بـ٣ أيام ويوم الميعاد.');
+    var ageCompanionsFree = A.checkbox('المرافقين مش ملزمين بشرط السن', booking ? booking.ageCompanionsFree === true : false, 'استثناء: الشرط بيتطبق على صاحب الحجز بس، والمرافقين بأي سن (مثلاً رحلة أسر فيها أطفال). سيبها مقفولة عشان الشرط يتطبق على الكل.');
     var ageStrict = A.checkbox('المرافقين لازم سنهم يطابق فئة متاحة', booking ? booking.ageStrict === true : false, 'مع «كل فرد باسمه وسنه»: اللي سنه برّه كل الفئات المتاحة بيترفض (الفئة اللي من غير سن بتقبل أي سن)');
     // where the servants' WhatsApp shows (only servants whose number is approved for visitors, from «الخدام»)
     var contactOnPage = A.checkbox('واتساب الخادم يظهر في صفحة الفعالية', booking ? booking.contactOnPage !== false : true, 'في كل الأوقات: قبل الحجز، وبعد ما الحجز يقفل أو العدد يكمل');
@@ -1664,7 +1665,8 @@
       el('fieldset', { class: 'fieldset' }, el('legend', { text: 'الأسعار' }), pricing.node),
       el('fieldset', { class: 'fieldset' }, el('legend', { text: 'شروط السن' }),
         el('div', { class: 'row' }, A.field('سن الحاجز من', bookerMin), A.field('لحد', bookerMax)),
-        el('p', { class: 'note', text: 'لو حطيت سن للحاجز (سنه يوم الفعالية)، الحاجز بيكتب تاريخ ميلاده والحجز اللي برّه السن بيترفض. الفئة اللي تقفل «متاحة في الفعالية دي» بترفض المرافقين اللي فيها. الأدمن بصلاحية «يدير · الحجوزات» يقدر يتجاوز مع كتابة السبب.' }),
+        el('p', { class: 'note', text: 'السن بيتحسب يوم الفعالية. لو حطيت سن، الشرط بيتطبق على صاحب الحجز وكل المرافقين: صاحب الحجز بيكتب تاريخ ميلاده، وكل مرافق بيتكتب اسمه وسنه، واللي برّه السن بيترفض برسالة واضحة. سيبهم فاضيين = مفيش شرط سن. الأدمن بصلاحية «يدير · الحجوزات» يقدر يتجاوز الشرط مع كتابة السبب.' }),
+        ageCompanionsFree.node,
         ageStrict.node,
         A.field('الحجز محتاج حساب؟', requireAccount)),
       el('fieldset', { class: 'fieldset' }, el('legend', { text: 'الدفع' }), payMode.node || payMode, installments, mailReminders.node),
@@ -1691,7 +1693,7 @@
         booking: hasBooking.input.checked ? {
           opensAt: opensAt.value(), closesAt: closesAt.value(), capacity: capacity.value, perBookingMax: perBooking.value,
           collectNames: collectNames.input.checked, participants: participants.input.checked, pricing: pricing.value(),
-          bookerAge: { min: bookerMin.value, max: bookerMax.value }, ageStrict: ageStrict.input.checked,
+          bookerAge: { min: bookerMin.value, max: bookerMax.value }, ageStrict: ageStrict.input.checked, ageCompanionsFree: ageCompanionsFree.input.checked,
           requireAccount: requireAccount.value === 'yes' ? true : requireAccount.value === 'no' ? false : null, mailReminders: mailReminders.input.checked,
           contactOnPage: contactOnPage.input.checked, contactAfter: contactAfter.input.checked,
           payment: { mode: payMode.value ? payMode.value() : (installments.hidden ? 'full' : 'installments'), minFirst: minFirst.value, finalDueAt: finalDueAt.value() }
@@ -1820,7 +1822,8 @@
         A.col(pricing.node, 12),
         A.col(A.field('سن الحاجز من', bookerMin), 6),
         A.col(A.field('لحد', bookerMax), 6),
-        A.col(el('p', { class: 'note', text: 'لو حطيت سن للحاجز (سنه يوم الفعالية)، الحاجز بيكتب تاريخ ميلاده والحجز اللي برّه السن بيترفض. الفئة اللي تقفل «متاحة في الفعالية دي» بترفض المرافقين اللي فيها. الأدمن بصلاحية «يدير · الحجوزات» يقدر يتجاوز مع كتابة السبب.' }), 12),
+        A.col(el('p', { class: 'note', text: 'السن بيتحسب يوم الفعالية. لو حطيت سن، الشرط بيتطبق على صاحب الحجز وكل المرافقين: صاحب الحجز بيكتب تاريخ ميلاده، وكل مرافق بيتكتب اسمه وسنه، واللي برّه السن بيترفض برسالة واضحة. سيبهم فاضيين = مفيش شرط سن. الأدمن بصلاحية «يدير · الحجوزات» يقدر يتجاوز الشرط مع كتابة السبب.' }), 12),
+        A.col(ageCompanionsFree.node, 12),
         A.col(ageStrict.node, 12)
       ]),
       A.msec('الدفع', 'send', 'كامل ولا مقدم وأقساط، وآخر ميعاد', [
