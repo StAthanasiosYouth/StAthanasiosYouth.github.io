@@ -10,7 +10,7 @@
 //        npm run assets -- --no-og (skip the Chrome render)
 
 import sharp from 'sharp';
-import { mkdirSync, existsSync, statSync, readFileSync } from 'node:fs';
+import { mkdirSync, existsSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { ROOT } from './lib/gs.mjs';
 
 const SRC = `${ROOT}tools/source/logo.png`;
@@ -48,6 +48,18 @@ for (const size of [128, 256, 384]) {
 await out('logo-512.png', sharp(square).resize(512, 512).png({ compressionLevel: 9, palette: true, quality: 92, effort: 10 }));
 await out('favicon-32.png', sharp(square).resize(32, 32).png({ compressionLevel: 9 }));
 await out('favicon-192.png', sharp(square).resize(192, 192).png({ compressionLevel: 9, palette: true, quality: 92 }));
+
+// /favicon.ico at the site root (Stage 01): browsers and Google's favicon fetcher ask for it before reading <link rel="icon">.
+// One 48x48 PNG inside an ICO wrapper (48 = Google's minimum favicon size).
+{
+  const png = await sharp(square).resize(48, 48, { kernel: 'lanczos3' }).png({ compressionLevel: 9 }).toBuffer();
+  const head = Buffer.alloc(22);
+  head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(1, 4);          // ICONDIR: icon, 1 image
+  head.writeUInt8(48, 6); head.writeUInt8(48, 7); head.writeUInt16LE(1, 10); head.writeUInt16LE(32, 12);
+  head.writeUInt32LE(png.length, 14); head.writeUInt32LE(22, 18);                          // ICONDIRENTRY → the PNG
+  writeFileSync(`${ROOT}favicon.ico`, Buffer.concat([head, png]));
+  report.push(`../../favicon.ico           ${((22 + png.length) / 1024).toFixed(1)} KB`);
+}
 
 await out('apple-touch-icon.png',
   sharp({ create: { width: 180, height: 180, channels: 4, background: NAVY } })

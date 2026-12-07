@@ -117,10 +117,10 @@ test('structured data: parses, one family / church / site with shared @ids, the 
   assert.equal(site.name, 'أسرة البابا أثناسيوس – سفاجا');
   assert.ok(site.alternateName.includes(fullName));
   for (const path of PUBLIC.filter(path => !['privacy/', 'terms/'].includes(path))) {
-    const expected = FIXED.includes(path) || path === 'competitions/' ? site.name : fullName;
-    assert.equal(one(read(file(path)), /<meta property="og:site_name" content="([^"]+)">/, 'og:site_name', path), expected);
+    // Stage 01: one official name everywhere, generated event and competition pages included (Google's site name)
+    assert.equal(one(read(file(path)), /<meta property="og:site_name" content="([^"]+)">/, 'og:site_name', path), site.name);
   }
-  assert.match(read('apps-script/CompModel.gs'), new RegExp(`var COMP_SITE_NAME = '${fullName}';`));
+  assert.match(read('apps-script/CompModel.gs'), new RegExp(`var COMP_SITE_NAME = '${site.name}';`));
   assert.equal(site.maintainer['@id'], SITE + 'about-site/#developer');
   assert.equal(site.publisher['@id'], SITE + '#org');
   const person = byId.get(SITE + 'about-site/#developer');
