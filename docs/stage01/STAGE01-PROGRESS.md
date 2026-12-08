@@ -29,7 +29,6 @@ GitHub Pages rebuilt the site. Rollback base: `ae33438` (site) and the Worker ve
    I could not do it: the admin's Google sign-in does not open from the automated tab. In the admin: open each one → unpublish → «راجع وانشر».
 2. Recheck on an iPhone after the release: open «حول كنيستنا» on a cold cache to confirm that no font swaps.
 
-- After the release, refresh the home link once in Facebook's Sharing Debugger so it drops its cached preview.
 
 ## Not done yet / found in the audit
 
@@ -63,3 +62,12 @@ GitHub Pages rebuilt the site. Rollback base: `ae33438` (site) and the Worker ve
   «أسرة البابا أثناسيوس – سفاجا» yet; everything it reads for that is now correct and consistent, so it needs a recrawl.
 - **Images:** Google Images already has the old cover, the «مناسبات كنيستنا» and «خبزنا اليومي» logos, the black-theatre logo and the
   saints. The new cover replaces the old one after recrawl (`?v=s01`).
+
+## Facebook share preview (2026-12-08, owner's Chrome)
+
+- Sharing Debugger on `https://stathanasiosyouthsafaga.social/`: Facebook had no copy yet; fetched, then Scrape Again after the alt fix.
+- Preview: the new approved cover (`og-image.png?v=s01`, 1200×630), title «أسرة البابا أثناسيوس الرسولي للشباب – كنيسة أبي سيفين بسفاجا»,
+  the site description, canonical `https://stathanasiosyouthsafaga.social/`. Screenshot: `docs/stage01/facebook-preview-2026-12-08.jpg`.
+- Fixed: `og:image:alt` still described the old picture; it now describes the approved cover on every page and in the Worker-built stubs (`2d709c2`).
+- Left as is: "missing fb:app_id". It needs a Facebook app and does not change the preview. Response 206 is Facebook's partial fetch and is normal.
+  `og:site_name` («أسرة البابا أثناسيوس – سفاجا») is on the page; the debugger's summary does not list it.
