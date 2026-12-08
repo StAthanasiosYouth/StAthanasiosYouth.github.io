@@ -201,13 +201,13 @@ function openRoute(route) {
 /* USER GUIDES (Stage 02): a sheet with its own guide (the meeting, a game) shows it the first time it opens, over
    the sheet, and keeps «شرح …» at the sheet's end */
 function sheetGuide(key, dialog, node) {
-  import('./guide/engine.js').then(m => m.autoGuide(key, { within: dialog, replay: node, tone: 'sheet', delay: 900 })).catch(() => {});
+  import('./guide/engine.js').then(m => m.autoGuide(key, { within: dialog, replay: node, tone: 'sheet', delay: 900, hint: 'الشرح ده هتلاقيه دايمًا في آخر الشاشة دي.' })).catch(() => {});
 }
 
 /* the home's own guide, for whoever reaches the home without the first visit's path (a member, a deep link, someone
    from before Stage 02): once, when nothing else is open. The path itself marks it seen. */
 function homeGuide() {
-  const run = () => import('./guide/engine.js').then(m => m.autoGuide('home', { replay: false, delay: 1500, ctx: () => ({ content: current || {} }) })).catch(() => {});
+  const run = () => import('./guide/engine.js').then(m => m.autoGuide('home', { replay: false, delay: 1500, hint: m.HINT_MORE, ctx: () => ({ content: current || {} }) })).catch(() => {});
   (window.requestIdleCallback || (fn => setTimeout(fn, 1200)))(run);
 }
 

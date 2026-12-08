@@ -41,23 +41,25 @@ const framed = () => { try { return window.top !== window.self; } catch { return
 const still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const lite = () => { const c = navigator.hardwareConcurrency || 8, m = navigator.deviceMemory || 8; return (c <= 4 && m <= 4) || m <= 2; };
 
-/* something else is over the page: an opening, a sheet, another dialog — a guide waits for it. `within`: the one
+/* something else is over the page: an opening, a sheet, another dialog — a guide waits for it (the intro is
+   body > .ic: pages use .ic for their icons). `within`: the one
    dialog the guide belongs to (a sheet that has its own guide), not counted */
 export function pageBusy(within = null) {
   const html = document.documentElement;
   if (active || html.hasAttribute('data-intro') || ['ak-gated', 'br-intro-on', 'ch-entering'].some(c => html.classList.contains(c))) return true;
-  if (document.querySelector('.ic, .ak-gate, .br-intro, .ch-in, .gintro, #vm-intro, .ak-lb')) return true;
+  if (document.querySelector('body > .ic, .ak-gate, .br-intro, .ch-in, .gintro, #vm-intro, .ak-lb')) return true;
   return [...document.querySelectorAll('dialog[open]')].some(d => d !== within);
 }
 
 /* runs once the page has been calm for two checks in a row (gives up after a minute, or if the page moved on) */
-function whenQuiet(run, within = null, giveUp = null) {
-  const from = location.pathname + location.search;
+function whenQuiet(run, within = null, giveUp = null, hash = false) {
+  const where = () => location.pathname + location.search + (hash ? location.hash : '');
+  const from = where();
   let calm = 0, tries = 0;
   const timer = setInterval(() => {
     tries++;
     const gone = within && (!within.isConnected || !within.open);
-    if (gone || location.pathname + location.search !== from || tries > 150) { clearInterval(timer); if (giveUp) giveUp(); return; }
+    if (gone || where() !== from || tries > 150) { clearInterval(timer); if (giveUp) giveUp(); return; }
     calm = pageBusy(within) || document.hidden ? 0 : calm + 1;
     if (calm >= 2) { clearInterval(timer); run(); }
   }, 400);
@@ -78,9 +80,13 @@ export function autoGuide(key, o = {}) {
   setTimeout(() => whenQuiet(() => {
     queued.delete(key);
     if (seenVersion(key) >= g.v) return;      // opened by hand meanwhile
-    openGuide(key, { only: fresh ? null : seen, ctx: typeof o.ctx === 'function' ? o.ctx() : o.ctx });
-  }, o.within || null, () => queued.delete(key)), o.delay ?? 700);
+    openGuide(key, { only: fresh ? null : seen, ctx: typeof o.ctx === 'function' ? o.ctx() : o.ctx, hint: o.hint ?? (o.replay !== false ? HINT : '') });
+  }, o.within || null, () => queued.delete(key), !!o.hash), o.delay ?? 700);
 }
+
+/* the last step of a guide that opened by itself says where to find it again */
+export const HINT = 'الشرح ده هتلاقيه دايمًا في آخر الصفحة، تتفرّج عليه تاني وقت ما تحب.';
+export const HINT_MORE = 'تقدر تتفرّج على الشرح ده تاني في أي وقت من «المزيد» ← «شرح الموقع».';
 
 const ICON = 'M12 3.2a8.8 8.8 0 1 0 0 17.6 8.8 8.8 0 0 0 0-17.6ZM9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6M12 16.6h.01';
 
@@ -100,6 +106,22 @@ export function mountReplay(key, host, o = {}) {
   // its look comes with the guide's stylesheet (small, and needed anyway when the guide opens)
   loadCss();
   place.append(box);
+  return box;
+}
+
+/* the same replay button for a walkthrough that isn't in the registry (the account's own) */
+export function replayButton(host, title, line, onclick, tone = '') {
+  if (!host || host.querySelector('[data-gd-again]')) return null;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICON);
+  svg.append(path);
+  const box = h('aside', { class: 'gd-again' + (tone ? ' gd-again--' + tone : ''), 'data-gd-again': 'own', 'aria-label': 'شرح القسم' },
+    h('button', { type: 'button', class: 'gd-again__btn', 'data-quiet': '', onclick }, svg, h('span', {}, h('b', {}, title), h('small', {}, line))));
+  loadCss();
+  host.append(box);
   return box;
 }
 
@@ -197,22 +219,80 @@ function run(key, g, def, o) {
       next.textContent = last ? (o.doneLabel || def.doneLabel || 'تمام، فهمت') : 'التالي';
       next.classList.toggle('is-last', last);
       skip.hidden = last && !o.manual;
-      paintCopy(s);
+      paintCopy(last && o.hint && !s.note ? { ...s, note: o.hint } : s);
       if (o.onStep) o.onStep(i);
       // the scene: its pictures first (a short wait at most), so it never builds on empty frames
       await Promise.race([preload(s.pre), new Promise(r => setTimeout(r, first ? 1400 : 700))]);
       if (my !== token || ended) return;
-      const scene = h('div', { class: 'gd-scene gd-scene--' + (s.look || 'rise') + (dir < 0 ? ' is-back' : '') }, s.art(kit, ctx));
+      const scene = h('div', { class: 'gd-scene gd-measure gd-scene--' + (s.look || 'rise') + (dir < 0 ? ' is-back' : '') }, h('div', { class: 'gd-fit' }, s.art(kit, ctx)));
+      stage.append(scene);
+      // its pictures sized before it is measured (a short wait at most)
+      await Promise.race([Promise.all([...scene.querySelectorAll('img')].map(im => (im.complete ? null : im.decode().catch(() => {})))), new Promise(r => setTimeout(r, 600))]);
+      if (my !== token || ended) { scene.remove(); return; }
+      fit(scene, true);
       for (const old of [...stage.children]) {
+        if (old === scene) continue;
         if (old.classList.contains('is-out')) { old.remove(); continue; }
         old.classList.add('is-out');
         if (dir < 0) old.classList.add('is-back');
         setTimeout(() => old.remove(), quiet ? 0 : 560);
       }
-      stage.append(scene);
       requestAnimationFrame(() => requestAnimationFrame(() => scene.classList.add('is-in')));
       if (steps[i + 1]) preload(steps[i + 1].pre);
     }
+
+    /*
+     * Every scene fits its stage, on any screen and after a turn of the phone: the scene's words and pictures, as
+     * they rest (no motion), are measured; if they spill out of the stage the scene is scaled down (never up) and
+     * centred. measure: the scene isn't shown yet (else its motion restarts, which a resize allows).
+     */
+    function fit(scene, first) {
+      const box = scene.firstElementChild;
+      if (!box) return;
+      box.style.removeProperty('transform');
+      scene.classList.add('gd-measure');
+      const sr = scene.getBoundingClientRect(), pad = 10;
+      let L = Infinity, T = Infinity, R = -Infinity, B = -Infinity;
+      for (const n of box.querySelectorAll('*')) {
+        const own = n.tagName === 'IMG' || n.tagName === 'svg' || n.hasAttribute('data-fit') || [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.trim());
+        if (!own || n.closest('[data-bleed]')) continue;
+        let r = n.getBoundingClientRect();
+        let l = r.left, t = r.top, rr = r.right, b = r.bottom;
+        // what a clipping box around it hides doesn't count
+        for (let a = n.parentElement; a && a !== box; a = a.parentElement) {
+          const cs = getComputedStyle(a);
+          if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+          const ar2 = a.getBoundingClientRect();
+          l = Math.max(l, ar2.left); t = Math.max(t, ar2.top); rr = Math.min(rr, ar2.right); b = Math.min(b, ar2.bottom);
+        }
+        if (rr - l < 1 || b - t < 1) continue;
+        L = Math.min(L, l); T = Math.min(T, t); R = Math.max(R, rr); B = Math.max(B, b);
+      }
+      scene.style.setProperty('transition', 'none');
+      scene.classList.remove('gd-measure');
+      void scene.offsetWidth;
+      scene.style.removeProperty('transition');
+      if (!first) scene.classList.add('is-in');
+      if (R < L || !sr.width) return;
+      const inside = L >= sr.left + pad - 1 && R <= sr.right - pad + 1 && T >= sr.top + pad - 1 && B <= sr.bottom - pad + 1;
+      if (inside) return;
+      const k = Math.min(1, (sr.width - 2 * pad) / (R - L), (sr.height - 2 * pad) / (B - T));
+      const cx = sr.left + sr.width / 2, cy = sr.top + sr.height / 2;
+      const tx = k * (cx - (L + R) / 2), ty = k * (cy - (T + B) / 2);
+      box.style.setProperty('transform', `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${k.toFixed(3)})`);
+    }
+    let fitTimer = 0, lastSize = '';
+    const ro = new ResizeObserver(() => {
+      const size = stage.clientWidth + 'x' + stage.clientHeight;
+      if (size === lastSize) return;
+      const was = lastSize;
+      lastSize = size;
+      if (!was) return;
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(() => { const on = [...stage.children].find(n => !n.classList.contains('is-out')); if (on && !ended) fit(on, false); }, 160);
+    });
+    ro.observe(stage);
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { const on = [...stage.children].find(n => !n.classList.contains('is-out')); if (on && !ended) fit(on, false); });
 
     function move(step) {
       const to = at + step;
@@ -229,9 +309,11 @@ function run(key, g, def, o) {
       cue(how === 'done' ? 'success' : 'close');
       const after = o.onDone ? o.onDone(how) : null;
       d.classList.add('is-leaving');
-      await Promise.all([after, new Promise(r => setTimeout(r, quiet ? 0 : 420))]);
+      await Promise.all([after, new Promise(r => setTimeout(r, quiet ? 0 : 560))]);
+      ro.disconnect();
       if (d.open) d.close();
       d.remove();
+      document.documentElement.classList.remove('gd-on');
       active = null;
       if (!o.over && opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
       resolve(how);
@@ -261,6 +343,7 @@ function run(key, g, def, o) {
     d.addEventListener('dblclick', e => e.preventDefault());
 
     document.body.append(d);
+    document.documentElement.classList.add('gd-on');
     d.showModal();
     cue('open', { passive: true });
     const start = Math.max(0, Math.min(steps.length - 1, o.from || 0));

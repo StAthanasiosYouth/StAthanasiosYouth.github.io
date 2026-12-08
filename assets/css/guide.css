@@ -23,9 +23,15 @@
   letter-spacing: normal;
 }
 .gd::backdrop { background: rgba(2, 9, 20, .55); }
-.gd.is-leaving { opacity: 0; }
-.gd[open] { animation: gd-in .5s var(--gd-ease) both; }
-@keyframes gd-in { from { opacity: 0; transform: scale(1.03); } }
+/* in and out softly (an animation each: a transition would lose to the entry's fill) */
+.gd[open] { animation: gd-in .6s var(--gd-ease) both; }
+.gd[open].is-leaving { animation: gd-out .52s cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; }
+@keyframes gd-in { from { opacity: 0; transform: scale(1.025); } }
+@keyframes gd-out { to { opacity: 0; transform: scale(.985); } }
+.gd[open].is-leaving::backdrop { animation: gd-fade .52s ease both; }
+@keyframes gd-fade { to { opacity: 0; } }
+/* while a guide is open the page behind never scrolls, zooms on a double tap or grows wider (a phone turned) */
+html.gd-on { overflow: hidden; touch-action: manipulation; }
 .gd *, .gd *::before, .gd *::after { box-sizing: border-box; }
 .gd img { -webkit-user-drag: none; }
 
@@ -79,6 +85,10 @@
 /* scenes: in and out by the step's own look */
 .gd-scene { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; opacity: 0; transition: opacity .55s ease, transform .7s var(--gd-ease), filter .55s ease, clip-path .8s var(--gd-ease); }
 .gd-scene.is-in { opacity: 1; transform: none; filter: none; }
+/* the scene's parts, scaled to fit the stage by engine.js (fit) when they would spill out of it */
+.gd-fit { width: 100%; height: 100%; display: grid; place-items: center; min-width: 0; min-height: 0; transform-origin: 50% 50%; }
+.gd-measure { visibility: hidden; transform: none !important; filter: none !important; clip-path: none !important; }
+.gd-measure *, .gd-measure *::before, .gd-measure *::after { animation: none !important; transition: none !important; }
 .gd-scene--rise { transform: translateY(26px) scale(.98); }
 .gd-scene--zoom { transform: scale(.84); filter: blur(8px); }
 .gd-scene--slide { transform: translateX(-48px); }
@@ -118,7 +128,7 @@
 .gd--still *, .gd--still *::before, .gd--still *::after { animation: none !important; transition: none !important; }
 .gd--still .gd-scene { opacity: 1; transform: none; filter: none; clip-path: none; }
 .gd--still .gd-scene.is-out { display: none; }
-@media (prefers-reduced-motion: reduce) { .gd[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gd[open], .gd[open].is-leaving { animation: none; } .gd[open].is-leaving { opacity: 0; } }
 
 /* ======================= shared parts ======================= */
 .gd-ic { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -164,7 +174,7 @@ html[data-ak="light"] .gd-again--church .gd-again__btn svg { stroke: #8e2a2f; }
 /* ======================= home ======================= */
 .gd-home { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
 .gd-phone { position: relative; width: min(64%, 270px, 38vh); aspect-ratio: 9 / 18.5; border-radius: 34px; padding: 12px 10px; background: #050b17; border: 2px solid rgba(255, 255, 255, .16); box-shadow: 0 30px 80px rgba(0, 0, 0, .6), 0 0 0 6px rgba(255, 255, 255, .03), 0 0 60px rgba(var(--gd-acc), .16);
-  display: grid; grid-template-rows: auto auto auto auto 1fr; gap: 8px; overflow: hidden; animation: gd-phone-in 1s var(--gd-ease) .1s both; }
+  display: grid; grid-template-rows: auto auto auto auto auto 1fr; gap: 8px; overflow: hidden; animation: gd-phone-in 1s var(--gd-ease) .1s both; }
 @keyframes gd-phone-in { from { transform: translateY(40px) rotateX(18deg) scale(.92); opacity: 0; } }
 .gd-phone__top { display: flex; align-items: center; gap: 6px; font-size: .62rem; }
 .gd-phone__logo { width: 22px; height: 22px; border-radius: 50%; }
@@ -186,7 +196,12 @@ html[data-ak="light"] .gd-again--church .gd-again__btn svg { stroke: #8e2a2f; }
 @keyframes gd-grow { from { width: 0; } }
 @keyframes gd-pop { from { opacity: 0; transform: translateY(14px) scale(.95); } }
 .gd-rails { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-content: start; }
-.gd-rails span { aspect-ratio: 3 / 4; border-radius: 10px; background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); animation: gd-pop .6s var(--gd-ease) both; animation-delay: calc(1s + var(--i) * .12s); }
+.gd-rails span { display: grid; gap: 3px; padding: 4px; border-radius: 10px; background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); animation: gd-pop .6s var(--gd-ease) both; animation-delay: calc(1s + var(--i) * .12s); }
+.gd-rails img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 7px; background: #0b1730; }
+.gd-rails b { font-size: .5rem; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gd-ptab { align-self: end; display: flex; justify-content: space-around; padding: 7px 4px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); font-size: .74rem; color: var(--gd-dim); }
+.gd-ptab i { display: grid; place-items: center; }
+.gd-ptab i.is-on { color: rgb(var(--gd-acc)); }
 .gd-phone .gd-tap { top: 24%; inset-inline-start: 46%; }
 .gd-float { position: absolute; inset: 0; pointer-events: none; }
 .gd-float__t { position: absolute; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; font-size: .8rem; font-weight: 800; background: rgba(2, 9, 20, .82); border: 1px solid rgba(var(--gd-acc), .45); box-shadow: 0 10px 30px rgba(0,0,0,.4); animation: gd-tag .8s var(--gd-ease) both; animation-delay: calc(1.1s + var(--i) * .35s); }
@@ -196,6 +211,8 @@ html[data-ak="light"] .gd-again--church .gd-again__btn svg { stroke: #8e2a2f; }
 @keyframes gd-tag { from { opacity: 0; transform: scale(.6); } }
 
 /* the meeting's posters, a slow moving wall */
+.gd-wallbox { position: absolute; inset: 0; overflow: hidden; }
+.gd-wallbox > .gd-past { bottom: 14px; }
 .gd-wall { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 6px; transform: perspective(900px) rotateX(10deg) rotateZ(-4deg) scale(1.08); }
 .gd-wall__col { display: grid; gap: 10px; align-content: start; animation: gd-wall 26s linear infinite; }
 .gd-wall__col:nth-child(2) { animation-direction: reverse; margin-top: -40%; }
@@ -206,6 +223,18 @@ html[data-ak="light"] .gd-again--church .gd-again__btn svg { stroke: #8e2a2f; }
 
 /* the sections: their real covers and logos round the family's seal */
 .gd-cons { --rx: clamp(120px, 36vw, 300px); --ry: clamp(120px, 25vh, 230px); position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+/* sized by its own box (the stage), not the screen: the ring never leaves the stage, on a phone or a computer */
+@supports (container-type: size) {
+  .gd-cons { container-type: size; --tw: clamp(84px, 27cqw, 170px); --rx: calc(50cqw - var(--tw) / 2 - 4px); --ry: calc(50cqh - var(--tw) * .42 - 18px); }
+  .gd-cons .gd-tile { width: var(--tw); }
+  .gd-cons__core { width: min(26cqmin, 120px); }
+  /* a short stage (a phone turned on its side): the sections in rows round nothing */
+  @container (max-height: 300px) {
+    .gd-cons__core { display: none; }
+    .gd-cons__ring { position: static; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; width: min(100%, 560px); align-content: center; }
+    .gd-cons .gd-tile { position: static; width: auto; transform: none; animation: gd-pop .6s var(--gd-ease) both; animation-delay: calc(.15s + var(--i) * .08s); }
+  }
+}
 .gd-cons__core { position: relative; z-index: 2; width: min(28vw, 120px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 8px rgba(var(--gd-acc), .12), 0 0 60px rgba(var(--gd-acc), .45); animation: gd-core 1s var(--gd-ease) both; }
 .gd-cons__core img { width: 100%; height: 100%; border-radius: 50%; }
 @keyframes gd-core { from { transform: scale(.3); opacity: 0; } }
@@ -495,3 +524,14 @@ html[data-ak="light"] .gd-again--church .gd-again__btn svg { stroke: #8e2a2f; }
 .gd-bell { position: relative; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 28px; background: rgba(255, 255, 255, .07); border: 1px solid var(--gd-line); animation: gd-core .8s var(--gd-ease) both; }
 .gd-bell .gd-ic { width: 46px; height: 46px; color: rgb(var(--gd-acc)); animation: gd-ring 3s ease-in-out 1s infinite; transform-origin: 50% 10%; }
 .gd-bell i { position: absolute; top: -6px; inset-inline-end: -6px; display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: 13px; background: #e5484d; color: #fff; font-style: normal; font-weight: 800; font-size: .8rem; animation: gd-tag .5s var(--gd-ease) 1.2s both; }
+
+/* ======================= «حسابي»: its sections (guides/my-*.js) ======================= */
+.gd-row--col { display: grid; gap: 6px; }
+.gd-row__line { display: flex; align-items: center; gap: 8px; }
+.gd-row__line > .gd-ic { color: rgb(var(--gd-acc)); }
+.gd-pay { display: block; height: 6px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.gd-pay i { display: block; height: 100%; width: 66%; background: linear-gradient(90deg, rgb(var(--gd-acc)), rgb(var(--gold-hi-rgb))); animation: gd-grow 1.6s var(--gd-ease) 1s both; }
+.gd-link { justify-self: start; font-size: .76rem; font-weight: 800; color: #ff9b9b; text-decoration: underline; text-underline-offset: 3px; animation: gd-call 2.4s ease-in-out 1.6s infinite; border-radius: 6px; }
+.gd-av { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex: none; font-style: normal; font-weight: 900; background: rgba(var(--gd-acc), .22); color: rgb(var(--gd-acc)); }
+.gd-avatar { position: relative; display: grid; place-items: center; width: 96px; height: 112px; border-radius: 48px 48px 18px 18px; background: linear-gradient(180deg, rgba(var(--gd-acc), .25), rgba(255, 255, 255, .05)); border: 1px solid rgba(var(--gd-acc), .4); font-size: 2.6rem; color: var(--gd-dim); animation: gd-pop .7s var(--gd-ease) .1s both; }
+.gd-avatar__cam { position: absolute; bottom: -8px; inset-inline-start: -8px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 1.1rem; background: rgb(var(--gd-acc)); color: #04131c; box-shadow: 0 0 0 4px var(--gd-base); animation: gd-call 2.2s ease-in-out 1s infinite; }

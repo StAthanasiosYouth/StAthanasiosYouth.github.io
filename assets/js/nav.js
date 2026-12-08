@@ -561,7 +561,10 @@ async function openMore(button) {
           closeMore(dialog);
           // this section's own guide when the page has one, else the home's (Stage 02)
           const here = document.querySelector('[data-gd-again]');
-          import('./guide/engine.js').then(m => m.openGuide(here ? here.dataset.gdAgain : 'home', { manual: true })).catch(error => console.warn(error));
+          // its own replay button (it knows the guide, its words and the account's own walkthrough), once «المزيد» has closed
+          const again = here && here.querySelector('button');
+          if (again) setTimeout(() => again.click(), 260);
+          else import('./guide/engine.js').then(m => m.openGuide('home', { manual: true })).catch(error => console.warn(error));
         });
       }
       else if (item.url) { link.href = item.url; link.target = '_blank'; link.rel = 'noopener'; }

@@ -7,6 +7,7 @@
 
 const POSTERS = ['meet-2026-06-28', 'meet-2026-05-17', 'meet-2026-02-15', 'meet-2026-04-19', 'meet-2025-12-14', 'meet-2026-06-14', 'meet-2026-03-22', 'meet-2026-05-10', 'meet-2026-04-26']
   .map(n => `assets/img/guide/${n}.webp`);
+const RAILS = [['assets/img/bread/home-slide-640.webp', 'خبزنا اليومي'], ['assets/media/our-church/cover-church-1280.webp', 'حول كنيستنا'], ['assets/img/games-logo-480.webp', 'الألعاب']];
 const SLIDES = ['assets/img/bread/home-slide-640.webp', 'assets/media/our-church/cover-church-1280.webp', 'assets/img/guide/competitions-cover.webp'];
 
 import { ar } from '../kit.js';
@@ -33,12 +34,13 @@ export default {
       look: 'zoom',
       pre: [...SLIDES, 'assets/img/logo-128.webp'],
       art: ({ h, img, ic, seq, tap }) => h('div', { class: 'gd-home' },
-        h('div', { class: 'gd-phone' },
+        h('div', { class: 'gd-phone', 'data-fit': '' },
           h('div', { class: 'gd-phone__top' }, img('assets/img/logo-128.webp', 'gd-phone__logo'), h('b', {}, 'أسرة البابا أثناسيوس'), h('i', { class: 'gd-phone__bell' }, ic('bell'))),
           seq(h('div', { class: 'gd-slides' }, SLIDES.map(s => h('span', { class: 'gd-slides__s' }, img(s))))),
           h('div', { class: 'gd-dots' }, h('i', {}), h('i', {}), h('i', {})),
           h('div', { class: 'gd-mcard' }, h('span', { class: 'gd-mcard__k' }, ic('calendar'), 'الاجتماع الجاي'), h('b', {}, meetingWords(ctx.content)), h('span', { class: 'gd-mcard__bar' }, h('i', {}))),
-          seq(h('div', { class: 'gd-rails' }, h('span', {}), h('span', {}), h('span', {}))),
+          seq(h('div', { class: 'gd-rails' }, RAILS.map(([src, t]) => h('span', {}, img(src), h('b', {}, t))))),
+          h('div', { class: 'gd-ptab' }, ['home', 'ticket', 'trophy', 'user', 'more'].map((n, i) => h('i', { class: i ? '' : 'is-on' }, ic(n)))),
           tap()),
         seq(h('div', { class: 'gd-float' },
           h('span', { class: 'gd-float__t' }, ic('star'), 'اقتراحات'),
@@ -51,10 +53,12 @@ export default {
       text: 'كل أسبوع ليه بوستر وموضوع. دوس على كارت الاجتماع تشوف الموضوع والفقرات، و«أضف للتقويم» علشان موبايلك يفكّرك، وتحته مكان الكنيسة على الخريطة.',
       look: 'rise',
       pre: POSTERS.slice(0, 6),
-      art: ({ h, img, past, st }) => h('div', { class: 'gd-wall' },
-        [0, 1, 2].map(c => st(h('div', { class: 'gd-wall__col' }, [...POSTERS.slice(c * 3, c * 3 + 3), ...POSTERS.slice(c * 3, c * 3 + 3)].map(src => img(src, 'gd-wall__p'))), { '--c': c })),
+      // the wall bleeds past the stage on purpose (data-bleed: the fit leaves it); its label stays inside
+      art: ({ h, img, past, st }) => h('div', { class: 'gd-wallbox' },
+        h('div', { class: 'gd-wall', 'data-bleed': '' },
+          [0, 1, 2].map(c => st(h('div', { class: 'gd-wall__col' }, [...POSTERS.slice(c * 3, c * 3 + 3), ...POSTERS.slice(c * 3, c * 3 + 3)].map(src => img(src, 'gd-wall__p'))), { '--c': c }))),
         h('span', { class: 'gd-wall__fade' }),
-        past('بوسترات من اجتماعاتنا اللي فاتت'))
+        past('بوسترات من اجتماعات فاتت'))
     },
     {
       kicker: 'أقسام الموقع',

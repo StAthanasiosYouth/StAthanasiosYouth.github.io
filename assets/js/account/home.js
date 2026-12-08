@@ -181,6 +181,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
       if (mine !== latest) return;
       const wrap = frame();
       wrap.replaceChildren(view);
+      guideFor(view);
       main.dataset.state = 'ready';
       if (kind) scrollTo({ top: 0 });
       const title = view.querySelector('h1');
@@ -189,6 +190,14 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     if (kind) transition(kind, change);
     else change();
   }
+
+  // Stage 02: account/guides.js
+  const guideFor = view => { if (!view.classList.contains('ac-sk') && !view.querySelector('[data-retry]')) import('./guides.js').then(m => m.guideFor(view, route, () => openTourNow(false))).catch(() => {}); };
+  const firstSteps = (step, eligible) => {
+    const list = rows(step(1, !!S.account.avatar, 'حط صورتك', 'اختياري. تقدر تغيّرها أو تمسحها في أي وقت', { onclick: openPhoto, 'data-quiet': '' }));
+    import('./guides.js').then(m => m.openNow(list, step, eligible)).catch(() => {});
+    return list;
+  };
 
   function failed(titleText, reply, back) {
     const view = h('div', { class: 'ac-view' }, head(titleText, back),
@@ -316,7 +325,6 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     const w = words(s);
     const eligible = A.eligibility && A.eligibility.state !== 'guest';
     const isNew = !s.bookings.total && !s.results.count && !s.orders.count && !s.points.balance;
-    const site = new URL('../', location.href).href;
 
     if (isNew) {
       const step = (n, done, title, sub, props) => h(props.href ? 'a' : 'button', { class: 'ac-row', type: props.href ? null : 'button', ...props },
@@ -325,10 +333,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
         ic('go', 'ac-row__go'));
       return h('div', { class: 'ac-view', 'data-home': '' },
         hero('أهلاً بيك يا ' + A.firstName, eligible ? 'حسابك جاهز. ده مكانك في الأسرة.' : 'بتشارك معانا كضيف.', staged),
-        section('تبدأ منين؟', rows(
-          step(1, !!A.avatar, 'حط صورتك', 'اختياري. تقدر تغيّرها أو تمسحها في أي وقت', { onclick: openPhoto, 'data-quiet': '' }),
-          step(2, false, 'شارك في مسابقة', eligible ? 'بتكسب منها نقط تبدّلها بهدايا' : 'المسابقات مفتوحة ليك كضيف', { href: site }),
-          step(3, false, 'احجز فعالية', 'الرحلات والمؤتمرات والأيام الروحية', { href: site }))),
+        section('تبدأ منين؟', firstSteps(step, eligible)),
         h('div', { class: 'ac-groups ac-groups--m' }, section('نشاطي', activityRows(w)), section('حسابي', accountRows())),
         signoutButton('ac-signout--m'));
     }

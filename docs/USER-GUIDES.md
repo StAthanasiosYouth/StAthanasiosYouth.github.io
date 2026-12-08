@@ -27,7 +27,24 @@ The site explains itself to each person, briefly, once, section by section. This
 
 Seen-state is stored per device in `localStorage['athanasios.guides.v1'] = { key: version }`, one entry per section.
 
-«حسابي» keeps its own walkthrough, `assets/js/account/onboard.js`. Its seen-state belongs to the account: it is kept on the server and applies on every device.
+Every new page explains itself the first time it opens. A list and the page it opens have separate guides:
+
+| Page | Guide |
+| --- | --- |
+| /events/ | `events` |
+| an event's page | `event` |
+| /services/ | `services` |
+| a service's page | `service` |
+
+«حسابي»:
+
+- Its first page keeps its own walkthrough, `assets/js/account/onboard.js`. That walkthrough's seen-state belongs to the account: it is kept on the server and applies on every device. The first page ends with a «شرح «حسابي»» button that replays it.
+- Each of its sections has its own guide, `my-*`: حجوزاتي، مسابقاتي ونتايجي، نقاطي والمتجر، طلباتي، بياناتي، الإشعارات، أمان الحساب، الدعم الفني.
+
+Pages with no guide:
+
+- Simple text pages (privacy, terms, about the site). By the rule below, they get no guide.
+- A running competition (`/competition/<slug>/`). A guide never interrupts a timed quiz. The «المسابقات» guide explains taking one.
 
 ### On a page
 
@@ -38,7 +55,19 @@ import('../guide/engine.js').then(m => m.autoGuide('events', { replay: main }));
 - The first visit shows the full guide once nothing else is open: no opening, sheet or dialog.
 - The page then always ends with the «شرح …» replay button. A replay always shows the newest guide, in full.
 - Inside a sheet, pass `{ within: dialog, replay: node, tone: 'sheet' }`.
+- A guide that opens by itself ends with where to find it again. The default is «… في آخر الصفحة». Use `hint` to change it: `HINT_MORE` points to «المزيد» (the home), and sheets say «في آخر الشاشة دي».
+- Pages whose views change by `#hash` pass `hash: true` (as «حسابي» does). A guide then never opens over the next view.
 - Automated browsers (tests, audits) never get a guide on their own, unless the address has `?gd=1`.
+
+## Scenes fit any screen
+
+The player measures each scene at rest and scales it down when it would spill out of its stage, then centres it. It measures again when the stage changes size, for example when a phone is turned.
+
+- A scene is measured by its words, pictures and icons, plus any element marked `data-fit`.
+- An element that bleeds past the stage on purpose, such as the moving wall of posters, is marked `data-bleed` and is not measured. Labels must never sit inside such an element.
+- Size a scene by its stage, not the screen. Use container units (`cqw`, `cqh`), as the home's ring of sections does, never `vw` or `vh`.
+
+While a guide is open, the page behind it is locked: no scrolling, no double-tap zoom, and no growing wider. A guide opens softly and closes softly (`gd-in` / `gd-out`).
 
 ## Changing a guide
 

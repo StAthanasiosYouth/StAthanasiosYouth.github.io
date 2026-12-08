@@ -196,7 +196,7 @@ export function playCardIntro({ onEnd } = {}) {
     for (const n of [main, bar]) n && n.setAttribute('inert', '');
 
     let anims = [], L = {}, W = 0, H = 0, QXr = 0, QYr = 0, raf = 0, started = null, done = false, sound = null, fadeMusic = () => {}, rate = 1;
-    let music = null, voice = null, skipped = false, choosing = false;
+    let music = null, voice = null, skipped = false, choosing = false, relayWelcome = null;
     const burstAt = 2950, hitAt = 3920;
     const G = (sel, kf, o) => (typeof sel === 'string' ? $(sel) : sel).animate(kf, Object.assign({ fill: 'both', easing: EXPO }, o));
     const A = (sel, kf, o) => { const n = typeof sel === 'string' ? $(sel) : sel; const a = n.animate(kf, Object.assign({ fill: 'both', easing: EXPO }, o)); a.playbackRate = rate; anims.push(a); return a; };
@@ -328,6 +328,7 @@ export function playCardIntro({ onEnd } = {}) {
       resizeTimer = setTimeout(() => {
         const t = FREEZE != null ? FREEZE : started == null ? 0 : done ? 1e5 : (performance.now() - started) * rate;
         build(); seek(t, FREEZE != null || started == null);
+        if (relayWelcome && started == null) try { relayWelcome(); } catch { /* the welcome has moved on */ }
       }, 120);
     };
     addEventListener('resize', onResize);
@@ -341,7 +342,7 @@ export function playCardIntro({ onEnd } = {}) {
       for (const n of [main, bar]) n && n.removeAttribute('inert');
       html.removeAttribute('data-intro');
       root.classList.add('is-leaving');
-      setTimeout(() => { root.remove(); onEnd && onEnd(); }, 480);
+      setTimeout(() => { root.remove(); onEnd && onEnd(); }, 620);
       const skip = document.querySelector('.skip-link');
       (main || skip)?.focus?.({ preventScroll: true });
     }
@@ -350,7 +351,10 @@ export function playCardIntro({ onEnd } = {}) {
       if (choosing) return;
       choosing = true;
       root.classList.add('is-guiding');
+      // the guide is quiet: the music, the voice and the scene's sounds all leave softly
       fadeMusic();
+      fadeVoice();
+      if (sound) sound.silence();
       setOnboardAt({ s: 'guide', path, step: from });
       let left = false;
       const leave = () => {
@@ -367,6 +371,7 @@ export function playCardIntro({ onEnd } = {}) {
       import('./guide/engine.js')
         .then(({ openGuide }) => openGuide(path === 'account' ? 'join' : 'home', {
           over: true, from, ctx: { content: readCached() || {} },
+          hint: path === 'account' ? '' : 'تقدر تتفرّج على الشرح ده تاني في أي وقت من «المزيد» ← «شرح الموقع».',
           onStep: i => setOnboardAt({ s: 'guide', path, step: i }),
           onDone: leave
         }))
@@ -386,6 +391,13 @@ export function playCardIntro({ onEnd } = {}) {
       m.g.gain.setTargetAtTime(0, t, 0.45);
       m.stop(t + 2.2);
     };
+    /* the voice leaves with the music (a choice made while it speaks) */
+    function fadeVoice() {
+      if (!voice || !sound) return;
+      const v = voice, t = sound.AC.currentTime;
+      voice = null;
+      try { if (v.g) { v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.setTargetAtTime(0, t, 0.25); } v.stop(t + 1.2); } catch { /* ended */ }
+    }
     /* after a skip: the music settles at the welcome's level (no voice, no swells) */
     function settleMusic() {
       if (!music || !sound) return;
@@ -559,7 +571,7 @@ export function playCardIntro({ onEnd } = {}) {
       const t0 = AC ? AC.currentTime : 0;          // the press: the voice and the words keep this clock even if the music is late
       const audio = !AC ? Promise.resolve() : Promise.race([tracks, at(2.5).then(() => [null, null])]).then(([m, v]) => {
         const now = Math.max(t0, AC.currentTime - 0.02);
-        if (m && !music) {
+        if (m && !music && !choosing) {
           // one master level (the shape of the scene) over the endless music (loopMusic)
           music = loopMusic(AC, m, now);
           const g = music.g;
@@ -573,10 +585,11 @@ export function playCardIntro({ onEnd } = {}) {
           music.start(0);
           if (skipped) settleMusic();
         }
-        if (v && !skipped) {
+        if (v && !skipped && !choosing) {
           const src = AC.createBufferSource(); src.buffer = v;
           const g = AC.createGain(); g.gain.value = 1.15; src.connect(g); g.connect(AC.destination);
           src.start(t0 + VO_AT, VO_SKIP);
+          src.g = g;
           voice = src;
         }
       });
@@ -596,12 +609,25 @@ export function playCardIntro({ onEnd } = {}) {
       // a breath rising into the logo's lift
       sfx(x => { x.noise(RISE_AT - 1.0, 1.2, 'highpass', 400, 6000, 0.07, { peak: 0.95, wet: true }); x.osc('sine', 220, 440, RISE_AT - 1.0, 1.2, 0.025, { glide: 1, wet: true }); });
       // 2.0 — the logo rises
-      const tall = innerHeight > innerWidth;
+      // where the logo rises to, from the screen as it is now; again if the phone is turned meanwhile
       const box = seal.getBoundingClientRect();
-      const y0 = innerHeight * (tall ? 0.27 : 0.25);
-      const k = Math.min(1, (tall ? 0.36 : 0.3) * innerHeight / box.height);
-      const lift = y0 - (box.top + box.height / 2);
-      G(seal, [{ transform: 'none' }, { transform: 'translateY(' + lift + 'px) scale(' + k + ')' }], { duration: RISE_FOR * 1000, delay: RISE_AT * 1000, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'forwards' });
+      const rise = () => {
+        const tall = innerHeight > innerWidth;
+        const y = innerHeight * (tall ? 0.27 : 0.25), kk = Math.min(1, (tall ? 0.36 : 0.3) * innerHeight / box.height);
+        return { y0: y, k: kk, kf: [{ transform: 'none' }, { transform: 'translateY(' + (y - (box.top + box.height / 2)) + 'px) scale(' + kk + ')' }] };
+      };
+      const { y0, k, kf } = rise();
+      const lifting = G(seal, kf, { duration: RISE_FOR * 1000, delay: RISE_AT * 1000, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'forwards' });
+      relayWelcome = () => {
+        const prev = lifting.effect.getKeyframes ? lifting.currentTime : 0;
+        lifting.cancel();
+        const base = seal.getBoundingClientRect();
+        box.y = base.y; box.height = base.height;
+        const r = rise();
+        lifting.effect.setKeyframes(r.kf);
+        lifting.currentTime = prev; lifting.play();
+        $('.ic__say').style.setProperty('--top', (r.y0 + box.height * r.k * 0.5 + Math.max(24, innerHeight * 0.04)) + 'px');
+      };
       sfx(x => { x.noise(RISE_AT, RISE_FOR, 'bandpass', 250, 2600, 0.12, { pan: -0.3, pan2: 0.3, q: 0.7, peak: 0.6 }); x.osc('sine', 110, 220, RISE_AT, RISE_FOR, 0.05, { wet: true }); });
       // 3.0 — the voice, and its words as they are said
       const say = $('.ic__say');

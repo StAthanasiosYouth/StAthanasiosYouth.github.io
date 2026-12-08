@@ -92,3 +92,42 @@ test('the welcome guide is not hidden by the intro\'s cover', () => {
   const css = readFileSync(`${ROOT}assets/css/main.css`, 'utf8');
   assert.match(css, /html\[data-intro="card"\] body > :not\(\.ic\):not\(dialog\.st\):not\(dialog\.gd\)/);
 });
+
+test('a page\'s own icons (.ic) never hold its guide back: only the intro (body > .ic) does', () => {
+  const src = readFileSync(`${ROOT}assets/js/guide/engine.js`, 'utf8');
+  const busy = src.match(/document\.querySelector\('([^']+)'\)\) return true/);
+  assert.ok(busy, 'pageBusy selector');
+  assert.ok(busy[1].split(',').map(s => s.trim()).every(s => s !== '.ic'), busy[1]);
+  assert.match(busy[1], /body > \.ic/);
+});
+
+test('every page kind has its own guide: a list and the page it opens are separate', () => {
+  const src = readFileSync(`${ROOT}assets/js/page/main.js`, 'utf8');
+  const map = src.match(/const GUIDE_OF = (\{[^}]+\})/)[1];
+  for (const [kind, key] of [['events', 'events'], ['event', 'event'], ['services', 'services'], ['page', 'service'], ['news', 'news']]) {
+    assert.match(map, new RegExp(`${kind}: '${key}'`), kind);
+    assert.ok(GUIDES[key], key);
+  }
+  const acct = readFileSync(`${ROOT}assets/js/account/guides.js`, 'utf8');
+  for (const key of ['my-bookings', 'my-results', 'my-points', 'my-orders', 'my-profile', 'my-notify', 'my-security', 'my-support']) {
+    assert.ok(acct.includes(`'${key}'`) && GUIDES[key], key);
+  }
+});
+
+test('the account never suggests a competition or a booking that isn\'t open now', () => {
+  const src = readFileSync(`${ROOT}assets/js/account/home.js`, 'utf8');
+  assert.doesNotMatch(src, /step\(2, false, 'شارك في مسابقة'/);
+  assert.doesNotMatch(src, /step\(3, false, 'احجز فعالية'/);
+  assert.match(readFileSync(`${ROOT}assets/js/account/guides.js`, 'utf8'), /startAt <= now && \(!x\.endAt \|\| now < x\.endAt\)/);
+});
+
+test('a guide leaves softly and fits its stage (no cut scenes, a phone turned)', () => {
+  const css = readFileSync(`${ROOT}assets/css/guide.css`, 'utf8');
+  assert.match(css, /\.gd\[open\]\.is-leaving \{ animation: gd-out/);
+  assert.match(css, /html\.gd-on \{ overflow: hidden; touch-action: manipulation; \}/);
+  const src = readFileSync(`${ROOT}assets/js/guide/engine.js`, 'utf8');
+  assert.match(src, /function fit\(scene, first\)/);
+  assert.match(src, /new ResizeObserver/);
+  const intro = readFileSync(`${ROOT}assets/css/intro.css`, 'utf8');
+  assert.match(intro, /\.ic\.is-guiding \.ic__brand \{ scale: \.94;/, 'the logo keeps its place');
+});

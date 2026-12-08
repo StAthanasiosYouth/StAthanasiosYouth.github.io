@@ -130,7 +130,8 @@ function render(kind, data) {
 }
 
 /* USER GUIDES (Stage 02): the section's guide the first time, and «شرح …» at the end of the page (drawn again with it) */
-const GUIDE_OF = { events: 'events', event: 'events', services: 'services', page: 'services', news: 'news' };
+// a list and each page it opens: separate guides, so every new page explains itself the first time
+const GUIDE_OF = { events: 'events', event: 'event', services: 'services', page: 'service', news: 'news' };
 function guide(kind) {
   const key = GUIDE_OF[kind];
   if (!key || PREVIEW || FRAMED) return;

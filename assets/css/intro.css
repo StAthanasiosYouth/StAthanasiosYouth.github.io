@@ -7,7 +7,7 @@
 /* ======================= the card intro (S1) ======================= */
 .ic { --cw: 600px; --pw: 200px; --sw: clamp(130px, min(21vw, 34vh), 520px); --champagne: rgb(var(--gold-e3cf9f-rgb)); --champagne-2: rgb(var(--gold-c9ad74-rgb)); --ink: #f1f4f8; --ink-2: #bcc7d6;
   position: fixed; inset: 0; z-index: 200; overflow: hidden; perspective: 1400px; line-height: normal; letter-spacing: normal; text-align: start; background: #01050d; color: var(--ink); font-family: "Cairo", system-ui, sans-serif; direction: rtl; transition: opacity .45s cubic-bezier(.16, 1, .3, 1); }
-.ic.is-leaving { opacity: 0; pointer-events: none; }
+.ic.is-leaving { opacity: 0; pointer-events: none; transition-duration: .6s; }
 .ic * { box-sizing: border-box; }
 .ic__room { position: absolute; inset: 0; background: radial-gradient(50% 46% at 50% 48%, #0d2a50 0%, #05132a 55%, #01050d 100%); }
 .ic__fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -209,6 +209,7 @@
 /* nothing in the intro is selected or highlighted by a double tap (this area only, not the site) */
 .ic, .ic * { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 .ic { touch-action: manipulation; }
+html[data-intro="card"] { touch-action: manipulation; }
 .ic img { -webkit-user-drag: none; }
 .ic__cut { position: absolute; inset: 0; z-index: 40; background: #01050d; pointer-events: none; }
 .ic__skiphint { position: absolute; z-index: 30; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); margin: 0; padding: 7px 14px; border-radius: 999px; background: rgb(1 5 13 / .5); border: 1px solid rgb(255 255 255 / .2); color: rgb(255 255 255 / .8); font: 700 .8rem Cairo, sans-serif; pointer-events: none; opacity: 0; animation: ic-skip-in .8s ease 1.4s forwards; }
@@ -218,9 +219,10 @@
 .ic__skipbtn:focus-visible { clip-path: none; width: auto; height: auto; outline: 2px solid #fff; outline-offset: 2px; }
 .ic.is-chosen .ic__skipbtn { display: none; }
 /* a choice made: the welcome steps back softly behind its guide */
-.ic__brand, .ic__world { transition: transform .9s cubic-bezier(.16, 1, .3, 1), opacity .9s ease, filter .9s ease; }
-.ic.is-guiding .ic__brand { transform: scale(.94); opacity: .35; filter: blur(3px); }
-.ic.is-guiding .ic__world { transform: scale(1.04); opacity: .5; }
+/* `scale`, not `transform`: the brand keeps its own placing transform (centred on a computer), so it never jumps */
+.ic__brand, .ic__world { transition: scale 1s cubic-bezier(.16, 1, .3, 1), opacity 1s ease, filter 1s ease; }
+.ic.is-guiding .ic__brand { scale: .94; opacity: .3; filter: blur(4px); }
+.ic.is-guiding .ic__world { scale: 1.04; opacity: .45; }
 .ic.is-guiding .ic__cta { opacity: 0 !important; transition: opacity .35s ease; }
 .ic.is-going::after { content: ""; position: absolute; inset: 0; z-index: 60; background: #020914; animation: ic-go .4s ease forwards; }
 @keyframes ic-go { from { opacity: 0; } }

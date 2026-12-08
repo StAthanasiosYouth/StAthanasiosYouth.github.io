@@ -52,7 +52,7 @@ function cardsFor(person, guest) {
     },
     {
       title: 'الإشعارات والدعم',
-      text: 'اختار الإيميلات اللي تحب توصلك. ولو في بيانات غلط أو مشكلة، الدعم الفني بيحلها معاك.',
+      text: 'اختار الإيميلات اللي تحب توصلك، ومن «لون الموقع» اختار اللون اللي يريحك. ولو في بيانات غلط أو مشكلة، الدعم الفني بيحلها معاك.',
       art: () => example(
         h('div', { class: 'ac-ob__rows' }, line('', 'النتايج والنقط', '', toggle(true)), line('', 'دخول من جهاز جديد', '', toggle(false))),
         h('div', { class: 'ac-ob__rows' }, line('whatsapp', 'الدعم الفني', 'واتساب أو مكالمة')))
@@ -79,9 +79,11 @@ export function openTour(person, { guest = false, onDone = null } = {}) {
     if (done) return;
     done = true;
     cue(sound);
-    if (dialog.open) dialog.close();
-    dialog.remove();
     if (onDone) onDone();
+    // it leaves softly (reduced motion: at once)
+    const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    dialog.classList.add('is-leaving');
+    setTimeout(() => { if (dialog.open) dialog.close(); dialog.remove(); }, still ? 0 : 320);
   };
 
   const count = h('span', { class: 'ac-ob__n' });

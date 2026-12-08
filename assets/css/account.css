@@ -510,6 +510,9 @@ a.ac-item:hover { background: rgba(var(--gold-hi-rgb), .05); }
 
 .ac-ob[open] { animation: ac-sheet .42s var(--ease-soft) both; }
 .ac-ob::backdrop { background: rgba(2, 9, 20, .72); animation: ac-fade .25s both; }
+.ac-ob[open].is-leaving { animation: ac-ob-out .32s cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; }
+.ac-ob[open].is-leaving::backdrop { animation: ac-ob-out .32s ease both; }
+@keyframes ac-ob-out { to { opacity: 0; transform: translateY(12px); } }
 .ac-ob__in { display: grid; gap: 14px; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); }
 .ac-ob__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 .ac-ob__n { font-size: .84rem; color: var(--text-2); }
