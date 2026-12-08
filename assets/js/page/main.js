@@ -125,17 +125,20 @@ function render(kind, data) {
 
   if (!PREVIEW && !LISTS.includes(kind)) document.title = `${data.title} – ${SITE}`;
 
-  guide(kind);
+  guide(kind, data);
 
 }
 
 /* USER GUIDES (Stage 02): the section's guide the first time, and «شرح …» at the end of the page (drawn again with it) */
 // a list and each page it opens: separate guides, so every new page explains itself the first time
 const GUIDE_OF = { events: 'events', event: 'event', services: 'services', page: 'service', news: 'news' };
-function guide(kind) {
+function guide(kind, data) {
   const key = GUIDE_OF[kind];
   if (!key || PREVIEW || FRAMED) return;
-  import('../guide/engine.js').then(m => m.autoGuide(key, { replay: main })).catch(() => {});
+  // a service's guide shows its own people (their names and roles, never their numbers)
+  const people = kind === 'page' && data && data.team && data.team.people ? data.team.people.slice(0, 2).map(p => ({ name: p.name, role: p.role || '' })) : [];
+  const ctx = { title: data && data.title, people };
+  import('../guide/engine.js').then(m => m.autoGuide(key, { replay: main, ctx })).catch(() => {});
 }
 
 const listKey = events => eventsList(events, nowStamp()).map(e => `${e.slug}:${bookingPhase(e.booking, e.startAt, nowStamp())}:${nowStamp() > (e.endAt || e.startAt)}`).join(',');

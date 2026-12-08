@@ -8,7 +8,8 @@
  *          wording fixes. Never list a version for a removal: removed steps simply go.
  *   title  the section's name, as the page calls it (the replay button says «شرح <title>»).
  *
- * «حسابي»: its first page keeps its own walkthrough (account/onboard.js, seen-state on the server, every device);
+ * «حسابي»: its first page has its walkthrough (guides/account.js, opened by account/onboard.js; seen-state on the
+ * server, every device);
  * each of its sections has a guide here (my-*), shown the first time that section opens.
  * A list and the pages it opens are separate guides (events / event, services / service): every new page explains
  * itself the first time it is opened.
@@ -23,15 +24,17 @@ export const GUIDES = {
   meeting: { v: 1, news: [], title: 'الاجتماع', load: () => import('./guides/meeting.js') },
   events: { v: 2, news: [], title: 'الفعاليات والحجز', load: () => import('./guides/events.js') },
   event: { v: 1, news: [], title: 'صفحة الفعالية', load: () => import('./guides/event.js') },
-  competitions: { v: 1, news: [], title: 'المسابقات', load: () => import('./guides/competitions.js') },
+  competitions: { v: 2, news: [], title: 'المسابقات', load: () => import('./guides/competitions.js') },
+  competition: { v: 1, news: [], title: 'صفحة المسابقة', load: () => import('./guides/competition.js') },
   points: { v: 1, news: [], title: 'نقاطي والمتجر', load: () => import('./guides/points.js') },
   bread: { v: 1, news: [], title: 'خبزنا اليومي', load: () => import('./guides/bread.js') },
   church: { v: 1, news: [], title: 'حول كنيستنا', load: () => import('./guides/church.js') },
   services: { v: 2, news: [], title: 'خدماتنا', load: () => import('./guides/services.js') },
-  service: { v: 1, news: [], title: 'صفحة الخدمة', load: () => import('./guides/service.js') },
+  service: { v: 2, news: [], title: 'صفحة الخدمة', load: () => import('./guides/service.js') },
   voice: { v: 1, news: [], title: 'صوتك يهمنا', load: () => import('./guides/voice.js') },
   games: { v: 1, news: [], title: 'التحديات والألعاب', load: () => import('./guides/games.js') },
   news: { v: 1, news: [], title: 'جديد الأسرة', load: () => import('./guides/news.js') },
+  account: { v: 1, news: [], title: 'حسابك', load: () => import('./guides/account.js') },
   'my-bookings': { v: 1, news: [], title: 'حجوزاتي', load: () => import('./guides/my-bookings.js') },
   'my-results': { v: 1, news: [], title: 'مسابقاتي ونتايجي', load: () => import('./guides/my-results.js') },
   'my-points': { v: 1, news: [], title: 'نقاطي والمتجر', load: () => import('./guides/my-points.js') },

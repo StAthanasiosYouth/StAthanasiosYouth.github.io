@@ -10,7 +10,8 @@
  * Every time a game or a competition is opened (owner, 2026-11-04); a tap ends it at once. Nothing under reduced
  * motion, data saver, a hidden tab or a frame; a weak phone gets it without the turning light and the blurs.
  *
- * Kinds: 'game' (the games' sheets on the home page) and 'challenge' (a competition page). Phase 10's live
+ * Kinds: 'game' (the games' sheets on the home page) and 'challenge' (no caller since 2026-12-08: the owner took it
+ * off the competition page, which isn't a game; its guide explains it instead). Phase 10's live
  * games (quiz, buzzer, …) are designed in as the kind 'live' (its own words and colour below) but nothing calls
  * it: the games themselves are not built yet (BACKEND-MIGRATION §22.3).
  */

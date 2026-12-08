@@ -535,3 +535,6 @@ html[data-ak="light"] .gd-again--church .gd-again__btn svg { stroke: #8e2a2f; }
 .gd-av { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex: none; font-style: normal; font-weight: 900; background: rgba(var(--gd-acc), .22); color: rgb(var(--gd-acc)); }
 .gd-avatar { position: relative; display: grid; place-items: center; width: 96px; height: 112px; border-radius: 48px 48px 18px 18px; background: linear-gradient(180deg, rgba(var(--gd-acc), .25), rgba(255, 255, 255, .05)); border: 1px solid rgba(var(--gd-acc), .4); font-size: 2.6rem; color: var(--gd-dim); animation: gd-pop .7s var(--gd-ease) .1s both; }
 .gd-avatar__cam { position: absolute; bottom: -8px; inset-inline-start: -8px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 1.1rem; background: rgb(var(--gd-acc)); color: #04131c; box-shadow: 0 0 0 4px var(--gd-base); animation: gd-call 2.2s ease-in-out 1s infinite; }
+/* «حسابي»: the person's own photo (guides/account.js) */
+.gd-member__face { object-fit: cover; }
+.gd-avatar__img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }

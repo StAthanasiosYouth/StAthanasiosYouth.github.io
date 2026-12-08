@@ -161,7 +161,8 @@ async function fits(page, name) {
 }
 
 async function axe(page, name) {
-  await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))));
+  // what settles (a guide's sky loops forever)
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().activeDuration !== Infinity).map(a => a.finished.catch(() => {}))));
   await page.evaluate(AXE);
   const result = await page.evaluate(() => window.axe.run(document.body, { runOnly: ['wcag2a', 'wcag2aa'], rules: { 'color-contrast': { enabled: true } } }));
   assert.deepEqual(result.violations.map(v => v.id + ': ' + v.nodes[0].target.join(' ')), [], name);
@@ -571,7 +572,8 @@ test('the walkthrough: once for a new account, not again on this or another devi
   await signIn(page, m);
   await home(page);
   await page.waitForSelector('[data-tour]', { timeout: 5000 });
-  await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))));
+  // the guide's sky loops: give its entrance time to settle
+  await sleep(1600);
   await axe(page, 'walkthrough');
   const heights = [];
   const titles = [];
@@ -579,7 +581,7 @@ test('the walkthrough: once for a new account, not again on this or another devi
   for (let i = 0; i < 6; i++) {
     await sleep(120);
     heights.push(await page.$eval('[data-tour]', n => Math.round(n.getBoundingClientRect().height)));
-    titles.push(await page.$eval('.ac-ob__t', n => n.textContent));
+    titles.push(await page.$eval('[data-tour] .gd__t', n => n.textContent));
     if (i === 0 || i === 3) {
       await sleep(900);
       await shot(i + 1);
@@ -590,7 +592,7 @@ test('the walkthrough: once for a new account, not again on this or another devi
   assert.equal(new Set(heights).size, 1, 'the sheet stays still: ' + heights);
   assert.equal(await page.$eval('[data-tour-skip]', n => n.hidden), true, 'no skip on the last');
   await page.click('[data-tour-back]');
-  assert.equal(await page.$eval('.ac-ob__t', n => n.textContent), 'الإشعارات والدعم');
+  assert.equal(await page.$eval('[data-tour] .gd__t', n => n.textContent), 'الإشعارات والدعم');
   await page.click('[data-tour-next]');
   assert.equal((await h.db.prepare('SELECT onboarded_at FROM participants WHERE id = ?').bind(m.id).first()).onboarded_at, null, 'not marked until it closes');
   await page.click('[data-tour-next]');
@@ -631,7 +633,7 @@ test('the walkthrough: skipping counts as seen; swipe follows RTL; a guest reads
   await page.mouse.down();
   await page.mouse.move(box.x + 200, y);
   await page.mouse.up();
-  assert.equal(await page.$eval('.ac-ob__t', n => n.textContent), 'نقطك ونتايجك', 'a swipe to the right goes forward');
+  assert.equal(await page.$eval('[data-tour] .gd__t', n => n.textContent), 'نقطك ونتايجك', 'a swipe to the right goes forward');
   await page.click('[data-tour-skip]');
   await page.waitForFunction(() => !document.querySelector('[data-tour]'));
   await sleep(300);
@@ -644,7 +646,7 @@ test('the walkthrough: skipping counts as seen; swipe follows RTL; a guest reads
   await home(guest.page);
   await guest.page.waitForSelector('[data-tour]', { timeout: 5000 });
   await guest.page.click('[data-tour-next]');
-  assert.match(await text(guest.page, '.ac-ob__text'), /كضيف بدون نقاط/);
+  assert.match(await text(guest.page, '[data-tour] .gd__copy'), /كضيف بدون نقاط/);
   await sleep(900);
   await guest.page.screenshot({ path: SHOTS + 'tour-desktop.png' });
   await guest.ctx.close();

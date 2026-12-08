@@ -1,14 +1,15 @@
 /*
  * A service's own page (/silenttheatre/, /black-theatre/, …: page/view.js «page»). Its bar (العروض · عن الخدمة ·
  * الفريق), «اتفرّج على أحدث عرض» and «شارك», the team with WhatsApp, and «خدمات تانية» at the end. The poster is an
- * earlier show, labelled as such; the people are examples.
+ * earlier show, labelled as such. The team is the page's own (ctx.people: names and roles, from page/main.js);
+ * a page without one shows examples, labelled.
  */
 
 export default {
   theme: 'stage',
   mark: 'assets/img/logo-128.webp',
   label: 'شرح صفحة الخدمة',
-  steps: () => [
+  steps: ({ people = [] } = {}) => [
     {
       kicker: 'صفحة الخدمة',
       title: 'اتفرّج على العروض',
@@ -27,12 +28,13 @@ export default {
       look: 'slide',
       art: ({ h, ic, seq }) => h('div', { class: 'gd-stack' },
         seq(h('div', { class: 'gd-rows gd-rows--wide' },
-          h('span', { class: 'gd-row' }, h('i', { class: 'gd-av' }, 'م'), h('span', {}, 'مينا', h('small', {}, 'مسؤول الخدمة')), h('em', { class: 'gd-pill gd-pill--ok gd-row__end' }, ic('whatsapp'), 'واتساب')),
-          h('span', { class: 'gd-row' }, h('i', { class: 'gd-av' }, 'م'), h('span', {}, 'مريم', h('small', {}, 'إخراج')), h('em', { class: 'gd-pill gd-pill--ok gd-row__end' }, ic('whatsapp'), 'واتساب')))),
+          (people.length ? people : [{ name: 'مينا', role: 'مسؤول الخدمة' }, { name: 'مريم', role: 'إخراج' }]).map(p => h('span', { class: 'gd-row' },
+            h('i', { class: 'gd-av' }, Array.from(p.name.replace(/^(أ\.|م\.|د\.|ابونا|أبونا)\s*/, ''))[0] || '؟'), h('span', {}, p.name, p.role ? h('small', {}, p.role) : null),
+            h('em', { class: 'gd-pill gd-pill--ok gd-row__end' }, ic('whatsapp'), 'واتساب'))))),
         h('div', { class: 'gd-card' },
           h('span', { class: 'gd-card__h' }, ic('theatre'), 'خدمات تانية'),
           seq(h('div', { class: 'gd-rows' }, ['المسرح الصامت', 'المسرح الأسود'].map(t => h('span', { class: 'gd-row' }, ic('theatre'), t, h('em', { class: 'gd-row__end' }, '‹')))))),
-        h('span', { class: 'gd-eg gd-eg--corner' }, 'مثال'))
+        people.length ? null : h('span', { class: 'gd-eg gd-eg--corner' }, 'مثال'))
     }
   ]
 };

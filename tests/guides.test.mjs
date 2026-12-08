@@ -131,3 +131,14 @@ test('a guide leaves softly and fits its stage (no cut scenes, a phone turned)',
   const intro = readFileSync(`${ROOT}assets/css/intro.css`, 'utf8');
   assert.match(intro, /\.ic\.is-guiding \.ic__brand \{ scale: \.94;/, 'the logo keeps its place');
 });
+
+test('a competition page: no games opening, its own guide on the start screen only; the account walkthrough is a guide', () => {
+  const comp = readFileSync(`${ROOT}assets/js/comp/main.js`, 'utf8');
+  assert.doesNotMatch(comp, /playGameIntro/);
+  assert.match(comp, /S\.state\.name === 'intro' && S\.def && !PREVIEW\) pageGuide\(\)/);
+  assert.ok(GUIDES.competition && GUIDES.account);
+  const ob = readFileSync(`${ROOT}assets/js/account/onboard.js`, 'utf8');
+  assert.match(ob, /openGuide\('account'/);
+  assert.doesNotMatch(readFileSync(`${ROOT}assets/css/account.css`, 'utf8'), /\.ac-ob/);
+});
+

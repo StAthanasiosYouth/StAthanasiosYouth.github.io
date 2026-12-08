@@ -106,3 +106,17 @@ The owner checked the release on a phone and sent nine screenshots. Each item an
 Tests: `tests/guides.test.mjs` has 13 tests. Unit tests: 874/875 (the same older SEO item). account-page e2e: 17/17. The other e2e suites give the same results as the released base. `account-badge` test 1 is flaky in both trees: it failed in 3 of 4 runs on af67576, because a tap during the account's entry view-transition is lost. The account-page byte budget has 49 bytes left.
 
 **Released 2026-12-08**: see the commit on `main` after af67576. Rollback: reset `main` to af67576.
+
+## Owner review, round 2 (2026-12-08)
+
+- **Real names in guides.** A scene can show the page's own data through `ctx`. Examples are labelled «مثال».
+  - A service's guide shows its team's names and roles, but never their numbers.
+  - The account walkthrough greets the person by name and shows their photo.
+  - A competition's guide shows its own title, questions, points and minutes.
+- **The account walkthrough after sign-in** is now the guide `account`, with the same look as every other guide. It is still tracked on the server and shown once on any device. The old `.ac-ob` dialog and its CSS were removed, which also gives the account page's byte budget some room.
+- **Competition page.**
+  - The games opening («تحديات وألعاب», kind `challenge`) no longer plays there. The owner found it odd on a competition.
+  - The page has its own guide, `competition`. It shows on the start screen only and never while the questions are on.
+  - The list guide `competitions` is now v2 (the list only).
+- **Music.** It stays under the welcome's guide, a little lower. It fades when the site or the account shows. The narrator still stops at the choice.
+- **Tests.** account-page e2e: its axe helper now waits only for animations that end, because a guide's sky loops forever. The result is 17/17. comp-public 12/12, comp-portal 9/9, pages-public same as the base. Unit tests: 875/876 (the same older SEO item).

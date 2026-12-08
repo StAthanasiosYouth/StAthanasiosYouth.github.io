@@ -21,7 +21,6 @@ import { zonedNow, stamp, setServerTime, setClockOffset, clockOffset, cairoInsta
 import { soundToggle, uiSounds, cue } from '../ui-sound.js';
 import { accountBadge } from '../account/link.js';
 import { mountNav, homeLink } from '../nav.js';
-import { playGameIntro } from '../game-intro.js';
 import { fetchPublished } from '../content-source.js';
 
 /* a page taken down stays reachable (links people have) but leaves search results (site wave 3) */
@@ -184,6 +183,16 @@ function model() {
 function render(options = {}) {
   view.render({ ...model(), ...options });
   if (S.state.name === 'entering') enterWithAccount();
+  if (S.state.name === 'intro' && S.def && !PREVIEW) pageGuide();
+}
+
+/* the page's own guide, on its start screen only: never while the questions (and the time) are on */
+function pageGuide() {
+  const host = document.querySelector('#comp-main .step.intro');
+  if (!host) return;
+  const d = S.def;
+  const ctx = { comp: { title: d.title, questions: d.questionCount || 0, points: d.showPoints ? d.totalPoints || 0 : 0, minutes: d.timeLimit || 0, cta: d.ctaLabel } };
+  import('../guide/engine.js').then(m => m.autoGuide('competition', { replay: host, ctx })).catch(() => {});
 }
 
 let entering = false;
@@ -569,13 +578,7 @@ async function boot() {
 
   S.state = { name: 'loading' };
   render({ focus: false });
-  // into a challenge: its short welcome under the page's own bar, once per visit; it opens when the
-  // competition has drawn itself (game-intro.js)
-  const stage = document.getElementById('comp-main');
-  const intro = () => playGameIntro(stage, { key: 'comp:' + S.slug, kind: 'challenge', fixedTop: document.querySelector('.cbar'), ready: () => stage.dataset.state !== 'loading' });
-  intro();
-  // back to it (the back/forward cache): coming in again
-  addEventListener('pageshow', event => { if (event.persisted) intro(); });
+  // no games opening here (owner 2026-12-08: a competition isn't a game); the page's guide explains it instead
 
   const record = save.read();
   const loaded = await fetchDefinition(S.slug);

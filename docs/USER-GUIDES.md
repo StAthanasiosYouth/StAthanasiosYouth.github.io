@@ -35,16 +35,20 @@ Every new page explains itself the first time it opens. A list and the page it o
 | an event's page | `event` |
 | /services/ | `services` |
 | a service's page | `service` |
+| /competitions/ | `competitions` |
+| a competition's page | `competition` (its start screen only) |
 
 «حسابي»:
 
-- Its first page keeps its own walkthrough, `assets/js/account/onboard.js`. That walkthrough's seen-state belongs to the account: it is kept on the server and applies on every device. The first page ends with a «شرح «حسابي»» button that replays it.
+- Its first page has the walkthrough right after signing in: the guide `account` (`guides/account.js`), the same look as every guide, opened by `assets/js/account/onboard.js`. Its seen-state belongs to the account: it is kept on the server (`POST /v1/account/onboarded`) and applies on every device. The first page ends with a «شرح «حسابي»» button that replays it, and «الدعم الفني» ← «إزاي تستخدم حسابك» opens it too.
 - Each of its sections has its own guide, `my-*`: حجوزاتي، مسابقاتي ونتايجي، نقاطي والمتجر، طلباتي، بياناتي، الإشعارات، أمان الحساب، الدعم الفني.
 
 Pages with no guide:
 
 - Simple text pages (privacy, terms, about the site). By the rule below, they get no guide.
-- A running competition (`/competition/<slug>/`). A guide never interrupts a timed quiz. The «المسابقات» guide explains taking one.
+- A competition while its questions are on. Its guide shows on the start screen only; a guide never interrupts a timed quiz.
+
+Real data in a guide: a scene may read `ctx` to show the page's own things instead of an example (`autoGuide(key, { ctx })`; a replay gets the same). The account walkthrough uses the person's name and photo, a service's guide its team's names and roles (never their numbers), a competition's guide its title and numbers. Without them the scene shows its example, labelled «مثال».
 
 ### On a page
 
@@ -90,6 +94,7 @@ Never add a long guide to a simple page.
 
 - The intro skips by double-tap or double-click.
 - «اعمل حساب» opens `join`, then the account page.
+- The music stays under the welcome's guide (a little lower) and fades when the site or the account shows. The narrator stops at the choice.
 - «ادخل الموقع» opens `home`, then the site.
 - A refresh returns to the same stage (`sessionStorage['athanasios.onboard.at']`).
 - The path is complete (`localStorage['athanasios.onboard.v1'] = '1'`) only when the person finishes or skips the guide. After that the intro doesn't play again.

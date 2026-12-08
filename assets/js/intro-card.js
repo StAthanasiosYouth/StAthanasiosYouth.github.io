@@ -351,8 +351,9 @@ export function playCardIntro({ onEnd } = {}) {
       if (choosing) return;
       choosing = true;
       root.classList.add('is-guiding');
-      // the guide is quiet: the music, the voice and the scene's sounds all leave softly
-      fadeMusic();
+      // the music stays under the guide (owner 2026-12-08), a little lower; it leaves when the page or the account
+      // shows (end / leave). The voice and the scene's sounds leave now.
+      underGuide();
       fadeVoice();
       if (sound) sound.silence();
       setOnboardAt({ s: 'guide', path, step: from });
@@ -363,7 +364,8 @@ export function playCardIntro({ onEnd } = {}) {
         completeOnboard();
         if (path === 'account') {
           root.classList.add('is-going');
-          return new Promise(resolve => setTimeout(() => { location.href = asset('account/'); resolve(); }, 420));
+          fadeMusic(0.22);
+          return new Promise(resolve => setTimeout(() => { location.href = asset('account/'); resolve(); }, 760));
         }
         end();
         return null;
@@ -383,14 +385,21 @@ export function playCardIntro({ onEnd } = {}) {
     $('[data-enter]').addEventListener('click', () => choose('site'));
 
     /* the music leaves softly (a choice, the end): 1.6 s, never a cut; once */
-    fadeMusic = () => {
+    fadeMusic = (k = 0.45) => {
       if (!music || !sound) return;
       const AC = sound.AC, t = AC.currentTime, m = music;
       music = null;
       m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t);
-      m.g.gain.setTargetAtTime(0, t, 0.45);
+      m.g.gain.setTargetAtTime(0, t, k);
       m.stop(t + 2.2);
     };
+    /* under a guide: the music keeps on, a little lower and steady */
+    function underGuide() {
+      if (!music || !sound) return;
+      const t = sound.AC.currentTime, g = music.g.gain;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(0.5, t + 1.2);
+    }
     /* the voice leaves with the music (a choice made while it speaks) */
     function fadeVoice() {
       if (!voice || !sound) return;

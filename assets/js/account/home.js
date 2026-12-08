@@ -112,6 +112,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
   async function openTourNow(mark) {
     const { openTour } = await import('./onboard.js');
     openTour(person(), {
+      manual: !mark,
       guest: !!(S.account.eligibility && S.account.eligibility.state === 'guest'),
       onDone: () => {
         if (!mark) return;
