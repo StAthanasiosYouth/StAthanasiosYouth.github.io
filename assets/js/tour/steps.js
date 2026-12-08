@@ -78,7 +78,14 @@ function serviceNames() {
   return two.length === 2 ? `${two[0]} و${two[1]}` : two[0] || '';
 }
 
-const EXAMPLE = 'ده مثال توضيحي بس، علشان تعرف مكانها.';
+/* «مناسبات كنيستنا»'s door in «خبزنا اليومي»'s section, when it shows (its link can be display: contents: then its <li>) */
+function occasionsDoor() {
+  const a = document.querySelector('#brs a[href*="s=church"]');
+  if (!a) return null;
+  return shown(a) ? a : shown(a.closest('li')) ? a.closest('li') : null;
+}
+
+const EXAMPLE ='ده مثال توضيحي بس، علشان تعرف مكانها.';
 
 /* ---------- the stand-ins: the real section's own look, the real posters, marked «مثال توضيحي» ---------- */
 
@@ -194,16 +201,15 @@ export const STEPS = [
     find: () => pick('#brs', '#main .br-home'),
     kicker: 'خبزنا اليومي',
     title: 'كلمة كل يوم',
-    text: 'كل يوم آية وموضوع تعيش بيه يومك، وتأمل قصير تكتبه. ولو تحب، يفكّرك في الميعاد اللي يناسبك.',
+    // its «مناسبات كنيستنا» door has its own step where it shows; where it doesn't (a phone), it is said here
+    text: () => 'كل يوم آية وموضوع تعيش بيه يومك، وتأمل قصير تكتبه. ولو تحب، يفكّرك في الميعاد اللي يناسبك.'
+      + (occasionsDoor() ? '' : ' وجوّاه «مناسبات كنيستنا»: أعياد القديسين وذكرياتهم في يومها.'),
     go: 'صفحة «خبزنا اليومي»'
   },
   {
     key: 'occasions', group: 'page', icon: 'church',
     // its door in «خبزنا اليومي»'s section (on a phone the link is display: contents: its <li> is the box)
-    find: () => {
-      const a = document.querySelector('#brs a[href*="s=church"]');
-      return shown(a) ? a : a && shown(a.closest('li')) ? a.closest('li') : null;
-    },
+    find: () => occasionsDoor(),
     kicker: 'مناسبات كنيستنا',
     title: 'أعيادنا وقديسينا في يومها',
     text: 'جوه «خبزنا اليومي» هتلاقي مناسبات كنيستنا: أعياد القديسين وذكرياتهم، كل واحدة في يومها.',

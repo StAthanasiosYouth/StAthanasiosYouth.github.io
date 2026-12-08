@@ -174,6 +174,7 @@ The owner's order was the last item before Stage 02 closes. It adds a tour that 
   - Reduced motion.
 - The real first-visit path was checked in a browser: intro → double-tap → «ادخل الموقع» → guide → skip → tour at «hello». No tour opened during the guide.
 - Screenshots of every step at 390×844, 844×390 and 1440×900, with and without open content.
+- After release, a live check found that phones hide «خبزنا اليومي»'s doors entirely. There the occasions step is left out, and the «خبزنا اليومي» step mentions «مناسبات كنيستنا» instead (8d1c91b and the next commit).
 - Unit tests: 880 run, 879 pass. The one failure is the same older SEO item (the owner's test content).
 - The e2e suites were compared with the base commit `5a6a76a`, suite by suite. Each suite fails the same tests in both trees: browser, refine-a, final-s, layout, pages-public, nav-home and push-hint. These failures come from localhost CORS, map tiles, and the owner's test content.
   - refine-a's «reduced motion» test is flaky in both trees.
