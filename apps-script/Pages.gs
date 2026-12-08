@@ -2180,7 +2180,7 @@ function pageStubHead_(kind, def, siteUrl) {
   if (description.length < 70) description = (description ? description + ' — ' : '') + (kind === 'event' ? 'فعالية من ' : 'خدمة من ') + 'أسرة البابا أثناسيوس الرسولي للشباب، كنيسة أبي سيفين بسفاجا.';
   var picture = def.cover && def.cover.src ? def.cover : null;
   var imageUrl = picture ? base + picture.src : base + 'assets/img/og-image.png?v=s01';
-  var alt = picture ? (picture.alt || def.title) : 'شعار أسرة البابا أثناسيوس الرسولي مع اسم الخدمة';
+  var alt = picture ? (picture.alt || def.title) : 'شعار أسرة البابا أثناسيوس الرسولي في النص، وحواليه شعارات «مناسبات كنيستنا» و«خبزنا اليومي» والألعاب، على صورة كنيستنا';
   var e = compEscapeHtml_;
 
   return [

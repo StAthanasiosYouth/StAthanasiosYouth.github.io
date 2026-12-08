@@ -1059,7 +1059,7 @@ function compStubHead_(def, siteUrl) {
   var description = compLine_(def.description || def.shortTitle || def.title).slice(0, 200);
   var banner = def.banner && def.banner.src ? def.banner : null;
   var image = banner ? base + banner.src : base + 'assets/img/og-image.png?v=s01';
-  var alt = banner ? (banner.alt || def.title) : 'شعار أسرة البابا أثناسيوس الرسولي مع اسم الخدمة';
+  var alt = banner ? (banner.alt || def.title) : 'شعار أسرة البابا أثناسيوس الرسولي في النص، وحواليه شعارات «مناسبات كنيستنا» و«خبزنا اليومي» والألعاب، على صورة كنيستنا';
   var e = compEscapeHtml_;
 
   return [
