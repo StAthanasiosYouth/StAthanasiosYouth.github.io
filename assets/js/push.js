@@ -481,7 +481,14 @@ export function maybeNudge() {
   const now = Date.now();
 
   if (pushSupport() !== 'ok' || permission() !== 'default' || !shouldNudge(memo, now)) return false;
-  if (document.documentElement.classList.contains('has-sheet') || document.hidden) return false;
+  // never over a sheet, a guide (gd-on) or the home's spotlight tour (spot-on)
+  if (['has-sheet', 'gd-on', 'spot-on'].some(c => document.documentElement.classList.contains(c)) || document.hidden) return false;
+  // the home's spotlight tour is due (it follows the first guide) or in the middle: the invitation waits for a later visit
+  try {
+    const spot = JSON.parse(localStorage.getItem('athanasios.spot.v1') || 'null') || {};
+    if ((spot.due && !spot.v) || sessionStorage.getItem('athanasios.spot.at')) return false;
+  }
+  catch { /* no storage: nothing is due */ }
 
   saveMemo({ ...memo, nudges: (Number(memo.nudges) || 0) + 1, nudgedAt: now });
 

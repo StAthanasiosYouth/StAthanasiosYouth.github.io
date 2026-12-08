@@ -13,6 +13,18 @@ The site explains itself to each person, briefly, once, section by section. This
 - Example data is labelled with «مثال». Never use a real person's data.
 - Keep a person's place on the page. A guide is a dialog over the page and never navigates.
 
+### The home page's spotlight tour is part of the same rule
+
+The home page has a second, separate way to learn it: the spotlight tour «خد جولة في الصفحة» (`assets/js/tour/`). It dims the screen and lights the home page's real parts one by one. The same Definition of Done applies to it:
+
+- **Anything new on the home page** (a section, a button, a bar item): check what it means for the tour in the same change. If people need to know it, add a step to `tour/steps.js`.
+- **A part whose job changes**: update its step's words.
+- **A part that is removed**: remove its step.
+- **A section that shows «قريبًا» and then opens** (the games corner today): update its step to say what it really does now. This belongs to that section's own launch, not to a later cleanup.
+- **Ordis**, when it is built: review the picture guide (`home`) and the tour, and add the right steps in the same phase.
+- A feature is not done if the guides or the tour become out of date because of it. Nobody has to ask for this.
+- Every change to the steps raises `TOUR.v` in `tour/plan.js`. A new step worth showing to people who already took the tour gets `since: <new v>`, and `<new v>` goes into `TOUR.news`.
+
 ## How it works
 
 | Part | File |
@@ -98,3 +110,45 @@ Never add a long guide to a simple page.
 - «ادخل الموقع» opens `home`, then the site.
 - A refresh returns to the same stage (`sessionStorage['athanasios.onboard.at']`).
 - The path is complete (`localStorage['athanasios.onboard.v1'] = '1'`) only when the person finishes or skips the guide. After that the intro doesn't play again.
+
+## The home page's spotlight tour («خد جولة في الصفحة»)
+
+The picture guide `home` shows the site in posters and logos. The tour shows the home page itself: the screen dims to the family's navy, one real part stays lit inside a gold ring, and a small card beside it says what that part is and where it leads. It adds to the guides and never replaces them.
+
+| Part | File |
+| --- | --- |
+| The steps (what is lit, the words, the stand-ins) | `assets/js/tour/steps.js` |
+| The version (`v`, `news`) | `assets/js/tour/plan.js` |
+| The player (the light, the card, scrolling, following the page) | `assets/js/tour/spotlight.js` |
+| The look (loaded only when the tour opens) | `assets/css/spot.css` |
+| Device state | `guide/state.js` (`spot*`) |
+| Tests | `tests/tour.test.mjs`, `tests/tour.e2e.mjs` |
+
+**When it opens by itself.** Once, right after the home's first guide ends, whether the person finished it or skipped it. That guide is either the welcome's «ادخل الموقع» or the home's own guide for someone who skipped the intro path. The tour waits until nothing else is open: no opening, guide, sheet, «المزيد», or notifications card. While the tour is due or running, the notifications invitation waits for a later visit. The tour never plays the intro or its music. People who used the site before the tour existed are not shown it automatically; they find it at the end of the page.
+
+**State.** `localStorage['athanasios.spot.v1'] = { due: 1 }` until the tour is finished or skipped, then `{ v }`. The tour's state is separate from the guides. A refresh in the middle returns to the same step (`sessionStorage['athanasios.spot.at']`), and only one tour ever runs at a time.
+
+**Opening it again.** The end of the home page has two separate choices: «اتعرّف على موقع الأسرة» (the picture guide) and «خد جولة في الصفحة» (the tour). «المزيد» on the home page also has «جولة في الصفحة».
+
+**Steps.** Each step has a key, a group, `find`, and its words:
+
+- The groups run in this order: `top`, then `page`, then `end`. Within `page`, steps are sorted by where they stand on the page, so the tour only moves down, whatever order the admin gave the sections.
+- A step whose part isn't on the page is left out. For example, «خبزنا اليومي» only appears while it is open.
+- A section that shows only while something is open (competitions, trips and conferences, games) gets a **stand-in**:
+  - It is a copy of the real section's look with the real covers and posters.
+  - It is labelled «مثال توضيحي», and the card says it is only an example.
+  - It is `inert`: nothing in it can be tapped.
+  - It writes nothing anywhere.
+  - It is placed where the section really stands (`content.layout`), and it is removed when its step or the tour ends.
+- When there is real content, the tour lights the real content instead.
+
+**Behaviour.**
+
+- Nothing under the dim can be tapped. A tap on the dim makes the card nod.
+- The page doesn't scroll by hand while the tour is on. No text gets selected, and there is no blue tap flash.
+- The light and the card follow the page when the screen is resized or the phone is turned, when pictures load, or when a new revision is drawn.
+- The card is placed beside, under or over the lit part, and never covers it. When there is no room, the light is narrowed to what stays above the card. On a phone on its side the card is wide and low.
+- Controls: «التالي», «السابق» and «تخطّي الجولة». The keys are ← → and Esc.
+- Reduced motion turns off the glide.
+- At the end, the page is whole again. The first tour ends at the top of the page; a tour opened by hand ends where it was opened.
+- Automated browsers only get it with `?gd=1`.

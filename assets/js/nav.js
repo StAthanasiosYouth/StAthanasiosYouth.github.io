@@ -506,6 +506,8 @@ export function moreGroups(content, { home = false, doc = document, bread = fals
   if (bread) pages.push({ title: 'خبزنا اليومي', href: new URL('daily-bread/', ROOT).href, icon: 'book' });
   pages.push({ title: 'نقاطي والمسابقات', href: new URL('points/', ROOT).href, icon: 'trophy' });
   pages.push({ title: document.querySelector('[data-gd-again]') ? 'شرح القسم ده' : 'شرح الموقع', action: 'tour', icon: 'info' });
+  // the home page's spotlight tour (tour/), on the home page only
+  if (home) pages.push({ title: 'جولة في الصفحة', action: 'spot', icon: 'sparkle' });
   return [
     { title: 'في الرئيسية', items: places },
     { title: 'تابعنا', items: social },
@@ -565,6 +567,14 @@ async function openMore(button) {
           const again = here && here.querySelector('button');
           if (again) setTimeout(() => again.click(), 260);
           else import('./guide/engine.js').then(m => m.openGuide('home', { manual: true })).catch(error => console.warn(error));
+        });
+      }
+      else if (item.action === 'spot') {
+        link.href = '#';
+        link.addEventListener('click', event => {
+          event.preventDefault();
+          closeMore(dialog);
+          setTimeout(() => import('./tour/spotlight.js').then(m => m.openTour({ manual: true, ctx: { content: content || {} } })).catch(error => console.warn(error)), 260);
         });
       }
       else if (item.url) { link.href = item.url; link.target = '_blank'; link.rel = 'noopener'; }

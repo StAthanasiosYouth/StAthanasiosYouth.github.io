@@ -139,6 +139,11 @@ function turnSlides(section) {
   }, { passive: true });
   ['pointerdown', 'touchstart', 'focusin'].forEach(t => track.addEventListener(t, arm, { passive: true }));
   [...dots.children].forEach((d, i) => d.addEventListener('click', () => { goTo(i); arm(); }));
+  // the spotlight tour (tour/) shows one slide and holds it while it is lit; -1 lets the slides turn again
+  section.addEventListener('spot:slide', event => {
+    if (event.detail >= 0) { clearInterval(slideTimer); goTo(event.detail, false); }
+    else arm();
+  });
   mark();
   arm();
 }
@@ -296,6 +301,28 @@ function newsRail(section, items, nowStamp) {
 }
 
 
+/* ---------- the two guides, at the end of the page (Stage 02) ----------
+   «اتعرّف على موقع الأسرة»: the home's picture guide (guide/guides/home.js), the whole site in posters and logos.
+   «خد جولة في الصفحة»: the spotlight tour (tour/), on this page itself. Both any time, never instead of each other. */
+
+function guideDoors(content) {
+  const art = (cls, n) => h('span', { class: 'tdoor__art ' + cls, 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i')));
+  const door = (cls, artNode, title, line, open) => h('button', { type: 'button', class: 'tdoor ' + cls, onclick: open },
+    artNode,
+    h('span', { class: 'tdoor__txt' }, h('b', {}, title), h('small', {}, line)),
+    h('span', { class: 'tdoor__go', 'aria-hidden': 'true' }, iconNode('arrow')));
+  return h('section', { class: 'widget tdoors', 'data-area': 'tour-doors', 'data-wide': '', 'aria-labelledby': 'tdoors-t' },
+    h('div', { class: 'tdoors__head' },
+      h('h2', { class: 'widget__title', id: 'tdoors-t' }, iconNode('info'), 'تتعرّف على الموقع إزاي؟'),
+      h('p', {}, 'شرحين مختلفين… اختار اللي يناسبك، وارجع لهم في أي وقت.')),
+    h('div', { class: 'tdoors__grid' },
+      door('tdoor--guide', art('tdoor__art--film', 3), 'اتعرّف على موقع الأسرة', 'عرض قصير بالصور والبوسترات: كل اللي في الموقع وبيفيدك في إيه.',
+        () => import('./guide/engine.js').then(m => m.openGuide('home', { manual: true })).catch(error => console.warn(error))),
+      door('tdoor--tour', art('tdoor__art--spot', 4), 'خد جولة في الصفحة', 'على الصفحة دي نفسها: هننوّر لك كل جزء ونقولك بيعمل إيه وبيوديك فين.',
+        () => import('./tour/spotlight.js').then(m => m.openTour({ manual: true, ctx: { content } })).catch(error => console.warn(error)))));
+}
+
+
 /* ---------- the arrangement ---------- */
 
 /* the phone's bottom bar shows this icon for the section (nav.js placeTab): the one chosen in the admin */
@@ -389,7 +416,7 @@ export function arrangeHome(flow, footer, { content, nowStamp, news }) {
     out.push(tabIcon(item.el, item.section?.icon));
   }
 
-  out.push(footer);
+  out.push(guideDoors(content), footer);
 
   return out;
 

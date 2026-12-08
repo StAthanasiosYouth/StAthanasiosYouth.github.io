@@ -4648,3 +4648,37 @@ html[data-intro="card"] body > :not(.ic):not(dialog.st):not(dialog.gd) { visibil
 .s2-chip:focus-visible, .s2-ev:focus-visible, .s2-nw:focus-visible, .s2-slide:has(.stretched:focus-visible), .s2-rail--sv .item-card:has(.stretched:focus-visible) { outline: 2px solid var(--gold-hi); outline-offset: -2px; }
 /* the cover fill above is the card's own picture only (> img): the partner's mark keeps its plate size */
 .s2-ev .item-card__partner { position: relative; margin: 4px 0 2px; font-size: .72rem; color: var(--text-2); }
+
+/* =========================================================
+   THE TWO GUIDES, at the end of the home page (Stage 02, final addition: home.js guideDoors)
+   «اتعرّف على موقع الأسرة» = the picture guide · «خد جولة في الصفحة» = the spotlight tour (tour/, spot.css)
+========================================================= */
+.tdoors { display: grid; gap: 14px; background: radial-gradient(90% 120% at 100% 0%, rgba(var(--gold-rgb), .09), rgba(var(--gold-rgb), 0) 62%), var(--navy-900); }
+.tdoors__head .widget__title { display: flex; align-items: center; gap: 8px; margin: 0; }
+.tdoors__head .widget__title .icon { color: var(--gold-hi); }
+.tdoors__head p { margin: 4px 0 0; color: var(--text-2); font-size: .9rem; }
+.tdoors__grid { display: grid; gap: 12px; }
+.tdoor { appearance: none; font: inherit; color: var(--text); text-align: start; cursor: pointer; display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 14px 12px 12px; border-radius: 20px; border: 1px solid var(--gold-line); background: linear-gradient(160deg, rgb(12 40 72 / .8), rgb(6 24 45 / .85)); transition: transform .3s var(--ease-out), border-color .2s, box-shadow .3s; -webkit-tap-highlight-color: transparent; }
+.tdoor:hover { transform: translateY(-2px); border-color: var(--gold-line-strong); box-shadow: 0 14px 30px rgb(0 0 0 / .3); }
+.tdoor:active { transform: scale(.985); }
+.tdoor:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.tdoor__txt b { display: block; font-size: 1.02rem; font-weight: 800; line-height: 1.45; }
+.tdoor__txt small { display: block; margin-top: 2px; color: var(--text-2); font-size: .82rem; line-height: 1.65; }
+.tdoor__go { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--gold-line-strong); color: var(--gold-hi); }
+.tdoor__go .icon { width: 18px; height: 18px; }
+.tdoor--tour .tdoor__go { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: var(--gold-ink); border: 0; }
+/* the pictures: a fan of covers (the picture guide), a page with a moving light (the tour) */
+.tdoor__art { position: relative; width: 72px; height: 72px; border-radius: 18px; overflow: hidden; background: rgb(2 9 20 / .7); border: 1px solid var(--gold-line); }
+.tdoor__art--film i { position: absolute; width: 34px; height: 46px; top: 13px; border-radius: 7px; border: 1px solid rgba(var(--gold-hi-rgb), .45); box-shadow: 0 6px 12px rgb(0 0 0 / .4); }
+.tdoor__art--film i:nth-child(1) { inset-inline-start: 7px; rotate: -12deg; background: linear-gradient(160deg, rgb(var(--gold-deep-rgb)), rgb(var(--gold-1a1205-rgb))); }
+.tdoor__art--film i:nth-child(2) { inset-inline-start: 19px; top: 10px; rotate: 0deg; z-index: 1; background: linear-gradient(160deg, #1d4f80, #0a2440); }
+.tdoor__art--film i:nth-child(3) { inset-inline-start: 31px; rotate: 12deg; background: linear-gradient(160deg, #8f3a24, #3b130b); }
+.tdoor__art--film::after { content: ""; position: absolute; z-index: 2; left: 50%; top: 50%; width: 0; height: 0; translate: -35% -50%; border-block: 7px solid transparent; border-inline-end: 11px solid var(--gold-hi); filter: drop-shadow(0 1px 3px rgb(0 0 0 / .6)); }
+.tdoor__art--spot { display: grid; align-content: center; gap: 7px; padding: 0 12px; }
+.tdoor__art--spot i { display: block; height: 8px; border-radius: 4px; background: rgb(255 255 255 / .22); }
+.tdoor__art--spot i:nth-child(2) { width: 70%; } .tdoor__art--spot i:nth-child(3) { width: 85%; } .tdoor__art--spot i:nth-child(4) { width: 55%; }
+.tdoor__art--spot::after { content: ""; position: absolute; left: 8px; right: 8px; top: 9px; height: 18px; border-radius: 7px; border: 1.5px solid var(--gold-hi); box-shadow: 0 0 0 80px rgb(1 6 15 / .62), 0 0 12px rgba(var(--gold-rgb), .6); animation: tdoor-light 4.8s var(--ease-out) infinite; }
+@keyframes tdoor-light { 0%, 18% { translate: 0 0; } 25%, 43% { translate: 0 15px; } 50%, 68% { translate: 0 30px; } 75%, 93% { translate: 0 45px; } 100% { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .tdoor__art--spot::after { animation: none; } }
+@media (min-width: 640px) { .tdoors__grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1024px) { .tdoors { grid-template-columns: minmax(220px, .7fr) 2fr; align-items: center; gap: 24px; } }

@@ -120,3 +120,61 @@ Tests: `tests/guides.test.mjs` has 13 tests. Unit tests: 874/875 (the same older
   - The list guide `competitions` is now v2 (the list only).
 - **Music.** It stays under the welcome's guide, a little lower. It fades when the site or the account shows. The narrator still stops at the choice.
 - **Tests.** account-page e2e: its axe helper now waits only for animations that end, because a guide's sky loops forever. The result is 17/17. comp-public 12/12, comp-portal 9/9, pages-public same as the base. Unit tests: 875/876 (the same older SEO item).
+
+## Final addition: the home page's spotlight tour (2026-12-08)
+
+The owner's order was the last item before Stage 02 closes. It adds a tour that runs on the home page itself and keeps every guide as it is.
+
+### What was built
+
+- **The tour** (`assets/js/tour/`, `assets/css/spot.css`):
+  - The screen dims to navy and one real part of the home page stays lit inside a gold ring. A small card beside it says what that part is and where it leads, in short Egyptian Arabic.
+  - The light glides to the next part and the page scrolls there. Each landing gets one soft pulse.
+  - The card is placed by the room around the lit part: beside it on wide screens, under or over it otherwise, or as a wide, low card on a phone on its side. It never covers the lit part and never leaves the screen.
+  - There is a progress bar and «٣ من ١٥». The controls are «التالي», «السابق» and «تخطّي الجولة» at any time, plus ← → and Esc.
+- **Steps** (`tour/steps.js`):
+  - The top bar: hello, the account (the bottom bar on a phone), «نقاطي», and the notifications bell.
+  - Then the page, top to bottom, in whatever order the admin set: the suggestions, «صوتك يهمنا» (its slide is shown and held), the meeting, «خبزنا اليومي» and «مناسبات كنيستنا», the games, competitions, trips/conferences/bookings, news, services (by their real names), «حول كنيستنا», and contacting the service.
+  - Last: the phone's bottom bar, and the two guide choices at the end of the page.
+  - A step whose part isn't on the page is left out.
+- **Stand-ins.** Competitions, trips and conferences, and the games show only while something is open. When nothing is, their step shows a stand-in in the section's real place:
+  - It uses the competitions cover, the «Back to University» trip poster and the conference poster, and the games logo with «قريبًا».
+  - It is labelled «مثال توضيحي», and the card says «مش مسابقة شغالة» or «مش حجز مفتوح».
+  - It is `inert`, writes nothing anywhere, and is gone when its step ends.
+  - When there is real content, the tour lights the real content instead.
+- **Games.** Only as they are now: «هنا هتلاقي ألعاب الأسرة قريبًا، وهتقدر تستمتع بيها أول ما الركن يفتح.» Ordis is not mentioned.
+- **Timing.**
+  - The tour opens once, right after the home's first guide (the welcome's «ادخل الموقع», or the home's own first guide), once nothing else is open.
+  - It never opens during the intro, the welcome or a guide.
+  - It never shows together with the notifications invitation: the invitation waits for a later visit.
+  - It never restarts the intro or its music.
+  - Once it is finished or skipped, it is never shown again by itself.
+  - Its state is kept apart from the guides (`athanasios.spot.v1`).
+  - A refresh returns to the same step, with only one tour.
+- **The end of the home page.** A new «تتعرّف على الموقع إزاي؟» block has two separate choices. «اتعرّف على موقع الأسرة» opens the picture guide, as before. «خد جولة في الصفحة» opens the tour. Each has its own small drawing: a fan of covers, and a page with a moving light. The share widget's old «شرح الموقع» button was removed because it is replaced by these choices. «المزيد» on the home page also has «جولة في الصفحة».
+- **While the tour is on:**
+  - Nothing under the dim can be tapped: a tap makes the card nod.
+  - The page doesn't scroll by hand, no text is selected, and there is no blue tap flash.
+  - The light and card follow the page when it is resized or the phone is turned, when pictures load, or when a new revision is drawn.
+  - At the end, every stand-in is gone, scrolling and taps work again, and the page is back where it was.
+- **The permanent rule** now covers the tour as well. It is in `docs/USER-GUIDES.md`, the project `CLAUDE.md` (local) and memory.
+
+### Tests
+
+- `tests/tour.test.mjs` (4 tests): the version and its news; unique keys; every step has its words; the stand-ins and «قريبًا»; nothing unbuilt is explained.
+- `tests/tour.e2e.mjs` (11 tests):
+  - The tour comes after the home guide and never over it.
+  - Once it is skipped, it never shows by itself again.
+  - A refresh returns to the same step.
+  - Every step, on a phone, a turned phone, a tablet and a desktop: something real is lit, the card doesn't cover it, the card stays on screen, and the page is whole after.
+  - Nothing open: labelled, inert stand-ins that leave with their step.
+  - Real content: no stand-in.
+  - A tap on the dim reaches nothing, and a turn in the middle of a step refits.
+  - The two choices are separate; «السابق» and Esc work; «المزيد» has the tour.
+  - Reduced motion.
+- The real first-visit path was checked in a browser: intro → double-tap → «ادخل الموقع» → guide → skip → tour at «hello». No tour opened during the guide.
+- Screenshots of every step at 390×844, 844×390 and 1440×900, with and without open content.
+- Unit tests: 880 run, 879 pass. The one failure is the same older SEO item (the owner's test content).
+- The e2e suites were compared with the base commit `5a6a76a`, suite by suite. Each suite fails the same tests in both trees: browser, refine-a, final-s, layout, pages-public, nav-home and push-hint. These failures come from localhost CORS, map tiles, and the owner's test content.
+  - refine-a's «reduced motion» test is flaky in both trees.
+  - layout's order lists now include the new `tour-doors` block.

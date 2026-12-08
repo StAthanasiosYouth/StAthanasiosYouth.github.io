@@ -96,7 +96,7 @@ test('the default page: every section in its usual order', async () => {
   const { page, areas, problems, close } = await open(publish(), THURSDAY_NOON);
   // the home's arrangement (S2, home.js): Suggestions, then the greeting + the meeting, then the admin's order;
   // the two people as a pair
-  assert.deepEqual(areas.filter(a => a !== 'section'), ['s2-sugg', 's2-side', 'banner', 'news', 'location', 's2-people', 'share', 'footer'].filter(a => areas.includes(a)));
+  assert.deepEqual(areas.filter(a => a !== 'section'), ['s2-sugg', 's2-side', 'banner', 'news', 'location', 's2-people', 'share', 'tour-doors', 'footer'].filter(a => areas.includes(a)));
   assert.ok(await page.$('[data-area="s2-side"] > [data-area="meeting"]'), 'the meeting beside Suggestions');
   assert.ok(await page.$('[data-area="s2-sugg"] [data-area="featured"]'), 'the featured card is a slide');
   assert.deepEqual(await page.$$eval('[data-area="s2-people"] > [data-area]', n => n.map(x => x.dataset.area)), ['contacts', 'support']);
@@ -114,7 +114,8 @@ test('only the social links and one news item: everything else is gone', async (
   });
   const { page, areas, problems, close } = await open(content, THURSDAY_NOON);
   // no featured card and no meeting: no Suggestions; the side keeps the account nudge
-  assert.deepEqual(areas.filter(a => a !== 'footer'), ['s2-side', 'news', 'section']);
+  // (the two guides always close the page, before the footer: home.js guideDoors)
+  assert.deepEqual(areas.filter(a => a !== 'footer'), ['s2-side', 'news', 'section', 'tour-doors']);
   assert.deepEqual(await sectionTitles(page), ['تابعنا']);
   assert.equal(await page.$('[data-area="meeting"]'), null);
   // the bell has no meeting notification either

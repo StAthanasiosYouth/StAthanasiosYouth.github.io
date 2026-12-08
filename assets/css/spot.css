@@ -1,0 +1,167 @@
+/*
+ * THE HOME PAGE'S SPOTLIGHT TOUR (Stage 02, final addition): tour/spotlight.js. Loaded only when the tour opens.
+ * The page dims to the family's navy; the part being explained stays lit inside a gold ring; a small card beside
+ * it, never over it. The light is moved by the player frame by frame (its place is set through the CSSOM).
+ */
+
+/* while it is on: no selecting, no blue tap flash, no smooth-scroll fighting the player's own glide */
+html.spot-on { scroll-behavior: auto !important; }
+html.spot-on body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+html.spot-on ::selection { background: transparent; }
+/* the notifications pill and card never sit on top of the tour */
+html.spot-on .push-nudge, html.spot-on .bell-hint { visibility: hidden; }
+
+.spot {
+  --spot-dim: rgba(1, 6, 15, .8);
+  --spot-ease: cubic-bezier(.22, 1, .36, 1);
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: transparent; color: var(--text, #f5f7fb);
+  overflow: hidden; touch-action: none; overscroll-behavior: contain;
+  font-family: var(--font-ui, "Cairo", system-ui, sans-serif);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.spot::backdrop { background: transparent; }
+.spot:focus { outline: none; }
+
+.spot__veil { position: absolute; inset: 0; cursor: default; }
+
+/* the light: a window cut in the dim (its huge shadow is the dim) */
+.spot__hole, .spot__ring { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; will-change: transform, width, height; }
+.spot__hole { box-shadow: 0 0 0 200vmax var(--spot-dim); animation: spot-dim .45s ease both; }
+@keyframes spot-dim { from { box-shadow: 0 0 0 200vmax rgba(1, 6, 15, 0); } }
+/* the gold ring around it, and one soft pulse each time it lands */
+.spot__ring {
+  border: 1.5px solid rgba(var(--gold-hi-rgb), .95);
+  box-shadow: 0 0 0 4px rgba(var(--gold-rgb), .16), 0 0 26px 2px rgba(var(--gold-rgb), .42), inset 0 0 22px rgba(var(--gold-rgb), .14);
+  transition: opacity .25s ease;
+}
+.spot__ring::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid rgba(var(--gold-hi-rgb), .7); opacity: 0; }
+.spot__ring.is-on::after { animation: spot-pulse 1.1s var(--spot-ease) .05s 1; }
+@keyframes spot-pulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.08); } }
+.spot__ring.is-gone { opacity: 0; }
+
+/* the card */
+.spot__card {
+  position: absolute; top: 0; left: 0; z-index: 2;
+  width: min(370px, calc(100vw - 24px));
+  padding: 14px 16px 12px; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(14, 42, 76, .97), rgba(6, 22, 42, .98));
+  border: 1px solid rgba(var(--gold-hi-rgb), .3);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255, 255, 255, .06);
+  transition: opacity .28s ease, scale .32s var(--spot-ease), filter .28s ease;
+  transform-origin: 50% 50%;
+}
+.spot__card.is-out { opacity: 0; scale: .96; filter: blur(2px); pointer-events: none; transition-duration: .14s; }
+.spot__card[data-side="below"] { transform-origin: 50% 0; }
+.spot__card[data-side="above"], .spot__card[data-side="over"] { transform-origin: 50% 100%; }
+.spot__card.is-nudge { animation: spot-nudge .42s ease 1; }
+@keyframes spot-nudge { 25% { rotate: -1.2deg; } 50% { rotate: 1.2deg; } 75% { rotate: -.6deg; } }
+
+.spot__bar { position: absolute; top: 0; inset-inline: 18px; height: 3px; border-radius: 0 0 3px 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.spot__bar i { position: absolute; inset-block: 0; inset-inline-start: 0; display: block; width: 0; border-radius: inherit; background: linear-gradient(90deg, rgb(var(--gold-hi-rgb)), rgb(var(--gold-rgb))); box-shadow: 0 0 10px rgba(var(--gold-rgb), .8); transition: width .5s var(--spot-ease); }
+
+.spot__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 6px; }
+.spot__label { font-size: .74rem; font-weight: 700; color: var(--text-3, #8d9db3); letter-spacing: 0; }
+.spot__skip { appearance: none; border: 0; background: transparent; color: var(--text-2, #b9c5d5); font: inherit; font-size: .82rem; font-weight: 700; padding: 6px 4px; min-height: 36px; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .25); text-underline-offset: 4px; }
+.spot__skip:hover { color: var(--text, #fff); }
+
+.spot__kicker { display: flex; align-items: center; gap: 7px; margin: 0 0 2px; color: rgb(var(--gold-hi-rgb)); font-weight: 800; font-size: .8rem; }
+.spot__kicker .icon { width: 17px; height: 17px; flex: none; }
+.spot__t { margin: 0 0 4px; font-family: var(--font-display, "Aref Ruqaa", serif); font-weight: 700; font-size: 1.32rem; line-height: 1.45; color: var(--text, #fff); outline: none; }
+.spot__p { margin: 0; color: var(--text-2, #b9c5d5); font-size: .95rem; line-height: 1.8; }
+.spot__go { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; font-size: .82rem; color: var(--text-3, #8d9db3); }
+.spot__go b { color: rgb(var(--gold-soft-rgb)); font-weight: 800; }
+.spot__go .icon { width: 16px; height: 16px; color: rgb(var(--gold-rgb)); }
+.spot__note { display: flex; align-items: flex-start; gap: 7px; margin: 9px 0 0; padding: 7px 10px; border-radius: 12px; background: rgba(var(--gold-rgb), .1); border: 1px dashed rgba(var(--gold-hi-rgb), .45); font-size: .82rem; line-height: 1.7; color: var(--text, #fff); font-weight: 700; }
+.spot__note .icon { width: 16px; height: 16px; flex: none; margin-top: 3px; color: rgb(var(--gold-hi-rgb)); }
+.spot__copy > * { animation: spot-line .42s var(--spot-ease) both; }
+.spot__card.is-out .spot__copy > * { animation: none; }
+.spot__copy > :nth-child(2) { animation-delay: .04s; }
+.spot__copy > :nth-child(3) { animation-delay: .08s; }
+.spot__copy > :nth-child(n+4) { animation-delay: .12s; }
+@keyframes spot-line { from { opacity: 0; transform: translateY(6px); } }
+
+.spot__nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 12px; }
+.spot__count { font-size: .78rem; font-weight: 700; color: var(--text-3, #8d9db3); white-space: nowrap; }
+.spot__btn { appearance: none; font: inherit; font-weight: 800; font-size: .92rem; min-height: 44px; padding: 0 16px; border-radius: 14px; cursor: pointer; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: var(--text, #fff); justify-self: start; white-space: nowrap; }
+.spot__btn:hover { background: rgba(255, 255, 255, .1); }
+.spot__btn--back.is-off { visibility: hidden; }
+.spot__btn--next { justify-self: end; border: 0; min-width: 104px; color: rgb(var(--gold-ink-rgb)); background: linear-gradient(180deg, rgb(var(--gold-hi-rgb)), rgb(var(--gold-rgb))); box-shadow: 0 8px 22px rgba(var(--gold-rgb), .3); }
+.spot__btn--next:hover { background: linear-gradient(180deg, rgb(var(--gold-light-rgb)), rgb(var(--gold-hi-rgb))); }
+.spot__btn--next.is-last { animation: spot-call 2.4s ease-in-out .8s infinite; }
+@keyframes spot-call { 50% { box-shadow: 0 0 0 7px rgba(var(--gold-rgb), .15), 0 8px 22px rgba(var(--gold-rgb), .3); } }
+.spot__btn:focus-visible, .spot__skip:focus-visible { outline: 3px solid rgb(var(--gold-hi-rgb)); outline-offset: 2px; }
+
+/* the small pointer from the card to the light */
+.spot__arrow { position: absolute; width: 14px; height: 14px; background: rgb(12, 37, 68); border: 1px solid rgba(var(--gold-hi-rgb), .3); rotate: 45deg; pointer-events: none; }
+.spot__card[data-side="below"] .spot__arrow { top: -8px; left: calc(var(--ax, 50%) - 7px); border-right: 0; border-bottom: 0; }
+.spot__card[data-side="above"] .spot__arrow { bottom: -8px; left: calc(var(--ax, 50%) - 7px); border-left: 0; border-top: 0; background: rgb(6, 23, 43); }
+.spot__card[data-side="right"] .spot__arrow { left: -8px; top: calc(var(--ay, 50%) - 7px); border-top: 0; border-right: 0; }
+.spot__card[data-side="left"] .spot__arrow { right: -8px; top: calc(var(--ay, 50%) - 7px); border-bottom: 0; border-left: 0; }
+.spot__card[data-side="over"] .spot__arrow { display: none; }
+
+/* leaving: the dim lifts and the light opens out */
+.spot.is-leaving .spot__hole { transition: box-shadow .4s ease; box-shadow: 0 0 0 200vmax rgba(1, 6, 15, 0); }
+.spot.is-leaving .spot__ring, .spot.is-leaving .spot__card { opacity: 0; transition: opacity .3s ease, scale .3s ease; scale: .97; }
+
+/* short screens (a phone on its side): a tighter card */
+@media (max-height: 520px) {
+  .spot__card { width: min(400px, calc(100vw - 24px)); padding: 10px 14px 9px; }
+  .spot__top { margin: 0 0 2px; }
+  .spot__t { font-size: 1.08rem; line-height: 1.35; margin-bottom: 2px; }
+  .spot__p { font-size: .84rem; line-height: 1.6; }
+  .spot__go, .spot__note { margin-top: 5px; }
+  .spot__note { padding: 4px 8px; }
+  .spot__nav { margin-top: 7px; }
+  .spot__btn { min-height: 38px; }
+}
+/* a phone on its side: a wide, low card (the words beside the buttons), so more of the page stays lit */
+@media (max-height: 520px) and (min-width: 600px) {
+  .spot__card { width: min(660px, calc(100vw - 24px)); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top top" "copy nav"; column-gap: 16px; }
+  .spot__top { grid-area: top; }
+  .spot__copy { grid-area: copy; min-width: 0; }
+  .spot__nav { grid-area: nav; grid-template-columns: none; grid-auto-rows: auto; align-content: end; justify-items: stretch; gap: 6px; margin: 0; }
+  .spot__nav .spot__btn--next { order: -1; }
+  .spot__nav .spot__count { text-align: center; }
+  .spot__btn, .spot__btn--next { justify-self: stretch; min-width: 0; }
+}
+@media (min-width: 1024px) {
+  .spot__card { width: 380px; }
+  .spot__t { font-size: 1.45rem; }
+}
+
+/* reduced motion: no glide, no pulse, the steps simply change */
+.spot--still *, .spot--still *::before, .spot--still *::after { animation: none !important; transition: none !important; }
+
+/* =========================================================
+   STAND-INS (only while their step is on): the real section's look, marked «مثال توضيحي»
+========================================================= */
+.spot-demo { position: relative; animation: spot-demo-in .5s var(--ease-out, ease) both; }
+@keyframes spot-demo-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+.spot-demo__flag { position: absolute; top: 12px; inset-inline-end: 12px; z-index: 3; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; background: rgba(2, 9, 20, .82); border: 1px dashed rgba(var(--gold-hi-rgb), .7); color: rgb(var(--gold-hi-rgb)); font-size: .74rem; font-weight: 800; }
+.spot-demo__flag .icon { width: 14px; height: 14px; }
+.spot-demo .section-head { margin-bottom: 12px; }
+.spot-demo .widget__title { display: flex; align-items: center; gap: 8px; margin: 0; }
+.spot-demo .widget__title .icon { color: rgb(var(--gold-hi-rgb)); }
+
+.spot-demo__card { display: grid; grid-template-columns: minmax(96px, 34%) 1fr; gap: 14px; align-items: center; padding: 10px; border-radius: 18px; border: 1px solid var(--gold-line-strong); background: rgba(8, 33, 61, .55); }
+.spot-demo__card > img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; }
+.spot-demo__body h3 { margin: 4px 0; font-size: 1.05rem; line-height: 1.4; }
+.spot-demo__body p { margin: 0; color: var(--text-2, #b9c5d5); font-size: .84rem; }
+.spot-demo__meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.spot-demo__meta > span { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; font-weight: 700; }
+.spot-demo__meta .icon, .spot-demo__when .icon { width: 15px; height: 15px; color: rgb(var(--gold-hi-rgb)); }
+.spot-demo__when { display: flex; align-items: center; gap: 6px; margin-top: 4px !important; }
+.spot-demo__state { padding: 2px 9px; border-radius: 999px; background: rgba(var(--gold-rgb), .16); color: rgb(var(--gold-hi-rgb)); }
+.spot-demo__state--soon { display: inline-flex; font-size: .78rem; font-weight: 800; }
+.spot-demo__cta { margin-top: 10px; pointer-events: none; }
+.spot-demo__ev { pointer-events: none; }
+
+.spot-demo__games { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 16px; align-items: center; }
+.spot-demo__logo { width: 100%; height: auto; max-width: 240px; justify-self: center; }
+.spot-demo--games .spot-demo__body h3 { font-size: 1.2rem; }
+.spot-demo--games .spot-demo__body p { font-size: .95rem; }
+@media (min-width: 1024px) {
+  .spot-demo__card { grid-template-columns: 180px 1fr; max-width: 640px; }
+  .spot-demo--ev .s2-rail { grid-auto-columns: calc((100% - 2 * 12px) / 3); }
+}

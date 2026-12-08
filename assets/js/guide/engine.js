@@ -19,7 +19,7 @@
 import { h } from '../dom.js';
 import { cue } from '../ui-sound.js';
 import { GUIDES } from './registry.js';
-import { seenVersion, markSeen } from './state.js';
+import { seenVersion, markSeen, spotDue } from './state.js';
 import { kit, asset, ar } from './kit.js';
 
 let active = null;
@@ -46,7 +46,7 @@ const lite = () => { const c = navigator.hardwareConcurrency || 8, m = navigator
    dialog the guide belongs to (a sheet that has its own guide), not counted */
 export function pageBusy(within = null) {
   const html = document.documentElement;
-  if (active || html.hasAttribute('data-intro') || ['ak-gated', 'br-intro-on', 'ch-entering'].some(c => html.classList.contains(c))) return true;
+  if (active || html.hasAttribute('data-intro') || ['ak-gated', 'br-intro-on', 'ch-entering', 'spot-on'].some(c => html.classList.contains(c))) return true;
   if (document.querySelector('body > .ic, .ak-gate, .br-intro, .ch-in, .gintro, #vm-intro, .ak-lb')) return true;
   return [...document.querySelectorAll('dialog[open]')].some(d => d !== within);
 }
@@ -316,6 +316,11 @@ function run(key, g, def, o) {
       document.documentElement.classList.remove('gd-on');
       active = null;
       if (!o.over && opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
+      // the home's first guide (the welcome's, or the home's own) is followed by the page's spotlight tour, once
+      if (key === 'home' && !o.manual) {
+        spotDue();
+        dispatchEvent(new CustomEvent('athanasios:guide-done', { detail: { key, how } }));
+      }
       resolve(how);
     }
 

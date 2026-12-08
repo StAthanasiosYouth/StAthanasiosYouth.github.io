@@ -211,6 +211,20 @@ function homeGuide() {
   (window.requestIdleCallback || (fn => setTimeout(fn, 1200)))(run);
 }
 
+/* the home page's spotlight tour (tour/): right after the home's first guide, once; after a refresh in the middle of
+   it, the same step. Only a few bytes decide; the tour itself loads only when it is due. */
+function homeTour() {
+  const ask = () => Promise.all([import('./guide/state.js'), import('./tour/plan.js')]).then(([state, plan]) => {
+    const s = state.spotState();
+    const at = state.spotAt();
+    const due = (at && Number.isInteger(at.i)) || (!s.v && s.due) || (s.v && s.v < plan.TOUR.v);
+    if (due) return import('./tour/spotlight.js').then(m => m.autoTour(() => ({ content: current || {} })));
+    return null;
+  }).catch(error => console.warn(error));
+  (window.requestIdleCallback || (fn => setTimeout(fn, 1200)))(ask);
+  addEventListener('athanasios:guide-done', event => { if (event.detail && event.detail.key === 'home') ask(); });
+}
+
 /* the sheets' content (detail.js) is not part of the first visit: it comes
    with the sheets' stylesheet (the first touch, or a deep link). A route
    that changed meanwhile is not opened late. */
@@ -431,6 +445,7 @@ function startSite() {
   startIntro();
   startPush();
   homeGuide();
+  homeTour();
 
 }
 
