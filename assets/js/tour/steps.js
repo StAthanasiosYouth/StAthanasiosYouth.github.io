@@ -199,7 +199,11 @@ export const STEPS = [
   },
   {
     key: 'occasions', group: 'page', icon: 'church',
-    find: () => pick('#brs a[href*="s=church"]'),
+    // its door in «خبزنا اليومي»'s section (on a phone the link is display: contents: its <li> is the box)
+    find: () => {
+      const a = document.querySelector('#brs a[href*="s=church"]');
+      return shown(a) ? a : a && shown(a.closest('li')) ? a.closest('li') : null;
+    },
     kicker: 'مناسبات كنيستنا',
     title: 'أعيادنا وقديسينا في يومها',
     text: 'جوه «خبزنا اليومي» هتلاقي مناسبات كنيستنا: أعياد القديسين وذكرياتهم، كل واحدة في يومها.',
