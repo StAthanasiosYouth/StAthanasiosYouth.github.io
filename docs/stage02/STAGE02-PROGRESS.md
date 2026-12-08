@@ -179,3 +179,12 @@ The owner's order was the last item before Stage 02 closes. It adds a tour that 
 - The e2e suites were compared with the base commit `5a6a76a`, suite by suite. Each suite fails the same tests in both trees: browser, refine-a, final-s, layout, pages-public, nav-home and push-hint. These failures come from localhost CORS, map tiles, and the owner's test content.
   - refine-a's «reduced motion» test is flaky in both trees.
   - layout's order lists now include the new `tour-doors` block.
+
+### Release
+
+- Live on the official site 2026-12-08: `main` 56f6f07 (the tour), 8d1c91b and 0d7cd41 (phone occasions fixes).
+- Final live check, fresh browser, on stathanasiosyouthsafaga.social:
+  - Phone: 17 steps, a refresh mid-tour returned to the same step, «خبزنا اليومي» names «مناسبات كنيستنا».
+  - Desktop: 16 steps with its own occasions step.
+  - Both: no overlap, no page errors, stand-ins gone at the end, `spot-on` removed, state `{v:1}`.
+- Rollback: reset `main` to `5a6a76a` (the release before the tour) and push.
