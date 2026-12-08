@@ -83,6 +83,8 @@ function render({ focus = true } = {}) {
   }
   else if (!changed) window.scrollTo(0, scroll);
   lastScreen = S.screen;
+  // USER GUIDES (Stage 02): «نقاطي» explains itself once, on the signed-in page; «شرح نقاطي» at its end
+  if (S.screen === 'dashboard') import('../guide/engine.js').then(m => m.autoGuide('points', { replay: main })).catch(() => {});
 }
 
 

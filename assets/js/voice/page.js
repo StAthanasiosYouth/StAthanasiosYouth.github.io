@@ -522,6 +522,8 @@ function render() {
     formSlot,
     sendBox);
   syncProfile();
+  // USER GUIDES (Stage 02): the first time (after the welcome), and «شرح صوتك يهمنا» at the end
+  import('../guide/engine.js').then(m => m.autoGuide('voice', { replay: app })).catch(() => {});
 }
 
 function closed(text) {

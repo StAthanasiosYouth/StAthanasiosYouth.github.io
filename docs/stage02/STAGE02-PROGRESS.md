@@ -1,0 +1,88 @@
+# Stage 02: onboarding and user experience
+
+Owner order, 2026-12-08: build all of it as one unit, with no approval stops, then release to production after the checks pass.
+
+Not in this stage: the admin videos, new games, Ordis, and the APK. Test content was not deleted.
+
+## What was built
+
+### Intro and welcome
+
+- The intro keeps its design, music and motion.
+- A double-tap or double-click skips it and lands on the welcome («اعمل حساب» / «ادخل الموقع»). The skip uses the same gesture as «حول كنيستنا».
+- Inside the intro: no text selection, no blue tap highlight, and the double-tap never reaches a button under it.
+- **Refresh bug fixed.** A refresh returns to the stage the person was on: intro, welcome, or guide at the same step. This is kept in `sessionStorage['athanasios.onboard.at']`.
+- The path counts as done only when the person finishes or skips the short guide (`localStorage['athanasios.onboard.v1'] = '1'`). After that the intro never plays again. A device that has had an account gets the member's short welcome instead, never the card intro. Someone who saw the old «شرح الموقع» (`athanasios.siteTour`) counts as having seen the home guide.
+- The welcome's music fades out and never carries into the pages. It never plays twice. Fast repeated clicks are ignored once a choice is made, and the navigation is not rebuilt.
+
+### The short first guide, depending on the choice
+
+| Choice | Guide | Then |
+| --- | --- | --- |
+| «اعمل حساب» | `join`: what an account adds, then how signing up goes (details → code → the site gives the password → ready) | `/account/` |
+| «ادخل الموقع» | `home`: the home page, what is open to everyone and what needs an account, the sections (real logos and posters) | the site |
+
+### A guide for each section
+
+The engine is in `assets/js/guide/`. It is versioned per section. The rule and the how-to are in `docs/USER-GUIDES.md`.
+
+| Key | Where | Steps |
+| --- | --- | --- |
+| home | the home page (after the welcome; also its own first visit) | 4 |
+| join | «اعمل حساب» on the welcome | 5 |
+| meeting | the meeting sheet | 2 |
+| events | /events/ and each event page | 3 |
+| competitions | /competitions/ | 3 |
+| points | «نقاطي» dashboard | 3 |
+| bread | «خبزنا اليومي» | 4 |
+| church | «حول كنيستنا» | 3, plus a film step when the film is open |
+| services | «خدماتنا» and each service page | 2 |
+| voice | «صوتك يهمنا» | 2 |
+| games | the game sheet | 1 |
+| news | the news pages | 2 |
+
+- Each guide shows once, on the first visit, and only when nothing else is open (no opening scene, sheet or dialog). It is never forced again.
+- Each one can be stepped through or skipped (buttons, swipe, keyboard).
+- It never navigates. It works when the person arrives from an outside link.
+- The page then ends with a «شرح …» button. A replay always shows the newest version, in full.
+- A later small change shows only that section's new steps, once (`since` + `news`).
+- Pictures are the real posters, logos and covers. Old posters are labelled «من اللي فات». Example data is labelled «مثال».
+- They are written in simple Egyptian Arabic, and say what a visitor can use and what needs an account.
+- They support RTL, phone, desktop and the PWA, touch, mouse and keyboard, and reduced motion (no camera moves; fades only).
+- «حسابي» keeps its own walkthrough (`assets/js/account/onboard.js`). Its seen-state is on the server, for every device. Moving it into the new system would have broken the account page's server flag and its tests.
+- The old 13-card «شرح الموقع» (`site-tour.js`, `tour.css`) is removed.
+
+### «كنيستنا اليوم» in «حول كنيستنا»
+
+- Six new photos (t1–t6) are in the story's window III («صحن كنيستنا اليوم»). The window was «قريبًا» before.
+- They are also in a new «جولة في كنيستنا اليوم» block, beside the historic photos, with the same prints and lightbox.
+
+## Images
+
+| Picture | Source | Site file |
+| --- | --- | --- |
+| Meeting posters (9) | `E:\` (owner's meeting posters) | `assets/img/guide/meet-*.webp` |
+| Trip, conference and countdown posters | `F:\` (event images) | `assets/img/guide/trip-*.webp`, `conference-*.webp` |
+| Competitions cover | owner's cover | `assets/img/guide/competitions-cover.webp` |
+| Service posters (theatre, play, panorama) | `F:\` | `assets/img/guide/theatre-*.webp`, `play-*.webp`, `panorama-*.webp` |
+| B.U.G HD logo | `F:\Adobe\خدام\BUG\BUG HD.png` | `assets/img/guide/bug-hd.webp` |
+| The big church-story cover, the bread + occasions cover, logos | already on the site | reused |
+| Church photos t1–t6 | `F:\New folder\2026_12_06` (4L9A7910, 7912, 7915, 7916, 7919, 7921) | `assets/media/our-church/today/t1–t6.webp` (1600) and `-480.webp` |
+
+- The church photos were graded in Photoshop with `docs/stage02/church-grade.jsx`. The graded masters are in `F:\New folder\2026_12_06\graded-for-site\`. **The original files are untouched.**
+- Every site file is built by `node tools/build-guide-assets.mjs`. It resizes and compresses to WebP only.
+- Sizes follow how big each picture is shown. The guide images load lazily, only when that guide opens. `guide.css` loads only when a guide opens.
+- The intro is not slower: `intro.js` stays under its 1.6 KB gzip budget (1286 bytes).
+
+## Tests
+
+- New: `tests/guides.test.mjs`, 9 tests covering the registry, versions, news, step limits, no unbuilt features, per-section state, the legacy key, and the first-visit path.
+- `tests/refine-a.e2e.mjs`: the old "once a session" test encoded the refresh bug. It is replaced by the Stage 02 path: refresh mid-intro, double-click skip, refresh at the welcome, «ادخل الموقع» → guide, refresh mid-guide, skip, reload → no intro.
+- Unit suite: 870/871. The one failure was already there before this stage: the SEO check flags the owner's test content (tripfake, the test competition), which is kept on purpose.
+- E2E: compared with the Stage 01 base (`c91e91c`), suite by suite. See the release record below.
+- Screenshots of all 12 guides, at 390×844 and 1440×900, show no page errors.
+
+## Release record
+
+- Pages has no staging: pushing to `main` deploys the site. The Worker was not touched in this stage, so its CI staging step had nothing to deploy.
+- Release details are filled in below when it ships.

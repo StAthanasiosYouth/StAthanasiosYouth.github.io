@@ -125,6 +125,16 @@ function render(kind, data) {
 
   if (!PREVIEW && !LISTS.includes(kind)) document.title = `${data.title} – ${SITE}`;
 
+  guide(kind);
+
+}
+
+/* USER GUIDES (Stage 02): the section's guide the first time, and «شرح …» at the end of the page (drawn again with it) */
+const GUIDE_OF = { events: 'events', event: 'events', services: 'services', page: 'services', news: 'news' };
+function guide(kind) {
+  const key = GUIDE_OF[kind];
+  if (!key || PREVIEW || FRAMED) return;
+  import('../guide/engine.js').then(m => m.autoGuide(key, { replay: main })).catch(() => {});
 }
 
 const listKey = events => eventsList(events, nowStamp()).map(e => `${e.slug}:${bookingPhase(e.booking, e.startAt, nowStamp())}:${nowStamp() > (e.endAt || e.startAt)}`).join(',');

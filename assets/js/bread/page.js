@@ -560,6 +560,8 @@ function render() {
   if (focus) { const ta = app.querySelector('.br-field textarea'); if (ta) { ta.focus(); try { ta.setSelectionRange(focus.sel, focus.sel); } catch { /* fine */ } } }
   if (S.sheet) app.querySelector('.br-sheet')?.focus();
   if (S.sheet === 'share') fillShare();
+  // USER GUIDES (Stage 02): once the section is known open, after its intro; «شرح خبزنا اليومي» at the page's end
+  if (S.view !== 'closed' && S.view !== 'boot') import('../guide/engine.js').then(m => m.autoGuide('bread', { replay: app.querySelector('main') })).catch(() => {});
 }
 /* only the reflection card (keeps the page still while the 20 minutes run) */
 function renderReflect() {

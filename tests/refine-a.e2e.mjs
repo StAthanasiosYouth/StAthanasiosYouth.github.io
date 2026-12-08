@@ -151,8 +151,12 @@ for (const [name, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP }
     await page.waitForSelector('.ic__cta.is-on', { timeout: 30000 });
     assert.equal((await overlay(page)).gate, false, 'the gate has gone into the card');
 
+    // Stage 02: «ادخل الموقع» opens the site's short guide over the welcome; its end (or «تخطّي») opens the page
     await page.click('[data-enter]');
-    await page.waitForFunction(() => !document.querySelector('.ic'), { timeout: 3000 });
+    await page.waitForSelector('dialog.gd[open] .gd__skip', { timeout: 8000 });
+    await page.click('dialog.gd .gd__skip');
+    await page.waitForFunction(() => !document.querySelector('.ic'), { timeout: 4000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem('athanasios.onboard.v1')), '1', 'the first visit is complete');
     const end = await page.evaluate(() => ({
       intro: document.documentElement.hasAttribute('data-intro'),
       inert: document.getElementById('main').hasAttribute('inert'),
@@ -179,11 +183,32 @@ test('the opening: «اعمل حساب» on the card leads to the account page',
 
 });
 
-test('the opening: once a session, then not again', async () => {
+test('the opening (Stage 02): a refresh returns to where the person was; a double tap skips to the welcome; done once completed', async () => {
 
   const { page, problems, close } = await open({ hash: IC, until: 'domcontentloaded' });
   await page.waitForSelector('.ic__seal');
   assert.equal((await overlay(page)).intro, 'card');
+  // a refresh during the intro: the intro again (never straight into the site)
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.ic__seal');
+  assert.equal((await overlay(page)).intro, 'card');
+  // a double tap on the gate: the welcome and its two buttons, nothing selected
+  await page.mouse.click(40, 300);
+  await page.mouse.click(40, 300);
+  await page.waitForSelector('.ic__cta.is-on', { timeout: 6000 });
+  assert.equal(await page.evaluate(() => String(getSelection())), '');
+  // a refresh on the welcome: the welcome again
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.ic__cta.is-on', { timeout: 6000 });
+  assert.equal(await page.$('.ic__gate'), null);
+  // into the guide, a refresh: the same guide again
+  await page.click('[data-enter]');
+  await page.waitForSelector('dialog.gd[open]', { timeout: 8000 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('dialog.gd[open][data-guide="home"]', { timeout: 8000 });
+  await page.click('dialog.gd .gd__skip');
+  await page.waitForFunction(() => !document.querySelector('.ic'), { timeout: 4000 });
+  // completed: no intro on the next visit
   await page.reload({ waitUntil: 'domcontentloaded' });
   await ready(page);
   assert.deepEqual(await overlay(page), { intro: null, gate: false, ic: false, inert: false });

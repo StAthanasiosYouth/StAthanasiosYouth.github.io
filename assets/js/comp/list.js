@@ -169,6 +169,8 @@ async function boot() {
     grid,
     empty
   );
+  // USER GUIDES (Stage 02): the first time, and «شرح المسابقات» at the end of the list
+  import('../guide/engine.js').then(m => m.autoGuide('competitions', { replay: main })).catch(() => {});
 
 }
 

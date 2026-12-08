@@ -505,7 +505,7 @@ export function moreGroups(content, { home = false, doc = document, bread = fals
   // «خبزنا اليومي»: only while the section is open (bread/gate.js; openMore asks it)
   if (bread) pages.push({ title: 'خبزنا اليومي', href: new URL('daily-bread/', ROOT).href, icon: 'book' });
   pages.push({ title: 'نقاطي والمسابقات', href: new URL('points/', ROOT).href, icon: 'trophy' });
-  pages.push({ title: 'شرح الموقع', action: 'tour', icon: 'info' });
+  pages.push({ title: document.querySelector('[data-gd-again]') ? 'شرح القسم ده' : 'شرح الموقع', action: 'tour', icon: 'info' });
   return [
     { title: 'في الرئيسية', items: places },
     { title: 'تابعنا', items: social },
@@ -559,7 +559,9 @@ async function openMore(button) {
         link.addEventListener('click', event => {
           event.preventDefault();
           closeMore(dialog);
-          import('./site-tour.js').then(m => m.openSiteTour()).catch(error => console.warn(error));
+          // this section's own guide when the page has one, else the home's (Stage 02)
+          const here = document.querySelector('[data-gd-again]');
+          import('./guide/engine.js').then(m => m.openGuide(here ? here.dataset.gdAgain : 'home', { manual: true })).catch(error => console.warn(error));
         });
       }
       else if (item.url) { link.href = item.url; link.target = '_blank'; link.rel = 'noopener'; }

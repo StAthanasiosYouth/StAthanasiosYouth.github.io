@@ -13,9 +13,20 @@
  *  - Laid out by the screen's shape (portrait / landscape), every size in viewport units; a resize re-lays-out in
  *    place at the same moment.
  * ?ic-freeze=<ms> (with ?ic=1 to force it) holds one moment, no gate and no sound: for the S1 comparison shots.
+ *
+ * Stage 02 (owner 2026-12-08):
+ *  - A double tap (mouse or finger) anywhere but a button skips to the welcome's two buttons, the same screen the
+ *    intro ends on, through a short fade; never past it. The music then simply carries on under the welcome (from the
+ *    gate: it starts there, the double tap being the touch sound needs). A hidden «تخطّي المقدمة» button does the same
+ *    from the keyboard. Nothing in the intro can be selected or highlighted.
+ *  - «اعمل حساب» / «ادخل الموقع» fade the music out and open their short guide over the welcome (guide/guides/join.js,
+ *    home.js); its end (or «تخطّي») completes the path: the site rises under it, or the account page opens.
+ *  - A refresh on the welcome or in its guide returns there (<html data-intro-at>, intro.js), without the intro.
  */
 
 import { soundEnabled } from './sound.js';
+import { readCached } from './content.js';
+import { setOnboardAt, onboardAt, completeOnboard } from './guide/state.js';
 
 const ROOT = new URL('../../', import.meta.url);
 const asset = path => new URL(path, ROOT).href;
@@ -91,16 +102,18 @@ function markup() {
   </div>
   <canvas class="ic__shutters" aria-hidden="true"></canvas>
   <div class="ic__say" aria-live="polite"></div>
-</div>`;
+</div>
+<button class="ic__skipbtn" type="button">تخطّي المقدمة</button>
+<p class="ic__skiphint" aria-hidden="true">للتخطي اضغط مرتين</p>`;
 }
 
 /* ================= sound (WebAudio): mix bus + synthetic hall reverb + glue compressor (S1) ================= */
 function makeSound() {
-  let AC, bus, verb;
+  let AC, bus, verb, out;
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.25;
-    const out = AC.createGain(); out.gain.value = 1.6; comp.connect(out); out.connect(AC.destination);
+    out = AC.createGain(); out.gain.value = 1.6; comp.connect(out); out.connect(AC.destination);
     bus = AC.createGain(); bus.connect(comp);
     const len = AC.sampleRate * 2.4, imp = AC.createBuffer(2, len, AC.sampleRate);
     for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
@@ -131,8 +144,34 @@ function makeSound() {
   return {
     AC, osc, noise, bell,
     play(rate = 1) { timers = SFX.map(([at, fn]) => setTimeout(() => { try { fn(); } catch { /* a missing node: silence */ } }, at / rate)); },
-    stop() { timers.forEach(clearTimeout); try { setTimeout(() => AC.close(), 1500); } catch { /* already closed */ } }
+    stop() { timers.forEach(clearTimeout); try { setTimeout(() => AC.close(), 1500); } catch { /* already closed */ } },
+    // the effects only (a skip): their bus fades to nothing, the music (straight to the speakers) goes on
+    silence() { timers.forEach(clearTimeout); timers = []; try { const t = AC.currentTime; out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0, t + 0.25); } catch { /* closed */ } }
   };
+}
+
+/* the welcome's music as one endless piece: the first pass plays the track from its start, every next one replays
+   its full part (LOOP_IN → LOOP_OUT) and fades in over the end of the one before (owner, 2026-11-13: «loop»).
+   g is the master level: silent until the caller shapes it. */
+function loopMusic(AC, m, now) {
+  const LOOP_IN = 28, LOOP_OUT = Math.min(m.duration, 93), XF = 3;
+  const g = AC.createGain(); g.connect(AC.destination);
+  g.gain.setValueAtTime(0, now);
+  const passes = [];
+  let timer = 0;
+  const pass = (start, from, fadeIn) => {
+    const src = AC.createBufferSource(); src.buffer = m;
+    const x = AC.createGain(); src.connect(x); x.connect(g);
+    if (fadeIn) { x.gain.setValueAtTime(0, start); x.gain.linearRampToValueAtTime(1, start + XF); }
+    const len = LOOP_OUT - from, end = start + len;
+    x.gain.setValueAtTime(1, end - XF); x.gain.linearRampToValueAtTime(0, end);
+    src.start(start, from, len);
+    passes.push(src);
+    if (passes.length > 3) passes.shift();
+    const next = end - XF;
+    timer = setTimeout(() => pass(next, LOOP_IN, true), Math.max(0, (next - AC.currentTime - 4) * 1000));
+  };
+  return { g, start: (from = 0) => pass(now, from, from > 0), stop: t => { clearTimeout(timer); passes.forEach(src => { try { src.stop(t); } catch { /* ended */ } }); } };
 }
 
 export function playCardIntro({ onEnd } = {}) {
@@ -140,6 +179,8 @@ export function playCardIntro({ onEnd } = {}) {
   const Q = new URLSearchParams(location.search);
   const FREEZE = Q.get('ic-freeze') != null ? Number(Q.get('ic-freeze')) : null;
   const light = weak();
+  const RESUME = FREEZE == null ? html.getAttribute('data-intro-at') : null;
+  html.removeAttribute('data-intro-at');
 
   return sheet().then(() => {
     const root = document.createElement('div');
@@ -155,6 +196,7 @@ export function playCardIntro({ onEnd } = {}) {
     for (const n of [main, bar]) n && n.setAttribute('inert', '');
 
     let anims = [], L = {}, W = 0, H = 0, QXr = 0, QYr = 0, raf = 0, started = null, done = false, sound = null, fadeMusic = () => {}, rate = 1;
+    let music = null, voice = null, skipped = false, choosing = false;
     const burstAt = 2950, hitAt = 3920;
     const G = (sel, kf, o) => (typeof sel === 'string' ? $(sel) : sel).animate(kf, Object.assign({ fill: 'both', easing: EXPO }, o));
     const A = (sel, kf, o) => { const n = typeof sel === 'string' ? $(sel) : sel; const a = n.animate(kf, Object.assign({ fill: 'both', easing: EXPO }, o)); a.playbackRate = rate; anims.push(a); return a; };
@@ -264,7 +306,8 @@ export function playCardIntro({ onEnd } = {}) {
       const cta = $('.ic__cta');
       if (t >= 6250 && !cta.classList.contains('is-on')) {
         cta.classList.add('is-on');
-        if (FREEZE == null) cta.querySelector('.is-main').focus({ preventScroll: true });
+        root.classList.add('is-chosen');
+        if (FREEZE == null) { cta.querySelector('.is-main').focus({ preventScroll: true }); if (!choosing) setOnboardAt({ s: 'choice' }); }
       }
     }
     function go() {
@@ -302,11 +345,126 @@ export function playCardIntro({ onEnd } = {}) {
       const skip = document.querySelector('.skip-link');
       (main || skip)?.focus?.({ preventScroll: true });
     }
-    $('[data-enter]').addEventListener('click', end);
+    /* the welcome's two buttons: each opens its short guide over the welcome; its end completes the first visit */
+    function choose(path, from = 0) {
+      if (choosing) return;
+      choosing = true;
+      root.classList.add('is-guiding');
+      fadeMusic();
+      setOnboardAt({ s: 'guide', path, step: from });
+      let left = false;
+      const leave = () => {
+        if (left) return null;
+        left = true;
+        completeOnboard();
+        if (path === 'account') {
+          root.classList.add('is-going');
+          return new Promise(resolve => setTimeout(() => { location.href = asset('account/'); resolve(); }, 420));
+        }
+        end();
+        return null;
+      };
+      import('./guide/engine.js')
+        .then(({ openGuide }) => openGuide(path === 'account' ? 'join' : 'home', {
+          over: true, from, ctx: { content: readCached() || {} },
+          onStep: i => setOnboardAt({ s: 'guide', path, step: i }),
+          onDone: leave
+        }))
+        .then(how => { if (how === 'busy') leave(); })
+        .catch(leave);
+    }
+    const plain = e => !(e.ctrlKey || e.metaKey || e.shiftKey || e.button > 0);
+    $('.ic__cta a.is-main').addEventListener('click', e => { if (!plain(e)) return; e.preventDefault(); choose('account'); });
+    $('[data-enter]').addEventListener('click', () => choose('site'));
+
+    /* the music leaves softly (a choice, the end): 1.6 s, never a cut; once */
+    fadeMusic = () => {
+      if (!music || !sound) return;
+      const AC = sound.AC, t = AC.currentTime, m = music;
+      music = null;
+      m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t);
+      m.g.gain.setTargetAtTime(0, t, 0.45);
+      m.stop(t + 2.2);
+    };
+    /* after a skip: the music settles at the welcome's level (no voice, no swells) */
+    function settleMusic() {
+      if (!music || !sound) return;
+      const t = sound.AC.currentTime;
+      music.g.gain.cancelScheduledValues(t); music.g.gain.setValueAtTime(music.g.gain.value, t);
+      music.g.gain.linearRampToValueAtTime(0.62, t + 1.2);
+    }
+    /* the welcome as the intro leaves it, at once (a skip, a refresh), through a short fade from the night */
+    function atWelcome() {
+      anims.forEach(a => a.cancel()); anims = [];
+      rate = 1;
+      build();
+      started = performance.now() - (T + 2000);
+      done = true;
+      cancelAnimationFrame(raf);
+      seek(T + 1600, false);
+      root.querySelector('.ic__dawn')?.remove();
+      const cut = document.createElement('span');
+      cut.className = 'ic__cut';
+      root.append(cut);
+      G(cut, [{ opacity: 1 }, { opacity: 0 }], { duration: 750, easing: 'ease-out', fill: 'forwards' }).finished.then(() => cut.remove(), () => cut.remove());
+    }
+    function skip() {
+      if (skipped || choosing || FREEZE != null || $('.ic__cta').classList.contains('is-on')) return;
+      skipped = true;
+      const gateNow = root.querySelector('.ic__gate');
+      if (gateNow) {
+        if (!gateNow.classList.contains('is-on')) {
+          // skipped from the gate: this double tap is the touch sound needs; the music starts under the welcome
+          document.dispatchEvent(new Event('intro:press'));
+          if (soundEnabled()) {
+            sound = makeSound();
+            if (sound) {
+              sound.silence();
+              Promise.race([tracks, new Promise(r => setTimeout(() => r([null, null]), 3000))]).then(([m]) => {
+                if (!m || music || choosing || !sound) return;
+                music = loopMusic(sound.AC, m, sound.AC.currentTime);
+                music.start(28);
+                settleMusic();
+              });
+            }
+          }
+        }
+        const f = gateNow.querySelector('.ic__film');
+        if (f) { f.pause(); f.removeAttribute('src'); f.load(); }
+        gateNow.remove();
+      }
+      if (sound) sound.silence();
+      if (voice) { try { voice.stop(); } catch { /* ended */ } voice = null; }
+      settleMusic();
+      atWelcome();
+    }
+    let lastTap = 0, lastX = 0, lastY = 0;
+    root.addEventListener('pointerup', e => {
+      if (e.button > 0 || !e.isPrimary) return;
+      if (e.target.closest('button, a, .ic__cta')) { lastTap = 0; return; }
+      const now = performance.now();
+      if (now - lastTap < 380 && Math.hypot(e.clientX - lastX, e.clientY - lastY) < 44) { lastTap = 0; skip(); return; }
+      lastTap = now; lastX = e.clientX; lastY = e.clientY;
+    });
+    root.addEventListener('dblclick', e => e.preventDefault());
+    root.addEventListener('selectstart', e => e.preventDefault());
+    $('.ic__skipbtn').addEventListener('click', skip);
 
     if (FREEZE != null) {
       $('.ic__gate').remove();
       build(); seek(FREEZE, true);
+      return { end };
+    }
+
+    if (RESUME) {
+      // a refresh on the welcome or in its guide: straight back there (no sound until a new touch)
+      $('.ic__gate').remove();
+      document.dispatchEvent(new Event('intro:press'));
+      atWelcome();
+      if (RESUME === 'guide') {
+        const at = onboardAt() || {};
+        setTimeout(() => choose(at.path === 'account' ? 'account' : 'site', Number(at.step) || 0), 420);
+      }
       return { end };
     }
 
@@ -373,6 +531,7 @@ export function playCardIntro({ onEnd } = {}) {
       // the press is the gesture: the audio starts inside it
       if (soundEnabled()) sound = makeSound();
       welcome().then(() => {
+        if (skipped) return;
         rate = RATE;
         go(); sound && sound.play(RATE);
         film.pause(); film.removeAttribute('src'); film.load(); gate.remove();
@@ -398,16 +557,12 @@ export function playCardIntro({ onEnd } = {}) {
       const at = t => new Promise(r => setTimeout(r, t * 1000));
       const AC = sound && sound.AC;
       const t0 = AC ? AC.currentTime : 0;          // the press: the voice and the words keep this clock even if the music is late
-      let music = null;
       const audio = !AC ? Promise.resolve() : Promise.race([tracks, at(2.5).then(() => [null, null])]).then(([m, v]) => {
         const now = Math.max(t0, AC.currentTime - 0.02);
-        if (m) {
-          // one master level (the shape of the scene) over passes that cross-fade into each other: the first pass
-          // plays the track from its start, every next one replays its full part (LOOP_IN → LOOP_OUT) and fades in
-          // over the end of the one before, so the music never stops and never jumps (owner, 2026-11-13: «loop»)
-          const LOOP_IN = 28, LOOP_OUT = Math.min(m.duration, 93), XF = 3;
-          const g = AC.createGain(); g.connect(AC.destination);
-          g.gain.setValueAtTime(0, now);
+        if (m && !music) {
+          // one master level (the shape of the scene) over the endless music (loopMusic)
+          music = loopMusic(AC, m, now);
+          const g = music.g;
           g.gain.linearRampToValueAtTime(0.78, now + 1.0);           // the music first, at once
           g.gain.setValueAtTime(0.78, t0 + VO_AT - 0.6);
           g.gain.linearRampToValueAtTime(0.3, t0 + VO_AT + 0.1);        // under the voice
@@ -415,31 +570,16 @@ export function playCardIntro({ onEnd } = {}) {
           g.gain.linearRampToValueAtTime(0.72, t0 + OUT + 2.5);         // back up with the card
           g.gain.setValueAtTime(0.72, t0 + OUT + 10);
           g.gain.linearRampToValueAtTime(0.6, t0 + OUT + 14);
-          const passes = [];
-          let timer = 0;
-          const pass = (start, from, fadeIn) => {
-            const src = AC.createBufferSource(); src.buffer = m;
-            const x = AC.createGain(); src.connect(x); x.connect(g);
-            if (fadeIn) { x.gain.setValueAtTime(0, start); x.gain.linearRampToValueAtTime(1, start + XF); }
-            const len = LOOP_OUT - from, end = start + len;
-            x.gain.setValueAtTime(1, end - XF); x.gain.linearRampToValueAtTime(0, end);
-            src.start(start, from, len);
-            passes.push(src);
-            if (passes.length > 3) passes.shift();
-            // the next pass, set a few seconds before it is needed
-            const next = end - XF;
-            timer = setTimeout(() => pass(next, LOOP_IN, true), Math.max(0, (next - AC.currentTime - 4) * 1000));
-          };
-          pass(now, 0, false);
-          music = { g, stop: t => { clearTimeout(timer); passes.forEach(src => { try { src.stop(t); } catch { /* ended */ } }); } };
+          music.start(0);
+          if (skipped) settleMusic();
         }
-        if (v) {
+        if (v && !skipped) {
           const src = AC.createBufferSource(); src.buffer = v;
           const g = AC.createGain(); g.gain.value = 1.15; src.connect(g); g.connect(AC.destination);
           src.start(t0 + VO_AT, VO_SKIP);
+          voice = src;
         }
       });
-      fadeMusic = () => { if (!music) return; const t = AC.currentTime; music.g.gain.cancelScheduledValues(t); music.g.gain.setValueAtTime(music.g.gain.value, t); music.g.gain.linearRampToValueAtTime(0, t + 1.2); music.stop(t + 1.3); };
       const sfx = fn => { try { if (sound) fn(loud(sound)); } catch { /* silence */ } };
       // the welcome's sounds louder than S1's (owner): every level here × 1.8
       const loud = x => ({ ...x, osc: (t, f1, f2, at, d, v, o) => x.osc(t, f1, f2, at, d, v * 1.8, o), noise: (at, d, t, f1, f2, v, o) => x.noise(at, d, t, f1, f2, v * 1.8, o), bell: (f, at, d, v) => x.bell(f, at, d, v * 1.8) });

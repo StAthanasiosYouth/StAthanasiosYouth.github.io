@@ -174,11 +174,12 @@ function openRoute(route) {
     withDetail(d => {
       const { node, card } = d.gameSheetContent(entry, share);
       sheetCards = [card];
-      openSheet({ title: entry.game.title, content: node, onClose });
+      const dialog = openSheet({ title: entry.game.title, content: node, onClose });
       // into a game: its own short welcome, once per visit (game-intro.js); with a partner, both marks
       const partners = current.partners || {};
       const partner = entry.game.partner && Object.prototype.hasOwnProperty.call(partners, entry.game.partner) ? partners[entry.game.partner] : null;
       playGameIntro(node, { key: 'game:' + entry.game.id, kind: 'game', partner });
+      sheetGuide('games', dialog, node);
     });
     return;
   }
@@ -188,11 +189,27 @@ function openRoute(route) {
     const status = meetingSnapshot() || meetingStatus(current.meeting, time.now, current.sessions);
     const title = status && status.state === 'live' ? 'الاجتماع دلوقتي'
       : status && status.session && status.session.topic ? 'الاجتماع الجاي' : (current.meeting ? current.meeting.title : 'الاجتماع');
-    withDetail(d => openSheet({ title, content: d.meetingSheetContent(current, status, time.stamp), onClose }));
+    withDetail(d => {
+      const node = d.meetingSheetContent(current, status, time.stamp);
+      sheetGuide('meeting', openSheet({ title, content: node, onClose }), node);
+    });
   }
 
 }
 
+
+/* USER GUIDES (Stage 02): a sheet with its own guide (the meeting, a game) shows it the first time it opens, over
+   the sheet, and keeps «شرح …» at the sheet's end */
+function sheetGuide(key, dialog, node) {
+  import('./guide/engine.js').then(m => m.autoGuide(key, { within: dialog, replay: node, tone: 'sheet', delay: 900 })).catch(() => {});
+}
+
+/* the home's own guide, for whoever reaches the home without the first visit's path (a member, a deep link, someone
+   from before Stage 02): once, when nothing else is open. The path itself marks it seen. */
+function homeGuide() {
+  const run = () => import('./guide/engine.js').then(m => m.autoGuide('home', { replay: false, delay: 1500, ctx: () => ({ content: current || {} }) })).catch(() => {});
+  (window.requestIdleCallback || (fn => setTimeout(fn, 1200)))(run);
+}
 
 /* the sheets' content (detail.js) is not part of the first visit: it comes
    with the sheets' stylesheet (the first touch, or a deep link). A route
@@ -413,6 +430,7 @@ function startSite() {
   else load();
   startIntro();
   startPush();
+  homeGuide();
 
 }
 
@@ -424,24 +442,8 @@ function startIntro() {
   const kind = html.getAttribute('data-intro');
   const failed = error => { console.warn(error); html.removeAttribute('data-intro'); };
   if (kind === 'card') {
+    // the welcome's two buttons open their own short guide (Stage 02: intro-card.js, guide/)
     import('./intro-card.js').then(m => m.playCardIntro()).catch(failed);
-    // both welcome buttons show the site walkthrough first (once per device), over the welcome while its music
-    // plays (owner, 2026-11-14), then do what they do: «اعمل حساب» the account page, «ادخل الموقع» the site
-    document.addEventListener('click', event => {
-      const target = event.target.closest && event.target.closest('.ic a.is-main, .ic [data-enter]');
-      if (!target || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (target.dataset.toured === '1') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const account = target.matches('a');
-      const go = () => {
-        if (account) location.href = target.href;
-        else { target.dataset.toured = '1'; target.click(); }
-      };
-      import('./site-tour.js')
-        .then(t => (t.tourSeen() ? go() : t.openSiteTour({ onDone: go, doneLabel: account ? 'يلا نعمل الحساب' : 'يلا ندخل الموقع' })))
-        .catch(go);
-    }, true);
   }
   else if (kind === 'member') {
     const since = performance.now();

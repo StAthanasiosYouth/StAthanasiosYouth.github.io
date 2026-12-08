@@ -17,7 +17,7 @@ import { cleanOccasions, upcoming } from '../bread/occasions.js';
 import { toGregorian, toCoptic, MONTHS } from '../bread/coptic.js';
 import { churchState } from './state.js';
 import { mountFilm, fi, clock } from './film.js';
-import { ROOT, M, L, ORIGIN, STORY, SETS, BEGIN, BEGIN_CAP, MAKARIOS, THEO, PRIESTS, PEOPLE, MEMORY, FATHER, ALBUM, WEDDING, PATRONS, POPE, BISHOPS, FATHERS, THEOPHILUS, ERAS, YEARS, FILM, gDate, gShort, cDate, filmFrom } from './data.js';
+import { ROOT, M, L, ORIGIN, STORY, SETS, TODAY_TOUR, BEGIN, BEGIN_CAP, MAKARIOS, THEO, PRIESTS, PEOPLE, MEMORY, FATHER, ALBUM, WEDDING, PATRONS, POPE, BISHOPS, FATHERS, THEOPHILUS, ERAS, YEARS, FILM, gDate, gShort, cDate, filmFrom } from './data.js';
 import { openHymn } from './hymn.js';
 import { paper } from './paper.js';
 import { runGate } from './gate.js';
@@ -98,7 +98,7 @@ function story() {
     + `<ol class="ak-wins" data-anim="thread">${STORY.slice(0, 3).map(win).join('')}</ol>
     <article class="ak-altar" data-anim="light"><figure class="ak-altar__pic"><img src="${altar.pic}" alt="${esc(altar.cap)}" loading="lazy"><span class="ak-altar__sweep"></span></figure>
       <div class="ak-altar__w"><p class="ak-win__k">${CROSS}${altar.k}</p><h3 class="ak-altar__t">${altar.title}</h3><p>${altar.text}</p></div></article>
-    ${block('ak-mem--wed', 'weddings', { ...WEDDING, kicker: 'من أرشيف كنيستنا' })}${block('ak-mem--people', 'people', { ...PEOPLE, kicker: 'من أرشيف كنيستنا' })}`);
+    ${block('ak-mem--today', 'today', TODAY_TOUR)}${block('ak-mem--wed', 'weddings', { ...WEDDING, kicker: 'من أرشيف كنيستنا' })}${block('ak-mem--people', 'people', { ...PEOPLE, kicker: 'من أرشيف كنيستنا' })}`);
 }
 
 /* ---------- 5. the shepherds: a gold line runs from one bishop to the next, their rings close, the fathers turn in ---------- */
@@ -558,3 +558,5 @@ if (q.get('lb')) lightbox(q.get('lb'));
 if (q.get('hymn')) await openHymn(q.get('hymn'), { hold: q.get('ht') ? Number(q.get('ht')) : null });
 if (q.get('bio')) bio();
 html.dataset.ready = '1';
+// USER GUIDES (Stage 02): after the entrance, once; «شرح حول كنيستنا» after the page's close
+import('../guide/engine.js').then(m => m.autoGuide('church', { replay: app, tone: 'church', delay: 1200, ctx: () => ({ film: !FILM.soon }) })).catch(() => {});
