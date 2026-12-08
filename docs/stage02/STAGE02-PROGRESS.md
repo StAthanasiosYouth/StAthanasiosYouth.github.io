@@ -85,4 +85,7 @@ The engine is in `assets/js/guide/`. It is versioned per section. The rule and t
 ## Release record
 
 - Pages has no staging: pushing to `main` deploys the site. The Worker was not touched in this stage, so its CI staging step had nothing to deploy.
-- Release details are filled in below when it ships.
+- **Released 2026-12-08**: `main` f0107b2 (fast-forward from c91e91c). Rollback: revert f0107b2, or reset `main` to c91e91c.
+- Checked live: `/assets/js/guide/engine.js` 200, the old `site-tour.js` 404, «حول كنيستنا» shows the six today photos. A first visit: double-click skip → welcome → «ادخل الموقع» → the home guide; a refresh mid-guide returns to it; skip → path done (`onboard.v1`=1, guides {home:1}), the intro gone.
+- E2E against base, same results: our-church, bread-page, bread-home-slide, pages-public, comp-public, comp-portal, account-page (17/17), hub, browser, layout, nav-home, not-found, public-install, final-m, final-v, points-widget. The failures in both are older (localhost CORS, the map tiles, the owner's test content). push-hint's halo count flips in both trees under load (motion "lite").
+- The project `CLAUDE.md` (the guide rule) stays local: the owner's `.git/info/exclude` keeps it out of git. The same rule is in this repo's `docs/USER-GUIDES.md`.
