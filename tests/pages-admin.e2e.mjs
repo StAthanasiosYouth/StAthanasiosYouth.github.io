@@ -176,6 +176,17 @@ async function pickImage(scopeSelector, label = '') {
 }
 
 const sheetGone = () => d.page.waitForFunction(() => !document.querySelector('dialog.sheet[open]'), { timeout: 10000 });
+
+// a real mouse drag: press the first row's grip, move in steps to below the second row, release
+async function dragBy(gripSelector, rowSelector) {
+  await d.page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), rowSelector);
+  const grip = await d.page.$eval(gripSelector, n => { const r = n.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  const target = await d.page.$$eval(rowSelector, l => { const r = l[1].getBoundingClientRect(); return r.bottom - 6; });
+  await d.page.mouse.move(grip.x, grip.y);
+  await d.page.mouse.down();
+  await d.page.mouse.move(grip.x, target, { steps: 12 });
+  await d.page.mouse.up();
+}
 const saveSheet = () => d.page.click('dialog.sheet[open] .sheet__foot .btn--primary');
 const OVERFLOW = () => {
   const root = document.documentElement;
@@ -381,7 +392,26 @@ test('«تعديل» opens the page editor at once from the list (the full copy 
   // Phase 8B (svcpage-edit.png): the clips sit in the editor itself; they wait for that same request (no second one)
   await d.page.waitForFunction(() => document.querySelectorAll('dialog.sheet[open] .p8-clip').length === 1, { timeout: 8000 });
   assert.equal(await d.page.evaluate(() => window.__apiPageCalls), 1, 'the video cards reused the request already on its way');
-  await d.page.evaluate(() => { window.__restoreCall(); A.dirty = false; return A.closeSheet(); });
+  await d.page.evaluate(() => window.__restoreCall());
+  // owner 2026-12-08: dragging a clip by its grip moves it (it used to select the text instead); a second row stands in
+  const firstId = await d.page.evaluate(() => {
+    const row = document.querySelector('dialog.sheet[open] .p8-clip');
+    const copy = row.cloneNode(true);
+    copy.dataset.id = 'pm-second';
+    row.after(copy);
+    const call = A.call;
+    window.__order = null;
+    A.call = function (fn, pageId, ids) {
+      if (fn === 'apiPageMediaOrder') { window.__order = ids; A.call = call; return call.call(A, 'apiPage', pageId); }
+      return call.apply(A, arguments);
+    };
+    return row.dataset.id;
+  });
+  await dragBy('dialog.sheet[open] .p8-clip .grip', 'dialog.sheet[open] .p8-clip');
+  await d.page.waitForFunction(() => window.__order, { timeout: 5000 });
+  assert.deepEqual(await d.page.evaluate(() => window.__order), ['pm-second', firstId], 'the dragged clip went below the other one and the order was sent');
+  assert.equal(await d.page.evaluate(() => String(getSelection())), '', 'dragging selected no text');
+  await d.page.evaluate(() => { A.dirty = false; return A.closeSheet(); });
   await sheetGone();
 });
 
@@ -473,8 +503,13 @@ test('«رتّب الكروت»: the order sheet moves a card up and saves the h
   const before = await d.page.$$eval('dialog.sheet[open] .pages-order .item__title', l => l.map(n => n.textContent));
   assert.equal(before.length, 2);
   await d.page.evaluate(() => [...document.querySelectorAll('dialog.sheet[open] .pages-order .item')][1].querySelector('.icon-btn').click());
+  const moved = await d.page.$$eval('dialog.sheet[open] .pages-order .item__title', l => l.map(n => n.textContent.replace(/^[٠-٩]+\. /, '')));
+  assert.equal(moved[0], before[1].replace(/^[٠-٩]+\. /, ''));
+  // and by dragging the card's picture: the first card goes back below the other (owner 2026-12-08)
+  await dragBy('dialog.sheet[open] .pages-order .item :is(.item__icon, .item__thumb)', 'dialog.sheet[open] .pages-order .item');
   const after = await d.page.$$eval('dialog.sheet[open] .pages-order .item__title', l => l.map(n => n.textContent.replace(/^[٠-٩]+\. /, '')));
-  assert.equal(after[0], before[1].replace(/^[٠-٩]+\. /, ''));
+  assert.deepEqual(after, [moved[1], moved[0]], 'the drag swapped the two cards');
+  assert.equal(await d.page.evaluate(() => String(getSelection())), '', 'dragging selected no text');
   await shot('07-order');
   await saveSheet();
   await sheetGone();

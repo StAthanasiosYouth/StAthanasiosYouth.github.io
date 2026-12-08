@@ -5750,6 +5750,59 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
   };
 
+  /* drag rows by their grip to reorder (mouse, finger, pen), the same way as the competition questions.
+     opts: { row: selector of a sortable row (a direct child of list), grip: selector inside the row, done(ids) }.
+     Rows carry data-id; done() gets the new order only when it changed. Pressing the grip never selects text. */
+  A.dragSort = function (list, opts) {
+
+    var drag = null;
+    var rows = function () { return Array.prototype.filter.call(list.children, function (n) { return n.matches(opts.row); }); };
+
+    list.addEventListener('pointerdown', function (event) {
+      var grip = event.target.closest(opts.grip);
+      var row = grip && grip.closest(opts.row);
+      if (!row || row.parentNode !== list || grip.disabled || event.button > 0 || rows().length < 2) return;
+      event.preventDefault();
+      grip.setPointerCapture(event.pointerId);
+      drag = { row: row, startY: event.clientY, before: rows().map(function (r) { return r.dataset.id; }) };
+      row.classList.add('is-dragging');
+      list.classList.add('is-sorting');
+    });
+
+    list.addEventListener('pointermove', function (event) {
+      if (!drag) return;
+      var all = rows();
+      var mine = all.indexOf(drag.row);
+      var prev = all[mine - 1];
+      var next = all[mine + 1];
+      // past the middle of the neighbour: swap places
+      if (next && event.clientY > next.getBoundingClientRect().top + next.offsetHeight / 2) {
+        list.insertBefore(next, drag.row);
+        drag.startY += next.offsetHeight + parseFloat(getComputedStyle(list).rowGap || 0);
+      }
+      else if (prev && event.clientY < prev.getBoundingClientRect().top + prev.offsetHeight / 2) {
+        list.insertBefore(drag.row, prev);
+        drag.startY -= prev.offsetHeight + parseFloat(getComputedStyle(list).rowGap || 0);
+      }
+      drag.row.style.transform = 'translateY(' + (event.clientY - drag.startY) + 'px)';
+    });
+
+    function end() {
+      if (!drag) return;
+      var d = drag;
+      drag = null;
+      d.row.classList.remove('is-dragging');
+      d.row.style.transform = '';
+      list.classList.remove('is-sorting');
+      var ids = rows().map(function (r) { return r.dataset.id; });
+      if (ids.join() !== d.before.join()) opts.done(ids);
+    }
+
+    list.addEventListener('pointerup', end);
+    list.addEventListener('pointercancel', end);
+
+  };
+
   /* a list item: thumb/icon, title, sub, chips, controls */
   A.listItem = function (options) {
 
@@ -19794,10 +19847,18 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
             el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'لتحت: ' + card.title, disabled: i === cards.length - 1 ? 'disabled' : null, onclick: function () { move(i, 1); } }, icon('chevron'))
           ]
         });
+        row.dataset.id = card.id;
         if (card.id === focusId) row.classList.add('is-focus');
         return row;
       }));
     }
+
+    // drag a card by its picture / grip (↑ ↓ stay for the keyboard); saved with «حفظ الترتيب» like the arrows
+    A.dragSort(list, { row: '.item', grip: '.item__icon, .item__thumb', done: function (ids) {
+      cards = ids.map(function (id) { return cards.filter(function (c) { return c.id === id; })[0]; });
+      A.markDirty();
+      draw();
+    } });
 
     function move(i, step) {
       var j = i + step;
@@ -20146,6 +20207,12 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
        right here: drag or ↑ ↓, «تعديل», ⋯), «فريق الخدمة», «الظهور»; on the left the page on a phone, «الشريك»
        and «إدارة» (أرشيف, and «مسح» before it was ever published). */
     var clips = el('div', { class: 'p8-clips' });
+    // drag a clip by its grip (the ⋯ menu keeps «لفوق / لتحت»): the order is saved at once, like the arrows
+    var shownClips = null;
+    A.dragSort(clips, { row: '.p8-clip', grip: '.grip', done: function (ids) {
+      A.call('apiPageMediaOrder', page.id, ids).then(function (next) { r = next; drawClips(next); A.toast('الترتيب اتحفظ'); })
+        .catch(function (error) { A.fail(error, box); if (shownClips) drawClips(shownClips); });
+    } });
     var clipCount = el('span');
     var prevClips = el('div', { class: 'p8-pageprev__clips' });
 
@@ -20196,6 +20263,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     }
 
     function drawClips(full) {
+      shownClips = full;
       var media = full.media || [];
       clipCount.textContent = ar(media.length);
       A.fill(clips, media.length

@@ -205,10 +205,18 @@
             el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'لتحت: ' + card.title, disabled: i === cards.length - 1 ? 'disabled' : null, onclick: function () { move(i, 1); } }, icon('chevron'))
           ]
         });
+        row.dataset.id = card.id;
         if (card.id === focusId) row.classList.add('is-focus');
         return row;
       }));
     }
+
+    // drag a card by its picture / grip (↑ ↓ stay for the keyboard); saved with «حفظ الترتيب» like the arrows
+    A.dragSort(list, { row: '.item', grip: '.item__icon, .item__thumb', done: function (ids) {
+      cards = ids.map(function (id) { return cards.filter(function (c) { return c.id === id; })[0]; });
+      A.markDirty();
+      draw();
+    } });
 
     function move(i, step) {
       var j = i + step;
@@ -557,6 +565,12 @@
        right here: drag or ↑ ↓, «تعديل», ⋯), «فريق الخدمة», «الظهور»; on the left the page on a phone, «الشريك»
        and «إدارة» (أرشيف, and «مسح» before it was ever published). */
     var clips = el('div', { class: 'p8-clips' });
+    // drag a clip by its grip (the ⋯ menu keeps «لفوق / لتحت»): the order is saved at once, like the arrows
+    var shownClips = null;
+    A.dragSort(clips, { row: '.p8-clip', grip: '.grip', done: function (ids) {
+      A.call('apiPageMediaOrder', page.id, ids).then(function (next) { r = next; drawClips(next); A.toast('الترتيب اتحفظ'); })
+        .catch(function (error) { A.fail(error, box); if (shownClips) drawClips(shownClips); });
+    } });
     var clipCount = el('span');
     var prevClips = el('div', { class: 'p8-pageprev__clips' });
 
@@ -607,6 +621,7 @@
     }
 
     function drawClips(full) {
+      shownClips = full;
       var media = full.media || [];
       clipCount.textContent = ar(media.length);
       A.fill(clips, media.length
