@@ -89,3 +89,20 @@ The engine is in `assets/js/guide/`. It is versioned per section. The rule and t
 - Checked live: `/assets/js/guide/engine.js` 200, the old `site-tour.js` 404, «حول كنيستنا» shows the six today photos. A first visit: double-click skip → welcome → «ادخل الموقع» → the home guide; a refresh mid-guide returns to it; skip → path done (`onboard.v1`=1, guides {home:1}), the intro gone.
 - E2E against base, same results: our-church, bread-page, bread-home-slide, pages-public, comp-public, comp-portal, account-page (17/17), hub, browser, layout, nav-home, not-found, public-install, final-m, final-v, points-widget. The failures in both are older (localhost CORS, the map tiles, the owner's test content). push-hint's halo count flips in both trees under load (motion "lite").
 - The project `CLAUDE.md` (the guide rule) stays local: the owner's `.git/info/exclude` keeps it out of git. The same rule is in this repo's `docs/USER-GUIDES.md`.
+
+## Owner review fixes (2026-12-08)
+
+The owner checked the release on a phone and sent nine screenshots. Each item and what changed:
+
+1. **Turning the phone or tablet.** While the intro or a guide is open, `html` gets `overflow: hidden; touch-action: manipulation` (no zoom, no scroll behind). Every guide scene is measured at rest and scaled to fit its stage (`fit()` in engine.js), and refits on resize (ResizeObserver) and when fonts load. The welcome card recomputes its layout on resize. The zoom itself could not be reproduced in emulation, so these are defensive fixes. Needs a real phone and tablet.
+2. **Cut text and scenes.** Fit-to-stage, plus `data-bleed` for art that may run off on purpose, and a container-query layout for the home constellation that switches to a grid on short stages. Checked by screenshots of all 22 guides at 390×844, 852×393 (phone turned) and 1440×900.
+3. **Music during the guide.** The music and the narrator fade out as soon as «اعمل حساب» or «ادخل الموقع» is pressed, and are never started after a choice.
+4. **The logo jumping.** The guiding state used `transform`, which replaced the logo's centring. It now uses `scale`, so the logo stays in place and dims.
+5. **«اقفل».** A guide fades and settles out (`gd-out`, about 0.5 s), and so does the «حسابي» walkthrough (`ac-ob-out`). With reduced motion it closes at once.
+6. **A guide on every new page.** The black-theatre page never showed its guide: `pageBusy` matched `.ic`, the page's own icons. Now only the intro (`body > .ic`) holds a guide back. New guides: `service` (a service's own page) and `event` (an event's own page). The lists (`services`, `events`) are v2. The last step of every guide says the guide is always at the end of the page.
+7. **«حسابي», deeper.** Eight section guides, one for each part of the account: `my-bookings`, `my-results`, `my-points`, `my-orders`, `my-profile`, `my-notify`, `my-security`, `my-support`. Each is shown the first time that section opens, with its replay button at the end. The account home has «شرح حسابي» to replay its walkthrough. Code: `assets/js/account/guides.js`. A running competition page has no guide, so a timed quiz is never interrupted.
+8. **«تبدأ منين؟».** Only «حط صورتك» is left. A competition is suggested only while one is open (`startAt <= now < endAt`), and a booking only while an event's booking window is open.
+
+Tests: `tests/guides.test.mjs` has 13 tests. Unit tests: 874/875 (the same older SEO item). account-page e2e: 17/17. The other e2e suites give the same results as the released base. `account-badge` test 1 is flaky in both trees: it failed in 3 of 4 runs on af67576, because a tap during the account's entry view-transition is lost. The account-page byte budget has 49 bytes left.
+
+**Released 2026-12-08**: see the commit on `main` after af67576. Rollback: reset `main` to af67576.
