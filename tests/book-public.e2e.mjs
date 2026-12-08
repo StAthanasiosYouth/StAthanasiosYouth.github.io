@@ -764,7 +764,8 @@ test('age eligibility: the booker date of birth (bday selects), judged on the ev
   await typeInto(page, '#bk-person-age-1', '8');
   await page.click('.bk-flow .bk-next');
   await page.waitForSelector('#bk-person-age-1[aria-invalid="true"]');
-  assert.match(await textOf(page, '#bk-person-age-1-err'), /السن ده مش مسموح للمرافقين/);
+  // the event's age range binds every participant now (c24e6e4): the box names the person and the range
+  assert.match(await textOf(page, '#bk-person-age-1-err'), /مينفعش تضيف «مريم».*لكل المشاركين/);
   await page.click('.bk-person[data-i="1"] [data-act="remove-person"]');
   await page.click('.bk-flow .bk-next');
   await step(page, 'b');

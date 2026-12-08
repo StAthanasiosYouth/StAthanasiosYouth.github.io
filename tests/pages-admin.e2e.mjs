@@ -410,12 +410,20 @@ test('«الفعاليات»: a trip with prices and a servant; its card in «ا
   await d.page.$eval('dialog.sheet[open] .pages-prices__row:not(.pages-prices__row--first) .field[data-label="الفئة"] input', n => { n.value = 'طفل'; n.dispatchEvent(new Event('input', { bubbles: true })); });
   await d.page.$eval('dialog.sheet[open] .pages-prices__row:not(.pages-prices__row--first) .field[data-label="السعر"] input', n => { n.value = '800'; n.dispatchEvent(new Event('input', { bubbles: true })); });
   await d.page.evaluate(() => [...document.querySelectorAll('dialog.sheet[open] .pages-prices__row .check')].find(c => c.textContent.includes('متاحة في الفعالية دي')).querySelector('input').click());
-  await d.page.$eval('dialog.sheet[open] .field[data-label="سن الحاجز من"] input', n => { n.value = '18'; n.dispatchEvent(new Event('input', { bubbles: true })); });
-  await d.page.$eval('dialog.sheet[open] .field[data-label="لحد"] input', n => { n.value = '30'; n.dispatchEvent(new Event('input', { bubbles: true })); });
+  await d.page.$eval('dialog.sheet[open] .field[data-label="السن من"] input', n => { n.value = '18'; n.dispatchEvent(new Event('input', { bubbles: true })); });
+  // «لحد سن» also labels a price category's upper age: take the one beside the event's «السن من» (bcf15c0 labels)
+  await d.page.evaluate(() => {
+    const from = document.querySelector('dialog.sheet[open] .field[data-label="السن من"]');
+    const to = [...document.querySelectorAll('dialog.sheet[open] .field[data-label="لحد سن"]')]
+      .find(f => from.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const n = to.querySelector('input');
+    n.value = '30';
+    n.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   // Phase 8B: the editor's sections (A.msec) instead of the old fieldsets
   await d.page.evaluate(() => document.querySelector('dialog.sheet[open] .msec[data-title="الأسعار والسن"]').scrollIntoView({ block: 'start' }));
   await shot('05b-event-editor-ages');
-  await d.page.evaluate(() => document.querySelector('dialog.sheet[open] .field[data-label="سن الحاجز من"]').scrollIntoView({ block: 'start' }));
+  await d.page.evaluate(() => document.querySelector('dialog.sheet[open] .field[data-label="السن من"]').scrollIntoView({ block: 'start' }));
   await shot('05c-event-editor-age-rule');
   await saveSheet();
   await sheetGone();
