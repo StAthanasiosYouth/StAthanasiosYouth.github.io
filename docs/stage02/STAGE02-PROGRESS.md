@@ -188,3 +188,39 @@ The owner's order was the last item before Stage 02 closes. It adds a tour that 
   - Desktop: 16 steps with its own occasions step.
   - Both: no overlap, no page errors, stand-ins gone at the end, `spot-on` removed, state `{v:1}`.
 - Rollback: reset `main` to `5a6a76a` (the release before the tour) and push.
+
+## Addition: the account's spotlight tour (2026-12-09)
+
+Owner request after the home tour: a tour inside «حسابي» too, because that place matters to the people we serve.
+
+- **«جولة في حسابك»** (`assets/js/tour/account.js`). It uses the same player as the home tour.
+  - It lights the account's first page in order: the greeting, the photo, «محتاج منك», «تبدأ منين؟», the summary band, «الجاي وآخر نشاط» (computer), then every section, «خروج», and the two doors.
+  - On a phone it lights the rows; on a computer, the side rail's links.
+  - Parts that aren't shown are left out. There are no stand-ins.
+  - A guest is told there are no points.
+- **The player now takes more than one tour.** A tour is `{ key, steps, plan, label, news, root, ready, hash }`. The home tour is unchanged, with the same keys and state.
+  - Each tour keeps its own state: `athanasios.spot.account.v1` / `.at`.
+  - The top bar is `#topbar` or the account's `header.cbar`.
+  - A tour of one screen ends when the hash changes.
+- **When it opens by itself.** Once per device, never over the account's picture walkthrough.
+  - A new member gets it right after the walkthrough.
+  - Someone who already saw the walkthrough gets it on their next visit to «حسابي».
+  - A refresh resumes it, and once it is finished or skipped it never opens by itself again.
+- **Doors.**
+  - The end of «حسابي» has «شرح «حسابي»» and «جولة في حسابك» side by side.
+  - «الدعم الفني» has a row «جولة في حسابك», which goes to «حسابي» and opens it there.
+- **Rule.** `docs/USER-GUIDES.md`, the project `CLAUDE.md` and memory now cover it: any new, changed or removed part of «حسابي» updates its steps.
+
+### Tests
+
+- `tests/account-tour.e2e.mjs` (4 tests, the real account page against the real Worker code):
+  - A new member: the walkthrough first, then the tour, once, with «تبدأ منين؟». It never opens over the walkthrough, and the home tour's state is untouched.
+  - A member with activity on a phone: 15 steps, the page whole and back at the top after.
+  - A computer: 16 steps, and the rail's link is lit. A turned phone: every step fits.
+  - A refresh resumes the same step. A guest gets the no-points words. «الدعم الفني» opens it on «حسابي», and going to another section ends it.
+  - Every step on every size: something is lit, the card doesn't cover it, and the card stays on the screen.
+- `tests/tour.test.mjs`: one more test (5 in all) for the account steps.
+- Unchanged and passing: `tests/tour.e2e.mjs` (11 tests) and `tests/account-page.e2e.mjs` (17).
+- Unit tests: 879 pass. Two fail, both not from this change:
+  - The older SEO item, the owner's test content.
+  - gold-tokens, but only in this worktree: its CSS files are CRLF on disk and LF in git, and it passes on the committed files.

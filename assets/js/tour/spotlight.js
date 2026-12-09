@@ -18,6 +18,10 @@
  * the card follow the page when it moves on its own: a turned phone, a resized window, pictures that load late, a
  * new revision drawn under it. At the end the page is exactly as it was. Reduced motion: no glide, no scroll motion.
  * Never opens by itself for an automated browser (tests) unless the address carries ?gd=1.
+ *
+ * More than one page has a tour (owner 2026-12-09: the account too). A tour is { key, steps, plan, label, root };
+ * the home's is HOME below, the account's tour/account.js. Each keeps its own state (guide/state.js, by key), and
+ * only one plays at a time.
  */
 
 import { h } from '../dom.js';
@@ -41,6 +45,10 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 let active = null;
 
+/* the home page's tour (the default) */
+export const HOME = { key: 'home', steps: STEPS, plan: TOUR, label: 'جولة في الصفحة', news: 'جديد في الصفحة', root: 'main' };
+const rootOf = tour => document.getElementById(tour.root || 'main');
+
 /* the next frame; a page the browser draws rarely (a background pane, a weak phone) still moves on */
 function frame(cb) {
   let done = false;
@@ -62,14 +70,14 @@ function loadCss() {
 export function tourOpen() { return !!active; }
 
 /* the page is drawn and nothing is over it, twice in a row (gives up after a while: the next visit tries again) */
-function whenQuiet(run, wait = 900) {
+function whenQuiet(run, wait = 900, tour = HOME) {
   let calm = 0, tries = 0;
   setTimeout(() => {
     const timer = setInterval(() => {
       tries++;
       if (tries > 120 || active) { clearInterval(timer); return; }
-      const ready = document.getElementById('main')?.dataset.state === 'ready';
-      const busy = !ready || pageBusy() || document.hidden || document.querySelector('.push-nudge, .nav-more');
+      const ready = rootOf(tour)?.dataset.state === 'ready';
+      const busy = !ready || (tour.ready && !tour.ready()) || pageBusy() || document.hidden || document.querySelector('.push-nudge, .nav-more');
       calm = busy ? 0 : calm + 1;
       if (calm >= 2) { clearInterval(timer); run(); }
     }, 400);
@@ -77,19 +85,20 @@ function whenQuiet(run, wait = 900) {
 }
 
 /* the home page asks; the tour decides */
-export function autoTour(ctx) {
+export function autoTour(ctx, tour = HOME) {
   if (active || automated() || framed() || document.documentElement.hasAttribute('data-preview')) return;
-  const s = spotState();
-  const at = spotAt();
+  const TOUR = tour.plan;
+  const s = spotState(tour.key);
+  const at = spotAt(tour.key);
   let o = null;
   if (at && Number.isInteger(at.i)) o = { from: at.i, only: at.only || null, manual: !!at.manual, back: at.back || 0 };
   else if (!s.v && s.due) o = {};
   else if (s.v && s.v < TOUR.v) {
     if (TOUR.news.some(v => v > s.v)) o = { only: s.v };
-    else { spotSeen(TOUR.v); return; }
+    else { spotSeen(TOUR.v, tour.key); return; }
   }
   if (!o) return;
-  whenQuiet(() => openTour({ ...o, ctx, auto: true }), at ? 400 : 900);
+  whenQuiet(() => openTour({ ...o, ctx, tour, auto: true }), at ? 400 : 900, tour);
 }
 
 export function openTour(o = {}) {
@@ -107,8 +116,8 @@ export function openTour(o = {}) {
 
 /* ---------- which steps, in which order ---------- */
 
-function plan(ctx, only) {
-  const list = STEPS
+function plan(tour, ctx, only) {
+  const list = tour.steps
     .filter(s => !only || (s.since || 1) > only)
     .map(s => ({ s, el: s.find(ctx) }))
     .filter(x => x.el || x.s.demo);
@@ -133,11 +142,13 @@ function plan(ctx, only) {
 /* ---------- the player ---------- */
 
 function run(o) {
+  const tour = o.tour || HOME;
+  const TOUR = tour.plan;
   const ctx = { ...(typeof o.ctx === 'function' ? o.ctx() : o.ctx || {}) };
   ctx.content = ctx.content || {};
   ctx.member = !!readSession(store('localStorage'), store('sessionStorage'));
-  const steps = plan(ctx, o.only);
-  if (!steps.length) { spotSeen(TOUR.v); active = null; return Promise.resolve('done'); }
+  const steps = plan(tour, ctx, o.only);
+  if (!steps.length) { spotSeen(TOUR.v, tour.key); active = null; return Promise.resolve('done'); }
 
   return new Promise(resolve => {
     const html = document.documentElement;
@@ -163,11 +174,11 @@ function run(o) {
     const arrow = h('span', { class: 'spot__arrow', 'aria-hidden': 'true' });
     const card = h('section', { class: 'spot__card is-out' },
       h('div', { class: 'spot__bar', 'aria-hidden': 'true' }, fill),
-      h('header', { class: 'spot__top' }, h('span', { class: 'spot__label' }, fresh ? 'جولة في الصفحة' : 'جديد في الصفحة'), skip),
+      h('header', { class: 'spot__top' }, h('span', { class: 'spot__label' }, fresh ? tour.label : tour.news), skip),
       h('div', { class: 'spot__copy', 'aria-live': 'polite' }, kicker, title, text, goes, note),
       h('footer', { class: 'spot__nav' }, back, count, next),
       arrow);
-    const d = h('dialog', { class: 'spot' + (quiet ? ' spot--still' : ''), 'aria-labelledby': 'spot-t', 'aria-describedby': 'spot-p', 'data-spot': '' },
+    const d = h('dialog', { class: 'spot' + (quiet ? ' spot--still' : ''), 'aria-labelledby': 'spot-t', 'aria-describedby': 'spot-p', 'data-spot': tour.key },
       veil, hole, ring, card);
 
     let at = -1, token = 0, ended = false, moving = false;
@@ -177,7 +188,7 @@ function run(o) {
 
     /* --- measuring --- */
 
-    const topbar = () => document.getElementById('topbar');
+    const topbar = () => document.getElementById('topbar') || document.querySelector('header.cbar');
     const tabbar = () => { const t = document.querySelector('nav.tabbar'); return t && t.isConnected && shown(t) ? t : null; };
     function band(fixed) {
       const vh = innerHeight;
@@ -360,7 +371,7 @@ function run(o) {
       if (step && step !== steps[i]) dropDemo();
       at = i;
       step = steps[i];
-      setSpotAt({ i, only: o.only || 0, manual: !!o.manual, back: startY });
+      setSpotAt({ i, only: o.only || 0, manual: !!o.manual, back: startY }, tour.key);
       resolveTarget();
       if (!target) { go(i + dir, dir); return; }
       holdSlide(true);
@@ -407,13 +418,15 @@ function run(o) {
       if (ro) {
         ro.disconnect();
         if (target) ro.observe(target);
-        const m = document.getElementById('main');
+        const m = rootOf(tour);
         if (m) ro.observe(m);
       }
     }
     const onScroll = () => follow();
+    // a tour of one screen (the account's #me) ends when the person goes to another (the back button)
+    const onHash = () => { if (tour.hash) finish('away'); };
     const onResize = () => { clearTimeout(rt); rt = setTimeout(() => follow(true), 140); };
-    const m0 = document.getElementById('main');
+    const m0 = rootOf(tour);
     if (m0 && typeof MutationObserver === 'function') {
       mo = new MutationObserver(() => { if (!ended && !moving && target && !target.isConnected) follow(true); });
       mo.observe(m0, { childList: true, subtree: true });
@@ -425,13 +438,15 @@ function run(o) {
       if (ended) return;
       ended = true;
       token++;
-      spotSeen(TOUR.v);
+      spotSeen(TOUR.v, tour.key);
+      if (tour.onEnd) tour.onEnd(how);
       cue(how === 'done' ? 'success' : 'close');
       d.classList.add('is-leaving');
       delete d.dataset.settled;
       holdSlide(false);
       removeEventListener('scroll', onScroll);
       removeEventListener('resize', onResize);
+      removeEventListener('hashchange', onHash);
       if (ro) ro.disconnect();
       if (mo) mo.disconnect();
       await new Promise(r => setTimeout(r, quiet ? 0 : 420));
@@ -441,7 +456,7 @@ function run(o) {
       html.classList.remove('spot-on');
       active = null;
       // the page as it was: opened by hand, back where it was opened; at the end of the first tour, the top
-      const y = o.manual ? startY : how === 'done' ? 0 : null;
+      const y = how === 'away' ? null : o.manual ? startY : how === 'done' ? 0 : null;
       if (y !== null && Math.abs(scrollY - y) > 2) scrollTo({ top: y, behavior: quiet ? 'instant' : 'smooth' });
       if (opener && opener.isConnected && opener.focus && o.manual) opener.focus({ preventScroll: true });
       resolve(how);
@@ -474,6 +489,7 @@ function run(o) {
     d.showModal();
     addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', onResize);
+    addEventListener('hashchange', onHash);
     cue('open', { passive: true });
     go(clamp(o.from || 0, 0, steps.length - 1), 1);
   });

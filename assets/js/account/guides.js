@@ -1,7 +1,7 @@
 /*
  * YOUTH ACCOUNT — Stage 02 (loaded apart from the account's first bytes: tests/account-page.e2e.mjs budget).
  *
- *   guideFor(view, route, replayTour)   each section of the account explains itself the first time it opens
+ *   guideFor(view, route, replayTour, o)   each section of the account explains itself the first time it opens
  *                                       (guide/guides/my-*.js) and ends with its «شرح …» button; the first page's
  *                                       button replays the account's own walkthrough (onboard.js).
  *   openNow(list, step, eligible)       a new member's first steps: after the photo, only what is open right now
@@ -10,12 +10,20 @@
 
 const GUIDE_OF = { bookings: 'my-bookings', results: 'my-results', points: 'my-points', orders: 'my-orders', profile: 'my-profile', notifications: 'my-notify', security: 'my-security', support: 'my-support' };
 
-export function guideFor(view, route, replayTour) {
+export function guideFor(view, route, replayTour, { guest = false, onboarded = true } = {}) {
   const parts = route.split('/');
   const part = parts[1] || 'home';
   if (parts.length > 2 && part !== 'bookings') return;   // one result or order: its list has the guide
   import('../guide/engine.js').then(m => {
-    if (part === 'home') m.replayButton(view, 'شرح «حسابي»', 'اتفرّج على شرح حسابك تاني', replayTour);
+    if (part === 'home') {
+      const box = m.replayButton(view, 'شرح «حسابي»', 'اتفرّج على شرح حسابك تاني', replayTour);
+      // the account's spotlight tour (tour/account.js): its door beside the guide's, and once by itself
+      // (after the picture walkthrough when that is still due: it asks again when the walkthrough ends)
+      import('../tour/account.js').then(t => {
+        t.spotDoor(box || view.querySelector('[data-gd-again]'), { guest });
+        if (onboarded) t.accountTour({ guest });
+      }).catch(() => {});
+    }
     else if (GUIDE_OF[part]) m.autoGuide(GUIDE_OF[part], { replay: view, hash: true, delay: 900 });
   }).catch(() => {});
 }

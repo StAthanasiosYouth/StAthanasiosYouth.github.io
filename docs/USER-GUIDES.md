@@ -25,6 +25,14 @@ The home page has a second, separate way to learn it: the spotlight tour «خد 
 - A feature is not done if the guides or the tour become out of date because of it. Nobody has to ask for this.
 - Every change to the steps raises `TOUR.v` in `tour/plan.js`. A new step worth showing to people who already took the tour gets `since: <new v>`, and `<new v>` goes into `TOUR.news`.
 
+### The account has its own spotlight tour, under the same rule
+
+«حسابي» (`/account/#me`) has its own tour, «جولة في حسابك» (`assets/js/tour/account.js`, owner 2026-12-09). It uses the same player as the home page's tour. The rule is the same:
+
+- **A new, changed or removed part of «حسابي»** (a section in the rail or the rows, a block on the first page) updates `ACCOUNT_STEPS` in the same change, and raises `ACCOUNT_PLAN.v`.
+- A new step worth showing to people who already took it gets `since: <new v>`, and `<new v>` goes into `ACCOUNT_PLAN.news`.
+- The account's picture walkthrough (`guide/guides/account.js`) and each section's own guide (`my-*.js`) stay as they are; the tour does not replace them.
+
 ## How it works
 
 | Part | File |
@@ -152,3 +160,31 @@ The picture guide `home` shows the site in posters and logos. The tour shows the
 - Reduced motion turns off the glide.
 - At the end, the page is whole again. The first tour ends at the top of the page; a tour opened by hand ends where it was opened.
 - Automated browsers only get it with `?gd=1`.
+
+## The account's spotlight tour («جولة في حسابك»)
+
+| What | Where |
+| --- | --- |
+| The steps, the version, the doors | `assets/js/tour/account.js` (`ACCOUNT_STEPS`, `ACCOUNT_PLAN`, `spotDoor`) |
+| The player (shared with the home page) | `assets/js/tour/spotlight.js` (a tour is `{ key, steps, plan, label, news, root, ready, hash }`) |
+| Its device state, apart from the home's | `guide/state.js`: `athanasios.spot.account.v1` and `athanasios.spot.account.at` |
+| Tests | `tests/tour.test.mjs`, `tests/account-tour.e2e.mjs` |
+
+**When it opens by itself.** Once per device, on «حسابي»:
+
+- A new member gets the account's picture walkthrough first. The tour follows it when it ends, and never opens over it.
+- A member who already saw the walkthrough gets the tour once on their next visit to «حسابي».
+- A refresh in the middle returns to the same step. Once it is finished or skipped, it never opens by itself again.
+- Going to another section (a link, the back button) ends it.
+
+**What it lights.** Only what this person has on the screen now, in this order:
+
+1. The greeting and the photo.
+2. «محتاج منك» and «تبدأ منين؟» (each only when it is shown).
+3. The summary band, and on a computer «الجاي» and «آخر نشاط».
+4. Every section: حجوزاتي، مسابقاتي ونتايجي، نقاطي والمتجر، طلباتي، بياناتي، الإشعارات، لون الموقع، أمان الحساب، الدعم الفني.
+5. «خروج», and last the two doors.
+
+On a phone it lights the rows of «نشاطي» and «حسابي»; on a computer, the same sections in the side rail. A guest is told that points are for members in the service's age range. There are no stand-ins, because everything here belongs to the person.
+
+**Opening it again.** The end of «حسابي» has two doors side by side: «شرح «حسابي»» (the picture walkthrough) and «جولة في حسابك» (the tour). «الدعم الفني» has both as rows too; its «جولة في حسابك» goes to «حسابي» first and opens the tour there.

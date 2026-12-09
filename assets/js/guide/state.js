@@ -55,24 +55,26 @@ export function setOnboardAt(value) { write(store('sessionStorage'), AT, value ?
  *                        welcome's «ادخل الموقع», or the home's own first guide) ends for the first time: the tour
  *                        follows it, once. `v` is set when the tour is finished or skipped.
  *   athanasios.spot.at   sessionStorage, the step this tab is on, so a refresh returns to it (one tour, never two).
+ *   athanasios.spot.account.v1 / .at   the same for the account's own tour (tour/account.js), apart from the home's.
  */
-const SPOT = 'athanasios.spot.v1';
-const SPOT_AT = 'athanasios.spot.at';
+// one pair of keys per tour: the home's keeps its first names; another tour (key 'account') adds its key
+const SPOT = key => !key || key === 'home' ? 'athanasios.spot.v1' : 'athanasios.spot.' + key + '.v1';
+const SPOT_AT = key => !key || key === 'home' ? 'athanasios.spot.at' : 'athanasios.spot.' + key + '.at';
 
-export function spotState() {
-  try { return JSON.parse(read(store('localStorage'), SPOT) || 'null') || {}; } catch { return {}; }
+export function spotState(key) {
+  try { return JSON.parse(read(store('localStorage'), SPOT(key)) || 'null') || {}; } catch { return {}; }
 }
-export function spotDue() {
-  const s = spotState();
+export function spotDue(key) {
+  const s = spotState(key);
   if (s.v || s.due) return;
-  write(store('localStorage'), SPOT, JSON.stringify({ ...s, due: 1 }));
+  write(store('localStorage'), SPOT(key), JSON.stringify({ ...s, due: 1 }));
 }
-export function spotSeen(version) {
-  const s = spotState();
-  write(store('localStorage'), SPOT, JSON.stringify({ v: Math.max(Number(s.v) || 0, version) }));
-  write(store('sessionStorage'), SPOT_AT, null);
+export function spotSeen(version, key) {
+  const s = spotState(key);
+  write(store('localStorage'), SPOT(key), JSON.stringify({ v: Math.max(Number(s.v) || 0, version) }));
+  write(store('sessionStorage'), SPOT_AT(key), null);
 }
-export function spotAt() {
-  try { return JSON.parse(read(store('sessionStorage'), SPOT_AT) || 'null'); } catch { return null; }
+export function spotAt(key) {
+  try { return JSON.parse(read(store('sessionStorage'), SPOT_AT(key)) || 'null'); } catch { return null; }
 }
-export function setSpotAt(value) { write(store('sessionStorage'), SPOT_AT, value ? JSON.stringify(value) : null); }
+export function setSpotAt(value, key) { write(store('sessionStorage'), SPOT_AT(key), value ? JSON.stringify(value) : null); }

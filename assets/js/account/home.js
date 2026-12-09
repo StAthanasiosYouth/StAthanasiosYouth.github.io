@@ -109,16 +109,20 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
 
   /* ---------- the first-time walkthrough ---------- */
 
+  const isGuest = () => !!(S.account && S.account.eligibility && S.account.eligibility.state === 'guest');
+
   async function openTourNow(mark) {
     const { openTour } = await import('./onboard.js');
     openTour(person(), {
       manual: !mark,
-      guest: !!(S.account.eligibility && S.account.eligibility.state === 'guest'),
+      guest: isGuest(),
       onDone: () => {
         if (!mark) return;
         if (S.account) S.account.onboarded = true;
         forget('/v1/account/summary');
         authed('POST', '/v1/account/onboarded', {});
+        // the account's spotlight tour follows the first walkthrough, once (tour/account.js)
+        import('../tour/account.js').then(m => m.accountTour({ guest: isGuest() })).catch(() => {});
       }
     });
   }
@@ -193,7 +197,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
   }
 
   // Stage 02: account/guides.js
-  const guideFor = view => { if (!view.classList.contains('ac-sk') && !view.querySelector('[data-retry]')) import('./guides.js').then(m => m.guideFor(view, route, () => openTourNow(false))).catch(() => {}); };
+  const guideFor = view => { if (!view.classList.contains('ac-sk') && !view.querySelector('[data-retry]')) import('./guides.js').then(m => m.guideFor(view, route, () => openTourNow(false), { guest: isGuest(), onboarded: !!(S.account && S.account.onboarded) })).catch(() => {}); };
   const firstSteps = (step, eligible) => {
     const list = rows(step(1, !!S.account.avatar, 'حط صورتك', 'اختياري. تقدر تغيّرها أو تمسحها في أي وقت', { onclick: openPhoto, 'data-quiet': '' }));
     import('./guides.js').then(m => m.openNow(list, step, eligible)).catch(() => {});
@@ -654,7 +658,8 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     put(h('div', { class: 'ac-view' }, head('الدعم الفني'),
       h('p', { class: 'ac-lead' }, 'مشكلة في الدخول، أو حسابك، أو النقاط، أو المسابقات، أو الحجوزات، أو بيانات محتاجة تتصلح؟ كلّم ' + (s.name || 'الدعم الفني') + '.'),
       h('p', { class: 'ac-note' }, ic('home'), h('span', {}, 'سؤال عن الاجتماع أو الأنشطة أو الخدمة؟ ده مش دعم فني: كلّم أمين الخدمة من ', h('a', { href: '../about/#contact' }, 'صفحة التواصل مع الأسرة'), '.')),
-      rows(row({ icon: 'home', title: 'إزاي تستخدم حسابك', sub: 'شرح سريع لكل أقسام حسابك', onclick: () => openTourNow(false), attrs: { 'data-tour-open': '', 'data-quiet': '' } })),
+      rows(row({ icon: 'home', title: 'إزاي تستخدم حسابك', sub: 'شرح سريع لكل أقسام حسابك', onclick: () => openTourNow(false), attrs: { 'data-tour-open': '', 'data-quiet': '' } }),
+        row({ icon: 'star', title: 'جولة في حسابك', sub: 'نوّرلك أجزاء حسابك واحدة واحدة', onclick: () => import('../tour/account.js').then(m => m.openAccountTour({ manual: true, ctx: { guest: isGuest() } })), attrs: { 'data-spot-open': '', 'data-quiet': '' } })),
       rows(
         s.whatsapp ? row({ icon: 'whatsapp', title: 'واتساب', sub: 'أسرع طريقة', href: s.whatsapp, attrs: { target: '_blank', rel: 'noopener', 'data-support': '' } }) : null,
         s.phone ? row({ icon: 'phone', title: 'مكالمة', sub: h('span', { dir: 'ltr' }, s.phone), href: 'tel:' + s.phone }) : null,

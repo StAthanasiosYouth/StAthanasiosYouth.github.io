@@ -48,3 +48,28 @@ test('nothing unbuilt is explained (Ordis, the apps, the admin videos)', () => {
   const code = steps.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /Ordis|أورديس|APK|تطبيق الموبايل|فيديوهات الأدمن/i);
 });
+
+/* the account's own tour (tour/account.js, owner 2026-12-09) */
+const acct = readFileSync(new URL('assets/js/tour/account.js', ROOT), 'utf8');
+const acctSteps = acct.slice(acct.indexOf('ACCOUNT_STEPS = ['), acct.indexOf('\n];', acct.indexOf('ACCOUNT_STEPS = [')));
+const acctKeys = [...acctSteps.matchAll(/^\s+key: '([a-z-]+)'/gm)].map(m => m[1]);
+
+test('the account tour: its version, unique keys, every section of «حسابي», words for every step', () => {
+  const v = acct.match(/ACCOUNT_PLAN = \{ v: (\d+), news: \[([\d, ]*)\] \}/);
+  assert.ok(v && Number(v[1]) >= 1, 'ACCOUNT_PLAN');
+  assert.equal(new Set(acctKeys).size, acctKeys.length, 'unique keys');
+  for (const key of ['hello', 'photo', 'now', 'start', 'band', 'recent', 'bookings', 'results', 'points', 'orders', 'profile', 'notifications', 'tint', 'security', 'support', 'signout', 'doors']) {
+    assert.ok(acctKeys.includes(key), `step ${key}`);
+  }
+  const blocks = acctSteps.split(/\n  \{\n/).slice(1);
+  assert.equal(blocks.length, acctKeys.length);
+  for (const b of blocks) {
+    assert.match(b, /find: /);
+    for (const f of ['kicker', 'title', 'text']) assert.match(b, new RegExp(`${f}: `), `${f} in ${b.slice(0, 40)}`);
+  }
+  // its own state, apart from the home's; a guest is told there are no points
+  assert.match(acct, /key: 'account'/);
+  assert.match(acct.split(/\n  \{\n/).find(x => x.includes("key: 'points'")), /ctx\.guest/);
+  const code = acct.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /Ordis|أورديس|تطبيق الموبايل/);
+});
