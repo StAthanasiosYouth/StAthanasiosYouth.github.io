@@ -111,3 +111,18 @@ test('permissions on the server: a servant without content.edit gets neither the
     s.env.DB.raw.exec("UPDATE settings SET value = '0' WHERE key = 'PERMS_ENFORCE'");
   }
 });
+
+// Live the films and posters come from the Worker's host, not the site: the panel's CSP must allow that host for
+// images and media (the studio serves both from one origin, so only this check catches it).
+test('the live panel CSP lets posters and films load from the API host', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../admin/index.html', import.meta.url), 'utf8');
+  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  const dir = name => (csp.split(';').map(x => x.trim()).find(x => x.startsWith(name + ' ')) || '').split(/\s+/).slice(1);
+  const api = dir('connect-src').filter(o => /athanasios-api[^/]*\.workers\.dev$/.test(o));
+  assert.ok(api.length, 'the API host is in connect-src');
+  for (const o of api) {
+    assert.ok(dir('img-src').includes(o), 'img-src allows ' + o);
+    assert.ok(dir('media-src').includes(o), 'media-src allows ' + o);
+  }
+});
