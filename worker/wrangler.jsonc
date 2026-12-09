@@ -41,7 +41,9 @@
     // Phase 4 P4-5: the media library's files (content/media.js); private, public copies go to the site's repository
     { "binding": "MEDIA", "bucket_name": "athanasios-media-prod" },
     // P7: the films (src/films/): HLS files, read only through /films/… while FILMS = 1 and the film is published
-    { "binding": "FILMS", "bucket_name": "athanasios-films-prod" }
+    { "binding": "FILMS", "bucket_name": "athanasios-films-prod" },
+    // Stage 03: the admin's tutorial videos (src/tutorials/): private, read only through signed /tut/… links
+    { "binding": "TUTORIALS", "bucket_name": "athanasios-tutorials-prod" }
   ],
 
   "queues": {
@@ -78,7 +80,8 @@
       "r2_buckets": [
         { "binding": "PROOFS", "bucket_name": "athanasios-proofs-staging" },
         { "binding": "MEDIA", "bucket_name": "athanasios-media-staging" },
-        { "binding": "FILMS", "bucket_name": "athanasios-films-staging" }
+        { "binding": "FILMS", "bucket_name": "athanasios-films-staging" },
+        { "binding": "TUTORIALS", "bucket_name": "athanasios-tutorials-staging" }
       ],
       "d1_databases": [
         { "binding": "DB", "database_name": "athanasios-staging", "database_id": "e0efb231-9048-48f2-8db7-0657781cfe27", "migrations_dir": "migrations" }

@@ -636,6 +636,8 @@
           // critical notifications (AdminPage «حالة النظام»), the app setup nudge: only when they have something
           A.criticalBanner ? A.criticalBanner() : null,
           A.setupNudge ? A.setupNudge() : null,
+          // Stage 03: the welcome film, until watched or «بعدين» (AdminTutorials.html)
+          A.tutorialWelcome ? A.tutorialWelcome() : null,
           content ? site8() : null,
           A.bookCard && A.allowed('bookings') ? A.bookCard() : null,
           content ? el('div', { class: 'grid g2 home8__duo' }, meeting8(), quick8()) : null),

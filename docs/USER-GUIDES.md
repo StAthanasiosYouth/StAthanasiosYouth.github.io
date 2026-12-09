@@ -7,7 +7,7 @@ The site explains itself to each person, briefly, once, section by section. This
 **User Guide Update is part of the Definition of Done for every future user-facing feature.**
 
 - A feature that a person sees or uses is not done until its section's guide says what it does, in the same change.
-- A guide never explains something that isn't built yet, or something with no real path to it. For example, it doesn't mention Ordis, the apps, or the admin videos until they ship.
+- A guide never explains something that isn't built yet, or something with no real path to it. For example, it doesn't mention Ordis or the apps until they ship.
 - A small update never makes people watch every guide again. Only the section that changed shows only what changed, once.
 - Old pictures (posters, photos) are labelled as old with `past()`. They never look like a current event.
 - Example data is labelled with «مثال». Never use a real person's data.
@@ -32,6 +32,12 @@ The home page has a second, separate way to learn it: the spotlight tour «خد 
 - **A new, changed or removed part of «حسابي»** (a section in the rail or the rows, a block on the first page) updates `ACCOUNT_STEPS` in the same change, and raises `ACCOUNT_PLAN.v`.
 - A new step worth showing to people who already took it gets `since: <new v>`, and `<new v>` goes into `ACCOUNT_PLAN.news`.
 - The account's picture walkthrough (`guide/guides/account.js`) and each section's own guide (`my-*.js`) stay as they are; the tour does not replace them.
+
+### The admin's video tutorials (Stage 03)
+
+**Admin Video Tutorial updates are part of the Definition of Done for every future admin-facing feature or workflow change.**
+
+The panel's films (`tools/tutorials/`, «مركز الشروحات» and the video icon of each screen) follow the same rule as the guides above: a change to an admin screen, editor, button name or workflow updates the films that show it — both the computer and the phone version — in the same change. A new admin feature gets its film, a removed one loses it. How to: `docs/stage03/ADMIN-TUTORIALS.md`.
 
 ## How it works
 

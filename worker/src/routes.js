@@ -67,6 +67,7 @@ import { talkFeed, talkComments, talkFace, talkReact, talkMine, talkComment, tal
 import { adminTalk, adminTalkDelete, adminTalkClear, adminTalkLock, adminTalkStay } from './bread/talk-admin.js';
 import { breadDaily } from './bread/alerts.js';
 import { filmFile, filmsPublicState, filmView } from './films/films.js';
+import { adminTutorials, tutorialFile } from './tutorials/tutorials.js';
 import { adminFilms, adminFilmSave, adminFilmUpload, adminFilmFiles, FILM_UPLOAD_MAX_BYTES } from './films/admin.js';
 import { notesRecent, notesOptout, adminNotify, adminNotifySave, adminNotifyRule, adminNotifyTest } from './bread/notes.js';
 import { voiceState, voiceSubmit } from './voice/public.js';
@@ -519,6 +520,9 @@ export const ROUTES = [
   { method: 'GET', path: '/v1/films/state', auth: 'public', handler: filmsPublicState },
   { method: 'POST', path: '/v1/films/:slug/view', auth: 'public', maxBytes: 256, handler: filmView },
   { method: 'GET', path: '/v1/admin/films', auth: 'admin', handler: adminFilms },
+  // Stage 03: the admin's tutorial videos (tutorials/tutorials.js) — the list per permissions, the files by signed link
+  { method: 'GET', path: '/v1/admin/tutorials', auth: 'admin', handler: adminTutorials },
+  { method: 'GET', path: '/tut/:id/:dev/:exp/:sig/:file', auth: 'public', handler: tutorialFile },
   { method: 'POST', path: '/v1/admin/films/:slug', auth: 'admin', maxBytes: 1024, handler: adminFilmSave },
   { method: 'GET', path: '/v1/admin/films/:slug/files', auth: 'admin', handler: adminFilmFiles },
   { method: 'POST', path: '/v1/admin/films/:slug/file', auth: 'admin', raw: true, maxBytes: FILM_UPLOAD_MAX_BYTES, handler: adminFilmUpload },

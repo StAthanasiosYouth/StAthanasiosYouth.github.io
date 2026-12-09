@@ -2,8 +2,9 @@
 /*
  * «دليل الأدمن» — the in-admin help (owner 2026-11-13).
  *
- * 1. The video icon (top bar, every window, every screen on the phone) opens a small bubble:
- *    «فيديو الشرح قريبًا» (or the video itself, once an article has one) and «لو حابب تقرأ الشرح».
+ * 1. The video icon (top bar, every window, every screen on the phone) opens a small bubble: the tutorial films of
+ *    that screen (Stage 03, AdminTutorials.html — only films that exist and the admin may watch), «مركز الشروحات»,
+ *    and «لو حابب تقرأ الشرح».
  * 2. That link opens the guide ON the article of the exact screen or editor you are in (A.guideContext).
  * 3. The guide is a large reading space of its own (<dialog class="gdoc">), over whatever is open:
  *    closing it leaves the screen and any editor exactly as they were — nothing reloads, nothing is lost.
@@ -185,14 +186,9 @@
     box.focus();
   }
 
+  /* the article's tutorial films (Stage 03): only films that exist and this admin may watch — else nothing */
   function videoBlock(article) {
-    if (article.video && article.video.src) {
-      return el('div', { class: 'gdoc__video' },
-        el('video', { src: article.video.src, poster: article.video.poster || null, controls: true, preload: 'metadata', playsinline: true }));
-    }
-    return el('div', { class: 'gdoc__vsoon' },
-      el('span', { class: 'gdoc__vsoon-ico', 'aria-hidden': 'true' }, icon('video')),
-      el('span', {}, el('b', { text: 'فيديو الشرح قريبًا' }), el('small', { text: 'لحد ما يجهز، الخطوات تحت بالصور.' })));
+    return A.tutorialsForArticle ? A.tutorialsForArticle(article.id) : null;
   }
 
   function link(article, small) {
@@ -210,7 +206,8 @@
     return el('div', { class: 'gdoc__home' },
       el('div', { class: 'gdoc__hero' },
         el('h2', { class: 'gdoc__h', text: 'إزاي نقدر نساعدك؟' }),
-        el('p', { class: 'gdoc__lead', text: 'اختار الجزء اللي عايز تتعلمه، أو دوّر فوق. كل شرح فيه خطوات بالصور للكمبيوتر وللموبايل.' })),
+        el('p', { class: 'gdoc__lead', text: 'اختار الجزء اللي عايز تتعلمه، أو دوّر فوق. كل شرح فيه خطوات بالصور للكمبيوتر وللموبايل.' }),
+        A.tutorialsCenter ? el('button', { class: 'btn btn--ghost gdoc__tcenter', type: 'button', onclick: function () { A.tutorialsCenter(); } }, icon('video'), 'مركز الشروحات: الفيديوهات') : null),
       ctx ? el('div', { class: 'gdoc__here' }, el('p', { class: 'gdoc__label', text: 'للشاشة اللي كنت فيها' }), link(ctx)) : null,
       data.categories.map(function (c) {
         var list = data.articles.filter(function (a) { return a.cat === c.key; });
@@ -400,22 +397,18 @@
   A.helpPop = function (anchor) {
     var ctx = A.guideContext(anchor);
     if (!A.menu) { A.guide({ ctx: ctx }); return; }
-    // the article's own video, once there is one (guide.json already loaded or not: the bubble never waits)
     var article = articleFor(ctx);
-    var video = article && article.video && article.video.src;
+    var films = el('div', { class: 'tpop' });
     var box = A.menu(anchor, 'vpop', [
-      el(video ? 'button' : 'div', video
-        ? { class: 'vpop__thumb vpop__thumb--live', type: 'button', 'aria-label': 'شغّل فيديو الشرح', onclick: function () { box.hidePopover(); A.guide({ ctx: ctx }); } }
-        : { class: 'vpop__thumb', 'aria-hidden': 'true' },
-        el('img', { src: video && article.video.poster ? article.video.poster : '../assets/img/logo-128.webp', alt: '', width: 64, height: 64 }),
-        el('span', { class: 'vpop__play' }),
-        video ? null : el('span', { class: 'vpop__soon', text: 'قريبًا' })),
-      el('b', { class: 'vpop__title', text: video ? 'فيديو الشرح' : 'فيديو الشرح قريبًا' }),
+      el('b', { class: 'vpop__title', text: 'فيديو الشرح' }),
       article ? el('small', { class: 'vpop__text', text: article.title }) : null,
+      films,
       el('button', { class: 'vpop__more', type: 'button', role: 'menuitem', onclick: function () { box.hidePopover(); A.guide({ ctx: ctx }); } }, 'لو حابب تقرأ الشرح')
     ]);
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'فيديو الشرح');
+    // the films of this screen (only those that exist and are allowed); the bubble never waits for them
+    if (A.tutorialsInto) A.tutorialsInto(films, ctx, function () { box.hidePopover(); });
     // the first time: fetch the guide in the background so the article's name shows next time
     if (!data) load().catch(function () {});
   };

@@ -82,6 +82,8 @@ export const ANY_ADMIN = '*';
  */
 export const ROUTE_PERMS = Object.freeze({
   'GET /v1/admin/whoami': ANY_ADMIN,
+  // Stage 03: every admin may ask; the list itself is filtered per film by its permissions (tutorials/tutorials.js)
+  'GET /v1/admin/tutorials': ANY_ADMIN,
   'GET /v1/admin/me': ANY_ADMIN,
   // Phase 8 A1: the admin's own look of the panel (admin/prefs.js)
   'POST /v1/admin/me/prefs': ANY_ADMIN,

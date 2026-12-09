@@ -45,9 +45,17 @@ export function fakeR2() {
       objects.set(key, { bytes, httpMetadata: opts.httpMetadata || {}, customMetadata: opts.customMetadata || {}, uploaded: opts.__uploaded || new Date() });
       return { key };
     },
-    async get(key) {
+    async get(key, opts = {}) {
       const o = objects.get(key);
-      return o ? { body: new Blob([o.bytes]).stream(), size: o.bytes.length, httpMetadata: o.httpMetadata } : null;
+      if (!o) return null;
+      // a Range header (as R2 takes it: the request's Headers) → that part, with `range` like R2's
+      const rh = opts.range && typeof opts.range.get === 'function' ? opts.range.get('range') : null;
+      const m = rh && /^bytes=(\d+)-(\d*)$/.exec(rh);
+      if (m) {
+        const off = Number(m[1]), end = m[2] ? Math.min(Number(m[2]), o.bytes.length - 1) : o.bytes.length - 1;
+        return { body: new Blob([o.bytes.slice(off, end + 1)]).stream(), size: o.bytes.length, httpMetadata: o.httpMetadata, range: { offset: off, length: end - off + 1 } };
+      }
+      return { body: new Blob([o.bytes]).stream(), size: o.bytes.length, httpMetadata: o.httpMetadata };
     },
     async head(key) { const o = objects.get(key); return o ? { key, size: o.bytes.length } : null; },
     async delete(keys) { for (const k of [].concat(keys)) objects.delete(k); },

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>film</title>
+<!-- Stage 03: the tutorial film's stage. tools/tutorials/render.mjs opens this page, gives it a take (film.js load())
+     and asks for one frame at a time (renderAt(t)). Nothing here moves by itself: every frame is a pure function of t. -->
+<link rel="stylesheet" href="film.css">
+</head>
+<body>
+<div id="stage">
+  <div id="bg"><div class="glow g1"></div><div class="glow g2"></div><div class="grain"></div></div>
+  <div id="world"></div>
+  <div id="labels"></div>
+  <div id="caps"></div>
+  <div id="card" class="card"></div>
+</div>
+<script src="film.js"></script>
+</body>
+</html>

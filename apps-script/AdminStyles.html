@@ -17064,4 +17064,204 @@ html[data-mode="light"] .sa-pp__list { background: #fffdf7; }
 .fm-path { text-align: end; }
 .fm-steps { display: grid; gap: 8px; padding-inline-start: 20px; margin: 0; line-height: 1.8; }
 @media (max-width: 520px) { .fm-film__poster { width: 88px; height: 50px; } }
+/* ==========================================================================
+   Stage 03 — «فيديوهات الشرح» (AdminTutorials.html): the player, «مركز الشروحات», a film's card,
+   the films in the help bubble and in the guide, the home's welcome card. The guide's own tokens (.gdoc).
+   ========================================================================== */
+.tico { display: inline-grid; place-items: center; line-height: 0; }
+
+.tcard {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.tcard__thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--p-line-3);
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 40%, #12385f, #04101f);
+}
+.tcard--tall .tcard__thumb { aspect-ratio: 16 / 9; }
+.tcard__thumb img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; }
+.tcard--tall .tcard__thumb img { object-fit: contain; background: #04101f; }
+.tcard__play {
+  display: grid;
+  grid-area: 1 / 1;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgb(var(--acc-hi-rgb) / .45);
+  border-radius: 50%;
+  color: var(--acc-ink);
+  background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+  box-shadow: 0 10px 26px -10px rgb(0 0 0 / .8);
+  transition: transform .25s var(--ease);
+}
+.tcard__play .tico { transform: translateX(-1px); }
+.tcard:hover .tcard__play, .tcard:focus-visible .tcard__play { transform: scale(1.08); }
+.tcard__dur {
+  position: absolute;
+  bottom: 8px;
+  inset-inline-end: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(2 9 20 / .72);
+  font-size: 12px;
+  font-weight: 800;
+}
+.tcard__text b { display: block; font-size: 14px; line-height: 1.5; }
+.tcard__text small { display: block; margin-top: 2px; color: var(--text-3); font-size: 12px; line-height: 1.5; }
+.tcard:focus-visible { outline: none; }
+.tcard:focus-visible .tcard__thumb { outline: 2px solid var(--acc-hi); outline-offset: 2px; }
+.tcard--big .tcard__play { width: 74px; height: 74px; }
+.tcard--big .tcard__text b { font-size: 18px; }
+
+/* the bubble */
+.tpop { display: grid; gap: 10px; margin-top: 10px; }
+.tpop:empty { display: none; }
+.tpop__list { display: grid; gap: 12px; max-height: min(52vh, 420px); overflow: auto; }
+.tpop__list .tcard__play { width: 44px; height: 44px; }
+.tpop__wait { margin: 0; color: var(--text-3); font-size: 12px; }
+.vpop__center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--p-line-3);
+  border-radius: 12px;
+  color: var(--text);
+  background: rgb(var(--tint) / .04);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.vpop__center:hover { border-color: var(--line-strong); }
+
+/* the guide */
+.gdoc__tvideos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 18px; }
+.gdoc__tvideos:empty { display: none; }
+.gdoc__tcenter { margin-top: 12px; }
+
+/* «مركز الشروحات» */
+.tcenter {
+  width: min(1180px, calc(100vw - 48px));
+  height: min(88dvh, 900px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: clip;
+  border: 1px solid var(--p-line-3);
+  border-radius: 22px;
+  color: var(--text);
+  background: var(--p-modal, #0b2342);
+  box-shadow: var(--p-shadow-lg);
+}
+.tcenter[open] { position: fixed; display: grid; grid-template-rows: auto minmax(0, 1fr); animation: gdoc-in .32s var(--ease, ease) both; }
+.tcenter::backdrop, .tplay::backdrop { background: rgb(2 10 22 / .7); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.tcenter__head { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--p-line-3); }
+.tcenter__head > div { flex: 1; min-width: 0; }
+.tcenter__head h2 { margin: 0; font-size: 18px; }
+.tcenter__head p { margin: 2px 0 0; color: var(--text-3); font-size: 13px; }
+.tcenter__body { overflow: auto; padding: 22px clamp(16px, 3vw, 32px) 40px; }
+.tcenter__hero { max-width: 760px; margin: 0 auto 28px; }
+.tcenter__cat { margin-top: 26px; }
+.tcenter__cat h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; font-size: 16px; }
+.tcenter__cat h3 small { color: var(--text-3); font-size: 12px; font-weight: 700; }
+.tcenter__blurb { margin: 0 0 12px; color: var(--text-3); font-size: 13px; }
+.tcenter__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px 16px; }
+
+/* the player */
+.tplay {
+  width: min(1240px, calc(100vw - 40px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: clip;
+  border: 1px solid var(--p-line-3);
+  border-radius: 22px;
+  color: var(--text);
+  background: #030b18;
+  box-shadow: var(--p-shadow-lg);
+}
+.tplay[open] { position: fixed; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; max-height: calc(100dvh - 32px); animation: gdoc-in .32s var(--ease, ease) both; }
+.tplay[data-device="m"] { width: min(560px, calc(100vw - 40px)); }
+.tplay__head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--p-line-3); background: var(--p-modal, #0b2342); }
+.tplay__titles { flex: 1; min-width: 0; }
+.tplay__title { margin: 0; font-size: 16px; line-height: 1.4; }
+.tplay__sub { margin: 0; color: var(--text-3); font-size: 12px; line-height: 1.5; }
+.tplay__seg { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--p-line-3); border-radius: 12px; background: rgb(var(--tint) / .03); }
+.tplay__seg[hidden] { display: none; }
+.tplay__devbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; color: var(--text-2); background: none; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.tplay__devbtn.is-on { color: var(--acc-ink); background: linear-gradient(180deg, var(--btn-a), var(--btn-b)); }
+.tplay__stage { position: relative; display: grid; place-items: center; min-height: 0; background: #000; }
+.tplay__video { display: block; width: 100%; height: 100%; max-height: calc(100dvh - 200px); object-fit: contain; background: #000; }
+.tplay__stage:fullscreen .tplay__video { max-height: 100vh; }
+.tplay__big {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 86px;
+  height: 86px;
+  border: 1px solid rgb(var(--acc-hi-rgb) / .5);
+  border-radius: 50%;
+  color: var(--acc-ink);
+  background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+  box-shadow: 0 16px 40px -14px rgb(0 0 0 / .9);
+  cursor: pointer;
+}
+.tplay__big[hidden] { display: none; }
+.tplay__bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--p-line-3); background: var(--p-modal, #0b2342); }
+.tplay__btn { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 6px; border: 0; border-radius: 10px; color: var(--text); background: none; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.tplay__btn:hover { background: rgb(var(--tint) / .06); }
+.tplay__pp { color: var(--acc-hi); }
+.tplay__track { flex: 1; min-width: 60px; }
+.tplay__seek, .tplay__vol { width: 100%; accent-color: var(--acc); cursor: pointer; }
+.tplay__time { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tplay__volbox { display: inline-flex; align-items: center; gap: 2px; }
+.tplay__vol { width: 84px; }
+.tplay__note { margin: 0; padding: 0 16px 10px; color: var(--text-3); font-size: 12px; background: var(--p-modal, #0b2342); }
+.tplay :focus-visible { outline: 2px solid var(--acc-hi); outline-offset: 2px; }
+
+/* the home's welcome card */
+.twelcome-slot:empty { display: none; }
+.twelcome { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 18px; align-items: center; }
+.twelcome__thumb { position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 16 / 9; padding: 0; border: 1px solid var(--p-line-3); border-radius: 14px; background: #04101f; cursor: pointer; }
+.twelcome__thumb img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; }
+.twelcome__text h2 { margin: 0 0 4px; font-size: 17px; }
+.twelcome__text p { margin: 0 0 12px; color: var(--text-2); font-size: 13px; line-height: 1.7; }
+.twelcome__acts { gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 759px) {
+  .tcenter, .tplay, .tplay[data-device="m"] { width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .tplay[open] { max-height: 100dvh; }
+  .tplay__video { max-height: none; }
+  .tplay__head { padding: 10px 12px; }
+  .tplay__devbtn span:not(.tico) { display: none; }
+  .tplay__devbtn { padding: 0 10px; }
+  .tplay__volbox .tplay__vol { display: none; }
+  .tplay__bar { gap: 2px; padding: 8px; }
+  .twelcome { grid-template-columns: 1fr; }
+  .tcenter__grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tcenter[open], .tplay[open] { animation: none; }
+  .tcard__play { transition: none; }
+}
 </style>
