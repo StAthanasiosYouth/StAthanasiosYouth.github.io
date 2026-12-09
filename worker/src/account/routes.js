@@ -21,7 +21,7 @@ import {
 import {
   generatePassword, passwordHash, passwordEncrypt, generateCode, cleanCode, codeHash, sameHex
 } from './secret.js';
-import { newSession, requireAccount, endSession, revokeAllStmt } from './session.js';
+import { newSession, requireAccount, endSession, revokeAllStmt, deviceKeyOf } from './session.js';
 import { CODE_MINUTES, isTestInbox, codesReady, codeRow, sendCode } from './mail.js';
 import { memberEmailStmt, GROUPS, ALWAYS_ON } from '../notify/member.js';
 import { memberPoints } from '../points/ledger.js';
@@ -176,11 +176,15 @@ export async function accountSignin(ctx) {
     }
     if (account.status === 'blocked') throw new ApiError('blocked');
     const now = Date.now();
-    const session = await newSession(ctx, account, body.shared === true ? 'shared' : 'device', settings, now);
+    const session = await newSession(ctx, account, body.shared === true ? 'shared' : 'device', settings, now, await deviceKeyOf(body.device));
     const signinStmts = [session.stmt];
-    // a device this account never used (§4.1, opt-in; the sender checks the choice at send time)
-    const seen = await retry(() => db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(device = ?), 0) AS same FROM account_sessions WHERE participant_id = ?').bind(session.device, account.id).first());
-    if (seen.total > 0 && !seen.same) {
+    // a device this account never used (§4.1, opt-in; the sender checks the choice at send time). The browser's own id
+    // decides: 'Windows Chrome' alone can't tell a second browser or a private window from the first. Without an id (an
+    // old page still cached), or while none of the account's rows has one yet (rows from before), the label decides.
+    const seen = await retry(() => db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(device = ?), 0) AS sameLabel, COALESCE(SUM(device_key = ?), 0) AS sameKey, COUNT(device_key) AS keyed FROM account_sessions WHERE participant_id = ?')
+      .bind(session.device, session.deviceKey, account.id).first());
+    const known = session.deviceKey && seen.keyed > 0 ? seen.sameKey > 0 : seen.sameLabel > 0;
+    if (seen.total > 0 && !known) {
       signinStmts.push(memberEmailStmt(db, { kind: 'acct.dev', participantId: account.id, entityType: 'session', entityId: session.id, dedupeKey: 'acct:dev:' + session.id, now }));
     }
     await retry(() => db.batch(signinStmts));

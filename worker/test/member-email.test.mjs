@@ -297,6 +297,25 @@ test('a new device: a row only when this account has used another device before'
   assert.equal(row.tier, 3);
 });
 
+test('a new device: a second browser with the same label is new by its own id; the old rows are a bridge', async () => {
+  const h = await world();
+  const a = await registered(h);
+  const devRows = async () => (await rows(h)).filter(r => r.kind === 'acct.dev');
+  const as = (ua, device) => h.call('/v1/account/signin', { method: 'POST', body: { email: a.email, password: a.password, ...(device ? { device } : {}) }, headers: { 'user-agent': ua } });
+  const chrome = 'aaaaaaaaaaaaaaaaaaaaaaaa', brave = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+  await as(UA.windows);                                   // before the change: a row with no id
+  await as(UA.windows, chrome);
+  assert.equal((await devRows()).length, 0, 'the first id on a known label is not new');
+  await as(UA.windows, chrome);
+  assert.equal((await devRows()).length, 0, 'the same browser');
+  await as(UA.windows, brave);
+  assert.equal((await devRows()).length, 1, 'another browser, same «Windows Chrome»');
+  await as(UA.windows);
+  assert.equal((await devRows()).length, 1, 'no id (an old page): the label still decides');
+  await as(UA.windows, 'bad id!');
+  assert.equal((await devRows()).length, 1, 'a malformed id counts as none');
+});
+
 /* ---------- the account's sections (P5-3) ---------- */
 
 test('security: where I am signed in, families only, this device marked; nobody else\'s', async () => {

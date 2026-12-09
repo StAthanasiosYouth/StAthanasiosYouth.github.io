@@ -178,6 +178,13 @@ async function walk(page, label, shots = '') {
 
 const state = page => page.evaluate(() => JSON.parse(localStorage.getItem('athanasios.spot.account.v1') || 'null'));
 
+/* an auto guide ends by «تخطّي», or by its last button when it is one step (no «تخطّي» there) */
+async function endGuide(page) {
+  await page.waitForFunction(() => { const d = document.querySelector('dialog.gd[open]'); return d && d.querySelector('.gd__btn--next').textContent.trim(); });
+  await page.evaluate(() => { const d = document.querySelector('dialog.gd[open]'); const s = d.querySelector('.gd__skip'); (s.hidden ? d.querySelector('.gd__btn--next') : s).click(); });
+  await page.waitForFunction(() => !document.querySelector('dialog.gd'), { timeout: 4000 });
+}
+
 test('a new member: the walkthrough first, then the tour, once; never over the walkthrough', async () => {
   const m = await member({ fresh: true });
   const { page, ctx, problems } = await open('/account/?gd=1', PHONE);
@@ -278,7 +285,10 @@ test('a refresh resumes; «الدعم الفني» opens it; the back button end
   // from «الدعم الفني»: back to «حسابي», then the tour
   await page.evaluate(() => { location.hash = '#me/support'; });
   await page.waitForSelector('[data-spot-open]', { timeout: 8000 });
-  await wait(500);
+  // the first visit: «الدعم الفني» explains itself before anything else (owner, 2026-12-09); closed, the door works
+  await page.waitForSelector('dialog.gd[data-guide="my-support"]', { timeout: 4000 });
+  await endGuide(page);
+  await wait(300);
   await page.click('.ac-row[data-spot-open]');
   const s = await settled(page, 10000);
   assert.equal(s.key, 'hello');
@@ -286,6 +296,29 @@ test('a refresh resumes; «الدعم الفني» opens it; the back button end
   // the back button: the tour ends, the page is free
   await page.evaluate(() => { location.hash = '#me/profile'; });
   await page.waitForFunction(() => !document.querySelector('dialog.spot') && !document.documentElement.classList.contains('spot-on'), { timeout: 4000 });
+  assert.deepEqual(problems, []);
+  await ctx.close();
+});
+
+test('a section\'s guide comes at once, and only on its own section: a quick move never brings the last one\'s', async () => {
+  const m = await member({ birthDate: '1985-01-01' });
+  const { page, ctx, problems } = await open('/account/?gd=1', DESK);
+  await signIn(page, m);
+  await settled(page, 15000);
+  await page.click('dialog.spot .spot__skip');
+  await page.waitForFunction(() => !document.querySelector('dialog.spot'));
+  // through «الإشعارات» straight on to «بياناتي» (owner, 2026-12-09: both guides came, the wrong one first)
+  await page.evaluate(() => { location.hash = '#me/notifications'; });
+  await wait(60);
+  await page.evaluate(() => { location.hash = '#me/profile'; });
+  const t0 = Date.now();
+  await page.waitForSelector('dialog.gd[open]', { timeout: 4000 });
+  assert.ok(Date.now() - t0 < 2500, 'it comes before the section is read');
+  assert.equal(await page.$eval('dialog.gd[open]', d => d.dataset.guide), 'my-profile');
+  await endGuide(page);
+  await wait(2500);
+  assert.equal(await page.$$eval('dialog.gd[open]', l => l.length), 0, 'the guide of «الإشعارات» never follows');
+  assert.equal(await page.evaluate(() => location.hash), '#me/profile');
   assert.deepEqual(problems, []);
   await ctx.close();
 });

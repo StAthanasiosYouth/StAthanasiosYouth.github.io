@@ -377,6 +377,24 @@ export function arrangeHome(flow, footer, { content, nowStamp, news }) {
   /* beside it: the nudge / greeting, then the meeting */
   const side = h('div', { class: 's2-side', 'data-area': 's2-side' }, member ? greeting() : nudge(), meeting ? meeting.el : null);
   if (meeting) tabIcon(side, meeting.section?.icon);
+  // The card follows the session, not the moment the page was drawn: back from the account page (the browser's
+  // back-forward cache keeps this page as it was), or a sign-in / sign-out in another tab, must not leave
+  // «اعمل حساب» to someone signed in, nor the greeting to someone who left (owner, 2026-12-09).
+  let shownMember = member;
+  const resync = () => {
+    const now = signedIn();
+    if (now === shownMember || !side.isConnected) return;
+    shownMember = now;
+    summaryAsked = null;
+    const old = side.querySelector('[data-area="s2-join"]');
+    const fresh = now ? greeting() : nudge();
+    if (old && fresh) old.replaceWith(fresh);
+    else if (old) old.remove();
+    else if (fresh) side.prepend(fresh);
+  };
+  addEventListener('pageshow', resync);
+  addEventListener('storage', resync);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) resync(); });
   if (side.children.length) out.push(side);
   // no Suggestions: the quick links still lead the page
   if (!sugg && chips.some(Boolean)) out.unshift(h('nav', { class: 's2-chips s2-chips--alone', 'aria-label': 'اختصارات' }, chips));

@@ -231,3 +231,31 @@ Owner request after the home tour: a tour inside «حسابي» too, because tha
 - The live files load with no page errors: 17 account steps, version 1, and the home tour's 18 steps unchanged.
 - A signed-in run on the live site is the owner's to do. No account password is used by Claude.
 - Rollback: `git revert 42544a3` and push. The home tour stays as it was.
+
+## Owner fixes before going official (2026-12-09)
+
+Three things the owner found on the live site.
+
+### 1. «دخول حسابك من جهاز جديد» never sent
+
+- **Cause.** The new-device check compared only the label from the user agent, «Windows Chrome». A second Chromium browser (Brave, Opera, Edge's look-alikes) or a private window on the same computer has the same label, so it never counted as new. Prod had 9 «Windows Chrome» sessions for the owner and no `acct.dev` row ever.
+- **Fix.** Each browser keeps its own random id (`localStorage acct.device`) and sends it with the sign-in. The Worker stores only its SHA-256 (`account_sessions.device_key`, migration 0046). A browser whose id the account never used is new. An old cached page with no id, or an account with no id rows yet, falls back to the label, so the first sign-in after the release is not a false alarm.
+- **The other member emails.** Checked: the switches are on (`MEMBER_EMAIL=1`, `accounts_mode=on`), Gmail health is OK, and code emails (OTP) go out. Every kind in `notify/member.js` has a place that queues it, and `memberKick` sends right after the routes that queue them. `acct.new` is sent only when an admin creates an account; self sign-up gets the code email, by design.
+- Test: `worker/test/member-email.test.mjs`, a second browser with the same label.
+
+### 2. The home card said «اعمل حساب» to a signed-in member
+
+- **Cause.** The browser's back-forward cache gives back the home page as it was drawn. Back from the account page after signing in, the guest's card was still there (and after signing out, the greeting).
+- **Fix.** `assets/js/home.js`: the card checks the session again on `pageshow`, on `storage` (another tab) and when the tab comes back, and swaps nudge ↔ greeting.
+- Test: `tests/nav-home.e2e.mjs`, both ways, confirmed to come from the back-forward cache.
+
+### 3. A section's guide in «حسابي» came late, and on the wrong section
+
+- **Cause.** The guide waited 0.9 s and then about 0.8 s of calm. It also read "where am I" only after the wait, so a member who moved to another section in that time got the old section's guide there, and then the new one.
+- **Fix.** `guide/engine.js`: the place is taken when the guide is asked for. It gives up if the member leaves, and an auto guide that is already open leaves with its section (not marked seen, so it comes back on the next visit). The account's sections ask for `quick`: no delay and one calm check, so the guide comes before the section is read. `account/home.js` and `account/guides.js` skip a screen that is already gone.
+- Test: `tests/account-tour.e2e.mjs`, «الإشعارات» then straight to «بياناتي»: only «بياناتي»'s guide, in under 2.5 s. The «الدعم الفني» test now closes that section's first guide before using the door.
+
+### Checks
+
+- Worker: 595 pass. Site unit tests: 878 pass. The three that fail are not from this change: the old SEO test content, and two `tour.test.mjs` tests that split on LF in this CRLF checkout.
+- E2E: account-tour 5/5, account-page, nav-home, tour. `account-badge` «the door» fails the same way on the commit before this one.

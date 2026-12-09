@@ -51,18 +51,22 @@ export function pageBusy(within = null) {
   return [...document.querySelectorAll('dialog[open]')].some(d => d !== within);
 }
 
-/* runs once the page has been calm for two checks in a row (gives up after a minute, or if the page moved on) */
-function whenQuiet(run, within = null, giveUp = null, hash = false) {
-  const where = () => location.pathname + location.search + (hash ? location.hash : '');
-  const from = where();
-  let calm = 0, tries = 0;
-  const timer = setInterval(() => {
+/* runs once the page has been calm for two checks in a row (gives up after a minute, or if the page moved on).
+   from: where the guide was asked for (taken when it was asked, not after the delay: a member who moved on to
+   another section in the meantime must not get this one's guide over it). alive: false once its screen is gone.
+   quick: the first check at once and one calm check enough (a screen whose guide should come before it is read). */
+const whereNow = hash => location.pathname + location.search + (hash ? location.hash : '');
+function whenQuiet(run, within = null, giveUp = null, hash = false, { from = whereNow(hash), alive = null, quick = false } = {}) {
+  let calm = 0, tries = 0, timer = 0;
+  const check = () => {
     tries++;
-    const gone = within && (!within.isConnected || !within.open);
-    if (gone || where() !== from || tries > 150) { clearInterval(timer); if (giveUp) giveUp(); return; }
+    const gone = (within && (!within.isConnected || !within.open)) || (alive && !alive());
+    if (gone || whereNow(hash) !== from || tries > 150) { clearInterval(timer); if (giveUp) giveUp(); return; }
     calm = pageBusy(within) || document.hidden ? 0 : calm + 1;
-    if (calm >= 2) { clearInterval(timer); run(); }
-  }, 400);
+    if (calm >= (quick ? 1 : 2)) { clearInterval(timer); run(); }
+  };
+  timer = setInterval(check, quick ? 150 : 400);
+  if (quick) check();
 }
 
 export function autoGuide(key, o = {}) {
@@ -77,11 +81,17 @@ export function autoGuide(key, o = {}) {
   if (!fresh && !news.length) { markSeen(key, g.v); return; }
   if (queued.has(key)) return;                // a page that draws itself again: once
   queued.add(key);
+  const from = whereNow(!!o.hash);
+  const screen = o.replay && typeof o.replay === 'object' ? o.replay : null;
+  const alive = screen ? () => screen.isConnected : null;
   setTimeout(() => whenQuiet(() => {
     queued.delete(key);
     if (seenVersion(key) >= g.v) return;      // opened by hand meanwhile
-    openGuide(key, { only: fresh ? null : seen, ctx: typeof o.ctx === 'function' ? o.ctx() : o.ctx, hint: o.hint ?? (o.replay !== false ? HINT : '') });
-  }, o.within || null, () => queued.delete(key), !!o.hash), o.delay ?? 700);
+    openGuide(key, {
+      only: fresh ? null : seen, ctx: typeof o.ctx === 'function' ? o.ctx() : o.ctx, hint: o.hint ?? (o.replay !== false ? HINT : ''),
+      stale: o.hash ? () => whereNow(true) !== from : null
+    });
+  }, o.within || null, () => queued.delete(key), !!o.hash, { from, alive, quick: !!o.quick }), o.delay ?? 700);
 }
 
 /* the last step of a guide that opened by itself says where to find it again */
@@ -294,6 +304,22 @@ function run(key, g, def, o) {
     ro.observe(stage);
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { const on = [...stage.children].find(n => !n.classList.contains('is-out')); if (on && !ended) fit(on, false); });
 
+    // a guide that opened by itself for one screen leaves with it (the back button, a quick move): not seen, so it
+    // comes again when that screen does, and the next screen's guide is the one shown
+    const away = () => {
+      if (ended || !o.stale || !o.stale()) return;
+      ended = true;
+      removeEventListener('hashchange', away);
+      removeEventListener('popstate', away);
+      ro.disconnect();
+      if (d.open) d.close();
+      d.remove();
+      document.documentElement.classList.remove('gd-on');
+      active = null;
+      resolve('gone');
+    };
+    if (o.stale) { addEventListener('hashchange', away); addEventListener('popstate', away); }
+
     function move(step) {
       const to = at + step;
       if (to < 0) return;
@@ -305,6 +331,7 @@ function run(key, g, def, o) {
     async function finish(how) {
       if (ended) return;
       ended = true;
+      if (o.stale) { removeEventListener('hashchange', away); removeEventListener('popstate', away); }
       markSeen(key, g.v);
       cue(how === 'done' ? 'success' : 'close');
       const after = o.onDone ? o.onDone(how) : null;

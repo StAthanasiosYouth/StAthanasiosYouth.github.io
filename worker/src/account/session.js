@@ -7,7 +7,7 @@
 
 import { ApiError } from '../lib/http.js';
 import { retry } from '../lib/db.js';
-import { randomId } from '../lib/hash.js';
+import { randomId, sha256 } from '../lib/hash.js';
 import { generateToken, tokenHash } from './secret.js';
 import { deviceLabel } from './model.js';
 
@@ -19,15 +19,19 @@ const sessionMs = (settings, kind) => (kind === 'shared'
   ? Math.max(1, Number(settings.session_hours_shared) || 12) * HOUR
   : Math.max(1, Number(settings.session_days_device) || 30) * DAY);
 
-/* → { id, token, stmt, kind, expiresAt, device }: the row goes in the caller's batch */
-export async function newSession(ctx, account, kind, settings, now = Date.now()) {
+/* the browser's own random id (kept in its localStorage) → its SHA-256, or null when none came */
+export const DEVICE_ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
+export const deviceKeyOf = async raw => (typeof raw === 'string' && DEVICE_ID_RE.test(raw) ? sha256('acct-device|' + raw) : null);
+
+/* → { id, token, stmt, kind, expiresAt, device, deviceKey }: the row goes in the caller's batch */
+export async function newSession(ctx, account, kind, settings, now = Date.now(), deviceKey = null) {
   const token = generateToken();
   const expiresAt = now + sessionMs(settings, kind);
   const id = randomId('ses-', 8);
   const device = deviceLabel(ctx.request.headers.get('user-agent'));
-  const stmt = ctx.env.DB.prepare('INSERT INTO account_sessions (id, participant_id, token_hash, pw_version, kind, created_at, last_seen, expires_at, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, account.id, await tokenHash(token), account.pw_version, kind, now, now, expiresAt, device);
-  return { id, token, stmt, kind, expiresAt, device };
+  const stmt = ctx.env.DB.prepare('INSERT INTO account_sessions (id, participant_id, token_hash, pw_version, kind, created_at, last_seen, expires_at, device, device_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, account.id, await tokenHash(token), account.pw_version, kind, now, now, expiresAt, device, deviceKey);
+  return { id, token, stmt, kind, expiresAt, device, deviceKey };
 }
 
 const bearer = request => {

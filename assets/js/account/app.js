@@ -38,6 +38,18 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
   const tab = safeStore('sessionStorage');
   const api = bookApiUrl();
 
+  // this browser's own random id: «دخول حسابك من جهاز جديد» tells two browsers on one computer apart by it.
+  // Kept across sign-outs; carries nothing about the person.
+  const deviceId = () => {
+    let id = '';
+    try { id = local ? local.getItem('acct.device') || '' : ''; } catch { id = ''; }
+    if (/^[A-Za-z0-9_-]{16,64}$/.test(id)) return id;
+    const bytes = crypto.getRandomValues(new Uint8Array(18));
+    id = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    try { if (local) local.setItem('acct.device', id); } catch { /* private mode: a new id each time */ }
+    return id;
+  };
+
   const S = {
     config: null,
     email: '',
@@ -246,7 +258,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       const mine = ++seq;
       paint(true);
       const token = await turnstileToken();
-      const reply = await call('POST', '/v1/account/signin', { email: address, password: typed || undefined, turnstile: token, shared: S.shared });
+      const reply = await call('POST', '/v1/account/signin', { email: address, password: typed || undefined, turnstile: token, shared: S.shared, device: deviceId() });
       if (captcha) captcha.reset();
       if (mine !== seq) {
         paint(false);
@@ -593,7 +605,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       event.preventDefault();
       submit.disabled = true;
       const token = await turnstileToken();
-      const reply = await call('POST', '/v1/account/signin', { email: email.value.trim(), password: password.value, turnstile: token, shared: S.shared });
+      const reply = await call('POST', '/v1/account/signin', { email: email.value.trim(), password: password.value, turnstile: token, shared: S.shared, device: deviceId() });
       submit.disabled = false;
       if (reply.session) {
         const pw = password.value;

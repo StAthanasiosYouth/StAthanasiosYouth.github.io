@@ -106,3 +106,39 @@ test('Home goes back in history (not a new entry) when it can', async () => {
   const { before, after } = await walk({ path: '/account/', sections: ['#me/profile', '#me/points'] });
   assert.ok(after <= before, `history grew from ${before} to ${after}`);
 });
+
+// Owner, 2026-12-09: back on the home page after signing in, it still said «اعمل حساب». The browser keeps the home
+// page as it was (back-forward cache); the card must follow the session, both ways.
+test('the home card follows the session after the back button (back-forward cache), both ways', async () => {
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width: 390, height: 844 });
+  await page.evaluateOnNewDocument(() => { addEventListener('pageshow', e => { if (e.persisted) window.__fromCache = true; }); });
+  await page.goto(`${LOCAL}/`, { waitUntil: 'load' });
+  await page.waitForSelector('[data-area="s2-join"]');
+  assert.equal(await page.$('.s2-join--member'), null, 'a guest: the nudge');
+  const card = () => page.$eval('[data-area="s2-join"]', n => (n.classList.contains('s2-join--member') ? 'member' : 'guest'));
+  const away = async () => {
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.evaluate(() => { location.href = '/about-site/'; })]);
+  };
+  // signed in elsewhere on the site
+  await away();
+  await page.evaluate(() => {
+    localStorage.setItem('athanasios.account.v1', JSON.stringify({ token: 'as1.' + 'x'.repeat(40), kind: 'device' }));
+    localStorage.setItem('athanasios.account.face.v1', JSON.stringify({ firstName: 'مينا' }));
+  });
+  await page.goBack({ waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelector('.s2-join--member'), { timeout: 4000 });
+  assert.equal(await card(), 'member');
+  assert.match(await page.$eval('.s2-join--member b', n => n.textContent), /مينا/);
+  const cached = await page.evaluate(() => !!window.__fromCache);
+  // and signed out
+  await away();
+  await page.evaluate(() => { localStorage.removeItem('athanasios.account.v1'); localStorage.removeItem('athanasios.account.face.v1'); });
+  await page.goBack({ waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelector('[data-area="s2-join"]') && !document.querySelector('.s2-join--member'), { timeout: 4000 });
+  assert.equal(await card(), 'guest');
+  assert.equal(await page.$$eval('[data-area="s2-join"]', l => l.length), 1, 'one card');
+  console.log('# from the back-forward cache:', cached);
+  await ctx.close();
+});

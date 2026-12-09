@@ -15,6 +15,7 @@ export function guideFor(view, route, replayTour, { guest = false, onboarded = t
   const part = parts[1] || 'home';
   if (parts.length > 2 && part !== 'bookings') return;   // one result or order: its list has the guide
   import('../guide/engine.js').then(m => {
+    if (!view.isConnected) return;   // the member already moved on: this screen's guide is not theirs any more
     if (part === 'home') {
       const box = m.replayButton(view, 'شرح «حسابي»', 'اتفرّج على شرح حسابك تاني', replayTour);
       // the account's spotlight tour (tour/account.js): its door beside the guide's, and once by itself
@@ -24,7 +25,8 @@ export function guideFor(view, route, replayTour, { guest = false, onboarded = t
         if (onboarded) t.accountTour({ guest });
       }).catch(() => {});
     }
-    else if (GUIDE_OF[part]) m.autoGuide(GUIDE_OF[part], { replay: view, hash: true, delay: 900 });
+    // the first visit: the guide comes before the section is read (owner, 2026-12-09), and only on its own screen
+    else if (GUIDE_OF[part]) m.autoGuide(GUIDE_OF[part], { replay: view, hash: true, delay: 0, quick: true });
   }).catch(() => {});
 }
 

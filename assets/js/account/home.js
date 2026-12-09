@@ -197,7 +197,12 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
   }
 
   // Stage 02: account/guides.js
-  const guideFor = view => { if (!view.classList.contains('ac-sk') && !view.querySelector('[data-retry]')) import('./guides.js').then(m => m.guideFor(view, route, () => openTourNow(false), { guest: isGuest(), onboarded: !!(S.account && S.account.onboarded) })).catch(() => {}); };
+  // the route as it is now: by the time the module arrives the member may be on another section
+  const guideFor = view => {
+    if (view.classList.contains('ac-sk') || view.querySelector('[data-retry]')) return;
+    const at = route;
+    import('./guides.js').then(m => { if (at === route && view.isConnected) m.guideFor(view, at, () => openTourNow(false), { guest: isGuest(), onboarded: !!(S.account && S.account.onboarded) }); }).catch(() => {});
+  };
   const firstSteps = (step, eligible) => {
     const list = rows(step(1, !!S.account.avatar, 'حط صورتك', 'اختياري. تقدر تغيّرها أو تمسحها في أي وقت', { onclick: openPhoto, 'data-quiet': '' }));
     import('./guides.js').then(m => m.openNow(list, step, eligible)).catch(() => {});
