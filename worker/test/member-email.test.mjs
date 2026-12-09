@@ -316,6 +316,33 @@ test('a new device: a second browser with the same label is new by its own id; t
   assert.equal((await devRows()).length, 1, 'a malformed id counts as none');
 });
 
+test('a new device: a known browser from a new country counts; the email says where, roughly, and the IP', async () => {
+  const h = await world();
+  const a = await registered(h);
+  const devRows = async () => (await rows(h)).filter(r => r.kind === 'acct.dev');
+  const id = 'cccccccccccccccccccccccc';
+  const as = (cf, ip) => h.call('/v1/account/signin', { method: 'POST', body: { email: a.email, password: a.password, device: id }, headers: { 'user-agent': UA.windows, 'cf-connecting-ip': ip }, cf });
+  await as({ country: 'EG', city: 'Safaga' }, '41.33.1.2');
+  await as({ country: 'EG', city: 'Hurghada' }, '41.33.9.9');
+  assert.equal((await devRows()).length, 0, 'the same browser, another Egyptian city: nothing');
+  await as({ country: 'DE', city: 'Frankfurt am Main' }, '185.2.3.4');
+  const [row] = await devRows();
+  assert.ok(row, 'the same browser from a new country');
+  const s = await h.db.prepare('SELECT ip, country, place FROM account_sessions WHERE id = ?').bind(row.entity_id).first();
+  assert.equal(s.ip, '185.2.3.4');
+  assert.equal(s.country, 'DE');
+  assert.match(s.place, /^Frankfurt am Main، /);
+  await as({ country: 'DE', city: 'Berlin' }, '185.2.3.5');
+  assert.equal((await devRows()).length, 1, 'that country is known now');
+  // the email itself
+  const { securityEmail } = await import('../src/notify/templates.js');
+  const m = securityEmail({ kind: 'new_signin', cairo: '2026-12-09 11:15', device: 'Windows Chrome', place: s.place, ip: s.ip });
+  assert.match(m.html, /المكان التقريبي/);
+  assert.match(m.html, /Frankfurt am Main/);
+  assert.match(m.html, /185.2.3.4/);
+  assert.match(m.text, /185.2.3.4/);
+});
+
 /* ---------- the account's sections (P5-3) ---------- */
 
 test('security: where I am signed in, families only, this device marked; nobody else\'s', async () => {

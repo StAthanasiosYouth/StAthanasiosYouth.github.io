@@ -93,11 +93,13 @@ export function harness({ env: extra = {} } = {}) {
   const waits = [];
   return {
     db, env, sent,
-    async call(path, { method = 'GET', body, headers = {}, fetch: f } = {}) {
+    async call(path, { method = 'GET', body, headers = {}, fetch: f, cf } = {}) {
       const init = { method, headers: { origin: ORIGIN, ...headers } };
       if (body instanceof Uint8Array) { init.body = body; init.headers['content-type'] = init.headers['content-type'] || 'image/jpeg'; }
       else if (body !== undefined) { init.body = typeof body === 'string' ? body : JSON.stringify(body); init.headers['content-type'] = init.headers['content-type'] || 'application/json'; }
-      const res = await handle(new Request('https://api.test' + path, init), env, { waitUntil: p => waits.push(p) }, { fetch: f });
+      const req = new Request('https://api.test' + path, init);
+      if (cf) Object.defineProperty(req, 'cf', { value: cf });   // Cloudflare's request data (city, country)
+      const res = await handle(req, env, { waitUntil: p => waits.push(p) }, { fetch: f });
       await Promise.all(waits.splice(0));
       const isJson = (res.headers.get('content-type') || '').startsWith('application/json');
       if (!isJson) return { status: res.status, headers: res.headers, bytes: new Uint8Array(await res.arrayBuffer()) };

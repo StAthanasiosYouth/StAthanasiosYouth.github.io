@@ -168,11 +168,11 @@ async function render(db, row, p, support, entity) {
   const k = KINDS[row.kind];
   const prefs = k.tier >= 2;
   if (k.notice) {
-    let device = '';
+    let s = null;
     if (row.entity_type === 'session' && row.entity_id) {
-      device = await retry(() => db.prepare('SELECT device FROM account_sessions WHERE id = ?').bind(row.entity_id).first('device')) || '';
+      s = await retry(() => db.prepare('SELECT device, ip, place FROM account_sessions WHERE id = ?').bind(row.entity_id).first());
     }
-    return securityEmail({ kind: k.notice, cairo: cairoText(row.created_ms), device, prefs, support });
+    return securityEmail({ kind: k.notice, cairo: cairoText(row.created_ms), device: (s && s.device) || '', place: (s && s.place) || '', ip: (s && s.ip) || '', prefs, support });
   }
   if (k.points) {
     const l = await retry(() => db.prepare('SELECT * FROM points_ledger WHERE id = ?').bind(row.entity_id).first());

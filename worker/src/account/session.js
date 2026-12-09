@@ -23,15 +23,32 @@ const sessionMs = (settings, kind) => (kind === 'shared'
 export const DEVICE_ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
 export const deviceKeyOf = async raw => (typeof raw === 'string' && DEVICE_ID_RE.test(raw) ? sha256('acct-device|' + raw) : null);
 
-/* → { id, token, stmt, kind, expiresAt, device, deviceKey }: the row goes in the caller's batch */
+/* where a sign-in came from, roughly (Cloudflare's request data: city and country only) → { ip, country, place } */
+let countryNames = null;
+export function whereFrom(request) {
+  const cf = request.cf || {};
+  const ip = String(request.headers.get('cf-connecting-ip') || '').slice(0, 45) || null;
+  const country = /^[A-Z]{2}$/.test(cf.country || '') && cf.country !== 'XX' && cf.country !== 'T1' ? cf.country : null;
+  let name = '';
+  if (country) {
+    try { countryNames ||= new Intl.DisplayNames(['ar'], { type: 'region' }); name = countryNames.of(country) || country; }
+    catch { name = country; }
+  }
+  const city = typeof cf.city === 'string' ? cf.city.replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 40) : '';
+  const place = [city, name].filter(Boolean).join('، ') || null;
+  return { ip, country, place };
+}
+
+/* → { id, token, stmt, kind, expiresAt, device, deviceKey, ip, country, place }: the row goes in the caller's batch */
 export async function newSession(ctx, account, kind, settings, now = Date.now(), deviceKey = null) {
   const token = generateToken();
   const expiresAt = now + sessionMs(settings, kind);
   const id = randomId('ses-', 8);
   const device = deviceLabel(ctx.request.headers.get('user-agent'));
-  const stmt = ctx.env.DB.prepare('INSERT INTO account_sessions (id, participant_id, token_hash, pw_version, kind, created_at, last_seen, expires_at, device, device_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, account.id, await tokenHash(token), account.pw_version, kind, now, now, expiresAt, device, deviceKey);
-  return { id, token, stmt, kind, expiresAt, device, deviceKey };
+  const { ip, country, place } = whereFrom(ctx.request);
+  const stmt = ctx.env.DB.prepare('INSERT INTO account_sessions (id, participant_id, token_hash, pw_version, kind, created_at, last_seen, expires_at, device, device_key, ip, country, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, account.id, await tokenHash(token), account.pw_version, kind, now, now, expiresAt, device, deviceKey, ip, country, place);
+  return { id, token, stmt, kind, expiresAt, device, deviceKey, ip, country, place };
 }
 
 const bearer = request => {

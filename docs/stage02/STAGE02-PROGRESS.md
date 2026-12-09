@@ -259,3 +259,15 @@ Three things the owner found on the live site.
 
 - Worker: 595 pass. Site unit tests: 878 pass. The three that fail are not from this change: the old SEO test content, and two `tour.test.mjs` tests that split on LF in this CRLF checkout.
 - E2E: account-tour 5/5, account-page, nav-home, tour. `account-badge` «the door» fails the same way on the commit before this one.
+
+### 4. The tour card's icons were black (owner, 2026-12-09)
+
+- The account page doesn't load `main.css`, where `.icon--line` lives, so the kicker's SVG filled black. `spot.css` now carries those rules for the card. Test: `tests/account-tour.e2e.mjs` checks the icon is a line (fill none).
+
+### 5. «دخول جديد لحسابك» says where, like Google's (owner, 2026-12-09)
+
+- Each sign-in keeps its network address and rough place from Cloudflare's request data: city and country, no more exact (`account_sessions.ip`, `country`, `place`, migration 0047; they go with the session rows, 30 days after the session ends).
+- The email shows «المكان التقريبي» and «عنوان الـ IP» under the device. «أمان الحساب» shows the place beside each signed-in device.
+- A browser this account already knows, from a country it never signed in from, also sends the email (a VPN, or a copied browser elsewhere). Another city in the same country doesn't, since phone networks move between cities.
+- The privacy page should mention the sign-in address and rough place. That text is the owner's.
+- Test: `worker/test/member-email.test.mjs`, a new country, a known country, and the email's words.

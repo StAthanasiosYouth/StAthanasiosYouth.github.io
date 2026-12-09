@@ -647,7 +647,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
           h('span', { class: 'ac-row__ic' }, ic(desk.test(s.device) ? 'desktop' : 'mobile')),
           h('span', { class: 'ac-row__body' },
             h('span', { class: 'ac-row__t', dir: 'ltr' }, s.device),
-            h('span', { class: 'ac-row__s' }, (s.current ? 'الجهاز ده' : 'آخر نشاط ' + relativeText(s.lastSeen)) + (s.kind === 'shared' ? '، جهاز مشترك' : ''))),
+            h('span', { class: 'ac-row__s' }, (s.current ? 'الجهاز ده' : 'آخر نشاط ' + relativeText(s.lastSeen)) + (s.kind === 'shared' ? '، جهاز مشترك' : '') + (s.place ? ' · ' + s.place : ''))),
           s.current ? chip(['دلوقتي', 'ok']) : null))))),
         h('p', { class: 'ac-lead' }, 'لو في جهاز مش بتاعك، اخرج من كل الأجهزة وكلّم الدعم الفني.'),
         everywhere,

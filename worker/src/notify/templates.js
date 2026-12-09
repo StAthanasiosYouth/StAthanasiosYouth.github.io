@@ -501,7 +501,7 @@ const SECURITY = {
 };
 
 /* a security notice to the account's owner: what changed, when, from where; help through the public site only */
-export function securityEmail({ kind, cairo, device = '', prefs = false, support = null }) {
+export function securityEmail({ kind, cairo, device = '', place = '', ip = '', prefs = false, support = null }) {
   const t = SECURITY[kind];
   if (!t) throw new Error('unknown security notice: ' + kind);
   return {
@@ -511,7 +511,9 @@ export function securityEmail({ kind, cairo, device = '', prefs = false, support
       kicker: 'أمان الحساب',
       heading: t.subject,
       intro: t.text,
-      facts: [cairo ? ['امتى', whenText(cairo)] : null, device ? ['الجهاز', clip(device, 60)] : null].filter(Boolean),
+      // where, roughly (from the network, like Google's notice): a VPN shows the VPN's place
+      facts: [cairo ? ['امتى', whenText(cairo)] : null, device ? ['الجهاز', clip(device, 60)] : null,
+        place ? ['المكان التقريبي', clip(place, 70)] : null, ip ? ['عنوان الـ IP', clip(ip, 45)] : null].filter(Boolean),
       notes: ['لو ده انت، مش محتاج تعمل حاجة.', 'لو مش انت، كلّم الدعم الفني على طول (واتساب أو إيميل تحت).'],
       // the account's security section (docs/EMAIL-DEEP-LINKS.md); a creation notice may reach a stranger: the site only
       link: t.site ? { label: 'موقع الخدمة', url: SITE + '/' } : { label: 'أمان حسابك', url: ACCOUNT + '#me/security' },

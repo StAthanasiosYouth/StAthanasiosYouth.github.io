@@ -181,10 +181,13 @@ export async function accountSignin(ctx) {
     // a device this account never used (§4.1, opt-in; the sender checks the choice at send time). The browser's own id
     // decides: 'Windows Chrome' alone can't tell a second browser or a private window from the first. Without an id (an
     // old page still cached), or while none of the account's rows has one yet (rows from before), the label decides.
-    const seen = await retry(() => db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(device = ?), 0) AS sameLabel, COALESCE(SUM(device_key = ?), 0) AS sameKey, COUNT(device_key) AS keyed FROM account_sessions WHERE participant_id = ?')
-      .bind(session.device, session.deviceKey, account.id).first());
-    const known = session.deviceKey && seen.keyed > 0 ? seen.sameKey > 0 : seen.sameLabel > 0;
-    if (seen.total > 0 && !known) {
+    // A known browser from a country this account never signed in from counts too (like Google's: a VPN, or someone
+    // using a copied browser elsewhere); rows from before the country was kept don't count either way.
+    const seen = await retry(() => db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(device = ?), 0) AS sameLabel, COALESCE(SUM(device_key = ?), 0) AS sameKey, COUNT(device_key) AS keyed, COUNT(country) AS placed, COALESCE(SUM(country = ?), 0) AS sameCountry FROM account_sessions WHERE participant_id = ?')
+      .bind(session.device, session.deviceKey, session.country, account.id).first());
+    const knownDevice = session.deviceKey && seen.keyed > 0 ? seen.sameKey > 0 : seen.sameLabel > 0;
+    const newCountry = !!session.country && seen.placed > 0 && !seen.sameCountry;
+    if (seen.total > 0 && (!knownDevice || newCountry)) {
       signinStmts.push(memberEmailStmt(db, { kind: 'acct.dev', participantId: account.id, entityType: 'session', entityId: session.id, dedupeKey: 'acct:dev:' + session.id, now }));
     }
     await retry(() => db.batch(signinStmts));
@@ -382,8 +385,8 @@ export async function accountSecurity(ctx) {
   const settings = await gate(ctx);
   const { account, session } = await requireAccount(ctx, settings);
   const now = Date.now();
-  const { results } = await retry(() => ctx.env.DB.prepare('SELECT id, device, kind, last_seen FROM account_sessions WHERE participant_id = ? AND revoked_at IS NULL AND expires_at > ? AND pw_version = ? ORDER BY last_seen DESC LIMIT 30').bind(account.id, now, account.pw_version).all());
-  return { sessions: results.map(r => ({ device: r.device || 'جهاز', kind: r.kind, lastSeen: r.last_seen, current: r.id === session.id })) };
+  const { results } = await retry(() => ctx.env.DB.prepare('SELECT id, device, kind, last_seen, place FROM account_sessions WHERE participant_id = ? AND revoked_at IS NULL AND expires_at > ? AND pw_version = ? ORDER BY last_seen DESC LIMIT 30').bind(account.id, now, account.pw_version).all());
+  return { sessions: results.map(r => ({ device: r.device || 'جهاز', kind: r.kind, lastSeen: r.last_seen, place: r.place || '', current: r.id === session.id })) };
 }
 
 /* GET /v1/account/prefs: «إشعاراتي» (§8) */
