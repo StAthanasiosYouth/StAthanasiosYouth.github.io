@@ -269,6 +269,10 @@ test('a refresh resumes; «الدعم الفني» opens it; the back button end
   await settled(page, 15000);
   for (let i = 0; i < 3; i++) { await page.click('dialog.spot .spot__btn--next'); await wait(250); await settled(page); }
   const before = (await settled(page)).key;
+  // owner, 2026-12-09: the card's icons were black squares (no main.css on the account page)
+  const icon = await page.$eval('dialog.spot .spot__kicker .icon', n => { const c = getComputedStyle(n); return { fill: c.fill, stroke: c.stroke }; });
+  assert.equal(icon.fill, 'none', 'a line icon, not a filled black shape');
+  assert.notEqual(icon.stroke, 'none');
   await page.reload({ waitUntil: 'domcontentloaded' });
   const after = await settled(page, 15000);
   assert.equal(after.key, before, 'the same step after a refresh');
