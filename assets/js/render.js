@@ -38,10 +38,8 @@ export function updateHero(site) {
   if (!site.name) return;
 
   const words = site.name.split(/\s+/);
-  const nameEl = document.getElementById('site-name');
-
-  if (nameEl) nameEl.textContent = site.name;
-  // the tab title stays the page's own (index.html <title>, the words people search for), site wave 3
+  // the page's <h1> and tab title stay index.html's own: the one site name Google reads
+  // (WebSite.name = og:site_name = <h1> = the title's start), 2026-12-09
 
   // the top bar's name: the name's lead words
   const compact = document.querySelector('.topbar__name');

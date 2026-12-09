@@ -68,8 +68,12 @@ test('every public page: one title, description and canonical, each its own; Ope
 
 test('the key words people search with are in the right places, without stuffing', () => {
   const home = read('index.html');
-  assert.match(one(home, /<title>([^<]+)<\/title>/, 'title'), /أسرة البابا أثناسيوس الرسولي للشباب/);
-  assert.match(one(home, /<title>([^<]+)<\/title>/, 'title'), /أبي سيفين بسفاجا/);
+  // 2026-12-09: Google's site name needs ONE name on the home: the title starts with it, the <h1> is it
+  const siteName = 'أسرة البابا أثناسيوس – سفاجا';
+  assert.ok(one(home, /<title>([^<]+)<\/title>/, 'title').startsWith(siteName + ' | '));
+  assert.match(one(home, /<title>([^<]+)<\/title>/, 'title'), /أبي سيفين/);
+  assert.equal(home.match(/<h1[^>]*>([^<]+)<\/h1>/)[1], siteName);
+  assert.match(one(home, /<meta name="description" content="([^"]+)">/, 'description'), /أسرة البابا أثناسيوس الرسولي للشباب/);
   const about = read('about/index.html');
   for (const words of ['اجتماع الشباب', 'كنيسة الشهيد العظيم أبي سيفين', 'سفاجا']) assert.ok(about.includes(words), words);
   const site = read('about-site/index.html');
