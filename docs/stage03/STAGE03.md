@@ -67,3 +67,10 @@ Each film shows the real flow end to end with demo data, including the site befo
 
 Publish history/versions, booking review and money, the media library, youth accounts, daily bread, links/place/contacts, mobile push.
 Each gets a film under the DoD rule when it is next touched, or earlier on the owner's order.
+
+## Release
+
+- 2026-12-09: main `ec8817d` (site + admin via Pages; Worker via CI run 48311704476, success). Films in both R2 buckets (36 objects).
+- Live checks: `GET /v1/admin/tutorials` → 401 without a session; a forged `/tut/...` link → 404; the live `/admin/` carries the center and player.
+- Rollback: revert `ec8817d` on main (the Worker redeploys without the routes; the panel without the video UI). The R2 objects can stay; nothing links to them without a signature.
+- Left to the owner: watch a film signed in on a real phone and computer (I can't sign in, so playback through a real signed link wasn't checked live).
