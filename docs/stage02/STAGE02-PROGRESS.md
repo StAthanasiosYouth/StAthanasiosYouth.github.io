@@ -224,3 +224,10 @@ Owner request after the home tour: a tour inside «حسابي» too, because tha
 - Unit tests: 879 pass. Two fail, both not from this change:
   - The older SEO item, the owner's test content.
   - gold-tokens, but only in this worktree: its CSS files are CRLF on disk and LF in git, and it passes on the committed files.
+
+### Release
+
+- Live on the official site 2026-12-09: `main` 42544a3.
+- The live files load with no page errors: 17 account steps, version 1, and the home tour's 18 steps unchanged.
+- A signed-in run on the live site is the owner's to do. No account password is used by Claude.
+- Rollback: `git revert 42544a3` and push. The home tour stays as it was.
