@@ -74,3 +74,5 @@ Each gets a film under the DoD rule when it is next touched, or earlier on the o
 - Live checks: `GET /v1/admin/tutorials` → 401 without a session; a forged `/tut/...` link → 404; the live `/admin/` carries the center and player.
 - Rollback: revert `ec8817d` on main (the Worker redeploys without the routes; the panel without the video UI). The R2 objects can stay; nothing links to them without a signature.
 - Left to the owner: watch a film signed in on a real phone and computer (I can't sign in, so playback through a real signed link wasn't checked live).
+- 2026-12-09 fix `e7484b2`: live posters/films showed broken — the panel CSP allowed images and media only from the site, and the files come from the Worker host. The host was added to `img-src`/`media-src`; a test now keeps them in step with `connect-src`.
+- Slow first open after a deploy is the 1.9 MB `admin-app.js` (≈520 KB gzipped, same size before Stage 03; tutorials add ≈22 KB) being fetched again from GitHub Pages. Tutorials load nothing on startup except one small list call after the home draws.
