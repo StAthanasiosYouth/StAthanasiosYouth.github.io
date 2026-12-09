@@ -20,6 +20,60 @@
         ],
         "createdAt": "2026-12-02T05:12:39.337Z",
         "reason": "owner asked 2026-12-02 for the saint's name to shine in gold as it is sung (metallic gold needs a gradient)"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-09T14:24:40.156Z",
+        "reason": "owner-approved design: built must match the approved shots exactly (design-match rule, site redesign 2026-11)"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-09T14:24:40.269Z",
+        "reason": "owner-approved design: built must match the approved shots exactly (design-match rule, site redesign 2026-11)"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-09T14:24:40.396Z",
+        "reason": "owner-approved design: built must match the approved shots exactly (design-match rule, site redesign 2026-11)"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "your-voice-matters/index.html"
+        ],
+        "createdAt": "2026-12-09T14:24:40.511Z",
+        "reason": "owner-approved design: built must match the approved shots exactly (design-match rule, site redesign 2026-11)"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "your-voice-matters/index.html"
+        ],
+        "createdAt": "2026-12-09T14:24:40.620Z",
+        "reason": "owner-approved design: built must match the approved shots exactly (design-match rule, site redesign 2026-11)"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "your-voice-matters/index.html"
+        ],
+        "createdAt": "2026-12-09T14:24:40.736Z",
+        "reason": "owner-approved design: built must match the approved shots exactly (design-match rule, site redesign 2026-11)"
       }
     ]
   }
