@@ -1328,15 +1328,110 @@ ol {
   height: 100%;
 }
 
+.mapart__land {
+  fill: #061629;
+}
+
+.mapart__dot {
+  fill: rgba(255, 255, 255, .07);
+}
+
+.mapart__block {
+  fill: rgba(255, 255, 255, .055);
+  stroke: rgba(255, 255, 255, .04);
+  stroke-width: .5;
+}
+
+.mapart__depth path {
+  stroke: rgba(76, 195, 203, .14);
+  stroke-width: .8;
+}
+
+.mapart__depth path:nth-child(2) {
+  stroke-opacity: .7;
+}
+
+.mapart__depth path:nth-child(3) {
+  stroke-opacity: .45;
+}
+
+.mapart__coast {
+  stroke: var(--sea);
+  stroke-opacity: .7;
+  stroke-width: 1.3;
+  filter: drop-shadow(0 0 3px rgba(76, 195, 203, .6));
+}
+
+.mapart__road {
+  stroke: rgba(var(--gold-hi-rgb), .32);
+  stroke-width: 2.2;
+}
+
+.mapart__road--minor {
+  stroke: rgba(255, 255, 255, .13);
+  stroke-width: 1.3;
+}
+
 .mapart__label {
   font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
   fill: var(--sea);
-  fill-opacity: .8;
+  fill-opacity: .85;
+}
+
+.mapart__town {
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 700;
+  fill: rgba(255, 255, 255, .42);
+}
+
+.mapart__compass circle {
+  fill: rgba(3, 12, 26, .6);
+  stroke: rgba(255, 255, 255, .14);
+}
+
+.mapart__compass path {
+  fill: var(--gold);
+}
+
+.mapart__compass text {
+  font-family: var(--font-ui);
+  font-size: 6.5px;
+  font-weight: 800;
+  fill: rgba(255, 255, 255, .5);
+}
+
+.mapart__glow {
+  stop-color: var(--gold);
+}
+
+.mapart__spot {
+  fill: var(--gold-hi);
+}
+
+.mapart__pin {
+  fill: var(--gold);
+  stroke: rgba(var(--gold-fff4d6-rgb), .9);
+  stroke-width: 1.4;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .5));
+}
+
+.mapart__pin-in {
+  fill: #061a31;
+}
+
+.mapart__church {
+  stroke: var(--gold-hi);
+  stroke-width: 1.5;
 }
 
 .mapart__ring {
+  fill: none;
+  stroke: var(--gold-hi);
+  stroke-width: 1.4;
   transform-box: fill-box;
   transform-origin: center;
   animation: map-ring 2.6s var(--ease-out) 3;

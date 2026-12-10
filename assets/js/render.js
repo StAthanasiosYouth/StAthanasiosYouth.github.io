@@ -274,49 +274,50 @@ function featuredWidget(link) {
    LOCATION
 ========================================================= */
 
-/* A stylized, not-to-scale map: Red Sea hills to the west, the coast and
-   the sea to the east, a pin for the church. Static, trusted markup. */
+/* A stylized, not-to-scale map in a modern dark-map style (owner 2026-12-10): the town's blocks around the
+   church, the coast road and the road in, the Red Sea to the east with its depth lines, a round pin.
+   Static, trusted markup; colours from main.css (.mapart__*), so the pin takes the member's site colour. */
 const MAP_ART = `
 <svg class="mapart" viewBox="0 0 320 150" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
 <defs>
-<linearGradient id="mapart-sea" x1="0" x2="1" y1="0" y2="0">
-<stop offset="0" stop-color="#0b3f4f"/>
-<stop offset="1" stop-color="#0f5e6d"/>
-</linearGradient>
-<radialGradient id="mapart-glow" cx="0.5" cy="0.5" r="0.5">
-<stop offset="0" stop-color="#d7aa50" stop-opacity=".35"/>
-<stop offset="1" stop-color="#d7aa50" stop-opacity="0"/>
-</radialGradient>
+<pattern id="mapart-dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" class="mapart__dot"/></pattern>
+<pattern id="mapart-blocks" width="10" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-8 200 84)"><rect x="1.2" y="1.2" width="7.6" height="5.6" rx="1.2" class="mapart__block"/></pattern>
+<radialGradient id="mapart-town-g" cx="196" cy="86" r="88" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<mask id="mapart-town"><rect width="320" height="150" fill="url(#mapart-town-g)"/></mask>
+<clipPath id="mapart-land"><path d="M-5-5H236C226 30 242 56 230 86S218 128 226 160H-5Z"/></clipPath>
+<linearGradient id="mapart-sea" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#0d4a5a"/><stop offset=".45" stop-color="#0a3a4b"/><stop offset="1" stop-color="#072b3c"/></linearGradient>
+<radialGradient id="mapart-glow" cx=".5" cy=".5" r=".5"><stop offset="0" class="mapart__glow" stop-opacity=".45"/><stop offset="1" class="mapart__glow" stop-opacity="0"/></radialGradient>
 </defs>
-<rect width="320" height="150" fill="#071d36"/>
-<g fill="none" stroke="#f2d28b" stroke-opacity=".08">
-<path d="M-10 128C30 98 60 106 92 76S132 44 150-10"/>
-<path d="M-10 148C40 116 72 124 108 92S152 58 174-10"/>
-<path d="M-10 106C20 80 46 88 74 60S112 28 130-10"/>
-<path d="M-10 84C16 64 36 68 56 46S90 14 106-10"/>
-<path d="M-10 62C10 48 24 50 38 34S66 4 80-10"/>
-</g>
+<rect class="mapart__land" width="320" height="150"/>
+<rect width="320" height="150" fill="url(#mapart-dots)" clip-path="url(#mapart-land)"/>
+<g clip-path="url(#mapart-land)"><rect width="320" height="150" fill="url(#mapart-blocks)" mask="url(#mapart-town)"/></g>
 <path d="M236-5C226 30 242 56 230 86S218 128 226 160H330V-5Z" fill="url(#mapart-sea)"/>
-<path d="M236-5C226 30 242 56 230 86S218 128 226 160" fill="none" stroke="#4cc3cb" stroke-opacity=".55" stroke-width="1.2"/>
-<g fill="none" stroke="#4cc3cb" stroke-opacity=".3" stroke-linecap="round">
-<path d="M262 34q6-4 12 0t12 0"/>
-<path d="M280 112q6-4 12 0t12 0"/>
-<path d="M252 132q6-4 12 0t12 0"/>
+<g class="mapart__depth" fill="none">
+<path d="M248-5C238 30 254 56 242 86S230 128 238 160"/>
+<path d="M264-5C254 30 270 56 258 86S246 128 254 160"/>
+<path d="M284-5C274 30 290 56 278 86S266 128 274 160"/>
 </g>
-<text class="mapart__label" x="281" y="80" text-anchor="middle" direction="rtl">البحر الأحمر</text>
-<g fill="none" stroke="#f2d28b" stroke-opacity=".2" stroke-linecap="round" stroke-width="2.2">
-<path d="M-5 96C60 92 126 88 200 84"/>
-<path d="M150 160C166 124 182 104 200 84S218 40 224-5"/>
+<path class="mapart__coast" d="M236-5C226 30 242 56 230 86S218 128 226 160" fill="none"/>
+<text class="mapart__label" x="286" y="82" text-anchor="middle" direction="rtl">البحر الأحمر</text>
+<g class="mapart__roads" fill="none" stroke-linecap="round">
+<path class="mapart__road mapart__road--minor" d="M110-5C122 36 150 66 200 84"/>
+<path class="mapart__road mapart__road--minor" d="M150 160C160 132 176 112 200 84"/>
+<path class="mapart__road" d="M218-5C210 30 222 58 212 86S200 128 206 160"/>
+<path class="mapart__road" d="M-5 102C60 98 130 90 200 84"/>
 </g>
-<circle cx="200" cy="84" r="34" fill="url(#mapart-glow)"/>
+<text class="mapart__town" x="132" y="124" text-anchor="middle" direction="rtl">سفاجا</text>
+<g class="mapart__compass" transform="translate(20 22)"><circle r="10"/><path d="M0-6.5 2.6 1.5H-2.6Z"/><text y="-12.5" text-anchor="middle">N</text></g>
+<circle cx="200" cy="72" r="38" fill="url(#mapart-glow)"/>
 <g transform="translate(200 84)">
-<circle class="mapart__ring" r="12" fill="none" stroke="#4cc3cb" stroke-width="1.5"/>
-<circle class="mapart__ring mapart__ring--late" r="12" fill="none" stroke="#4cc3cb" stroke-width="1.5"/>
-<ellipse cx="0" cy="1" rx="6" ry="2" fill="#000" fill-opacity=".35"/>
-<path d="M0 0C-8-8-11-13-11-19a11 11 0 0 1 22 0C11-13 8-8 0 0Z" fill="#d7aa50"/>
-<g fill="none" stroke="#061a31" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<path d="M-4.6-14.2v-3.8a4.6 4.6 0 0 1 9.2 0v3.8Z"/>
-<path d="M0-26.4v3.6M-1.7-24.8h3.4"/>
+<circle class="mapart__ring" r="11"/>
+<circle class="mapart__ring mapart__ring--late" r="11"/>
+<ellipse cx="0" cy="1" rx="6.5" ry="2.2" fill="#000" fill-opacity=".45"/>
+<circle r="2.4" class="mapart__spot"/>
+<path class="mapart__pin" d="M0-3 7.5-12A12.5 12.5 0 1 0-7.5-12Z"/>
+<circle cy="-22" r="9.5" class="mapart__pin-in"/>
+<g class="mapart__church" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-4.4-16v-3.9a4.4 4.4 0 0 1 8.8 0V-16Z"/>
+<path d="M0-28.6v3.8M-1.8-27h3.6"/>
 </g>
 </g>
 </svg>`;
