@@ -18,7 +18,14 @@ His design, rules and voice are in `ORDIS-BIBLE.md` (Arabic). The original desig
 
 - **Never in the admin**, never inside a frame, never for automated browsers (unless `?ordis=1`).
 - **Never covers an open window** (the opening, the welcome, a guide, the spotlight tour, a sheet): he moves off its text, buttons and pictures, and comes back when it closes. In the tour's own step about him he holds still.
-- **Hymns are not music**: everything is a hymn unless marked `data-ordis-tune="music"`. On a hymn he never "dances" and never jokes.
+- **What plays decides how he behaves** (owner 2026-12-10, after he called a play a hymn on «المسرح صامت»):
+  - **hymn**: only the church's hymns: «حكاية كنيستنا» (its entrance, the tamgeed), the patron hymn clips of «خبزنا اليومي» (files matching our-church / hymn / tasbeha / tamgeed / praise / -open). Calm, soft notes, never a dance, never a joke.
+  - **show**: any video with sound (the theatres' plays, the church film, a news video) and a soundtrack playing beside a video. He watches quietly: no notes, no dance, applause at the end; the theatres have their own words.
+  - **welcome**: the intro's welcome music (Web Audio). Soft notes, warm welcome words.
+  - **music**: only a file that says so (music / beat / game / bgm). He may dance on a fun page.
+  - **sound**: anything else: a neutral «بسمع معاك».
+  - `data-ordis-tune="hymn|show|music"` on a player or a parent always wins. Sounds under 6 s never count.
+- **Corners**: a live competition (`/competition/<slug>/`) keeps him quiet and calm so the person can focus; «خبزنا اليومي» never gets the "ignored" calls; service pages made in the admin get service-page words, not the home page's.
 - **Never reads what is typed**, never asks for personal data.
 - **No chat yet**: a tap is a playful reaction. The chat comes with Stage 04B (the real AI), only on the owner's order. Nothing on the site may promise it before then.
 - His lines: `lines.js` (ours) plus `lines-gpt.js` (written by GPT, reviewed), merged without replacing.

@@ -84,27 +84,45 @@
     };
   }
 
-  /* hymn or music? On a church site everything is a hymn unless marked otherwise:
-     data-ordis-tune="music" on the player (or a parent), or a file name that says music/beat/game. */
+  /* WHAT is playing decides how he behaves (owner 2026-12-10: a play is not a hymn). The site's corners:
+       hymn   «حكاية كنيستنا»'s hymns (its entrance, the tamgeed sheet), the patron hymn clips of «خبزنا اليومي»
+       show   any video with sound: the theatres' plays (service pages' clips), the church film, a news video;
+              and a soundtrack playing beside a video (a clip's own music) — he WATCHES: quiet, no notes, no dance
+       music  only a file that says so (music/beat/game/bgm) or data-ordis-tune="music"
+       sound  any other long sound: a neutral «بسمع معاك», never hymn words, never a dance
+     The intro's welcome music (Web Audio) is 'welcome' (see tracks below). data-ordis-tune="hymn|show|music"
+     on the player or a parent always wins. Short clips (< 6 s) are UI sounds and never count. */
+  const HYMN_SRC = /our-church|hymn|tasbeha|tamgeed|praise|-open\b|ترنيم|تسبحة/i;
   function tuneOf(el) {
     const mark = el.closest && el.closest('[data-ordis-tune]');
-    if (mark) return mark.getAttribute('data-ordis-tune') === 'music' ? 'music' : 'hymn';
-    return /music|beat|game|bgm/i.test(el.currentSrc || el.src || '') ? 'music' : 'hymn';
+    if (mark) { const t = mark.getAttribute('data-ordis-tune'); return ['hymn', 'show', 'music'].includes(t) ? t : 'sound'; }
+    const src = el.currentSrc || el.src || '';
+    if (HYMN_SRC.test(src)) return 'hymn';
+    if (el instanceof HTMLVideoElement) return 'show';
+    if (/music|beat|game|bgm/i.test(src)) return 'music';
+    return 'sound';
   }
+  const RANK = { hymn: 5, show: 4, welcome: 3, music: 2, sound: 1 };
 
   function attach(widget) {
     const N = (kind, info) => widget.notice(kind, info);
 
     /* music and video: anything audible playing = he grooves; a silent video = he is curious */
-    const audible = m => !m.paused && !m.ended && !m.muted && m.volume > 0 && m.readyState > 1;
+    const audible = m => !m.paused && !m.ended && !m.muted && m.volume > 0 && m.readyState > 1 && !(m.duration && m.duration < 6);
+    const watching = m => m instanceof HTMLVideoElement && !m.paused && !m.ended && m.offsetWidth > 120 && !mine(m);
     function checkMedia(e) {
       const m = e && e.target;
       if (m && m instanceof HTMLMediaElement) media.add(m);
       for (const el of document.querySelectorAll('audio, video')) media.add(el);
-      let any = false, kind = 'hymn';
-      for (const el of media) if (audible(el)) { any = true; if (tuneOf(el) === 'music') kind = 'music'; }
-      for (const src of tracks) if (src.context.state === 'running' && loud(src)) any = true;   // the intro hymn and other church audio
-      widget.groove(any, kind);
+      let kind = '';
+      const take = k => { if (!kind || RANK[k] > RANK[kind]) kind = k; };
+      const video = [...media].some(watching);
+      for (const el of media) if (audible(el)) {
+        const t = tuneOf(el);
+        take(t === 'sound' && video ? 'show' : t);           // a clip's own soundtrack goes with the clip
+      }
+      for (const src of tracks) if (src.context.state === 'running' && loud(src)) take('welcome');   // the intro's welcome music
+      widget.groove(!!kind, kind || 'sound');
       if (e && e.type === 'playing' && m instanceof HTMLVideoElement && !audible(m) && m.offsetWidth > 120 && !mine(m)) N('videoStart', { x: m.getBoundingClientRect().left + m.offsetWidth / 2 });
     }
     for (const t of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied']) document.addEventListener(t, checkMedia, true);

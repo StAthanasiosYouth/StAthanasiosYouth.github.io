@@ -413,7 +413,7 @@
       if (now - lastAct < 8000 && !document.hidden) activeSec++;
       if (!L || mode !== 'idle' || down || asleep || el.classList.contains('ow--away') || now - lastSay < 9000) return;
       const nags = +(ss('ordis-nags') || 0);
-      if (mood !== 'calm' && !ss('ordis-touched') && nags < L.IGNORED.length && activeSec >= [40, 100, 190][nags]) {
+      if (mood !== 'calm' && !(p && p.noNag) && !ss('ordis-touched') && nags < L.IGNORED.length && activeSec >= [40, 100, 190][nags]) {
         ss('ordis-nags', String(nags + 1));
         say(L.IGNORED[nags], { talk: true }); hop();
         react([[['wink', 'confused', 'unsure'][nags], 2400], ['happy', 1200]]);
@@ -430,34 +430,58 @@
     let grooving = false, noteT = 0, grooveFace = 0, notesI = 0;
     // kind: 'hymn' (church: he listens and sways gently, never dances) or 'music' (he grooves)
     let tune = 'hymn';
-    function groove(on, kind = 'hymn') {
+    // kind: hymn (calm, soft notes, never a dance) · music (he dances on a fun page) · welcome (the intro's music:
+    // soft notes, a gentle sway) · show (a play / film / video with sound: he WATCHES, quiet, no notes, applause at
+    // the end) · sound (anything else: he listens, no notes)
+    const NOTES = { hymn: 1, music: 1, welcome: 1 };
+    let saidTune = '', saidAt = 0;
+    function groove(on, kind = 'sound') {
       if (on === grooving && (!on || kind === tune)) return;
-      const was = tune; tune = kind;
-      if (!on && !grooving) return;
-      if (on && grooving) { el.classList.toggle('ow--groove', tune === 'music' && mood !== 'calm'); el.classList.toggle('ow--listen', !(tune === 'music' && mood !== 'calm')); return; }
+      const was = tune;
+      const dance = k => k === 'music' && mood !== 'calm';
+      const paint = k => {
+        el.classList.toggle('ow--groove', on && dance(k));
+        el.classList.toggle('ow--listen', on && !dance(k) && !!NOTES[k]);
+        el.classList.toggle('ow--watch', on && !NOTES[k]);
+      };
+      const L = window.OrdisLines;
+      const start = k => {                                   // one line per new kind, never a stream of them
+        if (k === saidTune && Date.now() - saidAt < 60000) return;
+        saidTune = k; saidAt = Date.now();
+        const line = L && L.line(k + 'Start', null, page, mood); if (line) setTimeout(() => say(line, { joke: false }), 500);
+      };
+      if (on && grooving) { tune = kind; paint(kind); start(kind); restartNotes(); return; }   // what plays changed
+      tune = kind;
       grooving = on;
-      const dance = on && tune === 'music' && mood !== 'calm';
-      el.classList.toggle('ow--groove', dance);
-      el.classList.toggle('ow--listen', on && !dance);
-      clearInterval(noteT);
+      paint(kind);
       if (on) {
         if (asleep) { asleep = false; el.classList.remove('ow--sleep'); }
-        const L = window.OrdisLines;
-        const line = L && L.line(tune === 'music' ? 'musicStart' : 'hymnStart', null, page, mood);
-        if (line) setTimeout(() => say(line, { joke: false }), 500);
-        noteT = setInterval(() => {
-          if (!FX || document.hidden || el.classList.contains('ow--away')) return;
-          const side = notesI++ % 2 ? 0.12 : 0.88, p = at(side, 0.12);
-          const soft = tune !== 'music' || mood === 'calm';
-          FX.glyph(p.x, p.y, pick(['♪', '♫', '♪', '♬']), { color: pick(['#f2d28b', '#7ff4ff', '#ffffff']), size: w * (soft ? .16 : .2), drift: (side < .5 ? -.2 : .2), rise: soft ? .55 : .9, life: soft ? 2600 : 2200, sway: soft ? 8 : 14 });
-          if (mode === 'idle' && !reacting && !down) setFace(soft ? ['calm', 'calm', 'happy'][grooveFace++ % 3] : ['happy', 'calm', 'happy', 'wink'][grooveFace++ % 4]);
-        }, tune !== 'music' || mood === 'calm' ? 1400 : 750);
+        start(kind);
+        restartNotes();
       } else {
-        const L = window.OrdisLines;
-        const line = L && L.line(was === 'music' ? 'musicStop' : 'hymnStop', null, page, mood);
+        clearInterval(noteT);
+        const line = L && L.line(was + 'Stop', null, page, mood);
         if (line) say(line, { joke: false });
+        if (was === 'show' && FX && mood !== 'calm') { const p = at(0.5, 0.1); FX.glyph(p.x, p.y, '👏', { size: w * .22, rise: .7, life: 1800 }); }
         react([[mood === 'calm' ? 'calm' : 'happy', 1600]]);
       }
+    }
+    function restartNotes() {
+      clearInterval(noteT);
+      if (!grooving) return;
+      const soft = tune !== 'music' || mood === 'calm';
+      noteT = setInterval(() => {
+        if (document.hidden || el.classList.contains('ow--away')) return;
+        if (!NOTES[tune]) {                                 // watching: eyes on the show, now and then a quiet glyph
+          if (mode === 'idle' && !reacting && !down) setFace(['thinking', 'happy', 'thinking', 'surprised'][grooveFace++ % 4]);
+          if (FX && mood !== 'calm' && tune === 'show' && grooveFace % 3 === 0) { const p = at(0.85, 0.05); FX.glyph(p.x, p.y, pick(['🍿', '👀']), { size: w * .16, rise: .45, life: 2200 }); }
+          return;
+        }
+        if (!FX) return;
+        const side = notesI++ % 2 ? 0.12 : 0.88, p = at(side, 0.12);
+        FX.glyph(p.x, p.y, pick(['♪', '♫', '♪', '♬']), { color: pick(['#f2d28b', '#7ff4ff', '#ffffff']), size: w * (soft ? .16 : .2), drift: (side < .5 ? -.2 : .2), rise: soft ? .55 : .9, life: soft ? 2600 : 2200, sway: soft ? 8 : 14 });
+        if (mode === 'idle' && !reacting && !down) setFace(soft ? ['calm', 'calm', 'happy'][grooveFace++ % 3] : ['happy', 'calm', 'happy', 'wink'][grooveFace++ % 4]);
+      }, NOTES[tune] ? (soft ? 1400 : 750) : 2600);
     }
 
     /* ---------- notice: something happened on the page; he reacts like a curious little robot ----------

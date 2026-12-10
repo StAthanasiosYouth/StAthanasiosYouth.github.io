@@ -22,7 +22,7 @@
       greet: ['مسابقة؟ ركّز… أنا مش هغششك 🤐', 'حل وأنا هشجعك من هنا 📣'],
       idle: ['الإجابة مش مكتوبة على وشي… متبصليش كده 😅', 'خد نفس… السؤال مش هيعضك'],
       on: { typing: ['شكلك عارف الإجابة! 😎'], submit: ['اتبعت! ادعيلي… قصدي ادعي لنفسك 😅'] } },
-    'daily-bread': { title: 'خبزنا اليومي', path: 'daily-bread/', mood: 'fun',
+    'daily-bread': { title: 'خبزنا اليومي', path: 'daily-bread/', mood: 'fun', noNag: true,   // people read the Bible here: no «بس بس… أنا هنا»
       greet: ['صباح الخير! ابدأ يومك بكلمة حلوة قبل الشاي ☕', 'خبزنا اليومي… أهم من الفطار، صدقني 🍞'],
       idle: ['اقرا براحتك… أنا هسكت شوية 🤫'],
       on: { scrollFast: ['براحة! دي مش أخبار… دي كلمة ربنا، اقراها على مهلك 🙏'], select: ['حلوة الآية دي… احفظها 💛'] } },
@@ -35,10 +35,23 @@
       on: { typing: ['أنا مش بقرا والله… بس شكله كلام مهم 👀', 'اكتب براحتك، أنا بصفّر وباصص بعيد 🎵'], submit: ['وصل! شكرًا إنك قلت 💛'] } },
     'black-theatre': { title: 'المسرح الأسود', path: 'black-theatre/', mood: 'fun',
       greet: ['المسرح الأسود! النور طفي… بس أنا منوّر 😎'],
-      idle: ['نفسي أمثل… بس مش لاقي دور لروبوت 🎭'] },
+      idle: ['نفسي أمثل… بس مش لاقي دور لروبوت 🎭'],
+      on: { showStart: ['المسرح الأسود! النور هو اللي بيحكي ✨ هتفرج', 'شششش… العرض بدأ 🎭', 'الحركة دي جامدة! أنا مركّز 👀'],
+            showStop: ['برافو للفريق! 👏👏', 'تحفة… عايز أشوفها كاملة 🥺'] } },
     silenttheatre: { title: 'المسرح الصامت', path: 'silenttheatre/', mood: 'fun',
       greet: ['المسرح الصامت… هسكت احترامًا للفن 🤐', 'شششش… العرض بدأ 🎭'],
-      idle: ['خلاص سكت والله 🤐'] },
+      idle: ['خلاص سكت والله 🤐'],
+      on: { showStart: ['مسرح صامت… وأنا كمان هسكت 🤫', 'من غير ولا كلمة… والرسالة واصلة 🎭', 'شششش… المشهد ده مهم 👀'],
+            showStop: ['برافو! 👏 من غير كلام وقالوا كل حاجة', 'تحفة… 👏'] } },
+    // any other service page (made in the admin, page/main.js) and «خدماتنا»
+    service: { title: 'صفحة خدمة', path: '', mood: 'fun',
+      greet: ['صفحة خدمة! تعالى نشوف بيعملوا إيه 👀', 'الخدمة دي فيها ناس بتتعب بجد… اتفرج 💛'],
+      idle: ['لو عاوز تشارك… كلّم الخدمة من تحت 👇', 'الكروت دي فيها مقاطع حلوة… افتح واحد 🎬'],
+      on: { showStart: ['عرض! هقعد أتفرج بهدوء 🍿', 'شششش… المقطع بدأ 🤫'] } },
+    // inside a live competition (the engine): he stays out of the way so the person can focus
+    'competition-live': { title: 'مسابقة', path: 'competition/', mood: 'calm',
+      greet: ['بالتوفيق! أنا هسكت خالص علشان تركّز 🤐', 'ركّز… أنا ساكت وبشجعك من بعيد 💪'],
+      idle: [] },
     events: { title: 'الفعاليات', path: 'events/', mood: 'fun',
       greet: ['رحلات وفعاليات! احجز بدري، الأماكن بتخلص بسرعة 🚌'],
       idle: ['لو رحلة… خدني معاك، أنا خفيف 🎒'] },
@@ -110,6 +123,15 @@
     // a hymn: never dancing, never a joke about it; he listens, moves gently, warm words only
     hymnStart: { any: ['الله… ترنيمة حلوة 🎶', 'الترنيمة دي بتريّح القلب 💛', 'هسمع معاك… 🎶'] },
     hymnStop: { any: ['كانت حلوة أوي 💛', 'ربنا يفرّح قلبك 💛'] },
+    // a play / film / video with sound: he WATCHES (never hymn words, never a dance)
+    showStart: { any: ['عرض! هقعد أتفرج بهدوء 🍿', 'شششش… بدأ 🤫', 'أنا متابع معاك… متكلمنيش دلوقتي 👀', 'استنى أقعد كويس… 🎬'] },
+    showStop: { any: ['تحفة! 👏👏', 'برافو! 👏', 'خلص؟ كنت مندمج خالص 🥺'] },
+    // the intro's welcome music
+    welcomeStart: { any: ['موسيقى الترحيب… أهلًا بيك في بيتك 💛', 'المزيكا دي معمولة علشانك… أهلًا بيك ✨'] },
+    welcomeStop: { any: ['يلا ندخل الموقع؟ أنا معاك 😄'] },
+    // any other long sound: neutral
+    soundStart: { any: ['صوت حلو… بسمع معاك 🎧'] },
+    soundStop: { any: ['خلص؟ 🎧'] },
     // he is in the site from the very first second: the launch film promised you'd find him here
     intro: { any: ['أنا في الموقع أهو… زي ما قولتلك في الإعلان 😎', 'مستغرب؟ قولتلك هتلاقيني هنا 😏👋', 'أهلًا! أنا أورديس… أيوه، اللي في الإعلان 😎', 'استنى، متدوسش تخطّي… المقدمة دي حلوة والله 👀'] },
     introEnd: { any: ['يلا ندخل! أنا معاك في كل حتة 🚀', 'المقدمة خلصت… دلوقتي اللعب الحقيقي 😎'] },
@@ -138,6 +160,11 @@
     musicStop: ['ربنا يفرح قلبك.'],
     hymnStart: ['ترنيمة حلوة… هسمع معاك.'],
     hymnStop: ['ربنا يفرح قلبك.'],
+    showStart: ['هتفرج معاك بهدوء.', 'خد وقتك مع الفيلم.'],
+    showStop: ['ربنا يبارك كنيستنا.'],
+    soundStart: ['بسمع معاك بهدوء.'],
+    soundStop: ['ربنا يفرح قلبك.'],
+    welcomeStart: ['أهلًا بيك.'],
     guideOpen: ['تعالى نشوف مع بعض.'],
     guideStep: { any: ['خد وقتك.'] },
     tabBack: ['أهلًا بيك تاني.'],
@@ -148,7 +175,7 @@
 
   // how long before the same kind of reaction can fire again (ms)
   const GAP = { linkHover: 9000, button: 25000, image: 30000, linkClick: 4000, typing: 30000, password: 60000, scrollFast: 25000, scrollBottom: 60000, scrollTop: 60000,
-    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000 };
+    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000 };
   // these may cut into a bubble that is still showing
   const URGENT = ['guideStep', 'guideOpen', 'guideEnd', 'introEnd', 'linkClick', 'password', 'submit', 'soundOff', 'soundOn', 'offline', 'online', 'tabBack'];
 
@@ -229,10 +256,16 @@
     const p = (pathname || '/').replace(/^\/+/, '');
     if (!p || p === 'index.html') return 'home';
     if (/^(privacy|terms)\b/.test(p)) return 'legal';
+    if (/^competition\/[^/]+/.test(p)) return 'competition-live';    // inside a competition: quiet
     if (/^competition\b/.test(p)) return 'competitions';
     if (/^404/.test(p)) return 'lost';
     const first = p.split('/')[0];
-    return PAGES[first] ? first : 'home';
+    if (PAGES[first]) return first;
+    // anything else is a service page (page/main.js) or the 404 page that GitHub serves at a missing address
+    const has = re => typeof document !== 'undefined' && [...document.scripts].some(x => re.test(x.src));
+    if (has(/not-found\.js/)) return 'lost';
+    if (first === 'services' || first === 'pages' || has(/\/page\/main\.js/)) return 'service';
+    return 'home';
   }
 
   // what he says while being played with (short shouts first, GPT's longer jokes merged in below)
