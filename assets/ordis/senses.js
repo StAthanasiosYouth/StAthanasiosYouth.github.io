@@ -219,7 +219,9 @@
 
     /* the site's own guides and tours (dialogs): he comments on every step as it changes */
     let guide = null, lastStep = '', stepT = 0;
-    const isGuide = d => d && !mine(d) && d.matches('dialog[open]') && !d.closest('.ic') && d.offsetWidth > 0;
+    // only the site's real guides (guide/engine.js: data-guide) and spotlight tours (tour/spotlight.js: data-spot);
+    // a sheet (Facebook, a news item…) is a window, not a guide: senses' sheet reaction handles it
+    const isGuide = d => d && !mine(d) && d.matches('dialog[open][data-guide], dialog[open][data-spot]') && d.offsetWidth > 0;
     const stepTitle = d => {
       const h = d.querySelector('h1, h2, h3, [class*="title"], [class*="head"]');
       return ((h && h.textContent) || d.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120);
