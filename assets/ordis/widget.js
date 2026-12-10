@@ -402,8 +402,18 @@
       if (asleep) { asleep = false; el.classList.remove('ow--sleep'); }
       const L = window.OrdisLines, season = L && L.seasonLine && L.seasonLine(mood);
       let text = pick(p.greet);
-      if (document.documentElement.hasAttribute('data-intro') && L && !ss('ordis-intro')) { ss('ordis-intro', '1'); text = L.line('intro', null, page, mood) || text; }
-      if (season && !lsGet('ordis-season-' + season.key + '-' + new Date().toDateString())) { lsSet('ordis-season-' + season.key + '-' + new Date().toDateString()); text = season.text; }
+      const seasonDue = season && !lsGet('ordis-season-' + season.key + '-' + new Date().toDateString());
+      const sayLater = (t, ms, cond) => setTimeout(() => { if ((!cond || cond()) && Date.now() - lastSay > 3500 && !el.classList.contains('ow--away')) { say(t, { joke: false, talk: true }); hop(); } }, ms);
+      const inIntro = () => document.documentElement.hasAttribute('data-intro');
+      if (inIntro() && L && L.INTRO && !ss('ordis-intro')) {
+        // a new visitor at the opening: he introduces himself (the launch film promised he'd be here), then the
+        // season's greeting once the opening is done
+        ss('ordis-intro', '1');
+        text = pick(L.INTRO[0]);
+        sayLater(pick(L.INTRO[1]), 7500, inIntro);
+        sayLater(pick(L.INTRO[2]), 15000, () => inIntro() && !document.querySelector('.ic__cta.is-on'));
+        if (seasonDue) { lsSet('ordis-season-' + season.key + '-' + new Date().toDateString()); sayLater(season.text, 26000); }
+      } else if (seasonDue) { lsSet('ordis-season-' + season.key + '-' + new Date().toDateString()); text = season.text; }
       say(text, { joke: false, talk: true }); hop();
       react([[mood === 'calm' ? 'calm' : 'welcome', 2600]]);
     }

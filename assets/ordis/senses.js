@@ -123,7 +123,9 @@
       }
       for (const src of tracks) if (src.context.state === 'running' && loud(src)) take('welcome');   // the intro's welcome music
       widget.groove(!!kind, kind || 'sound');
-      if (e && e.type === 'playing' && m instanceof HTMLVideoElement && !audible(m) && m.offsetWidth > 120 && !mine(m)) N('videoStart', { x: m.getBoundingClientRect().left + m.offsetWidth / 2 });
+      // a decorative wall (the opening's, a teaser: muted, looping, hidden from screen readers) is not a video to watch
+      const decor = m => m.closest('.ic, [aria-hidden="true"]') || (m.loop && m.muted && m.getAttribute('aria-hidden') === 'true');
+      if (e && e.type === 'playing' && m instanceof HTMLVideoElement && !audible(m) && m.offsetWidth > 120 && !mine(m) && !decor(m)) N('videoStart', { x: m.getBoundingClientRect().left + m.offsetWidth / 2 });
     }
     for (const t of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied']) document.addEventListener(t, checkMedia, true);
     hear = checkMedia;
@@ -327,6 +329,38 @@
       const seen = new WeakSet();
       const scan = () => { for (const [sel] of PEOPLE) for (const el of document.querySelectorAll(sel)) if (!seen.has(el)) { seen.add(el); io.observe(el); } };
       scan(); setInterval(scan, 4000);
+    }
+
+    /* the opening (intro-card.js, .ic): his reaction to each of its buttons, and to the welcome's two buttons
+       appearing */
+    const introKind = b => {
+      const t = (b.textContent + ' ' + (b.getAttribute('aria-label') || '')).trim();
+      if (/تخط/.test(t)) return 'skip';
+      if (/اعمل حساب/.test(t)) return 'join';
+      if (/ادخل الموقع/.test(t)) return 'enter';
+      if (/ادخل|اللوجو/.test(t)) return 'logo';
+      return 'any';
+    };
+    const onIntroBtn = e => {
+      if (mine(e.target)) return;
+      const b = e.target.closest && e.target.closest('.ic button, .ic [role="button"]');
+      if (b) N('introBtn', { sub: introKind(b), x: b.getBoundingClientRect().left + b.offsetWidth / 2 });
+    };
+    document.addEventListener('pointerdown', onIntroBtn, true);
+    let introHoverT = 0;
+    document.addEventListener('pointerover', e => {
+      if (e.pointerType !== 'mouse') return;
+      const b = e.target.closest && e.target.closest('.ic button, .ic [role="button"]');
+      clearTimeout(introHoverT);
+      if (b) introHoverT = setTimeout(() => onIntroBtn(e), 700);
+    }, true);
+    if (document.querySelector('.ic') || document.documentElement.hasAttribute('data-intro')) {
+      const ctaMo = new MutationObserver(() => {
+        const c = document.querySelector('.ic__cta.is-on');
+        if (c) { ctaMo.disconnect(); N('introChoice', { x: c.getBoundingClientRect().left + c.offsetWidth / 2 }); }
+        else if (!document.documentElement.hasAttribute('data-intro')) ctaMo.disconnect();   // only while the opening is on
+      });
+      ctaMo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     }
 
     /* late at night, once per visit */

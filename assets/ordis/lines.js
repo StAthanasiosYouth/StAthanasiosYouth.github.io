@@ -124,6 +124,16 @@
     // a hymn: never dancing, never a joke about it; he listens, moves gently, warm words only
     hymnStart: { any: ['الله… ترنيمة حلوة 🎶', 'الترنيمة دي بتريّح القلب 💛', 'هسمع معاك… 🎶'] },
     hymnStop: { any: ['كانت حلوة أوي 💛', 'ربنا يفرّح قلبك 💛'] },
+    // the opening's buttons (hover or press): the logo, skip, «اعمل حساب», «ادخل الموقع»
+    introBtn: {
+      logo: ['أيوه كده! يلا بينا 🚀', 'دوسة حلوة… اربط الحزام 🎢'],
+      skip: ['مستعجل؟ ماشي… أنا أسرع منك 😏', 'هتتخطى؟ ده أنا كنت مستمتع 🥲 يلا بينا'],
+      join: ['حساب جديد؟ أحسن قرار النهارده 😎', 'اعمل حسابك… وأنا أشهد إنك كنت من الأوائل 💪', 'بالحساب تحجز وتجمع نقط… يلا 🎯'],
+      enter: ['يلا ندخل! أنا معاك في كل حتة 🚀', 'ادخل تتفرج الأول؟ ماشي… وأنا الدليل 😎'],
+      any: ['الزرار ده مستنيك 👆']
+    },
+    // the welcome's two buttons just appeared
+    introChoice: { any: ['اعمل حسابك… ولا تدخل تتفرج الأول؟ أنا معاك في الاتنين 😄', 'اختار: حساب جديد ولا جولة الأول؟ 🤔'] },
     // a window of the site opened (lines.js sub from senses: the platform, the theatre, or what kind of window)
     sheet: {
       facebook: ['فيسبوك الأسرة! اعمل لايك… أنا معنديش صوابع 👍', 'بوستات الأسرة هنا… وأنا أول متابع 😎', 'فيسبوك؟ متقعدش تسكرول للصبح 😏'],
@@ -202,9 +212,9 @@
 
   // how long before the same kind of reaction can fire again (ms)
   const GAP = { linkHover: 9000, button: 25000, image: 30000, linkClick: 4000, typing: 30000, password: 60000, scrollFast: 25000, scrollBottom: 60000, scrollTop: 60000,
-    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, sheet: 2500, person: 4000, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000 };
+    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, introBtn: 2500, introChoice: 1e9, sheet: 2500, person: 4000, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000 };
   // these may cut into a bubble that is still showing
-  const URGENT = ['guideStep', 'guideOpen', 'guideEnd', 'introEnd', 'linkClick', 'password', 'submit', 'soundOff', 'soundOn', 'offline', 'online', 'tabBack', 'sheet'];
+  const URGENT = ['guideStep', 'guideOpen', 'guideEnd', 'introEnd', 'linkClick', 'password', 'submit', 'soundOff', 'soundOn', 'offline', 'online', 'tabBack', 'sheet', 'introBtn', 'introChoice'];
 
   /* ---------- the church year (Coptic Orthodox dates on the Gregorian calendar) ---------- */
   function easter(y) {                       // Orthodox Easter: Julian computus + 13 days (1900–2099)
@@ -276,6 +286,12 @@
 
   // he gets ignored: three calls, each funnier, then he gives up nicely
   const IGNORED = ['بس بس… أنا هنا! 👋', 'مش ناوي تدوس عليا؟ هتعبرني زي ما بتعبر الموقع ولا إيه؟ 😒', 'ماشي… أنا زعلت. لأ بهزر، أنا هنا لو احتجتني 😅'];
+  // a new visitor at the opening: who he is, the launch film's promise, then a nudge to the logo
+  const INTRO = [
+    ['أهلًا بيك! شكلك جديد هنا 👀 أنا أورديس… وهكون معاك طول الرحلة 🚀', 'نوّرت! أنا أورديس، رفيقك في الموقع… من أول ثانية لآخر صفحة 🤖', 'أول مرة هنا؟ أهلًا بيك! أنا أورديس وهفضل جنبك طول الرحلة 💛'],
+    ['مش قولتلك في الإعلان هتلاقيني هنا؟ أهو أنا 😎', 'أنا في الموقع أهو… زي ما قولتلك في الإعلان 😎', 'أيوه، أنا اللي في الإعلان! وعدتك ووفيت 😏'],
+    ['دوس على اللوجو… يلا نبدأ الرحلة 👆', 'اللوجو مستنيك… دوسة واحدة وندخل 👆', 'متخافش… دوس على اللوجو وأنا معاك 😄']
+  ];
   const BACK = ['رجعتلك! 😁', 'أنا هنا لو احتجت حاجة تانية'];
 
   /* page key from a site path: '/points/' → 'points' */
@@ -330,5 +346,5 @@
   IGNORED.splice(0, IGNORED.length, ...pick(ignoredSets));
   const play = kind => PLAY[kind] && PLAY[kind].length ? pick(PLAY[kind]) : null;
 
-  window.OrdisLines = { PAGES, EVENTS, CALM, GAP, URGENT, IGNORED, BACK, PLAY, play, keyFor, line, stepKind, season, seasonLine, calmNow, easter };
+  window.OrdisLines = { PAGES, EVENTS, CALM, GAP, URGENT, IGNORED, BACK, INTRO, PLAY, play, keyFor, line, stepKind, season, seasonLine, calmNow, easter };
 })();
