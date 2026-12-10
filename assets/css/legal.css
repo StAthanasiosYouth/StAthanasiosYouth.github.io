@@ -519,7 +519,7 @@ html.legal-s8 {
 .legal-note {
   margin: 0 0 14px;
   padding: 10px 14px;
-  border-inline-start: 3px solid var(--gold);
+  border: 1px solid rgba(var(--gold-hi-rgb), .2);
   border-radius: 10px;
   background: rgba(var(--gold-rgb), .08);
   font-size: .94rem;
@@ -735,10 +735,8 @@ html.legal-s8 h1 {
   font-weight: 900;
   line-height: 1.25;
   letter-spacing: -.01em;
-  background: linear-gradient(180deg, rgb(var(--gold-fff4d6-rgb)), var(--gold-hi) 55%, var(--gold));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--gold-hi);
+  text-shadow: 0 10px 40px rgba(var(--gold-rgb), .35);
 }
 
 html.legal-s8 .legal__updated {
@@ -857,16 +855,6 @@ html.legal-s8 .legal > .legal-lead {
     linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015));
 }
 
-html.legal-s8 .legal > .legal-lead::after {
-  content: "";
-  position: absolute;
-  inset-block: 22px;
-  inset-inline-start: 0;
-  width: 3px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, var(--gold-hi), transparent);
-}
-
 html.legal-s8 .legal > .legal-lead h2 {
   margin-bottom: 6px;
   padding-bottom: 0;
@@ -943,7 +931,6 @@ html.legal-s8 .legal-way {
 }
 
 html.legal-s8 .legal-note {
-  border-inline-start: 0;
   border: 1px solid rgba(var(--gold-hi-rgb), .2);
   border-radius: 14px;
   padding: 12px 16px;
