@@ -225,6 +225,8 @@
     var span = el('span', 'ochat-text');
     d.appendChild(span);
     var extras = [];
+    // a card already carries its page's button: the same page is not offered twice
+    links = links.filter(function (p) { return !(cards || []).some(function (c) { return c && c.href === p; }); });
     if (links.length) {
       var row = el('div', 'ochat-links');
       links.forEach(function (p) { row.appendChild(goTo(p, '', names[p] ? 'روح لـ«' + names[p] + '» ←' : 'روح للصفحة ←')); });
