@@ -39,3 +39,10 @@ The home spotlight tour has his step (`tour/steps.js`, key `ordis`, `since: 2`, 
 ## Rollback
 
 Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the hook in look.js only loads a missing file, which is harmless. To remove him fully, also take out the hook at the end of `assets/js/look.js` and the line in `daily-bread/index.html`.
+
+## 04B: his brain (built 2026-12-11, off until the owner opens it)
+
+- Plan and rules: docs/ordis/04B-PLAN.md. Switch, keys, models, order, numbers: admin «أورديس».
+- The site asks GET /v1/ordis/state once per tab every 5 minutes; off = Stage 04A unchanged.
+- The owner's preview: the admin's «لينك التجربة» (?ordis-ai=<code>, kept on that device; ?ordis-ai=off forgets it).
+- Before opening for everyone: rewrite the tour's Ordis step («وعمره ما بيقرا اللي بتكتبه» is true only outside the chat), the guides that mention him, and the privacy page (messages go to AI providers on their free tiers and may be used to improve them).

@@ -1,0 +1,206 @@
+<script>
+/*
+ * «أورديس» — Ordis's brain in the admin (docs/ordis/04B-PLAN.md; worker/src/ordis/admin.js). One page:
+ *
+ *   the switch (ORDIS_AI, the Primary Admin's) and the owner's private preview link (?ordis-ai=<code>)
+ *   today in numbers: messages, people who chatted, the last 7 days, the per-person ceiling
+ *   each free brain (Gemini, Groq, Cerebras): working / resting / no key / failing, today's messages and tokens,
+ *   its last error, its model name, its key (pasted here, never shown back: the last 4 only), «جرّب», its place
+ *
+ * Numbers only: no conversation is stored anywhere. Everything lives on the Worker through window.AdminWorker.
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+  var ar = A.digits;
+
+  var TITLE = 'أورديس';
+  var SITE = 'https://stathanasiosyouthsafaga.social/';
+  var ERRORS = {
+    rate: 'خلص نصيبه المجاني دلوقتي، وبيرتاح شوية', key: 'المفتاح مش شغال', model: 'اسم الموديل مش موجود عندهم',
+    down: 'الخدمة مش بترد', bad: 'رد بحاجة غريبة', nokey: 'مفيش مفتاح'
+  };
+  var REST_MS = 15 * 60000;
+
+  var O = A.ordis = { data: null, error: null, typed: {}, tests: {} };
+
+  function W() {
+    return window.AdminWorker && window.AdminWorker.available() ? window.AdminWorker : null;
+  }
+  function api(method, path, body) {
+    return W().call(method, '/v1/admin/ordis' + path, body, method === 'GET' ? { quiet: true } : undefined);
+  }
+  function primary() { return A.access ? !!A.access.primary : true; }
+  function n(x) { return ar(String(Number(x) || 0)); }
+  function clock(ms) {
+    return ar(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }).format(new Date(Number(ms))));
+  }
+
+  function card(iconName, title, hint, body, cls) {
+    return el('section', { class: 'card p8-card' + (cls ? ' ' + cls : '') },
+      el('div', { class: 'p8-card__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)),
+        el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: title }), hint ? el('p', { class: 'card__hint', text: hint }) : null)),
+      body);
+  }
+  function btn(label, iconName, kind, attrs) {
+    var a = { class: 'btn' + (kind ? ' ' + kind : ''), type: 'button' };
+    Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+    return el('button', a, iconName ? icon(iconName) : null, label);
+  }
+  function kpi(iconName, label, value, hint) {
+    return el('div', { class: 'kpi' },
+      el('small', {}, el('span', { class: 'ico-sm', 'aria-hidden': 'true' }, icon(iconName)), label),
+      el('b', { text: value }),
+      hint ? el('small', { class: 'kpi__hint', text: hint }) : null);
+  }
+
+  function load() {
+    return api('GET', '').then(function (d) { O.data = d; O.error = null; redraw(); }, function (e) { O.error = e; redraw(); });
+  }
+  function save(body, done) {
+    return api('POST', '', body).then(function (d) { O.data = d; A.toast(done || 'اتحفظ ✓'); A.render(); }).catch(A.fail);
+  }
+  function redraw() {
+    if (A.area === 'ordis' && !(document.getElementById('sheet') || {}).open) A.render();
+  }
+
+  /* what a brain is doing now, in a word and a tone */
+  function stateOf(b) {
+    if (!b.key) return { text: 'مفيش مفتاح', tone: 'info' };
+    if (b.today.spentAt && Date.now() - b.today.spentAt < REST_MS) return { text: 'مرتاح لحد ' + clock(b.today.spentAt + REST_MS), tone: 'warn' };
+    if (b.today.lastError && b.today.lastError !== 'rate' && !b.today.msgs) return { text: ERRORS[b.today.lastError] || 'فيه مشكلة', tone: 'danger' };
+    return { text: 'شغال', tone: 'ok' };
+  }
+
+  function brainCard(b, i, order) {
+    var st = stateOf(b);
+    var canEdit = primary();
+    var keyBox = el('input', { class: 'input', type: 'password', dir: 'ltr', autocomplete: 'off', spellcheck: 'false', disabled: !canEdit,
+      placeholder: b.key ? '•••• ' + b.key.tail + (b.key.from === 'secret' ? ' (من إعدادات السيرفر)' : '') : 'الصق المفتاح هنا', 'aria-label': 'مفتاح ' + b.label });
+    var modelBox = el('input', { class: 'input', type: 'text', dir: 'ltr', value: b.model, disabled: !canEdit, 'aria-label': 'الموديل في ' + b.label });
+    var test = O.tests[b.id];
+    var testLine = test ? el('p', { class: 'card__hint', role: 'status' }, test.busy ? 'بنجرب…' :
+      test.ok ? '✓ رد في ' + ar(String((test.ms / 1000).toFixed(1))) + ' ثانية: «' + test.reply + '»' : '✗ ' + (ERRORS[test.code] || 'مشكلة')) : null;
+    var acts = el('div', { class: 'p8-card__acts' },
+      canEdit ? btn('احفظ', 'check', 'btn--primary', { onclick: function (e) {
+        var body = { models: {} };
+        body.models[b.id] = modelBox.value.trim() === b.defaultModel ? '' : modelBox.value.trim();
+        if (keyBox.value.trim()) { body.keys = {}; body.keys[b.id] = keyBox.value.trim(); }
+        A.withBusy(e.currentTarget, save(body, b.label + ' اتحفظ ✓'));
+      } }) : null,
+      canEdit ? btn('جرّب', 'sparkle', '', { onclick: function () {
+        O.tests[b.id] = { busy: true }; A.render();
+        api('POST', '/test', { brain: b.id }).then(function (r) { O.tests[b.id] = r; A.render(); load(); }).catch(function (e) { O.tests[b.id] = null; A.fail(e); });
+      } }) : null,
+      canEdit && i > 0 ? btn('قدّمه', 'chevron-up', '', { 'aria-label': 'قدّم ' + b.label + ' في الترتيب', onclick: function (e) {
+        var o = order.slice(); o.splice(i, 1); o.splice(i - 1, 0, b.id);
+        A.withBusy(e.currentTarget, save({ order: o }, 'الترتيب اتغير ✓'));
+      } }) : null,
+      canEdit && b.key && b.key.from === 'admin' ? btn('شيل المفتاح', 'trash', 'btn--ghost', { onclick: function (e) {
+        var body = { keys: {} }; body.keys[b.id] = '';
+        A.withBusy(e.currentTarget, save(body, 'المفتاح اتشال'));
+      } }) : null);
+    return el('section', { class: 'card p8-card ordis-brain' },
+      el('div', { class: 'p8-card__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, ar(String(i + 1))),
+        el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: b.label }),
+          el('p', { class: 'card__hint' }, el('span', { class: 'p8-tag p8-tag--' + st.tone, text: st.text })))),
+      el('div', { class: 'grid g4 kpis' },
+        kpi('send', 'ردود النهارده', n(b.today.msgs)),
+        kpi('layers', 'كلمات (توكنز)', n(b.today.tokens)),
+        kpi('alert', 'محاولات فشلت', n(b.today.fails), b.today.lastError ? (ERRORS[b.today.lastError] || '') + (b.today.lastErrorAt ? ' · ' + clock(b.today.lastErrorAt) : '') : ''),
+        kpi('clock', 'آخر ٧ أيام', n(b.week))),
+      el('label', { class: 'field' }, el('span', { class: 'field__label', text: 'المفتاح (API key)' }), keyBox),
+      el('label', { class: 'field' }, el('span', { class: 'field__label', text: 'الموديل' }), modelBox,
+        el('small', { class: 'card__hint', text: 'الافتراضي: ' + b.defaultModel + ' — غيّره بس لو الشركة غيرت اسم الموديل.' })),
+      testLine, acts);
+  }
+
+  A.views.ordis = function () {
+    var r = el('div', { class: 'ba ordis-admin' });
+    if (!W()) { r.append(card('info', TITLE, 'الركن ده محتاج السيرفر (Worker).', null)); return [r]; }
+    if (!O.data && !O.error) { r.append(el('div', { class: 'skeleton skeleton--card' })); load(); return [r]; }
+    if (O.error) {
+      var box = A.errorBox(); A.fail(O.error, box);
+      r.append(box, btn('جرّب تاني', 'retry', 'btn--primary', { onclick: function () { O.error = null; A.render(); } }));
+      return [r];
+    }
+    var d = O.data;
+    var canEdit = primary();
+    var working = d.brains.filter(function (b) { return b.key; }).length;
+    var toggle = el('label', { class: 'switch switch--bare' },
+      el('input', { type: 'checkbox', checked: d.on, disabled: !canEdit, 'aria-label': 'مخ أورديس للكل',
+        onchange: function (e) {
+          var box = e.currentTarget;
+          A.withBusy(box, api('POST', '', { on: box.checked })).then(function (s) {
+            O.data = s; A.toast(s.on ? 'أورديس بقى بيتكلم مع الكل ✓' : 'مخ أورديس اتقفل للكل'); A.render();
+          }).catch(function (error) { box.checked = !box.checked; A.fail(error); });
+        } }),
+      el('span', { class: 'switch__track', 'aria-hidden': 'true' }));
+    var link = d.preview ? SITE + '?ordis-ai=' + d.preview : '';
+    r.append(
+      el('section', { class: 'card setcard' },
+        el('div', { class: 'setcard__head' },
+          el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('sparkle')),
+          el('div', { class: 'setcard__titles' }, el('h2', { class: 'card__title', text: 'مخ أورديس (الذكاء الاصطناعي)' }),
+            el('p', { class: 'card__hint', text: d.on ? 'شغال: أي حد في الموقع يقدر يكلم أورديس.' : 'مقفول للناس: أورديس بيتكلم بجمله الجاهزة بس.' }))),
+        el('div', { class: 'setrow' },
+          el('div', { class: 'setrow__text' }, el('b', { class: 'setrow__label', text: 'شغّله للكل' }),
+            el('small', { class: 'setrow__hint', text: canEdit ? (working ? 'كله ببلاش: لو النصيب المجاني خلص، أورديس بيقول «تعالالي بكرة» والموقع شغال عادي.' : 'حط مفتاح واحد على الأقل تحت الأول.') : 'تشغيله وقفله للأدمن الأساسي بس.' })),
+          el('div', { class: 'setrow__ctl' }, toggle)),
+        canEdit ? el('div', { class: 'setrow' },
+          el('div', { class: 'setrow__text' }, el('b', { class: 'setrow__label', text: 'لينك التجربة بتاعك' }),
+            el('small', { class: 'setrow__hint', text: link ? 'افتحه على موبايلك: أورديس هيتكلم معاك حتى وهو مقفول للناس.' : 'لينك سري تجرب بيه أورديس قبل ما تفتحه للكل.' }),
+            link ? el('code', { class: 'setrow__hint', dir: 'ltr', text: link }) : null),
+          el('div', { class: 'setrow__ctl' },
+            link ? btn('انسخ', 'copy', '', { onclick: function () { navigator.clipboard.writeText(link).then(function () { A.toast('اتنسخ ✓'); }); } }) : null,
+            btn(link ? 'لينك جديد' : 'اعمل لينك', 'link', '', { onclick: function (e) { A.withBusy(e.currentTarget, save({ preview: 'new' }, 'اللينك جاهز ✓')); } }),
+            link ? btn('اقفله', 'lock', 'btn--ghost', { onclick: function (e) { A.withBusy(e.currentTarget, save({ preview: 'off' }, 'اللينك اتقفل')); } }) : null)) : null),
+      el('div', { class: 'grid g4 kpis', 'aria-label': 'النهارده' },
+        kpi('send', 'رسايل النهارده', n(d.today.msgs)),
+        kpi('users', 'ناس اتكلموا معاه', n(d.today.people)),
+        kpi('clock', 'آخر ٧ أيام', n(d.week.reduce(function (s, x) { return s + x.msgs; }, 0))),
+        kpi('shield', 'حد الشخص في اليوم', n(d.ceiling) + ' رسالة')),
+      el('h2', { class: 'card__title', text: 'المخ بالترتيب (لو واحد خلص نصيبه، اللي بعده يرد)' }));
+    var byId = {};
+    d.brains.forEach(function (b) { byId[b.id] = b; });
+    d.order.forEach(function (id, i) { if (byId[id]) r.append(brainCard(byId[id], i, d.order)); });
+    if (canEdit) {
+      var ceil = el('input', { class: 'input', type: 'number', min: '10', max: '1000', value: String(d.ceiling), dir: 'ltr', 'aria-label': 'حد الشخص في اليوم' });
+      r.append(card('shield', 'حد الشخص في اليوم', 'علشان واحد بس ميخلصش النصيب المجاني على الكل. من ١٠ لـ ١٠٠٠.',
+        el('div', { class: 'setrow' }, ceil, btn('احفظ', 'check', 'btn--primary', { onclick: function (e) { A.withBusy(e.currentTarget, save({ ceiling: Number(ceil.value) }, 'الحد اتغير ✓')); } }))));
+    }
+    r.append(card('lock', 'الخصوصية', '', el('ul', { class: 'ba-rules' },
+      ['المحادثات مش بتتحفظ في أي حتة: هنا أرقام بس.', 'المخ بياخد الاسم الأول بس، عمره ما بياخد الرقم أو الإيميل أو تاريخ الميلاد.',
+        'كله على النصيب المجاني: ممنوع نفعّل أي دفع (billing) في أي شركة.']
+        .map(function (x) { return el('li', {}, icon('check'), el('span', { text: x })); }))));
+    clearTimeout(O.timer);
+    O.timer = setTimeout(function () { if (A.area === 'ordis') load(); }, 60000);
+    return [r];
+  };
+
+  /* the section's place: «الشغل», after «صوتك يهمنا» */
+  function addArea() {
+    if (!W() || A.AREAS.some(function (a) { return a.key === 'ordis'; })) return;
+    var keys = A.AREAS.map(function (a) { return a.key; });
+    var at = keys.indexOf('voice') >= 0 ? keys.indexOf('voice') : keys.indexOf('pages');
+    A.AREAS.splice(at < 0 ? A.AREAS.length - 1 : at + 1, 0, {
+      key: 'ordis', label: TITLE, short: TITLE, icon: 'sparkle', title: TITLE, crumb: TITLE, group: 'main', more: true, view: 'ordis'
+    });
+    A.renderNav();
+  }
+
+  var start = A.start;
+  A.start = function () {
+    var drawn = start.apply(this, arguments);
+    Promise.resolve(drawn).then(function () { if (W()) addArea(); });
+    return drawn;
+  };
+
+})();
+</script>

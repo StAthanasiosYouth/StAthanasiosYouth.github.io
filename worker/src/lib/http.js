@@ -131,7 +131,7 @@ export function preflight(request, env) {
       ...SECURITY_HEADERS,
       ...cors,
       'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
-      'access-control-allow-headers': 'authorization, content-type, idempotency-key, x-request-id, x-edit-session, x-status-token',
+      'access-control-allow-headers': 'authorization, content-type, idempotency-key, x-request-id, x-edit-session, x-status-token, x-ordis-preview',
       'access-control-max-age': '7200'
     }
   });

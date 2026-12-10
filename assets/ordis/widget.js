@@ -554,7 +554,12 @@
     restore();
     setPage(o.page);
     react([[mood === 'calm' ? 'calm' : 'welcome', 2600]]);
-    return { el, setFace, react, show, open, setPage, notice, groove, avoid, comeBack, get page() { return page; }, get mood() { return mood; }, say: t => say(t, { joke: false, talk: true }),
+    // Stage 04B (chat.js): the brain is on for this visitor: a tap opens the chat instead of the playful reaction
+    function enableChat(onOpen) {
+      o.chat = true; o.onOpen = onOpen;
+      el.setAttribute('aria-label', 'أورديس، رفيقك في الموقع — اضغط علشان تكلمه');
+    }
+    return { el, setFace, react, show, open, setPage, notice, groove, avoid, comeBack, enableChat, get page() { return page; }, get mood() { return mood; }, say: t => say(t, { joke: false, talk: true }),
       reset() {
         try { localStorage.removeItem(o.storageKey); for (const k of Object.keys(sessionStorage)) if (k.startsWith('ordis-')) sessionStorage.removeItem(k); } catch {}
         activeSec = 0; restore(); setPage(page);

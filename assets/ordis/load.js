@@ -20,7 +20,7 @@
 
   var me = document.currentScript;
   var base = me ? me.src.replace(/[^/]*$/, '') : '/assets/ordis/';
-  var V = '6';
+  var V = '7';
   var add = function (file) {
     var s = document.createElement('script');
     s.src = base + file + '?v=' + V;
@@ -35,7 +35,7 @@
   (document.head || document.documentElement).appendChild(css);
 
   var rest = function () {
-    ['top.js', 'face.js', 'sound.js', 'fx.js', 'lines-gpt.js', 'lines.js', 'widget.js', 'boot.js'].forEach(add);
+    ['top.js', 'face.js', 'sound.js', 'fx.js', 'lines-gpt.js', 'lines.js', 'widget.js', 'boot.js', 'chat.js'].forEach(add);
   };
   var later = function () { (window.requestIdleCallback || setTimeout)(rest, { timeout: 1500 }); };
   if (document.readyState === 'complete') later();

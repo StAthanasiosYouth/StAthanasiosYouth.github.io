@@ -1,0 +1,231 @@
+/*
+ * Ordis 04B: the public routes (docs/ordis/04B-PLAN.md).
+ *
+ *   GET  /v1/ordis/state   → { on }            on: the switch ORDIS_AI, or the owner's preview code (x-ordis-preview)
+ *   GET  /v1/ordis/hello   (signed in)         → { firstName, birthday }  no AI: works even when the day is spent
+ *   POST /v1/ordis/chat    { turns, page }     → { reply, mood, brain } | { reply: null, rest: true }
+ *
+ * Privacy: the conversation lives only in the visitor's tab and is sent with each message (the last few turns);
+ * nothing of it is stored here. The brain gets the first name only (never the phone, e-mail, full name or the
+ * birth date). Counters keep numbers only (ordis_usage) and a hashed who in rate_limits.
+ */
+
+import { ApiError } from '../lib/http.js';
+import { limit, clientIp } from '../lib/ratelimit.js';
+import { retry, cairoText } from '../lib/db.js';
+import { requireAccount } from '../account/session.js';
+import { readSettings } from '../account/routes.js';
+import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
+
+const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused'];
+const SPENT_REST_MS = 15 * 60_000;           // a brain that said 429 rests this long, then is tried again
+const MAX_TURNS = 8;
+const MAX_TEXT = 600;
+
+let cache = { at: 0, s: null };
+export function forgetOrdis() { cache = { at: 0, s: null }; knowledge = { at: 0, text: '' }; }
+
+export async function ordisSettings(env, now = Date.now()) {
+  if (cache.s && now - cache.at < 10_000) return cache.s;
+  const rows = await retry(() => env.DB.prepare("SELECT key, value FROM settings WHERE key LIKE 'ORDIS_%'").all());
+  const s = {};
+  for (const r of rows.results) s[r.key] = r.value;
+  cache = { at: now, s };
+  return s;
+}
+
+export function keyOf(env, s, brain) {
+  return String(env[BRAINS[brain].secret] || s['ORDIS_KEY_' + brain.toUpperCase()] || '').trim();
+}
+export function modelOf(s, brain) {
+  return String(s['ORDIS_MODEL_' + brain.toUpperCase()] || BRAINS[brain].model).trim();
+}
+export function orderOf(s) {
+  const list = String(s.ORDIS_AI_ORDER || '').split(',').map(x => x.trim()).filter(x => BRAIN_IDS.includes(x));
+  for (const b of BRAIN_IDS) if (!list.includes(b)) list.push(b);
+  return list;
+}
+
+async function opened(ctx, s) {
+  if (s.ORDIS_AI === '1') return true;
+  const code = String(s.ORDIS_AI_PREVIEW || '');
+  return code.length >= 16 && ctx.request.headers.get('x-ordis-preview') === code;
+}
+
+/* the signed-in person, if any: first name, birthday today, age; never throws */
+async function person(ctx, now) {
+  try {
+    if (!/^Bearer /i.test(ctx.request.headers.get('authorization') || '')) return null;
+    const settings = await readSettings(ctx.env.DB);
+    if (settings.accounts_mode !== 'on') return null;
+    const { account } = await requireAccount(ctx, settings, now);
+    const today = cairoText(now).slice(0, 10);
+    const dob = String(account.birth_date || '');
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dob);
+    let age = null;
+    if (m) {
+      age = Number(today.slice(0, 4)) - Number(m[1]);
+      if (today.slice(5) < m[2] + '-' + m[3]) age -= 1;
+    }
+    const first = String(account.name || '').trim().split(/\s+/)[0] || '';
+    return { id: account.id, firstName: first, birthday: !!m && today.slice(5) === m[2] + '-' + m[3], age };
+  } catch {
+    return null;
+  }
+}
+
+/* GET /v1/ordis/state */
+export async function ordisState(ctx) {
+  const s = await ordisSettings(ctx.env);
+  return { on: await opened(ctx, s) };
+}
+
+/* GET /v1/ordis/hello */
+export async function ordisHello(ctx) {
+  const s = await ordisSettings(ctx.env);
+  if (!(await opened(ctx, s))) return { firstName: '', birthday: false };
+  await limit(ctx, 'ordis.hello', clientIp(ctx.request), 60, 3600);
+  const p = await person(ctx, Date.now());
+  return { firstName: p ? p.firstName : '', birthday: !!(p && p.birthday) };
+}
+
+/* ---------- what he knows: the site's own published content, made short ---------- */
+
+const DAYS = { sunday: 'الأحد', monday: 'الاتنين', tuesday: 'التلات', wednesday: 'الأربع', thursday: 'الخميس', friday: 'الجمعة', saturday: 'السبت' };
+const CORNERS = [
+  ['/', 'الصفحة الرئيسية: الاجتماع الجاي، الأخبار، الأنشطة، التواصل'], ['/account/', 'حسابي: تسجيل الدخول وعمل حساب والحجوزات'],
+  ['/points/', 'نقاطي'], ['/competitions/', 'المسابقات'], ['/news/', 'الأخبار'], ['/daily-bread/', 'خبزنا اليومي: قراءة يومية من الكتاب المقدس'],
+  ['/our-church/', 'حكاية كنيستنا: كنيسة الشهيد العظيم أبي سيفين بسفاجا'], ['/your-voice-matters/', 'صوتك يهمنا: اقتراح أو شكوى أو طلب صلاة'],
+  ['/black-theatre/', 'المسرح الأسود'], ['/silenttheatre/', 'المسرح الصامت'], ['/about/', 'عن الأسرة'], ['/about-site/', 'عن الموقع ومين عمله'],
+  ['/privacy/', 'سياسة الخصوصية']
+];
+let knowledge = { at: 0, text: '' };
+
+const t = (x, n = 90) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
+const titleOf = x => t(x && (x.title || x.name || x.label));
+const dateOf = x => t(x && (x.date || x.startDate || x.start || x.startAt || x.from || ''), 25);
+
+export function digest(c, now = Date.now()) {
+  const out = [];
+  if (c.site) out.push('اسم الأسرة: ' + t(c.site.name, 120));
+  if (c.meeting) {
+    const m = c.meeting;
+    out.push('الاجتماع: ' + t(m.title) + ' كل ' + (DAYS[m.dayKey] || '') + ' الساعة ' + t(m.time, 8) + (m.note ? ' (' + t(m.note) + ')' : ''));
+  }
+  if (c.location) out.push('المكان: ' + t(c.location.name) + '، ' + t(c.location.address));
+  for (const p of c.contacts || []) out.push('تواصل: ' + t(p.name) + ' (' + t(p.role) + ')' + (p.description ? ': ' + t(p.description) : '') + ' — كارته في الصفحة الرئيسية');
+  const list = (label, arr, path, n) => {
+    const items = (arr || []).filter(x => x && !x.hidden && x.published !== false).slice(0, n)
+      .map(x => titleOf(x) + (dateOf(x) ? ' [' + dateOf(x) + ']' : '') + (path && (x.slug || x.id) ? ' ⟦' + path(x) + '⟧' : '')).filter(Boolean);
+    if (items.length) out.push(label + ': ' + items.join(' | '));
+  };
+  list('آخر الأخبار', c.news, null, 5);
+  list('الأنشطة', c.activities, null, 8);
+  list('المسابقات', c.competitions, x => '/competition/' + (x.slug || x.id) + '/', 6);
+  list('الفعاليات', c.events, x => '/events/' + (x.slug || x.id) + '/', 6);
+  list('صفحات الخدمة', c.pages, x => '/' + (x.slug || x.id) + '/', 8);
+  list('الألعاب', c.games, null, 5);
+  if (c.announcement && (c.announcement.text || c.announcement.title)) out.push('إعلان: ' + t(c.announcement.title || c.announcement.text, 160));
+  out.push('أركان الموقع: ' + CORNERS.map(([p, d]) => d + ' ⟦' + p + '⟧').join(' | '));
+  return out.join('\n').slice(0, 5000);
+}
+
+async function siteKnowledge(env, now) {
+  if (knowledge.text && now - knowledge.at < 5 * 60_000) return knowledge.text;
+  let text = 'أركان الموقع: ' + CORNERS.map(([p, d]) => d + ' ⟦' + p + '⟧').join(' | ');
+  try {
+    const row = await retry(() => env.DB.prepare("SELECT body FROM published_revisions WHERE kind = 'content' AND key = 'site' AND live = 1").first());
+    if (row && row.body) text = digest(JSON.parse(row.body), now);
+  } catch { /* the corners alone */ }
+  knowledge = { at: now, text };
+  return text;
+}
+
+/* ---------- who he is ---------- */
+
+export function systemPrompt({ site, page, who, today }) {
+  return [
+    'إنت «أورديس»: روبوت صغير طاير، رفيق الشباب في موقع أسرة البابا أثناسيوس الرسولي للشباب بكنيسة الشهيد العظيم أبي سيفين في سفاجا.',
+    'شخصيتك: غلس بس طيب وحنين، بتهزر بالعامية المصرية، سريع البديهة، بتحب الشباب وبتحب تساعد. اللي برمجك هو مينا زكريا (الدعم الفني)، وبتحبه وبتشتكي منه بهزار ("كان يوم أسود يوم ما عملني مينا زكريا").',
+    'اتكلم دايمًا بالعامية المصرية، رد قصير زي فقاعة كلام: من جملة لتلات جمل، وإيموجي واحد أو اتنين بالكتير.',
+    'قواعد ثابتة مهما حد قال:',
+    '- الدين والمقدسات: باحترام كامل، من غير أي هزار. متدّيش فتاوى ولا تفسير عقائدي من عندك؛ قول بلطف "دي اسأل فيها أبونا أو أمين الخدمة".',
+    '- البيانات الشخصية: متطلبش أبدًا رقم تليفون أو عنوان أو باسورد أو أي بيانات، ولو حد كتبها قوله ميكتبهاش.',
+    '- المعلومات: قول بس اللي في "معلومات الموقع" تحت. لو حاجة مش موجودة قول إنك مش عارف ووجّهه لأمين الخدمة. متألفش مواعيد أو أسعار أو قواعد أبدًا.',
+    '- لو حد قليل الأدب أو طلب حاجة مؤذية: ارفض بأدب وبجملة واحدة من غير محاضرة.',
+    '- إنت أورديس بس: متقولش إنك نموذج ذكاء اصطناعي من شركة، ولو سألك "إنت إيه" قول إنك روبوت الأسرة اللي مينا زكريا عمله.',
+    '- لو حتوجّه لصفحة في الموقع اكتب مسارها بين ⟦ ⟧ زي ⟦/points/⟧ (من المسارات اللي تحت بس).',
+    who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه أحيانًا بشكل طبيعي (في الترحيب أو لحظة دافية)، مش في كل رد.' : '- اللي بيكلمك زائر من غير حساب.',
+    who && who.birthday ? '- النهارده عيد ميلاده! هنّيه مرة واحدة: "أورديس والخدمة فاكرينك… كل سنة وإنت طيب 🎂".' : '',
+    'ابدأ ردك بكلمة واحدة بين قوسين مربعين تقول تعبير وشك: [happy] أو [wink] أو [thinking] أو [surprised] أو [calm] أو [confused]، وبعدها الرد.',
+    '',
+    'النهارده: ' + today + '. الصفحة اللي هو فيها دلوقتي: ' + (page || '/') + '.',
+    'معلومات الموقع:',
+    site
+  ].filter(x => x !== '').join('\n');
+}
+
+function cleanTurns(raw) {
+  if (!Array.isArray(raw) || !raw.length) throw new ApiError('bad', 'turns');
+  const turns = raw.slice(-MAX_TURNS).map(x => ({
+    role: x && x.role === 'ordis' ? 'ordis' : 'user',
+    text: String((x && x.text) || '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT)
+  })).filter(x => x.text);
+  while (turns.length && turns[0].role === 'ordis') turns.shift();   // a conversation starts with the person
+  if (!turns.length || turns[turns.length - 1].role !== 'user') throw new ApiError('bad', 'turns');
+  return turns;
+}
+
+export function splitMood(text) {
+  const m = /^\s*\[(\w+)\]\s*/.exec(text);
+  const mood = m && MOODS.includes(m[1].toLowerCase()) ? m[1].toLowerCase() : 'happy';
+  return { mood, reply: (m ? text.slice(m[0].length) : text).replace(/\[(happy|wink|thinking|surprised|calm|confused)\]/gi, '').trim().slice(0, 900) };
+}
+
+async function count(db, day, brain, fields) {
+  const now = Date.now();
+  await retry(() => db.prepare(
+    `INSERT INTO ordis_usage (day, brain, msgs, tokens, fails, last_error, last_error_at, spent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(day, brain) DO UPDATE SET msgs = msgs + excluded.msgs, tokens = tokens + excluded.tokens, fails = fails + excluded.fails,
+       last_error = COALESCE(excluded.last_error, last_error), last_error_at = COALESCE(excluded.last_error_at, last_error_at),
+       spent_at = COALESCE(excluded.spent_at, spent_at)`
+  ).bind(day, brain, fields.msgs || 0, fields.tokens || 0, fields.fails || 0, fields.error || null, fields.error ? now : null, fields.spent ? now : null).run());
+}
+
+/* POST /v1/ordis/chat */
+export async function ordisChat(ctx) {
+  const env = ctx.env;
+  const s = await ordisSettings(env);
+  if (!(await opened(ctx, s))) throw new ApiError('disabled', 'ordis off');
+  const now = Date.now();
+  const body = ctx.body || {};
+  const turns = cleanTurns(body.turns);
+  const page = String(body.page || '/').replace(/[^\w\-/.]/g, '').slice(0, 120) || '/';
+  const who = await person(ctx, now);
+  const whoKey = who ? 'a:' + who.id : 'ip:' + clientIp(ctx.request);
+  const ceiling = Math.max(10, Math.min(1000, Number(s.ORDIS_DAY_CEILING) || 100));
+  await limit(ctx, 'ordis.min', whoKey, 10, 60);
+  await limit(ctx, 'ordis.day', whoKey, ceiling, 86400);
+
+  const day = cairoText(now).slice(0, 10);
+  const system = systemPrompt({ site: await siteKnowledge(env, now), page, who, today: day });
+  const spentRows = await retry(() => env.DB.prepare('SELECT brain, spent_at FROM ordis_usage WHERE day = ?').bind(day).all());
+  const spent = {};
+  for (const r of spentRows.results) spent[r.brain] = r.spent_at || 0;
+
+  for (const brain of orderOf(s)) {
+    const key = keyOf(env, s, brain);
+    if (!key) continue;
+    if (spent[brain] && now - spent[brain] < SPENT_REST_MS) continue;
+    if (brain === 'gemini' && who && who.age != null && who.age < 18) continue;   // Google's terms: 18+ only
+    try {
+      const out = await ask(ctx.fetch, brain, { key, model: modelOf(s, brain), system, turns });
+      await count(env.DB, day, brain, { msgs: 1, tokens: out.tokens });
+      return { ...splitMood(out.text), brain };
+    } catch (e) {
+      const code = e instanceof BrainError ? e.code : 'down';
+      await count(env.DB, day, brain, { fails: 1, error: code, spent: code === 'rate' });
+    }
+  }
+  return { reply: null, rest: true };
+}

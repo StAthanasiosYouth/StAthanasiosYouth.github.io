@@ -220,6 +220,10 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/voice/messages/:id/delete': 'voice.manage',
   'GET /v1/admin/voice/settings': 'voice.view',
   'POST /v1/admin/voice/settings': 'voice.manage',
+  // Ordis's brain (ordis/admin.js): any admin sees the day's numbers; saving and testing are the primary admin's
+  'GET /v1/admin/ordis': ANY_ADMIN,
+  'POST /v1/admin/ordis': 'system.manage',
+  'POST /v1/admin/ordis/test': 'system.manage',
   'GET /v1/admin/bread/notify': 'bread.content',
   'POST /v1/admin/bread/notify': 'bread.content',
   'POST /v1/admin/bread/notify/rule': 'bread.content',
