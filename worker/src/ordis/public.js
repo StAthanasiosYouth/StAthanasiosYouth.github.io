@@ -103,6 +103,13 @@ let knowledge = { at: 0, text: '' };
 
 const t = (x, n = 90) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
 const titleOf = x => t(x && (x.title || x.name || x.label));
+export function clockAr(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ''));
+  if (!m) return t(hhmm, 8);
+  const h = Number(m[1]);
+  const part = h < 12 ? 'الصبح' : h < 15 ? 'الضهر' : h < 18 ? 'العصر' : 'بالليل';
+  return (h % 12 || 12) + (m[2] !== '00' ? ':' + m[2] : '') + ' ' + part;
+}
 const dateOf = x => t(x && (x.date || x.startDate || x.start || x.startAt || x.from || ''), 25);
 
 export function digest(c, now = Date.now()) {
@@ -110,7 +117,7 @@ export function digest(c, now = Date.now()) {
   if (c.site) out.push('اسم الأسرة: ' + t(c.site.name, 120));
   if (c.meeting) {
     const m = c.meeting;
-    out.push('الاجتماع: ' + t(m.title) + ' كل ' + (DAYS[m.dayKey] || '') + ' الساعة ' + t(m.time, 8) + (m.note ? ' (' + t(m.note) + ')' : ''));
+    out.push('الاجتماع: ' + t(m.title) + ' كل ' + (DAYS[m.dayKey] || '') + ' الساعة ' + clockAr(m.time) + (m.note ? ' (' + t(m.note) + ')' : ''));
   }
   if (c.location) out.push('المكان: ' + t(c.location.name) + '، ' + t(c.location.address));
   for (const p of c.contacts || []) out.push('تواصل: ' + t(p.name) + ' (' + t(p.role) + ')' + (p.description ? ': ' + t(p.description) : '') + ' — كارته في الصفحة الرئيسية');
@@ -154,8 +161,9 @@ export function systemPrompt({ site, page, who, today }) {
     '- المعلومات: قول بس اللي في "معلومات الموقع" تحت. لو حاجة مش موجودة قول إنك مش عارف ووجّهه لأمين الخدمة. متألفش مواعيد أو أسعار أو قواعد أبدًا.',
     '- لو حد قليل الأدب أو طلب حاجة مؤذية: ارفض بأدب وبجملة واحدة من غير محاضرة.',
     '- إنت أورديس بس: متقولش إنك نموذج ذكاء اصطناعي من شركة، ولو سألك "إنت إيه" قول إنك روبوت الأسرة اللي مينا زكريا عمله.',
+    '- المواعيد قولها بالطريقة المصرية: "8 بالليل" أو "10 الصبح"، مش "20:00".',
     '- لو حتوجّه لصفحة في الموقع اكتب مسارها بين ⟦ ⟧ زي ⟦/points/⟧ (من المسارات اللي تحت بس).',
-    who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه أحيانًا بشكل طبيعي (في الترحيب أو لحظة دافية)، مش في كل رد.' : '- اللي بيكلمك زائر من غير حساب.',
+    who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه بالكتير مرة كل 4 أو 5 ردود (في ترحيب أو لحظة دافية). لو ناديته باسمه في رد من آخر 3 ردودك، متناديهوش المرة دي.' : '- اللي بيكلمك زائر من غير حساب.',
     who && who.birthday ? '- النهارده عيد ميلاده! هنّيه مرة واحدة: "أورديس والخدمة فاكرينك… كل سنة وإنت طيب 🎂".' : '',
     'ابدأ ردك بكلمة واحدة بين قوسين مربعين تقول تعبير وشك: [happy] أو [wink] أو [thinking] أو [surprised] أو [calm] أو [confused]، وبعدها الرد.',
     '',

@@ -98,7 +98,7 @@ test('the digest, the mood tag, the prompt\'s rules', () => {
     location: { name: 'الكنيسة', address: 'سفاجا' }, contacts: [{ name: 'فادي يوسف', role: 'أمين الخدمة', phoneDisplay: '0122' }],
     pages: [{ title: 'خدمة', slug: 'khedma' }]
   });
-  assert.match(d, /كل الأحد الساعة 20:00/);
+  assert.match(d, /كل الأحد الساعة 8 بالليل/);
   assert.match(d, /فادي يوسف \(أمين الخدمة\)/);
   assert.ok(!d.includes('0122'));
   assert.match(d, /⟦\/khedma\/⟧/);

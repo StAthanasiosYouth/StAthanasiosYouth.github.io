@@ -9,7 +9,8 @@
  */
 
 export const BRAINS = {
-  gemini: { label: 'Google Gemini', model: 'gemini-flash-latest', secret: 'GEMINI_API_KEY' },
+  // 2026-12-11 measured: gemini-3.5-flash-lite answers in under a second; gemini-flash-latest took over 25 s
+  gemini: { label: 'Google Gemini', model: 'gemini-3.5-flash-lite', secret: 'GEMINI_API_KEY' },
   groq: { label: 'Groq', model: 'openai/gpt-oss-120b', secret: 'GROQ_API_KEY' },
   cerebras: { label: 'Cerebras', model: 'gpt-oss-120b', secret: 'CEREBRAS_API_KEY' }
 };
