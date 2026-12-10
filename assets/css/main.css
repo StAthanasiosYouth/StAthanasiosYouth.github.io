@@ -4705,7 +4705,8 @@ html[data-intro="card"] body > :not(.ic):not(dialog.st):not(dialog.gd) { visibil
   .s2-rail--nw { grid-auto-columns: calc((100% - 2 * 12px) / 3); }
   .s2-rail > *, .s2-rail--sv > li { width: auto; }
   .s2-nw { width: auto; }
-  .s2-chips { flex-wrap: nowrap; }
+  /* owner 2026-12-10: never cut — chips that do not fit go to a second row */
+  .s2-chips { flex-wrap: wrap; }
   .s2-chip { justify-content: center; }
 }
 
