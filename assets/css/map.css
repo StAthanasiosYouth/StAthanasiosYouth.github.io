@@ -28,7 +28,21 @@
    and labels stay readable. Only the tiles: the controls, the pin, the
    route and the attribution are not filtered. */
 .map-tiles {
-  filter: grayscale(.8) invert(1) brightness(2) sepia(.8) hue-rotate(185deg) saturate(2.4) brightness(.85) contrast(1.15);
+  filter: url(#map-dark);
+}
+
+/* owner 2026-12-10 («شيك وحلو»): the colours come from one colour matrix (map.js DARK); the edges fade into the card */
+.location__live::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 450;
+  pointer-events: none;
+  box-shadow: inset 0 0 60px 6px rgba(3, 12, 26, .75);
+}
+
+.location__live.leaflet-container {
+  background: #0d1a2e;
 }
 
 /* no hairline seams between tiles (Chrome, high-DPI screens): no layer
@@ -397,4 +411,113 @@
     align-self: start;
   }
 
+}
+
+
+/* =========================================================
+   v2 (owner 2026-12-10: «خلي عرض الخريطة شيك وحلو»): glass controls, a round pin with a pulse
+========================================================= */
+
+.location__live .leaflet-bar,
+.location__live.leaflet-touch .leaflet-bar,
+.map-recenter {
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(6, 22, 42, .72);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+.location__live .leaflet-bar,
+.location__live.leaflet-touch .leaflet-bar {
+  border-radius: 14px;
+}
+
+.location__live .leaflet-bar a,
+.location__live.leaflet-touch .leaflet-bar a,
+.location__live .leaflet-bar a.leaflet-disabled {
+  background: transparent;
+  border-bottom-color: rgba(255, 255, 255, .08);
+}
+
+.location__live .leaflet-bar a:hover,
+.location__live .leaflet-bar a:focus-visible,
+.map-recenter:hover {
+  background: rgba(var(--gold-rgb), .14);
+}
+
+.location__live .leaflet-top {
+  margin-top: 4px;
+}
+
+.map-recenter {
+  padding: 0 14px 0 16px;
+  border-radius: 999px;
+  color: var(--gold-hi);
+}
+
+.location__live .leaflet-control-attribution {
+  padding: 1px 8px;
+  font-size: 11px;
+  color: var(--text-2);
+  background: rgba(3, 12, 26, .7);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* the pin */
+.map-pin {
+  filter: none;
+}
+
+.map-pin__svg {
+  position: relative;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .55));
+}
+
+.map-pin__head {
+  fill: var(--gold);
+  stroke: rgba(var(--gold-fff4d6-rgb), .95);
+  stroke-width: 1.5;
+}
+
+.map-pin__in {
+  fill: #061a31;
+}
+
+.map-pin__church {
+  stroke: var(--gold-hi);
+}
+
+.map-pin__pulse {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  width: 44px;
+  height: 18px;
+  margin: -9px 0 0 -22px;
+  border: 2px solid var(--gold-hi);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: map-pin-pulse 2.4s cubic-bezier(.2, .7, .3, 1) infinite;
+}
+
+@keyframes map-pin-pulse {
+  0% { opacity: .8; transform: scale(.3); }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+
+html[data-motion="reduced"] .map-pin__pulse {
+  animation: none;
+}
+
+.location__live .leaflet-popup-content-wrapper {
+  border-color: rgba(255, 255, 255, .1);
+  border-radius: 16px;
+  background: rgba(6, 22, 42, .92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }

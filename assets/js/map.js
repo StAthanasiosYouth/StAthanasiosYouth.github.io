@@ -49,12 +49,24 @@ const ICONS = {
 };
 
 /* the church pin: the drawing's own gold pin with its door and cross */
-const PIN = `<svg viewBox="-14 -32 28 35" width="34" height="42" aria-hidden="true" focusable="false">
-  <ellipse cx="0" cy="1" rx="6" ry="2" fill="#000" fill-opacity=".45"/>
-  <path d="M0 0C-8-8-11-13-11-19a11 11 0 0 1 22 0C11-13 8-8 0 0Z" fill="#d7aa50" stroke="#061a31" stroke-width="1"/>
-  <g fill="none" stroke="#061a31" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M-4.6-14.2v-3.8a4.6 4.6 0 0 1 9.2 0v3.8Z"/><path d="M0-26.4v3.6M-1.7-24.8h3.4"/>
+/* the church pin: a round gold head with our church, a soft pulse under it (colours in map.css, so it takes the
+   member's site colour) */
+const PIN = `<span class="map-pin__pulse"></span><svg class="map-pin__svg" viewBox="-17 -41 34 43" width="34" height="42" aria-hidden="true" focusable="false">
+  <ellipse cx="0" cy="0" rx="6.5" ry="2.2" fill="#000" fill-opacity=".45"/>
+  <path class="map-pin__head" d="M0-2.5 7.8-14.4A14 14 0 1 0-7.8-14.4Z"/>
+  <circle class="map-pin__in" cy="-26" r="11"/>
+  <g class="map-pin__church" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-5-19.5v-4.4a5 5 0 0 1 10 0v4.4Z"/><path d="M0-33.6v4.3M-2-31.8h4"/>
   </g></svg>`;
+
+/* the tiles' colours: one colour matrix (inline SVG filter, added once) turns OpenStreetMap's light tiles into the
+   page's night: light land -> navy, dark labels -> light, the sea a deep blue, main roads a dim gold. Owner 2026-12-10. */
+const DARK = '.2374 -.7152 -.0722 0 .58  -.2126 -.2652 -.0722 0 .63  -.2126 -.7152 .3778 0 .70  0 0 0 1 0';
+function darkFilter() {
+  if (document.getElementById('map-dark')) return;
+  const svg = markup(`<svg class="map-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="map-dark" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${DARK}"/></filter></svg>`);
+  document.body.append(svg);
+}
 
 
 /* ---------- loading (once per page) ---------- */
@@ -135,6 +147,7 @@ function liveMap(L, slot, location, signal) {
     'aria-label': `خريطة ${location.name}: اسحبها أو استخدم الأسهم للتحريك، و+ و− للتكبير والتصغير`
   });
   slot.replaceChildren(el);
+  darkFilter();
 
   const map = L.map(el, {
     center: church,
@@ -156,7 +169,7 @@ function liveMap(L, slot, location, signal) {
   L.tileLayer(TILES, { maxZoom: 19, attribution: OSM_CREDIT, className: 'map-tiles' }).addTo(map);
 
   const marker = L.marker(church, {
-    icon: L.divIcon({ className: 'map-pin', html: PIN, iconSize: [34, 42], iconAnchor: [17, 38], popupAnchor: [0, -36] }),
+    icon: L.divIcon({ className: 'map-pin', html: PIN, iconSize: [34, 42], iconAnchor: [17, 40], popupAnchor: [0, -40] }),
     title: location.name,
     keyboard: true,
     zIndexOffset: 1000
