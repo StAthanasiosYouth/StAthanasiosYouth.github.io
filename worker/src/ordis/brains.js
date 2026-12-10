@@ -18,6 +18,15 @@ export const BRAINS = {
 };
 export const BRAIN_IDS = Object.keys(BRAINS);
 
+/* each brain's free share a day, read from the providers' own pages on 2026-12-11 for the default models
+   (AI Studio «Rate limit», Groq «Limits», OpenRouter's free tier). The admin shows «what's left» from these:
+   an estimate, since the providers keep the real count. Groq's tokens a day are its real ceiling. */
+export const DAILY = {
+  gemini: { rpd: 500, resets: '١٠ الصبح (نص الليل في أمريكا)' },
+  groq: { rpd: 1000, tpd: 200000, resets: 'بالتدريج على مدار اليوم' },
+  openrouter: { rpd: 50, resets: '٢ الصبح (نص الليل جرينتش)' }
+};
+
 const OPENAI_URL = { groq: 'https://api.groq.com/openai/v1/chat/completions', openrouter: 'https://openrouter.ai/api/v1/chat/completions' };
 const GEMINI_URL = m => 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent';
 const TIMEOUT_MS = 25_000;

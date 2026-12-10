@@ -13,7 +13,7 @@ import { ApiError } from '../lib/http.js';
 import { retry, cairoText } from '../lib/db.js';
 import { activityStmt } from '../lib/activity.js';
 import { randomId } from '../lib/hash.js';
-import { BRAINS, BRAIN_IDS, ask, models, BrainError } from './brains.js';
+import { BRAINS, BRAIN_IDS, DAILY, ask, models, BrainError } from './brains.js';
 import { ordisSettings, forgetOrdis, keyOf, modelOf, orderOf, systemPrompt, splitMood } from './public.js';
 
 const DAY_S = 86400;
@@ -38,6 +38,17 @@ export async function adminOrdis(ctx) {
   ].map((st, i) => i === 0 ? st.bind(weekAgo) : st.bind(window))));
   const days = {};
   for (const r of rows.results) days[r.day] = (days[r.day] || 0) + r.msgs;
+  /* about how many messages a brain has left today: its daily share minus today's, by requests and (Groq) by tokens */
+  function leftOf(id, today, at) {
+    const d = DAILY[id];
+    if (!d) return null;
+    const msgs = today.msgs || 0;
+    const per = msgs ? Math.max(500, Math.round((today.tokens || 0) / msgs)) : 2000;
+    let left = d.rpd - msgs;
+    if (d.tpd) left = Math.min(left, Math.floor((d.tpd - (today.tokens || 0)) / per));
+    const resting = today.spent_at && at - today.spent_at < 15 * 60_000;
+    return { left: resting ? 0 : Math.max(0, left), of: d.tpd ? Math.min(d.rpd, Math.floor(d.tpd / per)) : d.rpd, resets: d.resets, resting: !!resting };
+  }
   const brains = BRAIN_IDS.map(id => {
     const secret = String(env[BRAINS[id].secret] || '');
     const pasted = String(s['ORDIS_KEY_' + id.toUpperCase()] || '');
@@ -48,7 +59,8 @@ export async function adminOrdis(ctx) {
       key: key ? { from: secret ? 'secret' : 'admin', tail: key.slice(-4) } : null,
       pastedTail: pasted ? pasted.slice(-4) : '',
       today: { msgs: today.msgs || 0, tokens: today.tokens || 0, fails: today.fails || 0, lastError: today.last_error || '', lastErrorAt: today.last_error_at || 0, spentAt: today.spent_at || 0 },
-      week: rows.results.filter(r => r.brain === id).reduce((n, r) => n + r.msgs, 0)
+      week: rows.results.filter(r => r.brain === id).reduce((n, r) => n + r.msgs, 0),
+      left: leftOf(id, today, now)
     };
   });
   return {

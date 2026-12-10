@@ -71,6 +71,11 @@ test('the chain: a spent brain hands over to the next; counters keep numbers onl
   assert.equal(q.today.tokens, 120);
   assert.equal(view.today.msgs, 1);
   assert.equal(view.today.people, 1);
+  // what's left today: a spent brain shows 0 while it rests; Groq's tokens a day bind before its 1,000 requests
+  assert.equal(g.left.left, 0);
+  assert.equal(g.left.resting, true);
+  assert.equal(q.left.left, 399);   // a message counts as at least 500 tokens: (200,000 - 120) / 500
+  assert.equal(view.brains.find(b => b.id === 'openrouter').left.of, 50);
   const rows = await h.db.prepare('SELECT * FROM ordis_usage').all();
   assert.ok(!JSON.stringify(rows.results).includes('إنت مين'));
 });

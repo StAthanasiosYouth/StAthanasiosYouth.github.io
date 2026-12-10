@@ -47,11 +47,14 @@ test('sections that show only while something is open have a labelled stand-in, 
 test('nothing unbuilt is explained (the chat of Ordis, the apps, the admin videos)', () => {
   const code = steps.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /APK|تطبيق الموبايل|فيديوهات الأدمن/i);
-  // Ordis is on the site (Stage 04A): his step says what he is today; his chat comes with Stage 04B
-  const ordis = steps.split(/\n  \{\n/).find(x => x.includes("key: 'ordis'"));
+  // Ordis: on the site since Stage 04A (v2); his chat opened with Stage 04B (v3, 2026-12-11), so his step says
+  // you can talk to him, that he can be wrong, and to keep personal data out of it
+  const ordis = steps.replace(/\r\n/g, '\n').split(/\n  \{\n/).find(x => x.includes("key: 'ordis'"));
   assert.ok(ordis, 'Ordis step');
-  assert.match(ordis, /since: 2/);
-  assert.doesNotMatch(ordis, /اسأل|سؤال|شات|دردش|ذكاء/);
+  assert.match(ordis, /since: 3/);
+  assert.match(ordis, /كلّمه/);
+  assert.match(ordis, /ممكن يغلط/);
+  assert.match(ordis, /بيانات شخصية/);
 });
 
 /* the account's own tour (tour/account.js, owner 2026-12-09) */
