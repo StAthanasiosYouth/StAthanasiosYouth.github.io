@@ -13,7 +13,8 @@ export const BRAINS = {
   gemini: { label: 'Google Gemini', model: 'gemini-3.5-flash-lite', secret: 'GEMINI_API_KEY' },
   groq: { label: 'Groq', model: 'openai/gpt-oss-120b', secret: 'GROQ_API_KEY' },
   // 2026-12-11: Cerebras now wants a card, so the third brain is OpenRouter's free models (no card; ~50 a day)
-  openrouter: { label: 'OpenRouter', model: 'openai/gpt-oss-120b:free', secret: 'OPENROUTER_API_KEY' }
+  // 2026-12-11 measured: gpt-oss-120b:free gone, gemma-4-31b:free busy; nemotron-3-ultra:free answers in ~2.5 s
+  openrouter: { label: 'OpenRouter', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', secret: 'OPENROUTER_API_KEY' }
 };
 export const BRAIN_IDS = Object.keys(BRAINS);
 
