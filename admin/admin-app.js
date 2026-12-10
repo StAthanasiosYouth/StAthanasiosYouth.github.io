@@ -32939,7 +32939,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
  *
  *   the switch (ORDIS_AI, the Primary Admin's) and the owner's private preview link (?ordis-ai=<code>)
  *   today in numbers: messages, people who chatted, the last 7 days, the per-person ceiling
- *   each free brain (Gemini, Groq, Cerebras): working / resting / no key / failing, today's messages and tokens,
+ *   each free brain (Gemini, Groq, OpenRouter): working / resting / no key / failing, today's messages and tokens,
  *   its last error, its model name, its key (pasted here, never shown back: the last 4 only), «جرّب», its place
  *
  * Numbers only: no conversation is stored anywhere. Everything lives on the Worker through window.AdminWorker.
@@ -33027,7 +33027,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       // the model names this key can use: a tap puts one in the box (then «احفظ»)
       if (test.models && test.models.length) {
         testLine.append(el('div', { class: 'p8-card__acts' }, el('small', { text: 'الموديلات المتاحة بالمفتاح ده:' }),
-          test.models.filter(function (m) { return /flash|lite|gpt-oss|llama|qwen/i.test(m); }).slice(0, 12).map(function (m) {
+          test.models.filter(function (m) { return /flash|lite|gpt-oss|llama|qwen|:free/i.test(m); }).slice(0, 12).map(function (m) {
             return btn(m, '', 'btn--ghost', { dir: 'ltr', onclick: function () { modelBox.value = m; modelBox.focus(); } });
           })));
       }

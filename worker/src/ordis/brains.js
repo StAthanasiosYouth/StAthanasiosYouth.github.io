@@ -3,7 +3,7 @@
  * nothing is downloaded or stored here, and no billing is ever set up (owner 2026-12-11, final). When a provider says
  * «enough for now» (HTTP 429) the next one in the order answers; the person never notices.
  *
- * Keys: a Worker secret (GEMINI_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY) wins; else the one the primary admin pasted
+ * Keys: a Worker secret (GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY) wins; else the one the primary admin pasted
  * in «أورديس» (settings ORDIS_KEY_<BRAIN>, never sent back to any page). Models: settings ORDIS_MODEL_<BRAIN> or the
  * default below, changeable in the admin when a provider renames its models.
  */
@@ -12,11 +12,12 @@ export const BRAINS = {
   // 2026-12-11 measured: gemini-3.5-flash-lite answers in under a second; gemini-flash-latest took over 25 s
   gemini: { label: 'Google Gemini', model: 'gemini-3.5-flash-lite', secret: 'GEMINI_API_KEY' },
   groq: { label: 'Groq', model: 'openai/gpt-oss-120b', secret: 'GROQ_API_KEY' },
-  cerebras: { label: 'Cerebras', model: 'gpt-oss-120b', secret: 'CEREBRAS_API_KEY' }
+  // 2026-12-11: Cerebras now wants a card, so the third brain is OpenRouter's free models (no card; ~50 a day)
+  openrouter: { label: 'OpenRouter', model: 'openai/gpt-oss-120b:free', secret: 'OPENROUTER_API_KEY' }
 };
 export const BRAIN_IDS = Object.keys(BRAINS);
 
-const OPENAI_URL = { groq: 'https://api.groq.com/openai/v1/chat/completions', cerebras: 'https://api.cerebras.ai/v1/chat/completions' };
+const OPENAI_URL = { groq: 'https://api.groq.com/openai/v1/chat/completions', openrouter: 'https://openrouter.ai/api/v1/chat/completions' };
 const GEMINI_URL = m => 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent';
 const TIMEOUT_MS = 25_000;
 
@@ -56,7 +57,7 @@ export async function ask(fetch, brain, { key, model, system, turns }) {
         max_tokens: 1024,
         temperature: 0.9
       };
-      if (/gpt-oss/.test(model)) body.reasoning_effort = 'low';
+      if (/gpt-oss/.test(model)) { if (brain === 'openrouter') body.reasoning = { effort: 'low' }; else body.reasoning_effort = 'low'; }
       res = await fetch(OPENAI_URL[brain], {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
@@ -101,7 +102,8 @@ export async function models(fetch, brain, key) {
     const res = await fetch(OPENAI_URL[brain].replace('/chat/completions', '/models'), { headers: { authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return [];
     const j = await res.json();
-    return (j.data || []).map(m => String(m.id)).slice(0, 40);
+    const ids = (j.data || []).map(m => String(m.id));
+    return (brain === 'openrouter' ? ids.filter(x => /:free$/.test(x)) : ids).slice(0, 40);
   } catch {
     return [];
   }
