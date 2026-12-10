@@ -136,7 +136,15 @@
     wake: [1300, () => babble([[0, .3, 380, 720, 'e', { vib: 14, vibRate: 9 }]])],
     snore:  [3800, () => phrase([[0, .8, 330, 300, { gain: .07, fm: .05, vib: 6, vibRate: 2.5 }]])],
     // idle trick: quick "wee-oo"
-    trick:  [1500, () => phrase([[0, .16, 1200, 1900, { gain: .18 }], [.17, .2, 1900, 1400, { gain: .16 }]])]
+    trick:  [1500, () => phrase([[0, .16, 1200, 1900, { gain: .18 }], [.17, .2, 1900, 1400, { gain: .16 }]])],
+    // the chat (04B): a screen powering up, a soft fold back, a message leaving, a card landing, a sweep
+    chatOpen:  [600, () => { phrase([[0, .32, 520, 1560, { gain: .16, curve: 'lin' }]]); [1318, 1760, 2349].forEach((f, i) => bell(.18 + i * .07, f, { gain: .1, dur: .5 })); }],
+    chatClose: [600, () => phrase([[0, .26, 1400, 520, { gain: .14, curve: 'lin' }], [.24, .08, 660, 600, { gain: .1 }]])],
+    send:      [250, () => phrase([[0, .14, 700, 1800, { gain: .14, curve: 'lin' }]])],
+    card:      [400, () => { bell(0, 1568, { gain: .12, dur: .45 }); bell(.08, 2093, { gain: .1, dur: .6 }); }],
+    tick:      [45, () => phrase([[0, .03, 1900, 2100, { gain: .07, fm: .1 }]])],
+    burst:     [500, () => { phrase([[0, .12, 800, 1600, { gain: .14 }]]); [1568, 2093, 2637].forEach((f, i) => bell(.08 + i * .05, f, { gain: .09, dur: .4 })); }],
+    wipe:      [800, () => phrase([[0, .4, 2200, 300, { gain: .12, fm: .3, curve: 'lin' }]])]
   };
 
   /* passive sounds (not right after a gesture) play only if audio is already awake */

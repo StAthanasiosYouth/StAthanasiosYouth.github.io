@@ -94,16 +94,76 @@
   }
   function breadSeed() { try { return localStorage.getItem('bread.seed') || ''; } catch (e) { return ''; } }
 
-  var chat, log, faceBox, status, input, sendBtn, wipeBtn, noteBox, busy = false, typing = null, noteT = 0, noteI = 0;
+  var chat, log, faceBox, status, input, sendBtn, wipeBtn, noteBox, newPill, busy = false, typing = null, noteT = 0, noteI = 0;
+  var SND = function (name) { try { if (window.OrdisSound) OrdisSound.play(name); } catch (e) { /* quiet */ } };
+  var STILL = function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  function sparkAt(node, n) {
+    if (!window.OrdisFX || STILL() || !node) return;
+    var b = node.getBoundingClientRect();
+    try { OrdisFX.sparks(b.left + b.width / 2, b.top + b.height / 2, n || 10, { speed: 2.4 }); } catch (e) { /* fine */ }
+  }
 
-  function setFace(name) { if (FACE && faceBox) faceBox.innerHTML = FACE.faceSVG(name); }
+  var faceName = 'welcome', showing = 0;
+  function setFace(name) { faceName = name; if (FACE && faceBox && !showing) faceBox.innerHTML = FACE.faceSVG(name); }
+
+  /* ---------- his screen plays along: numbers race up, a big ؟ while he thinks, a heart, HAHA ---------- */
+  var DIG = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
+  function numberIn(text) {
+    var m = /\d[\d,]*/.exec(String(text).replace(/[٠-٩]/g, function (d) { return DIG[d]; }));
+    if (!m) return null;
+    var n = Number(m[0].replace(/,/g, ''));
+    return isFinite(n) && n > 0 ? Math.min(n, 99999999) : null;
+  }
+  function screen(markup, ms) {
+    if (!faceBox) return;
+    clearTimeout(showing);
+    faceBox.innerHTML = '<svg viewBox="0 0 72 40" class="ochat-led" aria-hidden="true">' + markup + '</svg>';
+    showing = setTimeout(function () { showing = 0; faceBox.classList.remove('ochat-face--burst'); if (FACE) faceBox.innerHTML = FACE.faceSVG(faceName); }, ms || 1400);
+  }
+  function burst() {
+    faceBox.classList.remove('ochat-face--burst');
+    void faceBox.offsetWidth;
+    faceBox.classList.add('ochat-face--burst');
+    SND('burst');
+    sparkAt(faceBox, 16);
+  }
+  function ledText(t, size) {
+    return '<text x="36" y="21" text-anchor="middle" dominant-baseline="central" font-size="' + (size || 22) + '" class="ochat-led__t">' + t + '</text>';
+  }
+  function countUp(n) {
+    if (STILL()) { screen(ledText(n.toLocaleString('en'), n > 9999 ? 13 : 20), 1600); return; }
+    var t0 = performance.now(), dur = Math.min(1400, 600 + String(n).length * 120), ticks = 0;
+    clearTimeout(showing); showing = 1;
+    faceBox.classList.add('ochat-face--count');
+    (function frame(now) {
+      var p = Math.min(1, (now - t0) / dur);
+      var v = Math.round(n * (1 - Math.pow(1 - p, 3)));
+      var txt = v.toLocaleString('en');
+      faceBox.innerHTML = '<svg viewBox="0 0 72 40" class="ochat-led" aria-hidden="true">' + ledText(txt, txt.length > 6 ? 12 : txt.length > 4 ? 15 : 22) + '</svg>';
+      if (ticks++ % 3 === 0 && p < 1) SND('tick');
+      if (p < 1) requestAnimationFrame(frame);
+      else { faceBox.classList.remove('ochat-face--count'); burst(); screen(ledText(txt, txt.length > 6 ? 12 : txt.length > 4 ? 15 : 22), 1500); }
+    })(t0);
+  }
+  function screenFor(text) {
+    var n = numberIn(text);
+    if (n !== null) { countUp(n); return true; }
+    if (/حب|بحبك|❤|💙|♥/.test(text)) { screen('<path class="ochat-led__heart" d="M36 34 C 14 20 18 6 28 8 C 32 9 35 12 36 15 C 37 12 40 9 44 8 C 54 6 58 20 36 34 Z"/>', 1600); burst(); return true; }
+    if (/ههه|😂|🤣|lol/i.test(text)) { screen(ledText('HAHA', 18), 1300); burst(); return true; }
+    return false;
+  }
   function el(tag, cls, text) {
     var d = document.createElement(tag);
     if (cls) d.className = cls;
     if (text != null) d.textContent = text;
     return d;
   }
-  function down() { log.scrollTop = log.scrollHeight; }
+  /* follow the talk unless the person scrolled up to read; then a «new message» pill */
+  function nearEnd() { return log.scrollHeight - log.scrollTop - log.clientHeight < 80; }
+  function down(force) {
+    if (force || nearEnd()) { log.scrollTop = log.scrollHeight; if (newPill) newPill.classList.remove('show'); }
+    else if (newPill) newPill.classList.add('show');
+  }
 
   /* a page button: this site's paths only; a card for something on this page scrolls to it */
   function goTo(href, spot, label) {
@@ -133,7 +193,18 @@
     head.appendChild(el('b', null, c.title || ''));
     if (c.sub) head.appendChild(el('small', null, c.sub));
     top.appendChild(head);
-    if (c.big) top.appendChild(el('strong', 'ochat-card__big', c.big));
+    if (c.big) {
+      var big = el('strong', 'ochat-card__big', c.big);
+      top.appendChild(big);
+      var target = Number(c.big);
+      if (isFinite(target) && target > 0 && !STILL()) {
+        big.textContent = '0';
+        setTimeout(function () {
+          var t0 = performance.now();
+          (function f(now) { var p = Math.min(1, (now - t0) / 1100); big.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))).toLocaleString('en'); if (p < 1) requestAnimationFrame(f); else big.classList.add('ochat-card__big--done'); })(t0);
+        }, 350);
+      }
+    }
     d.appendChild(top);
     if (c.text) d.appendChild(el('p', null, c.text));
     if (c.href && /^\/[\w\-/.#]*$/.test(c.href)) d.appendChild(goTo(c.href, c.spot, (c.go || 'افتح') + ' ←'));
@@ -150,20 +221,47 @@
       if (name) names[p] = name.trim();
       return '';
     }).replace(/⟦[^⟧]*⟧/g, '');
-    d.appendChild(el('span', null, clean.replace(/\s{2,}/g, ' ').trim()));
+    var words = clean.replace(/\s{2,}/g, ' ').trim();
+    var span = el('span', 'ochat-text');
+    d.appendChild(span);
+    var extras = [];
     if (links.length) {
       var row = el('div', 'ochat-links');
       links.forEach(function (p) { row.appendChild(goTo(p, '', names[p] ? 'روح لـ«' + names[p] + '» ←' : 'روح للصفحة ←')); });
-      d.appendChild(row);
+      extras.push(row);
     }
-    (cards || []).slice(0, 2).forEach(function (c) { d.appendChild(card(c)); });
+    (cards || []).slice(0, 2).forEach(function (c) { extras.push(card(c)); });
     log.appendChild(d);
-    down();
+    function finish() {
+      var stick = quiet || nearEnd();
+      span.textContent = words;
+      d.classList.remove('ochat-typing-now');
+      extras.forEach(function (x, i) {
+        if (!quiet) { x.classList.add('ochat-pop'); x.style.animationDelay = (i * 0.12) + 's'; }
+        d.appendChild(x);
+      });
+      if (!quiet && cards && cards.length) { SND('card'); setTimeout(function () { sparkAt(d.querySelector('.ochat-card'), 12); }, 200); }
+      down(stick);
+    }
+    if (quiet || STILL()) { finish(); return clean; }
+    // he types it out, letter by letter, in his own voice
+    var chars = Array.from(words);
+    var step = Math.max(1, Math.ceil(chars.length / 70));       // at most ~1.4 s whatever the length
+    var i = 0;
+    d.classList.add('ochat-typing-now');
+    try { if (window.OrdisSound) OrdisSound.talk(words); } catch (e) { /* quiet */ }
+    (function tick() {
+      i = Math.min(chars.length, i + step);
+      var follow = nearEnd();
+      span.textContent = chars.slice(0, i).join('');
+      if (follow) down(true);
+      if (i < chars.length) setTimeout(tick, 20); else finish();
+    })();
     return clean;
   }
   function userLine(text, quiet) {
     log.appendChild(el('div', 'ochat-msg u' + (quiet ? '' : ' ochat-in'), text));
-    down();
+    down(true);
   }
   function showTyping(on) {
     if (on && !typing) {
@@ -194,6 +292,7 @@
     wipeBtn.classList.remove('armed');
     turns.length = 0;
     try { localStorage.removeItem(STORE); } catch (e) { /* fine */ }
+    SND('wipe');
     log.classList.add('ochat-wiping');
     setTimeout(function () {
       log.textContent = '';
@@ -213,11 +312,11 @@
     chat = el('section', 'ochat');
     chat.dir = 'rtl';
     chat.setAttribute('aria-label', 'كلّم أورديس');
-    chat.innerHTML = '<div class="ochat-glow" aria-hidden="true"></div>' +
+    chat.innerHTML = '<div class="ochat-stars" aria-hidden="true"></div><div class="ochat-scan" aria-hidden="true"></div><div class="ochat-glow" aria-hidden="true"></div>' +
       '<header><div class="ochat-face" aria-hidden="true"></div><div class="ochat-who"><b>أورديس</b><small class="ochat-status">متصل</small></div>' +
       '<button type="button" class="ochat-wipe" aria-label="امسح المحادثة" title="امسح المحادثة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
       '<button type="button" class="ochat-x" aria-label="اقفل" title="اقفل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></header>' +
-      '<div class="ochat-log" role="log" aria-live="polite"></div><div class="ochat-chips"></div>' +
+      '<div class="ochat-body"><div class="ochat-log" role="log" aria-live="polite"></div><button type="button" class="ochat-new">رسالة جديدة ↓</button></div><div class="ochat-chips"></div>' +
       '<form><input maxlength="500" autocomplete="off" enterkeyhint="send" aria-label="رسالتك لأورديس" placeholder="اكتب لأورديس أي حاجة…"><button type="submit" class="ochat-send" aria-label="ابعت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12L4 4l3 8-3 8z" fill="currentColor"/></svg></button></form>' +
       '<footer><p class="ochat-note" aria-live="off"></p><p class="ochat-credit">تم برمجة الذكاء الاصطناعي ده بواسطة <b>مينا زكريا</b> ✨</p></footer>';
     document.body.appendChild(chat);
@@ -229,6 +328,9 @@
     sendBtn = chat.querySelector('.ochat-send');
     wipeBtn = chat.querySelector('.ochat-wipe');
     noteBox = chat.querySelector('.ochat-note');
+    newPill = chat.querySelector('.ochat-new');
+    newPill.addEventListener('click', function () { log.scrollTo({ top: log.scrollHeight, behavior: STILL() ? 'auto' : 'smooth' }); newPill.classList.remove('show'); });
+    log.addEventListener('scroll', function () { if (nearEnd()) newPill.classList.remove('show'); }, { passive: true });
     var chips = chat.querySelector('.ochat-chips');
     CHIPS.forEach(function (q) {
       var b = el('button', null, q);
@@ -247,14 +349,19 @@
 
   function open() {
     if (!chat) build();
-    // he flies out of where Ordis was
-    try {
-      var w = widget.el.getBoundingClientRect();
-      var c = chat.getBoundingClientRect();
-      chat.style.transformOrigin = Math.round(w.left + w.width / 2 - c.left) + 'px ' + Math.round(w.top + w.height / 2 - c.top) + 'px';
-    } catch (e) { /* the corner */ }
     chat.classList.remove('closing');
     chat.classList.add('open');
+    // the screen unfolds out of where Ordis was (measured once the panel is laid out, before it paints)
+    try {
+      var w = widget.el.getBoundingClientRect();
+      var cx = w.left + w.width / 2, cy = w.top + w.height / 2;
+      chat.classList.toggle('ochat--left', cx > 0 && cx < innerWidth / 2);     // the chat opens on Ordis's side
+      var c = chat.getBoundingClientRect();
+      var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+      chat.style.setProperty('--ox', Math.round(clamp(cx - c.left, 0, c.width)) + 'px');
+      chat.style.setProperty('--oy', Math.round(clamp(cy - c.top, 0, c.height)) + 'px');
+    } catch (e) { /* the corner */ }
+    SND('chatOpen');
     state.closedAt = 0;
     keep();
     setFace('welcome');
@@ -263,15 +370,16 @@
     rotateNote();
     clearInterval(noteT);
     noteT = setInterval(rotateNote, 9000);
-    setTimeout(down, 50);
+    setTimeout(function () { down(true); }, 50);
     setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) { /* fine */ } }, 350);
   }
   function close() {
     if (!chat.classList.contains('open')) return;
     chat.classList.remove('open');
     chat.classList.add('closing');
+    SND('chatClose');
     clearInterval(noteT);
-    setTimeout(function () { chat.classList.remove('closing'); }, 320);
+    setTimeout(function () { chat.classList.remove('closing'); }, 380);
     if (turns.length) { state.closedAt = Date.now(); keep(); }
     widget.show();
   }
@@ -283,11 +391,14 @@
     input.value = '';
     sendBtn.disabled = true;
     sendBtn.classList.add('fly');
+    SND('send');
+    sparkAt(sendBtn, 8);
     setTimeout(function () { sendBtn.classList.remove('fly'); }, 450);
     userLine(text);
     turns.push({ role: 'user', text: text });
     keep();
     setFace('typing');
+    if (!screenFor(text) && /[؟?]/.test(text)) screen(ledText('؟', 30), 1200);
     status.textContent = 'بيكتب…';
     setTimeout(function () { if (busy) showTyping(true); }, 250);
     var body = {

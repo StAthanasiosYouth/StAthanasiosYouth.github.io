@@ -216,15 +216,40 @@ html[data-intro] body > .ow, html[data-intro] body > .ofx, html[data-intro] body
   font: 400 15px/1.7 "Cairo", system-ui, sans-serif; border: 1px solid var(--line); border-radius: 26px;
   box-shadow: 0 24px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(0,227,255,.06), 0 0 40px rgba(0,227,255,.08); overflow: hidden; }
 .ochat *, .ochat *::before, .ochat *::after { box-sizing: border-box; }
-.ochat.open { display: flex; animation: ochat-pop .46s cubic-bezier(.2,1.25,.35,1) both; }
-.ochat.closing { display: flex; pointer-events: none; animation: ochat-shrink .3s cubic-bezier(.5,0,.9,.4) both; }
-@keyframes ochat-pop { 0% { opacity: 0; transform: scale(.15); filter: blur(6px); border-radius: 50%; } 60% { opacity: 1; filter: none; } 100% { opacity: 1; transform: none; border-radius: 26px; } }
-@keyframes ochat-shrink { to { opacity: 0; transform: scale(.15); filter: blur(4px); border-radius: 50%; } }
+.ochat { --ox: 90%; --oy: 100%; }
+.ochat.open { display: flex; animation: ochat-unfold .62s cubic-bezier(.16,1,.3,1) both; }
+.ochat.closing { display: flex; pointer-events: none; animation: ochat-fold .36s cubic-bezier(.7,0,.84,0) both; }
+@keyframes ochat-unfold {
+  0% { clip-path: circle(0 at var(--ox) var(--oy)); opacity: .2; filter: brightness(2.4) saturate(.4); transform: scale(.94); }
+  45% { opacity: 1; filter: brightness(1.4); }
+  100% { clip-path: circle(1600px at var(--ox) var(--oy)); opacity: 1; filter: none; transform: none; } }
+@keyframes ochat-fold {
+  0% { clip-path: circle(1600px at var(--ox) var(--oy)); }
+  100% { clip-path: circle(0 at var(--ox) var(--oy)); opacity: .3; filter: brightness(2); transform: scale(.96); } }
+/* the screen powering up: one bright line sweeps down, then the inside wakes row by row */
+.ochat-scan { position: absolute; inset: 0 0 auto; height: 40%; z-index: 3; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, transparent, rgba(0,227,255,.18) 85%, rgba(160,250,255,.9) 99%, transparent); }
+.ochat.open .ochat-scan { animation: ochat-scan .9s .12s cubic-bezier(.4,0,.2,1) both; }
+@keyframes ochat-scan { 0% { opacity: 1; transform: translateY(-100%); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(260%); } }
+.ochat.open header, .ochat.open .ochat-body, .ochat.open .ochat-chips, .ochat.open form, .ochat.open footer { animation: ochat-wake .5s cubic-bezier(.2,1,.3,1) both; }
+.ochat.open .ochat-body { animation-delay: .12s; } .ochat.open .ochat-chips { animation-delay: .2s; } .ochat.open form { animation-delay: .26s; } .ochat.open footer { animation-delay: .32s; }
+@keyframes ochat-wake { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } }
+/* a slow field of tiny lights behind the talk */
+.ochat-stars { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(1px 1px at 12% 22%, #9ff 50%, transparent 51%), radial-gradient(1px 1px at 78% 14%, #fd8 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 40% 68%, #9ff 50%, transparent 51%), radial-gradient(1px 1px at 88% 58%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 24% 88%, #fd8 50%, transparent 51%), radial-gradient(1.5px 1.5px at 62% 36%, #fff 50%, transparent 51%);
+  background-size: 220px 260px; animation: ochat-drift 60s linear infinite; }
+@keyframes ochat-drift { to { background-position: 0 -520px; } }
+.ochat > *:not(.ochat-stars):not(.ochat-scan):not(.ochat-glow) { position: relative; z-index: 1; }
+.ochat--left { inset: auto auto 18px 18px; }
 @media (max-width: 767px) { .ochat { inset: auto 0 0 0; width: 100%; height: 84vh; height: 84dvh; border-radius: 26px 26px 0 0; } }
 .ochat-glow { position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--cyan), var(--gold), transparent); background-size: 200% 100%; animation: ochat-glow 4s linear infinite; opacity: .8; }
 @keyframes ochat-glow { to { background-position: -200% 0; } }
 .ochat header { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, rgba(11,42,76,.9), rgba(6,26,49,.6)); }
-.ochat-face { flex: none; width: 64px; height: 36px; border-radius: 12px; background: #02060d; border: 2px solid var(--gold); padding: 3px 4px; box-shadow: 0 0 14px rgba(0,227,255,.25); }
+.ochat-face { flex: none; width: 72px; height: 40px; border-radius: 13px; background: #02060d; border: 2px solid var(--gold); padding: 3px 4px; box-shadow: 0 0 14px rgba(0,227,255,.25), inset 0 0 10px rgba(0,227,255,.15); animation: ochat-breathe 3.2s ease-in-out infinite; }
+@keyframes ochat-breathe { 50% { box-shadow: 0 0 22px rgba(0,227,255,.45), inset 0 0 14px rgba(0,227,255,.25); } }
+.ochat:has(.ochat-typing-now) .ochat-face, .ochat:has(.ochat-typing) .ochat-face { animation-duration: .7s; }
 .ochat-face svg { width: 100%; height: 100%; display: block; }
 .ochat-who { flex: 1; min-width: 0; }
 .ochat header b { color: #f2d28b; display: block; line-height: 1.2; font-size: 1.05rem; }
@@ -237,15 +262,34 @@ html[data-intro] body > .ow, html[data-intro] body > .ofx, html[data-intro] body
 .ochat-x:active, .ochat-wipe:active { transform: scale(.9); }
 .ochat-wipe.armed { color: #ff8a8a; border-color: rgba(255,120,120,.5); background: rgba(255,80,80,.12); animation: ochat-shake .35s; }
 @keyframes ochat-shake { 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
-.ochat-log { flex: 1; overflow: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; overscroll-behavior: contain; transition: opacity .25s, transform .25s; }
-.ochat-log.ochat-wiping { opacity: 0; transform: scale(.96); }
+.ochat-body { flex: 1; min-height: 0; display: flex; }
+.ochat-new { position: absolute; bottom: 10px; left: 50%; transform: translate(-50%, 12px); opacity: 0; pointer-events: none; font: inherit; font-size: .8rem; font-weight: 700; color: var(--ink); background: var(--cyan); border: 0; border-radius: 999px; padding: 4px 14px; box-shadow: 0 6px 18px rgba(0,227,255,.35); cursor: pointer; transition: opacity .2s, transform .25s cubic-bezier(.2,1.4,.4,1); }
+.ochat-new.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.ochat-log { flex: 1; min-height: 0; overflow: auto; padding: 18px 14px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  scrollbar-width: thin; scrollbar-color: rgba(215,170,80,.45) transparent; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; overscroll-behavior: contain; transition: opacity .25s, transform .25s; }
+.ochat-log::-webkit-scrollbar { width: 4px; }
+.ochat-log::-webkit-scrollbar-track { background: transparent; margin: 14px 0; }
+.ochat-log::-webkit-scrollbar-thumb { border-radius: 4px; background: linear-gradient(180deg, var(--cyan), var(--gold)); box-shadow: 0 0 6px rgba(0,227,255,.6); }
+.ochat-log::-webkit-scrollbar-button { display: none; height: 0; }
+.ochat-chips { scrollbar-width: none; }
+.ochat-log.ochat-wiping { opacity: 0; transform: translateY(-30px) scale(.9); filter: blur(6px); transition: opacity .26s, transform .26s, filter .26s; }
 .ochat-msg { max-width: 86%; padding: 9px 13px; border-radius: 18px; overflow-wrap: anywhere; }
 .ochat-msg.o { align-self: flex-start; background: linear-gradient(180deg, #0f3460, #0b2a4c); border: 1px solid rgba(0,227,255,.18); border-start-start-radius: 5px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .ochat-msg.u { align-self: flex-end; background: linear-gradient(180deg, #e7c06a, var(--gold)); color: var(--ink); font-weight: 600; border-start-end-radius: 5px; box-shadow: 0 4px 14px rgba(215,170,80,.25); }
 .ochat-in.o { animation: ochat-from-ordis .42s cubic-bezier(.2,1.3,.4,1) both; transform-origin: right bottom; }
 .ochat-in.u { animation: ochat-from-me .34s cubic-bezier(.2,1.3,.4,1) both; transform-origin: left bottom; }
 @keyframes ochat-from-ordis { from { opacity: 0; transform: translateY(10px) scale(.85); } }
-@keyframes ochat-from-me { from { opacity: 0; transform: translate(-14px, 8px) scale(.9); } }
+@keyframes ochat-from-me { 0% { opacity: 0; transform: translate(-10px, 46px) scale(.7); } 70% { transform: translateY(-3px) scale(1.02); } 100% { opacity: 1; transform: none; } }
+.ochat-typing-now .ochat-text::after { content: ""; display: inline-block; width: 2px; height: 1.05em; margin-inline-start: 2px; vertical-align: -.15em; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); animation: ochat-caret .5s steps(1) infinite; }
+@keyframes ochat-caret { 50% { opacity: 0; } }
+.ochat-pop { animation: ochat-pop-in .5s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes ochat-pop-in { from { opacity: 0; transform: translateY(8px) scale(.9) rotateX(25deg); } }
+.ochat-card { transition: transform .25s, box-shadow .25s, border-color .25s; position: relative; overflow: hidden; }
+.ochat-card:hover { transform: translateY(-2px); border-color: rgba(0,227,255,.45); box-shadow: 0 8px 22px rgba(0,227,255,.15); }
+.ochat-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.12) 50%, transparent 65%); transform: translateX(-120%); pointer-events: none; }
+.ochat-pop.ochat-card::after { animation: ochat-shine 1.1s .35s ease-out both; }
+@keyframes ochat-shine { to { transform: translateX(120%); } }
 .ochat-typing { display: inline-flex; gap: 5px; padding: 12px 16px; }
 .ochat-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); opacity: .5; animation: ochat-dot 1s ease-in-out infinite; }
 .ochat-typing i:nth-child(2) { animation-delay: .15s; }
@@ -289,6 +333,19 @@ html[data-intro] body > .ow, html[data-intro] body > .ofx, html[data-intro] body
 @keyframes ochat-spot { 50% { outline-color: rgba(0,227,255,.15); } }
 @media (prefers-reduced-motion: reduce) {
   .ochat.open { animation: ochat-fade .15s linear both; } .ochat.closing { animation: ochat-fade .15s linear reverse both; }
+  .ochat.open header, .ochat.open .ochat-body, .ochat.open .ochat-chips, .ochat.open form, .ochat.open footer, .ochat-scan, .ochat-stars, .ochat-face, .ochat-pop, .ochat-pop.ochat-card::after,
   .ochat-in.o, .ochat-in.u, .ochat-typing i, .ochat-glow, .ochat-status::before, .ochat-send.fly svg, .ochat-spot, .ochat-wipe.armed { animation: none; }
 }
 @keyframes ochat-fade { from { opacity: 0; } }
+/* his screen: LED numbers, the ؟, the heart; a burst when a count lands */
+.ochat-led { width: 100%; height: 100%; display: block; }
+.ochat-led__t { fill: #00e3ff; font-family: "Cairo", ui-monospace, monospace; font-weight: 800; letter-spacing: .5px; filter: drop-shadow(0 0 3px #00e3ff) drop-shadow(0 0 8px rgba(0,227,255,.7)); }
+.ochat-led__heart { fill: #ff5d8f; filter: drop-shadow(0 0 4px #ff5d8f); transform-origin: 36px 20px; animation: ochat-beat .5s ease-in-out infinite; }
+@keyframes ochat-beat { 30% { transform: scale(1.18); } }
+.ochat-face--count { animation: ochat-jitter .08s linear infinite !important; border-color: #00e3ff; }
+@keyframes ochat-jitter { 25% { transform: translate(-1px, 1px); } 50% { transform: translate(1px, -1px); } 75% { transform: translate(-1px, -1px); } }
+.ochat-face--burst { animation: ochat-burst .6s cubic-bezier(.2,1.6,.4,1) !important; }
+@keyframes ochat-burst { 0% { transform: scale(1); } 30% { transform: scale(1.35) rotate(-4deg); box-shadow: 0 0 30px #00e3ff, 0 0 60px rgba(215,170,80,.6); } 100% { transform: scale(1); } }
+.ochat-card__big--done { animation: ochat-burst .6s cubic-bezier(.2,1.6,.4,1); display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .ochat-led__heart, .ochat-face--count, .ochat-face--burst, .ochat-card__big--done { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ochat-typing-now .ochat-text::after { display: none; } }
