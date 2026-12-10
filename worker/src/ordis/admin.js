@@ -4,7 +4,7 @@
  *   GET  /v1/admin/ordis        → the switch, the preview link's code, each brain (key set?, model, today, 7 days),
  *                                 people who chatted today, the per-person ceiling. Numbers only: no conversation.
  *   POST /v1/admin/ordis        { on?, order?, ceiling?, keys?, models?, preview? }  the primary admin only (production)
- *   POST /v1/admin/ordis/test   { brain }  → { ok, code?, ms, reply? }  one tiny question to that brain
+ *   POST /v1/admin/ordis/test   { brain }  → { works, code?, status?, detail?, models?, ms, reply? }  one tiny question
  *
  * A pasted key is kept in settings (ORDIS_KEY_<BRAIN>) and never sent back: the page sees only its last 4 characters.
  */
@@ -13,7 +13,7 @@ import { ApiError } from '../lib/http.js';
 import { retry, cairoText } from '../lib/db.js';
 import { activityStmt } from '../lib/activity.js';
 import { randomId } from '../lib/hash.js';
-import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
+import { BRAINS, BRAIN_IDS, ask, models, BrainError } from './brains.js';
 import { ordisSettings, forgetOrdis, keyOf, modelOf, orderOf, systemPrompt, splitMood } from './public.js';
 
 const DAY_S = 86400;
@@ -114,7 +114,7 @@ export async function adminOrdisTest(ctx) {
   if (!BRAIN_IDS.includes(id)) throw new ApiError('bad', 'brain');
   const s = await ordisSettings(ctx.env, Date.now() + 60_000);
   const key = keyOf(ctx.env, s, id);
-  if (!key) return { ok: false, code: 'nokey', ms: 0 };
+  if (!key) return { works: false, code: 'nokey', ms: 0 };
   const t0 = Date.now();
   try {
     const out = await ask(ctx.fetch, id, {
@@ -122,8 +122,10 @@ export async function adminOrdisTest(ctx) {
       system: systemPrompt({ site: '', page: '/admin/', who: null, today: cairoText(t0).slice(0, 10) }),
       turns: [{ role: 'user', text: 'عرّف نفسك في جملة واحدة.' }]
     });
-    return { ok: true, ms: Date.now() - t0, reply: splitMood(out.text).reply.slice(0, 300) };
+    return { works: true, ms: Date.now() - t0, model: modelOf(s, id), reply: splitMood(out.text).reply.slice(0, 300) };
   } catch (e) {
-    return { ok: false, code: e instanceof BrainError ? e.code : 'down', ms: Date.now() - t0 };
+    const code = e instanceof BrainError ? e.code : 'down';
+    // a wrong model name: the names this key can use, so the admin can pick one
+    return { works: false, code, status: e.status || 0, detail: e.detail || '', ms: Date.now() - t0, models: code === 'model' || code === 'down' ? await models(ctx.fetch, id, key) : [] };
   }
 }

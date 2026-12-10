@@ -84,8 +84,19 @@
       placeholder: b.key ? '•••• ' + b.key.tail + (b.key.from === 'secret' ? ' (من إعدادات السيرفر)' : '') : 'الصق المفتاح هنا', 'aria-label': 'مفتاح ' + b.label });
     var modelBox = el('input', { class: 'input', type: 'text', dir: 'ltr', value: b.model, disabled: !canEdit, 'aria-label': 'الموديل في ' + b.label });
     var test = O.tests[b.id];
-    var testLine = test ? el('p', { class: 'card__hint', role: 'status' }, test.busy ? 'بنجرب…' :
-      test.ok ? '✓ رد في ' + ar(String((test.ms / 1000).toFixed(1))) + ' ثانية: «' + test.reply + '»' : '✗ ' + (ERRORS[test.code] || 'مشكلة')) : null;
+    var testLine = null;
+    if (test) {
+      testLine = el('div', { class: 'card__hint', role: 'status' }, test.busy ? 'بنجرب… (ممكن ياخد لحد ٣٠ ثانية)' :
+        test.works ? '✓ رد في ' + ar(String((test.ms / 1000).toFixed(1))) + ' ثانية: «' + test.reply + '»'
+          : '✗ ' + (ERRORS[test.code] || 'مشكلة') + (test.detail ? ' — ' + test.detail : '') + (test.status ? ' (' + test.status + ')' : ''));
+      // the model names this key can use: a tap puts one in the box (then «احفظ»)
+      if (test.models && test.models.length) {
+        testLine.append(el('div', { class: 'p8-card__acts' }, el('small', { text: 'الموديلات المتاحة بالمفتاح ده:' }),
+          test.models.filter(function (m) { return /flash|lite|gpt-oss|llama|qwen/i.test(m); }).slice(0, 12).map(function (m) {
+            return btn(m, '', 'btn--ghost', { dir: 'ltr', onclick: function () { modelBox.value = m; modelBox.focus(); } });
+          })));
+      }
+    }
     var acts = el('div', { class: 'p8-card__acts' },
       canEdit ? btn('احفظ', 'check', 'btn--primary', { onclick: function (e) {
         var body = { models: {} };

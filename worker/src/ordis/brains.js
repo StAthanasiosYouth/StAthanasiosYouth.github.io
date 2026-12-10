@@ -17,10 +17,10 @@ export const BRAIN_IDS = Object.keys(BRAINS);
 
 const OPENAI_URL = { groq: 'https://api.groq.com/openai/v1/chat/completions', cerebras: 'https://api.cerebras.ai/v1/chat/completions' };
 const GEMINI_URL = m => 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent';
-const TIMEOUT_MS = 15_000;
+const TIMEOUT_MS = 25_000;
 
 export class BrainError extends Error {
-  constructor(code, status) { super(code); this.code = code; this.status = status || 0; }
+  constructor(code, status, detail) { super(code); this.code = code; this.status = status || 0; this.detail = detail || ''; }
 }
 
 function codeOf(status) {
@@ -63,10 +63,14 @@ export async function ask(fetch, brain, { key, model, system, turns }) {
         signal: AbortSignal.timeout(TIMEOUT_MS)
       });
     }
-  } catch {
-    throw new BrainError('down');
+  } catch (e) {
+    throw new BrainError('down', 0, e && e.name === 'TimeoutError' ? 'timeout' : 'network');
   }
-  if (!res.ok) throw new BrainError(codeOf(res.status), res.status);
+  if (!res.ok) {
+    let detail = '';
+    try { const j = await res.json(); detail = String((j.error && (j.error.message || j.error.status)) || j.message || '').slice(0, 200); } catch { /* none */ }
+    throw new BrainError(codeOf(res.status), res.status, detail);
+  }
   let data;
   try { data = await res.json(); } catch { throw new BrainError('bad'); }
   let text = '';
@@ -82,4 +86,22 @@ export async function ask(fetch, brain, { key, model, system, turns }) {
   text = text.trim();
   if (!text) throw new BrainError('bad');
   return { text, tokens };
+}
+
+/* the provider's model names that can chat (the admin's test shows them when a model name is wrong) */
+export async function models(fetch, brain, key) {
+  try {
+    if (brain === 'gemini') {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) return [];
+      const j = await res.json();
+      return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).slice(0, 40);
+    }
+    const res = await fetch(OPENAI_URL[brain].replace('/chat/completions', '/models'), { headers: { authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return [];
+    const j = await res.json();
+    return (j.data || []).map(m => String(m.id)).slice(0, 40);
+  } catch {
+    return [];
+  }
 }
