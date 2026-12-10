@@ -73,13 +73,18 @@
     var d = document.createElement('div');
     d.className = 'oc-msg o';
     var links = [];
-    var clean = String(text).replace(/⟦\s*(\/[\w\-/.#]*)\s*⟧/g, function (_, p) { if (links.indexOf(p) < 0 && links.length < 2) links.push(p); return ''; });
+    var names = {};
+    var clean = String(text).replace(/⟦\s*(\/[\w\-/.#]*)\s*(?:\|\s*([^⟧]{1,60}))?⟧/g, function (_, p, name) {
+      if (links.indexOf(p) < 0 && links.length < 2) links.push(p);
+      if (name) names[p] = name.trim();
+      return '';
+    });
     d.appendChild(document.createTextNode(clean.replace(/\s{2,}/g, ' ').trim()));
     links.forEach(function (p) {
       var a = document.createElement('a');
       a.className = 'go';
       a.href = p;
-      a.textContent = 'روح للصفحة ←';
+      a.textContent = names[p] ? 'روح لـ«' + names[p] + '» ←' : 'روح للصفحة ←';
       d.appendChild(document.createElement('br'));
       d.appendChild(a);
     });

@@ -93,12 +93,15 @@ export async function ordisHello(ctx) {
 
 const DAYS = { sunday: 'الأحد', monday: 'الاتنين', tuesday: 'التلات', wednesday: 'الأربع', thursday: 'الخميس', friday: 'الجمعة', saturday: 'السبت' };
 const CORNERS = [
-  ['/', 'الصفحة الرئيسية: الاجتماع الجاي، الأخبار، الأنشطة، التواصل'], ['/account/', 'حسابي: تسجيل الدخول وعمل حساب والحجوزات'],
-  ['/points/', 'نقاطي'], ['/competitions/', 'المسابقات'], ['/news/', 'الأخبار'], ['/daily-bread/', 'خبزنا اليومي: قراءة يومية من الكتاب المقدس'],
-  ['/our-church/', 'حكاية كنيستنا: كنيسة الشهيد العظيم أبي سيفين بسفاجا'], ['/your-voice-matters/', 'صوتك يهمنا: اقتراح أو شكوى أو طلب صلاة'],
-  ['/black-theatre/', 'المسرح الأسود'], ['/silenttheatre/', 'المسرح الصامت'], ['/about/', 'عن الأسرة'], ['/about-site/', 'عن الموقع ومين عمله'],
-  ['/privacy/', 'سياسة الخصوصية']
+  ['/', 'الصفحة الرئيسية', 'الاجتماع الجاي، الأخبار، الأنشطة، التواصل'], ['/account/', 'حسابي', 'تسجيل الدخول وعمل حساب والحجوزات'],
+  ['/points/', 'نقاطي', ''], ['/competitions/', 'المسابقات', ''], ['/news/', 'الأخبار', ''], ['/daily-bread/', 'خبزنا اليومي', 'قراءة يومية من الكتاب المقدس'],
+  ['/our-church/', 'حكاية كنيستنا', 'كنيسة الشهيد العظيم أبي سيفين بسفاجا'], ['/your-voice-matters/', 'صوتك يهمنا', 'اقتراح أو شكوى أو طلب صلاة'],
+  ['/black-theatre/', 'المسرح الأسود', ''], ['/silenttheatre/', 'المسرح الصامت', ''], ['/about/', 'عن الأسرة', ''], ['/about-site/', 'عن الموقع', 'ومين عمله'],
+  ['/privacy/', 'سياسة الخصوصية', '']
 ];
+const cornersLine = () => 'أركان الموقع: ' + CORNERS.map(([p, n, d]) => n + (d ? ' (' + d + ')' : '') + ' ⟦' + p + '⟧').join(' | ');
+/* page paths → their names, for the reply's links (filled by digest) */
+let NAMES = Object.fromEntries(CORNERS.map(([p, n]) => [p, n]));
 let knowledge = { at: 0, text: '' };
 
 const t = (x, n = 90) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -123,7 +126,10 @@ export function digest(c, now = Date.now()) {
   for (const p of c.contacts || []) out.push('تواصل: ' + t(p.name) + ' (' + t(p.role) + ')' + (p.description ? ': ' + t(p.description) : '') + ' — كارته في الصفحة الرئيسية');
   const list = (label, arr, path, n) => {
     const items = (arr || []).filter(x => x && !x.hidden && x.published !== false).slice(0, n)
-      .map(x => titleOf(x) + (dateOf(x) ? ' [' + dateOf(x) + ']' : '') + (path && (x.slug || x.id) ? ' ⟦' + path(x) + '⟧' : '')).filter(Boolean);
+      .map(x => {
+        if (path && (x.slug || x.id) && titleOf(x)) NAMES[path(x)] = titleOf(x).slice(0, 40);
+        return titleOf(x) + (dateOf(x) ? ' [' + dateOf(x) + ']' : '') + (path && (x.slug || x.id) ? ' ⟦' + path(x) + '⟧' : '');
+      }).filter(Boolean);
     if (items.length) out.push(label + ': ' + items.join(' | '));
   };
   list('آخر الأخبار', c.news, null, 5);
@@ -133,13 +139,13 @@ export function digest(c, now = Date.now()) {
   list('صفحات الخدمة', c.pages, x => '/' + (x.slug || x.id) + '/', 8);
   list('الألعاب', c.games, null, 5);
   if (c.announcement && (c.announcement.text || c.announcement.title)) out.push('إعلان: ' + t(c.announcement.title || c.announcement.text, 160));
-  out.push('أركان الموقع: ' + CORNERS.map(([p, d]) => d + ' ⟦' + p + '⟧').join(' | '));
+  out.push(cornersLine());
   return out.join('\n').slice(0, 5000);
 }
 
 async function siteKnowledge(env, now) {
   if (knowledge.text && now - knowledge.at < 5 * 60_000) return knowledge.text;
-  let text = 'أركان الموقع: ' + CORNERS.map(([p, d]) => d + ' ⟦' + p + '⟧').join(' | ');
+  let text = cornersLine();
   try {
     const row = await retry(() => env.DB.prepare("SELECT body FROM published_revisions WHERE kind = 'content' AND key = 'site' AND live = 1").first());
     if (row && row.body) text = digest(JSON.parse(row.body), now);
@@ -162,7 +168,7 @@ export function systemPrompt({ site, page, who, today }) {
     '- لو حد قليل الأدب أو طلب حاجة مؤذية: ارفض بأدب وبجملة واحدة من غير محاضرة.',
     '- إنت أورديس بس: متقولش إنك نموذج ذكاء اصطناعي من شركة، ولو سألك "إنت إيه" قول إنك روبوت الأسرة اللي مينا زكريا عمله.',
     '- المواعيد قولها بالطريقة المصرية: "8 بالليل" أو "10 الصبح"، مش "20:00".',
-    '- لو حتوجّه لصفحة في الموقع اكتب مسارها بين ⟦ ⟧ زي ⟦/points/⟧ (من المسارات اللي تحت بس).',
+    '- لو حتوجّه لصفحة في الموقع: اكتب اسمها في الجملة عادي، وبعدها مسارها بين ⟦ ⟧ زي: روح «نقاطي» ⟦/points/⟧ (من المسارات اللي تحت بس).',
     who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه بالكتير مرة كل 4 أو 5 ردود (في ترحيب أو لحظة دافية). لو ناديته باسمه في رد من آخر 3 ردودك، متناديهوش المرة دي.' : '- اللي بيكلمك زائر من غير حساب.',
     who && who.birthday ? '- النهارده عيد ميلاده! هنّيه مرة واحدة: "أورديس والخدمة فاكرينك… كل سنة وإنت طيب 🎂".' : '',
     'ابدأ ردك بكلمة واحدة بين قوسين مربعين تقول تعبير وشك: [happy] أو [wink] أو [thinking] أو [surprised] أو [calm] أو [confused]، وبعدها الرد.',
@@ -229,7 +235,10 @@ export async function ordisChat(ctx) {
     try {
       const out = await ask(ctx.fetch, brain, { key, model: modelOf(s, brain), system, turns });
       await count(env.DB, day, brain, { msgs: 1, tokens: out.tokens });
-      return { ...splitMood(out.text), brain };
+      const said = splitMood(out.text);
+      // a page path gets its name, so the visitor's tab can say it and label the button
+      said.reply = said.reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
+      return { ...said, brain };
     } catch (e) {
       const code = e instanceof BrainError ? e.code : 'down';
       await count(env.DB, day, brain, { fails: 1, error: code, spent: code === 'rate' });
