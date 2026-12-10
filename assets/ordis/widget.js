@@ -448,7 +448,8 @@
     function groove(on, kind = 'sound') {
       if (on === grooving && (!on || kind === tune)) return;
       const was = tune;
-      const dance = k => k === 'music' && mood !== 'calm';
+      // owner 2026-12-10: music (the welcome music too) = he dances; a hymn = he stays as he is, calm and listening
+      const dance = k => (k === 'music' || k === 'welcome') && mood !== 'calm';
       const paint = k => {
         el.classList.toggle('ow--groove', on && dance(k));
         el.classList.toggle('ow--listen', on && !dance(k) && !!NOTES[k]);
