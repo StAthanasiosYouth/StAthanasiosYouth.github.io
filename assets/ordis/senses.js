@@ -3,7 +3,7 @@
    OrdisSenses.attach(widget): music/video, links, buttons, typing, scrolling, leaving and
    coming back, copying, selecting, the site's sound switch, connection, rotation, forms, night. */
 (function () {
-  const mine = t => t && t.closest && t.closest('.ow, .oc, .ofx, .ofx-bubble');
+  const mine = t => t && t.closest && t.closest('.ow, .ochat, .ofx, .ofx-bubble');
 
   function linkKind(a) {
     const href = (a.getAttribute('href') || '').trim();

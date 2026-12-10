@@ -71,7 +71,7 @@
   /* a line from Ordis: his words as text, a page path ⟦/x/⟧ becomes a link button (this site's paths only) */
   function ordisLine(text) {
     var d = document.createElement('div');
-    d.className = 'oc-msg o';
+    d.className = 'ochat-msg o';
     var links = [];
     var names = {};
     var clean = String(text).replace(/⟦\s*(\/[\w\-/.#]*)\s*(?:\|\s*([^⟧]{1,60}))?⟧/g, function (_, p, name) {
@@ -94,7 +94,7 @@
   }
   function userLine(text) {
     var d = document.createElement('div');
-    d.className = 'oc-msg u';
+    d.className = 'ochat-msg u';
     d.textContent = text;
     log.appendChild(d);
     log.scrollTop = 1e6;
@@ -102,22 +102,22 @@
 
   function build() {
     chat = document.createElement('section');
-    chat.className = 'oc';
+    chat.className = 'ochat';
     chat.dir = 'rtl';
     chat.setAttribute('aria-label', 'كلّم أورديس');
-    chat.innerHTML = '<header><div class="oc-face" aria-hidden="true"></div><div><b>أورديس</b><small class="oc-status">متصل</small></div>' +
-      '<button type="button" class="oc-x" aria-label="اقفل">×</button></header>' +
-      '<div class="oc-log" role="log" aria-live="polite"></div><div class="oc-chips"></div>' +
-      '<form><input maxlength="500" autocomplete="off" enterkeyhint="send" aria-label="رسالتك لأورديس" placeholder="اكتب لأورديس أي حاجة…"><button type="submit" class="oc-send" aria-label="ابعت">➤</button></form>' +
-      '<div class="oc-note">أورديس ممكن يغلط، وللحاجات المهمة كلّم أمين الخدمة · الكلام بيروح لمخ أورديس علشان يرد، ومش بيتحفظ.</div>';
+    chat.innerHTML = '<header><div class="ochat-face" aria-hidden="true"></div><div><b>أورديس</b><small class="ochat-status">متصل</small></div>' +
+      '<button type="button" class="ochat-x" aria-label="اقفل">×</button></header>' +
+      '<div class="ochat-log" role="log" aria-live="polite"></div><div class="ochat-chips"></div>' +
+      '<form><input maxlength="500" autocomplete="off" enterkeyhint="send" aria-label="رسالتك لأورديس" placeholder="اكتب لأورديس أي حاجة…"><button type="submit" class="ochat-send" aria-label="ابعت">➤</button></form>' +
+      '<div class="ochat-note">أورديس ممكن يغلط، وللحاجات المهمة كلّم أمين الخدمة · الكلام بيروح لمخ أورديس علشان يرد، ومش بيتحفظ.</div>';
     document.body.appendChild(chat);
     if (window.OrdisTop) OrdisTop.lift(chat);
-    log = chat.querySelector('.oc-log');
-    faceBox = chat.querySelector('.oc-face');
-    status = chat.querySelector('.oc-status');
+    log = chat.querySelector('.ochat-log');
+    faceBox = chat.querySelector('.ochat-face');
+    status = chat.querySelector('.ochat-status');
     input = chat.querySelector('input');
-    sendBtn = chat.querySelector('.oc-send');
-    var chips = chat.querySelector('.oc-chips');
+    sendBtn = chat.querySelector('.ochat-send');
+    var chips = chat.querySelector('.ochat-chips');
     CHIPS.forEach(function (q) {
       var b = document.createElement('button');
       b.type = 'button';
@@ -125,7 +125,7 @@
       b.addEventListener('click', function () { send(q); });
       chips.appendChild(b);
     });
-    chat.querySelector('.oc-x').addEventListener('click', close);
+    chat.querySelector('.ochat-x').addEventListener('click', close);
     chat.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); send(input.value); });
     addEventListener('keydown', function (e) { if (e.key === 'Escape' && chat.classList.contains('open')) close(); });
     turns.forEach(function (t) { if (t.role === 'user') userLine(t.text); else ordisLine(t.text); });
