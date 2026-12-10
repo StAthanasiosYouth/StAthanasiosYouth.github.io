@@ -7,7 +7,7 @@ The site explains itself to each person, briefly, once, section by section. This
 **User Guide Update is part of the Definition of Done for every future user-facing feature.**
 
 - A feature that a person sees or uses is not done until its section's guide says what it does, in the same change.
-- A guide never explains something that isn't built yet, or something with no real path to it. For example, it doesn't mention Ordis or the apps until they ship.
+- A guide never explains something that isn't built yet, or something with no real path to it. For example, it doesn't mention the apps until they ship, or Ordis's chat until Stage 04B.
 - A small update never makes people watch every guide again. Only the section that changed shows only what changed, once.
 - Old pictures (posters, photos) are labelled as old with `past()`. They never look like a current event.
 - Example data is labelled with «مثال». Never use a real person's data.
@@ -21,7 +21,7 @@ The home page has a second, separate way to learn it: the spotlight tour «خد 
 - **A part whose job changes**: update its step's words.
 - **A part that is removed**: remove its step.
 - **A section that shows «قريبًا» and then opens** (the games corner today): update its step to say what it really does now. This belongs to that section's own launch, not to a later cleanup.
-- **Ordis**, when it is built: review the picture guide (`home`) and the tour, and add the right steps in the same phase.
+- **Ordis** (live 2026-12-10, `docs/ordis/ORDIS.md`): the tour has his step (`ordis`, `since: 2`). When his chat ships (Stage 04B), update that step's words and review the picture guide (`home`) in the same change.
 - A feature is not done if the guides or the tour become out of date because of it. Nobody has to ask for this.
 - Every change to the steps raises `TOUR.v` in `tour/plan.js`. A new step worth showing to people who already took the tour gets `since: <new v>`, and `<new v>` goes into `TOUR.news`.
 

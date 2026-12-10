@@ -11,4 +11,4 @@
  * version in the same change. A section that opens after showing «قريبًا» updates its step too.
  */
 
-export const TOUR = { v: 1, news: [] };
+export const TOUR = { v: 2, news: [2] };   // 2: Ordis (أورديس) joined the site

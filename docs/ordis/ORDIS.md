@@ -1,0 +1,32 @@
+# Ordis (أورديس) on the site — Stage 04A
+
+Ordis is the family's companion robot. He floats on every page of the site, above everything (the opening included), reacts to what the visitor does, and jokes, except on «حكاية كنيستنا» and in Holy Week, where he is calm. He went live on 2026-12-10 on the owner's order, with the family's real seal on his chest (logo B).
+
+His design, rules and voice are in `ORDIS-BIBLE.md` (Arabic). The original design workspace is `D:\private_projects\ordis` (outside the repo). From now on the site copy in `assets/ordis/` is the source of truth.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `assets/ordis/load.js` | The only entry point. `assets/js/look.js` adds it to every page that loads look.js; `daily-bread/index.html` loads it itself. |
+| `assets/ordis/senses.js` | Loaded at once: he hears media and Web Audio (hymn vs music), sees links, typing (never reads it), guides, scrolling, and moves off any open window of the site. |
+| `top.js`, `face.js`, `sound.js`, `fx.js`, `lines-gpt.js`, `lines.js`, `widget.js`, `boot.js` | Loaded after the page's `load` event, in this order. |
+| `assets/ordis/ordis.css` | His face motion and the widget. |
+| `assets/ordis/img/` | His body (logo B) and his flame, WebP. |
+
+## Rules that keep him right
+
+- **Never in the admin**, never inside a frame, never for automated browsers (unless `?ordis=1`).
+- **Never covers an open window** (the opening, the welcome, a guide, the spotlight tour, a sheet): he moves off its text, buttons and pictures, and comes back when it closes. In the tour's own step about him he holds still.
+- **Hymns are not music**: everything is a hymn unless marked `data-ordis-tune="music"`. On a hymn he never "dances" and never jokes.
+- **Never reads what is typed**, never asks for personal data.
+- **No chat yet**: a tap is a playful reaction. The chat comes with Stage 04B (the real AI), only on the owner's order. Nothing on the site may promise it before then.
+- His lines: `lines.js` (ours) plus `lines-gpt.js` (written by GPT, reviewed), merged without replacing.
+
+## The guides
+
+The home spotlight tour has his step (`tour/steps.js`, key `ordis`, `since: 2`, `TOUR.v = 2`), so people who already took the tour see it once as «جديد في الصفحة». When he gets his chat (04B), that step's words change in the same change.
+
+## Rollback
+
+Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the hook in look.js only loads a missing file, which is harmless. To remove him fully, also take out the hook at the end of `assets/js/look.js` and the line in `daily-bread/index.html`.

@@ -1,0 +1,272 @@
+/* What Ordis says — until 04B gives him a real AI brain. These stay as his fallback and as
+   the reference for his voice.
+   Who he is: the funniest, nosiest, most curious little robot. He notices EVERYTHING and has
+   a comment for it. He jokes about himself and about the situation, never about sacred things.
+   One exception: «حكاية كنيستنا» (our-church), and Holy Week everywhere: calm, warm, no jokes.
+   Rules: short (fits a bubble), Egyptian, never promises a feature, never invents facts,
+   never asks for personal data, never reads what you type. */
+(function () {
+  const PAGES = {
+    home: { title: 'الرئيسية', path: '', mood: 'fun',
+      greet: ['أهلًا! أنا أورديس… لو تهت في الموقع أنا موجود 👋', 'نورت يا معلم! دوس عليا لو عاوز حاجة', 'الاجتماع الجاي قرّب… متقولش إني منبهتكش 😉', 'إيه ده، إنت جيت! كنت لسه هنام 😴'],
+      idle: ['الصفحة دي فيها كل حاجة… بس أنا أحلى حاجة فيها 😎', 'عاوز تعرف الموقع في دقيقة؟ اسألني', 'الكروت دي بتتقلب لوحدها… مش أنا والله', 'أنا قاعد هنا في الركن… زي الكنبة اللي محدش بيقعد عليها 🛋️'] },
+    account: { title: 'حسابي', path: 'account/', mood: 'fun',
+      greet: ['متخافش، مش هبص على حسابك 🙈', 'ده حسابك… أنا مغمض عيني والله 🙈', 'حسابك منوّر! غيّر لون الموقع براحتك… بس متدوّخنيش 🎨'],
+      idle: ['نقطك وحجوزاتك هنا… مترتبين أحسن من أوضتك 😏', 'لسه مغمض على فكرة 🙈 خلصت؟'],
+      on: { typing: ['بتكتب في حسابك… أنا باصص للسقف 🙄'], linkHover: ['هتغير حاجة؟ براحة، أنا ورا ضهرك 👀'] } },
+    points: { title: 'نقاطي والمسابقات', path: 'points/', mood: 'fun',
+      greet: ['النقط! أخطر مكان في الموقع 😏', 'اجمع نقط… بس خد بالك، الموسم ليه آخر ⏳'],
+      idle: ['متستناش لآخر الموسم… أنا شفت ناس عيطت 😢', 'النقط دي مش بتتصرف في الكانتين للأسف 😅'],
+      on: { scrollBottom: ['آخر الترتيب؟ بكرة تبقى فوق، أنا واثق 💪'] } },
+    competitions: { title: 'المسابقات', path: 'competitions/', mood: 'fun',
+      greet: ['مسابقة؟ ركّز… أنا مش هغششك 🤐', 'حل وأنا هشجعك من هنا 📣'],
+      idle: ['الإجابة مش مكتوبة على وشي… متبصليش كده 😅', 'خد نفس… السؤال مش هيعضك'],
+      on: { typing: ['شكلك عارف الإجابة! 😎'], submit: ['اتبعت! ادعيلي… قصدي ادعي لنفسك 😅'] } },
+    'daily-bread': { title: 'خبزنا اليومي', path: 'daily-bread/', mood: 'fun',
+      greet: ['صباح الخير! ابدأ يومك بكلمة حلوة قبل الشاي ☕', 'خبزنا اليومي… أهم من الفطار، صدقني 🍞'],
+      idle: ['اقرا براحتك… أنا هسكت شوية 🤫'],
+      on: { scrollFast: ['براحة! دي مش أخبار… دي كلمة ربنا، اقراها على مهلك 🙏'], select: ['حلوة الآية دي… احفظها 💛'] } },
+    'our-church': { title: 'حكاية كنيستنا', path: 'our-church/', mood: 'calm',
+      greet: ['دي حكاية كنيستنا… خد وقتك.', 'هنا تاريخ ناس تعبوا وخدموا قبلنا. أنا جنبك لو احتجتني.'],
+      idle: [] },
+    'your-voice-matters': { title: 'صوتك يهمنا', path: 'your-voice-matters/', mood: 'fun',
+      greet: ['قول رأيك براحتك… حتى لو عن أورديس 😅', 'اكتب اللي في قلبك، محدش هيشوفه غير الخدام 🤫'],
+      idle: ['اقتراح «باب خروج»؟ اتقدم قبل كده… ولسه 😏'],
+      on: { typing: ['أنا مش بقرا والله… بس شكله كلام مهم 👀', 'اكتب براحتك، أنا بصفّر وباصص بعيد 🎵'], submit: ['وصل! شكرًا إنك قلت 💛'] } },
+    'black-theatre': { title: 'المسرح الأسود', path: 'black-theatre/', mood: 'fun',
+      greet: ['المسرح الأسود! النور طفي… بس أنا منوّر 😎'],
+      idle: ['نفسي أمثل… بس مش لاقي دور لروبوت 🎭'] },
+    silenttheatre: { title: 'المسرح الصامت', path: 'silenttheatre/', mood: 'fun',
+      greet: ['المسرح الصامت… هسكت احترامًا للفن 🤐', 'شششش… العرض بدأ 🎭'],
+      idle: ['خلاص سكت والله 🤐'] },
+    events: { title: 'الفعاليات', path: 'events/', mood: 'fun',
+      greet: ['رحلات وفعاليات! احجز بدري، الأماكن بتخلص بسرعة 🚌'],
+      idle: ['لو رحلة… خدني معاك، أنا خفيف 🎒'] },
+    news: { title: 'الأخبار', path: 'news/', mood: 'fun',
+      greet: ['آخر الأخبار… وأنا أول واحد بعرفها طبعًا 📰'], idle: [] },
+    about: { title: 'عن الأسرة', path: 'about/', mood: 'fun',
+      greet: ['عاوز تعرف عننا؟ إحنا أسرة… وأنا أصغر واحد فيها 💛'], idle: [] },
+    'about-site': { title: 'عن الموقع', path: 'about-site/', mood: 'fun',
+      greet: ['الموقع ده اتعمل بتعب… وأنا أحلى حتة فيه 😌'], idle: [] },
+    legal: { title: 'الشروط والخصوصية', path: 'privacy/', mood: 'fun',
+      greet: ['الشروط والخصوصية… أنا كمان مقرتهاش كلها 😅 بهزر، اقراها'], idle: [] },
+    lost: { title: 'صفحة مش موجودة', path: '404.html', mood: 'fun',
+      greet: ['الصفحة دي تاهت… زيي أول يوم 😵‍💫 تعالى أرجعك'], idle: [] }
+  };
+
+  /* reactions to what you do — any page. sub-keys pick a finer line; 'any' is the fallback */
+  const EVENTS = {
+    linkHover: {
+      whatsapp: ['واتساب؟ سلّملي على الجروب 📱', 'هتكلم مين؟ أنا فضولي بس مش هسأل… مين؟ 👀'],
+      facebook: ['فيسبوك؟ متتوهش في الريلز وترجعلي 😏'],
+      youtube: ['يوتيوب! هتتفرج على إيه؟ خدني معاك 🍿'],
+      instagram: ['إنستا؟ صورني وأنا طاير 📸'],
+      tiktok: ['تيك توك؟ خلي بالك، دي بلاعة وقت ⏳😅'],
+      maps: ['الخريطة؟ هتيجي الاجتماع؟ 😍', 'هتوصل بسهولة… ولو تهت أنا مش هلومك 🗺️'],
+      phone: ['هتتصل؟ قول لهم أورديس بيسلم 📞'],
+      mail: ['إيميل؟ رسمي أوي كده ✉️'],
+      calendar: ['حطها في النتيجة… عشان متقولش نسيت 📅'],
+      download: ['هتنزّل حاجة؟ أنا مستني 📥'],
+      takla: ['سانت تكلا… موسوعة كاملة! ارجعلي بعدها 📚'],
+      external: ['رايح برة الموقع؟ متتأخرش عليا 🥺', 'اللينك ده بيطلّع برة… أنا هستناك هنا'],
+      account: ['حسابك؟ ادخل، أنا مش هبص 🙈'],
+      points: ['النقط! أحلى لينك في الموقع 😏'],
+      bread: ['خبزنا اليومي! أحسن اختيار 🍞'],
+      church: ['حكاية كنيستنا… هتعجبك.'],
+      jump: ['هنط بيك هناك على طول 🚀'],
+      any: ['هتدوس؟ دوس! 👉', 'ده بيودّي فين؟ تعالى نشوف 👀', 'أنا شايفك متردد… دوس 😏', 'حلو ده 👌'] },
+    linkClick: {
+      external: ['يلا! بس ارجع 🥺'],
+      whatsapp: ['ابعت! وأنا هنا 📱'],
+      any: ['يلا بينا! 🚀', 'رايحين! استنى أجيب جاكتتي 🧥', 'أوك… طير يا أورديس 🛸'] },
+    button: { any: ['الزرار ده مش بيعض… دوس 😅', 'هتدوس ولا هتفضل تبص له؟ 👀', 'متخافش، أنا جنبك'] },
+    image: { any: ['صورة حلوة! أنا فين فيها؟ 🔍', 'الله! مين المصور ده؟ 📸'] },
+    typing: {
+      search: ['بتدور على إيه؟ ممكن أساعد… لما أبقى ذكي 🤓'],
+      email: ['إيميلك؟ أنا مش بحفظه، دماغي صغيرة 😅'],
+      phone: ['رقمك؟ متقلقش، أنا مش بحفظ أرقام 🙈'],
+      long: ['شكلها رسالة طويلة… أنا بصفّر وباصص بعيد 🎵', 'اكتب براحتك، مش بقرا والله 🙈'],
+      any: ['بتكتب إيه؟ لأ لأ، متقوليش… أصلًا مش هبص 🙈', 'اكتب اكتب، أنا بشجعك ✍️'] },
+    password: { any: ['كلمة السر؟ 🙈 أنا مغمض عيني خالص', 'عيني مقفولة… كمّل 🙈'] },
+    submit: { any: ['اتبعت! 🚀', 'تمام! وصل 💛'] },
+    scrollFast: { any: ['براحة! الدنيا بتلف بيا 😵‍💫', 'إيه السرعة دي؟ استنى أربط الحزام 🎢'] },
+    scrollBottom: { any: ['وصلت لآخر الصفحة! بطل 🏆', 'خلصت كله؟ إنت أقوى مني 😮'] },
+    scrollTop: { any: ['رجعنا فوق! 🛗', 'من الأول تاني؟ ماشي 😄'] },
+    tabBack: {
+      long: ['إنت كنت فين؟! قلقت عليك 😤', 'رجعت أخيرًا! أنا كنت قاعد لوحدي 🥺'],
+      any: ['رجعت! 😁', 'إيه ده، إنت هنا تاني! 👋'] },
+    copy: { any: ['نسخت؟ ابعتها لصحابك كمان 😉', 'نسخ ولصق… شاطر 📋'] },
+    select: { any: ['بتحدد إيه؟ حاجة حلوة؟ 👀', 'أيوه الجملة دي جامدة 👌'] },
+    videoStart: { any: ['فيديو! هتفرج معاك 🍿', 'استنى أقعد كويس… يلا شغّل 🎬'] },
+    soundOff: { any: ['كتمتني؟ 😶 ماشي… هتكلم بالإشارة', 'خلاص هسكت… مش هتسمع صوتي الحلو 🥲'] },
+    soundOn: { any: ['رجعتلي صوتي! 🔊 بيب بوب!'] },
+    offline: { any: ['النت فصل! مش أنا والله 😅', 'إيه ده، النت راح فين؟ 📶'] },
+    online: { any: ['النت رجع! 🎉'] },
+    rotate: { any: ['لفّيت الموبايل؟ دوّختني! 😵‍💫'] },
+    night: { any: ['سهران ليه؟ ادخل نام… بعد ما تقرا خبزنا اليومي 😴', 'الساعة كام دلوقتي؟! حتى أنا عاوز أنام 😴'] },
+    // plain music: he can groove and joke
+    musicStart: { any: ['إيه المزيكا الحلوة دي؟ 🎵', 'شغّل شغّل! حلوة دي 🎶', 'المزيكا دي عاملة دماغ 😌🎵'] },
+    musicStop: { any: ['خلصت؟ كانت حلوة أوي 🥲', 'تاني! تاني! 🎶'] },
+    // a hymn: never dancing, never a joke about it; he listens, moves gently, warm words only
+    hymnStart: { any: ['الله… ترنيمة حلوة 🎶', 'الترنيمة دي بتريّح القلب 💛', 'هسمع معاك… 🎶'] },
+    hymnStop: { any: ['كانت حلوة أوي 💛', 'ربنا يفرّح قلبك 💛'] },
+    // he is in the site from the very first second: the launch film promised you'd find him here
+    intro: { any: ['أنا في الموقع أهو… زي ما قولتلك في الإعلان 😎', 'مستغرب؟ قولتلك هتلاقيني هنا 😏👋', 'أهلًا! أنا أورديس… أيوه، اللي في الإعلان 😎', 'استنى، متدوسش تخطّي… المقدمة دي حلوة والله 👀'] },
+    introEnd: { any: ['يلا ندخل! أنا معاك في كل حتة 🚀', 'المقدمة خلصت… دلوقتي اللعب الحقيقي 😎'] },
+    // the site's own guides and tours: he explains along with them
+    guideOpen: { any: ['جولة! تعالى أشرحلك معاها 🤓', 'أوه، شرح! أنا أحسن واحد يشرح… بعد الشرح ده 😅'] },
+    guideStep: {
+      home: ['دي الرئيسية… كل حاجة بتبدأ من هنا 🏠'],
+      meeting: ['الاجتماع! أهم ميعاد في الأسبوع 📅', 'متتأخرش… أنا بعدّ الدقايق ⏳'],
+      events: ['الرحلات والفعاليات! جهّز شنطتك 🎒'],
+      comps: ['المسابقات! هنا النقط بتتجمع 🏆'],
+      points: ['النقط! مش هقولك عندي كام 😏'],
+      bread: ['خبزنا اليومي… كل يوم كلمة حلوة 🍞'],
+      account: ['حسابك! من هنا كل حاجة بتاعتك 👤'],
+      voice: ['صوتك يهمنا… قول اللي في قلبك 💬'],
+      church: ['حكاية كنيستنا… هتحبها.'],
+      notify: ['الإشعارات! عشان محدش يفوته حاجة 🔔'],
+      sound: ['ده زرار الصوت… متكتمنيش بقى 🥺'],
+      suggest: ['الاقتراحات… الموقع بيختارلك 😉'],
+      any: ['شايف؟ سهلة أهي 👌', 'كمّل كمّل، أنا معاك 👉', 'دي حلوة! ركّز هنا 👀', 'فهمت؟ لو لأ أنا موجود 😄'] },
+    guideEnd: { any: ['خلصنا الجولة! بقيت خبير 🎓', 'برافو! دلوقتي إنت تشرحلي 😄'] }
+  };
+
+  /* calm pages and Holy Week: only these, warm and quiet */
+  const CALM = {
+    musicStart: ['مزيكا هادية… هسمع معاك.'],
+    musicStop: ['ربنا يفرح قلبك.'],
+    hymnStart: ['ترنيمة حلوة… هسمع معاك.'],
+    hymnStop: ['ربنا يفرح قلبك.'],
+    guideOpen: ['تعالى نشوف مع بعض.'],
+    guideStep: { any: ['خد وقتك.'] },
+    tabBack: ['أهلًا بيك تاني.'],
+    linkClick: { external: ['هستناك هنا.'] },
+    password: ['عيني مقفولة 🙈'],
+    night: ['تصبح على خير… ربنا يحرسك.']
+  };
+
+  // how long before the same kind of reaction can fire again (ms)
+  const GAP = { linkHover: 9000, button: 25000, image: 30000, linkClick: 4000, typing: 30000, password: 60000, scrollFast: 25000, scrollBottom: 60000, scrollTop: 60000,
+    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000 };
+  // these may cut into a bubble that is still showing
+  const URGENT = ['guideStep', 'guideOpen', 'guideEnd', 'introEnd', 'linkClick', 'password', 'submit', 'soundOff', 'soundOn', 'offline', 'online', 'tabBack'];
+
+  /* ---------- the church year (Coptic Orthodox dates on the Gregorian calendar) ---------- */
+  function easter(y) {                       // Orthodox Easter: Julian computus + 13 days (1900–2099)
+    const a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7;
+    const m = Math.floor((d + e + 114) / 31), day = ((d + e + 114) % 31) + 1;
+    return new Date(y, m - 1, day + 13);
+  }
+  const DAY = 864e5;
+  function season(now = new Date()) {
+    const t = new Date(now.getFullYear(), now.getMonth(), now.getDate()), y = t.getFullYear();
+    const E = easter(y), dE = Math.round((t - E) / DAY);
+    const md = (t.getMonth() + 1) * 100 + t.getDate();
+    if (dE >= -6 && dE <= -1) return 'holyWeek';
+    if (dE === -7) return 'palm';
+    if (dE >= -55 && dE <= -8) return 'lent';
+    if (dE >= 0 && dE <= 6) return 'easter';
+    if (dE === 49) return 'pentecost';
+    if (md === 107 || md === 108) return 'christmas';
+    if (md === 119) return 'theophany';
+    if (md >= 1125 || md <= 106) return 'nativityFast';
+    if (dE >= 50 && md < 712) return 'apostlesFast';
+    if (md === 712) return 'apostles';
+    if (md >= 807 && md <= 821) return 'virginFast';
+    if (md === 822) return 'assumption';
+    if (md === 911) return 'nayrouz';
+    if (md === 927) return 'cross';
+    return null;
+  }
+  const SEASON = {
+    nativityFast: { text: ['صيام الميلاد بدأ 🎄 العد التنازلي للعيد شغال!', 'صيام الميلاد! أنا كمان صايم… عن الشحن الزيادة 🔋😅'] },
+    christmas: { text: ['عيد ميلاد مجيد! 🎄✨ كل سنة وإنت طيب', 'المسيح وُلد… هلليلويا! 🎄'] },
+    theophany: { text: ['عيد الغطاس! كل سنة وإنت طيب 💧 القلقاس جاهز؟ 😄'] },
+    lent: { text: ['الصوم الكبير… ربنا يقويك 💛', 'صوم مقبول! أنا معاك في الرحلة دي 🙏'] },
+    palm: { text: ['أحد الشعانين! أوصنا 🌿 عملت الصليب الخوص؟'] },
+    holyWeek: { text: ['أسبوع الآلام… أنا هنا بهدوء لو احتجتني.'] },
+    easter: { text: ['المسيح قام! بالحقيقة قام ✨🎉', 'خريستوس آنستي! كل سنة وإنت طيب 🎉'] },
+    pentecost: { text: ['عيد العنصرة! كل سنة وإنت طيب 🔥'] },
+    apostlesFast: { text: ['صوم الرسل… صوم مقبول 💛'] },
+    apostles: { text: ['عيد الرسل! كل سنة وإنت طيب ✨'] },
+    virginFast: { text: ['صوم العدرا! صوم مقبول 💙'] },
+    assumption: { text: ['عيد العدرا! كل سنة وإنت طيب 💙'] },
+    nayrouz: { text: ['عيد النيروز! سنة قبطية جديدة سعيدة 🌴'] },
+    cross: { text: ['عيد الصليب! كل سنة وإنت طيب ✝️'] }
+  };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  function seasonLine() { const k = season(); return k && SEASON[k] ? { key: k, text: pick(SEASON[k].text) } : null; }
+  const calmNow = () => season() === 'holyWeek';      // Holy Week: calm on every page
+
+  /* the line for an event, honoring the page and the mood */
+  // which part of the site a guide step talks about, from its title
+  const STEP = [[/الرئيسية/, 'home'], [/الاجتماع|اجتماع/, 'meeting'], [/الفعاليات|رحل/, 'events'], [/المسابق/, 'comps'], [/نق(ط|اط)/, 'points'],
+    [/خبز/, 'bread'], [/حساب/, 'account'], [/صوتك/, 'voice'], [/كنيست/, 'church'], [/إشعار|تنبيه|الجرس/, 'notify'], [/الصوت/, 'sound'], [/اقتراح/, 'suggest']];
+  const stepKind = text => { for (const [re, k] of STEP) if (re.test(text || '')) return k; return 'any'; };
+
+  function line(kind, sub, page, mood) {
+    if (mood === 'calm') {
+      const c = CALM[kind];
+      if (!c) return null;
+      if (Array.isArray(c)) return pick(c);
+      return c[sub] ? pick(c[sub]) : c.any ? pick(c.any) : null;
+    }
+    const own = PAGES[page] && PAGES[page].on && PAGES[page].on[kind];
+    if (own && own.length && Math.random() < .7) return pick(own);
+    const e = EVENTS[kind];
+    if (!e) return null;
+    const list = (sub && e[sub]) || e.any;
+    return list && list.length ? pick(list) : null;
+  }
+
+  // he gets ignored: three calls, each funnier, then he gives up nicely
+  const IGNORED = ['بس بس… أنا هنا! 👋', 'مش ناوي تدوس عليا؟ هتعبرني زي ما بتعبر الموقع ولا إيه؟ 😒', 'ماشي… أنا زعلت. لأ بهزر، أنا هنا لو احتجتني 😅'];
+  const BACK = ['رجعتلك! 😁', 'أنا هنا لو احتجت حاجة تانية'];
+
+  /* page key from a site path: '/points/' → 'points' */
+  function keyFor(pathname) {
+    const p = (pathname || '/').replace(/^\/+/, '');
+    if (!p || p === 'index.html') return 'home';
+    if (/^(privacy|terms)\b/.test(p)) return 'legal';
+    if (/^competition\b/.test(p)) return 'competitions';
+    if (/^404/.test(p)) return 'lost';
+    const first = p.split('/')[0];
+    return PAGES[first] ? first : 'home';
+  }
+
+  // what he says while being played with (short shouts first, GPT's longer jokes merged in below)
+  const PLAY = {
+    grab: ['إيه ده!', 'واخدني فين؟', 'براحة عليا!', 'يا ساتر!'],
+    whee: ['وييييي!'],
+    bump: ['آي!', 'أوبا!', 'بالراحة!'],
+    dizzy: ['الدنيا بتلف…'],
+    show: ['هيييه! 🎉'],
+    enough: ['خلاص يا عم كفاية 😅'],
+    tap: ['هاه؟ أنا صاحي! 😄', 'بتزغزغني كده 😆', 'أيوه، أنا هنا جنبك 👋', 'دوسة حلوة… كمان؟ 😁', 'أنا أورديس، رفيقك في الموقع 🤖', 'إيه؟ كنت بفكر في حاجة مهمة… نسيتها 😅']
+  };
+
+  /* merge the GPT lines (ordis-lines-gpt.js) into ours: arrays are added, never replaced */
+  let ignoredSets = [IGNORED.slice()];
+  const G = window.OrdisLinesGPT;
+  if (G) {
+    const add = (to, from) => { for (const t of from || []) if (!to.includes(t)) to.push(t); };
+    for (const [k, p] of Object.entries(G.pages || {})) {
+      const o = PAGES[k] || (PAGES[k] = { greet: [], idle: [] });
+      add(o.greet || (o.greet = []), p.greet); add(o.idle || (o.idle = []), p.idle);
+    }
+    for (const [k, v] of Object.entries(G.events || {})) {
+      const o = EVENTS[k] || (EVENTS[k] = {});
+      if (Array.isArray(v)) add(o.any || (o.any = []), v);
+      else for (const [s, a] of Object.entries(v)) add(o[s] || (o[s] = []), a);
+    }
+    for (const [k, a] of Object.entries(G.play || {})) add(PLAY[k] || (PLAY[k] = []), a);
+    for (const [k, a] of Object.entries(G.season || {})) add((SEASON[k] || (SEASON[k] = { text: [] })).text, a);
+    ignoredSets = ignoredSets.concat((G.ignored || []).filter(s => Array.isArray(s) && s.length === 3));
+  }
+  // one set of three ignored-calls per visit
+  IGNORED.splice(0, IGNORED.length, ...pick(ignoredSets));
+  const play = kind => PLAY[kind] && PLAY[kind].length ? pick(PLAY[kind]) : null;
+
+  window.OrdisLines = { PAGES, EVENTS, CALM, GAP, URGENT, IGNORED, BACK, PLAY, play, keyFor, line, stepKind, season, seasonLine, calmNow, easter };
+})();

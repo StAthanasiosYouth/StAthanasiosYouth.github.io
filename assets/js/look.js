@@ -162,3 +162,14 @@
     LOOK_KEY: LOOK_KEY
   };
 })();
+
+/* ORDIS (أورديس), the companion robot on every page (Stage 04A): every page that loads this file gets him, from
+   one place. Pages without look.js load assets/ordis/load.js themselves. The loader decides where he stays out. */
+(function () {
+  'use strict';
+  var me = document.currentScript;
+  if (!me || !me.src) return;
+  var s = document.createElement('script');
+  s.src = me.src.replace(/js\/look\.js(\?.*)?$/, 'ordis/load.js');
+  (document.head || document.documentElement).appendChild(s);
+})();

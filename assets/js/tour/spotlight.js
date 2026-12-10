@@ -423,6 +423,8 @@ function run(o) {
       }
     }
     const onScroll = () => follow();
+    // Ordis (assets/ordis/) flies around on his own: when he stops, the light finds him again (his step)
+    const onOrdis = () => follow();
     // a tour of one screen (the account's #me) ends when the person goes to another (the back button)
     const onHash = () => { if (tour.hash) finish('away'); };
     const onResize = () => { clearTimeout(rt); rt = setTimeout(() => follow(true), 140); };
@@ -446,6 +448,7 @@ function run(o) {
       holdSlide(false);
       removeEventListener('scroll', onScroll);
       removeEventListener('resize', onResize);
+      document.removeEventListener('ordis:moved', onOrdis);
       removeEventListener('hashchange', onHash);
       if (ro) ro.disconnect();
       if (mo) mo.disconnect();
@@ -489,6 +492,7 @@ function run(o) {
     d.showModal();
     addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', onResize);
+    document.addEventListener('ordis:moved', onOrdis);
     addEventListener('hashchange', onHash);
     cue('open', { passive: true });
     go(clamp(o.from || 0, 0, steps.length - 1), 1);

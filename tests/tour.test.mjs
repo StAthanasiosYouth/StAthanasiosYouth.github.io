@@ -44,9 +44,14 @@ test('sections that show only while something is open have a labelled stand-in, 
   assert.match(steps, /inert/);
 });
 
-test('nothing unbuilt is explained (Ordis, the apps, the admin videos)', () => {
+test('nothing unbuilt is explained (the chat of Ordis, the apps, the admin videos)', () => {
   const code = steps.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.doesNotMatch(code, /Ordis|أورديس|APK|تطبيق الموبايل|فيديوهات الأدمن/i);
+  assert.doesNotMatch(code, /APK|تطبيق الموبايل|فيديوهات الأدمن/i);
+  // Ordis is on the site (Stage 04A): his step says what he is today; his chat comes with Stage 04B
+  const ordis = steps.split(/\n  \{\n/).find(x => x.includes("key: 'ordis'"));
+  assert.ok(ordis, 'Ordis step');
+  assert.match(ordis, /since: 2/);
+  assert.doesNotMatch(ordis, /اسأل|سؤال|شات|دردش|ذكاء/);
 });
 
 /* the account's own tour (tour/account.js, owner 2026-12-09) */

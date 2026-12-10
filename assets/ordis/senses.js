@@ -1,0 +1,261 @@
+/* Ordis senses — he watches the page he lives on and reacts to what you do.
+   Only reads the page (never changes it, never sends anything anywhere).
+   OrdisSenses.attach(widget): music/video, links, buttons, typing, scrolling, leaving and
+   coming back, copying, selecting, the site's sound switch, connection, rotation, forms, night. */
+(function () {
+  const mine = t => t && t.closest && t.closest('.ow, .oc, .ofx, .ofx-bubble');
+
+  function linkKind(a) {
+    const href = (a.getAttribute('href') || '').trim();
+    let u; try { u = new URL(a.href); } catch { return 'internal'; }
+    const host = u.hostname.replace(/^www\./, '');
+    if (/^tel:/.test(href)) return 'phone';
+    if (/^mailto:/.test(href)) return 'mail';
+    if (/wa\.me|whatsapp/.test(host)) return 'whatsapp';
+    if (/facebook|fb\.com|fb\.me|messenger/.test(host)) return 'facebook';
+    if (/youtube|youtu\.be/.test(host)) return 'youtube';
+    if (/instagram/.test(host)) return 'instagram';
+    if (/tiktok/.test(host)) return 'tiktok';
+    if (/google\.[a-z.]+$/.test(host) && /maps/.test(u.pathname + host) || /maps\.app\.goo\.gl|openstreetmap/.test(host)) return 'maps';
+    if (/calendar\.google|\.ics$/.test(host + u.pathname)) return 'calendar';
+    if (a.hasAttribute('download') || /\.(pdf|zip|docx?|pptx?|mp3|mp4)$/i.test(u.pathname)) return 'download';
+    if (/st-takla|takla/.test(host)) return 'takla';
+    if (u.origin !== location.origin) return 'external';
+    if (/^\/?account/.test(u.pathname.replace(/^\//, ''))) return 'account';
+    if (/points|competition/.test(u.pathname)) return 'points';
+    if (/daily-bread/.test(u.pathname)) return 'bread';
+    if (/our-church/.test(u.pathname)) return 'church';
+    if (u.hash && u.pathname === location.pathname) return 'jump';
+    return 'internal';
+  }
+
+  /* ears: installed as soon as this file loads (put it early in the page), so they catch audio
+     graphs and players the page builds before Ordis appears */
+  const media = new Set(), tracks = new Set();
+  let hear = () => {};
+  const changed = () => hear();
+  // audio made in code (new Audio()) never reaches the document: watch play() itself
+  const realPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    media.add(this);
+    const p = realPlay.apply(this, arguments);
+    for (const t of ['playing', 'pause', 'ended', 'volumechange']) this.addEventListener(t, changed);
+    return p;
+  };
+  // music played through Web Audio (the intro hymn): any decoded track longer than 6 s.
+  // Short buffers are UI blips and Ordis's own sounds, never music.
+  // where each audio node sends its sound, so a faded-out track (gain ≈ 0) counts as silent
+  const edges = new WeakMap();
+  if (window.AudioNode) {
+    const realConnect = AudioNode.prototype.connect, realDisconnect = AudioNode.prototype.disconnect;
+    AudioNode.prototype.connect = function (to) {
+      if (to instanceof AudioNode) { let set = edges.get(this); if (!set) edges.set(this, set = new Set()); set.add(to); }
+      return realConnect.apply(this, arguments);
+    };
+    AudioNode.prototype.disconnect = function (to) {
+      const set = edges.get(this);
+      if (set) { if (to instanceof AudioNode) set.delete(to); else if (!arguments.length) set.clear(); }
+      return realDisconnect.apply(this, arguments);
+    };
+  }
+  function loud(node, level = 1, depth = 0) {
+    if (node instanceof AudioDestinationNode) return level > 0.03;
+    if (depth > 10 || level <= 0.03) return false;
+    if (node instanceof GainNode) level *= Math.abs(node.gain.value);
+    const set = edges.get(node);
+    if (!set || !set.size) return false;
+    for (const n of set) if (loud(n, level, depth + 1)) return true;
+    return false;
+  }
+  if (window.AudioBufferSourceNode) {
+    const realStart = AudioBufferSourceNode.prototype.start, realStop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function () {
+      if (this.buffer && this.buffer.duration > 6) {
+        tracks.add(this);
+        this.addEventListener('ended', () => { tracks.delete(this); changed(); });
+        setTimeout(changed, 50);
+      }
+      return realStart.apply(this, arguments);
+    };
+    AudioBufferSourceNode.prototype.stop = function () {
+      const r = realStop.apply(this, arguments);
+      if (tracks.delete(this)) setTimeout(changed, 50);
+      return r;
+    };
+  }
+
+  /* hymn or music? On a church site everything is a hymn unless marked otherwise:
+     data-ordis-tune="music" on the player (or a parent), or a file name that says music/beat/game. */
+  function tuneOf(el) {
+    const mark = el.closest && el.closest('[data-ordis-tune]');
+    if (mark) return mark.getAttribute('data-ordis-tune') === 'music' ? 'music' : 'hymn';
+    return /music|beat|game|bgm/i.test(el.currentSrc || el.src || '') ? 'music' : 'hymn';
+  }
+
+  function attach(widget) {
+    const N = (kind, info) => widget.notice(kind, info);
+
+    /* music and video: anything audible playing = he grooves; a silent video = he is curious */
+    const audible = m => !m.paused && !m.ended && !m.muted && m.volume > 0 && m.readyState > 1;
+    function checkMedia(e) {
+      const m = e && e.target;
+      if (m && m instanceof HTMLMediaElement) media.add(m);
+      for (const el of document.querySelectorAll('audio, video')) media.add(el);
+      let any = false, kind = 'hymn';
+      for (const el of media) if (audible(el)) { any = true; if (tuneOf(el) === 'music') kind = 'music'; }
+      for (const src of tracks) if (src.context.state === 'running' && loud(src)) any = true;   // the intro hymn and other church audio
+      widget.groove(any, kind);
+      if (e && e.type === 'playing' && m instanceof HTMLVideoElement && !audible(m) && m.offsetWidth > 120 && !mine(m)) N('videoStart', { x: m.getBoundingClientRect().left + m.offsetWidth / 2 });
+    }
+    for (const t of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied']) document.addEventListener(t, checkMedia, true);
+    hear = checkMedia;
+    setInterval(checkMedia, 2000);
+
+    /* links and buttons: he leans over and comments when you hover a while, and when you click */
+    let hoverT = 0;
+    document.addEventListener('pointerover', e => {
+      if (e.pointerType !== 'mouse' || mine(e.target)) return;
+      clearTimeout(hoverT);
+      const a = e.target.closest('a[href]');
+      const b = !a && e.target.closest('button, [role="button"]');
+      const img = !a && !b && e.target.closest('img');
+      if (!a && !b && !(img && img.offsetWidth > 180)) return;
+      const el = a || b || img;
+      hoverT = setTimeout(() => {
+        const r = el.getBoundingClientRect();
+        if (a) N('linkHover', { sub: linkKind(a), x: r.left + r.width / 2 });
+        else if (b) N('button', { x: r.left + r.width / 2 });
+        else N('image', { x: r.left + r.width / 2 });
+      }, a ? 650 : 1400);
+    }, true);
+    document.addEventListener('pointerout', () => clearTimeout(hoverT), true);
+    document.addEventListener('click', e => {
+      if (mine(e.target)) return;
+      const a = e.target.closest('a[href]');
+      if (a) { const r = a.getBoundingClientRect(); N('linkClick', { sub: linkKind(a), x: r.left + r.width / 2 }); }
+    }, true);
+
+    /* typing: he notices, and politely looks away from passwords */
+    let typedIn = null;
+    document.addEventListener('input', e => {
+      const t = e.target;
+      if (mine(t) || !t.matches || !t.matches('input, textarea, [contenteditable]')) return;
+      if (typedIn === t) return;
+      typedIn = t;
+      const type = (t.type || '').toLowerCase();
+      const r = t.getBoundingClientRect();
+      if (type === 'password') N('password', { x: r.left + r.width / 2 });
+      else N('typing', { sub: t.tagName === 'TEXTAREA' ? 'long' : type === 'search' ? 'search' : type === 'email' ? 'email' : type === 'tel' ? 'phone' : 'short', x: r.left + r.width / 2 });
+    }, true);
+    document.addEventListener('focusout', e => { if (e.target === typedIn) typedIn = null; }, true);
+    document.addEventListener('submit', e => { if (!mine(e.target)) N('submit'); }, true);
+
+    /* scrolling: too fast makes him dizzy; the bottom of a long page surprises him; back to top */
+    let lastY = scrollY, lastT = performance.now(), wentDeep = false;
+    addEventListener('scroll', () => {
+      const now = performance.now(), dy = Math.abs(scrollY - lastY), dt = now - lastT;
+      if (dt > 60) {
+        if (dy / dt > 6) N('scrollFast');
+        lastY = scrollY; lastT = now;
+      }
+      const max = document.documentElement.scrollHeight - innerHeight;
+      if (max > innerHeight * 2 && scrollY > max - 40) { wentDeep = true; N('scrollBottom'); }
+      if (wentDeep && scrollY < 60) { wentDeep = false; N('scrollTop'); }
+    }, { passive: true });
+
+    /* leaving the tab and coming back */
+    let hiddenAt = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 8000) setTimeout(() => N('tabBack', { sub: Date.now() - hiddenAt > 300000 ? 'long' : 'short' }), 600);
+    });
+
+    /* copy / select */
+    document.addEventListener('copy', e => { if (!mine(e.target)) N('copy'); }, true);
+    let selT = 0;
+    document.addEventListener('selectionchange', () => {
+      clearTimeout(selT);
+      selT = setTimeout(() => { const s = String(getSelection() || ''); if (s.trim().length > 25) N('select'); }, 900);
+    });
+
+    /* the site's own sound switch (same key Ordis uses) */
+    const soundKey = 'athanasios.sound';
+    const soundNow = () => { try { return localStorage.getItem(soundKey); } catch { return null; } };
+    let snd = soundNow();
+    setInterval(() => { const v = soundNow(); if (v !== snd) { N(v === 'off' || v === '0' || v === 'false' ? 'soundOff' : 'soundOn'); snd = v; } }, 800);
+
+    /* connection, rotation */
+    addEventListener('offline', () => N('offline'));
+    addEventListener('online', () => N('online'));
+    let wide = innerWidth > innerHeight;
+    addEventListener('resize', () => { const w2 = innerWidth > innerHeight; if (w2 !== wide && matchMedia('(pointer: coarse)').matches) N('rotate'); wide = w2; });
+
+    /* the site intro ends: he says let's go */
+    const html = document.documentElement;
+    let inIntro = html.hasAttribute('data-intro');
+    new MutationObserver(() => {
+      const now = html.hasAttribute('data-intro');
+      if (inIntro && !now) setTimeout(() => N('introEnd'), 900);
+      inIntro = now;
+    }).observe(html, { attributes: true, attributeFilter: ['data-intro'] });
+
+    /* the site's own guides and tours (dialogs): he comments on every step as it changes */
+    let guide = null, lastStep = '', stepT = 0;
+    const isGuide = d => d && !mine(d) && d.matches('dialog[open]') && !d.closest('.ic') && d.offsetWidth > 0;
+    const stepTitle = d => {
+      const h = d.querySelector('h1, h2, h3, [class*="title"], [class*="head"]');
+      return ((h && h.textContent) || d.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    };
+    // what in the guide he must not cover: its text, buttons and pictures
+    const blockers = d => [...d.querySelectorAll('h1, h2, h3, p, button, a, img, video, [class*="spot"]')]
+      .map(n => n.getBoundingClientRect()).filter(r => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight);
+    const dodge = d => setTimeout(() => d.isConnected && widget.avoid && widget.avoid(blockers(d)), 350);
+    function watchGuide() {
+      const d = [...document.querySelectorAll('dialog[open]')].find(isGuide) || null;
+      if (d && d !== guide) { guide = d; lastStep = stepTitle(d); N('guideOpen'); dodge(d); }
+      else if (!d && guide) { guide = null; lastStep = ''; setTimeout(() => N('guideEnd'), 1200); }
+      else if (d) {
+        const t = stepTitle(d);
+        if (t && t !== lastStep) {
+          lastStep = t;
+          clearTimeout(stepT); dodge(d);
+          stepT = setTimeout(() => {
+            const L = window.OrdisLines;
+            const spot = d.querySelector('[class*="spot"], [class*="focus"], [class*="hole"]');
+            const r = spot && spot.getBoundingClientRect();
+            N('guideStep', { sub: L ? L.stepKind(t) : 'any', x: r && r.width ? r.left + r.width / 2 : undefined });
+          }, 450);
+        }
+      }
+    }
+    /* he never covers an open window of the site (the opening, the welcome, a guide, a sheet): while one is open
+       he moves off its text and buttons, and comes back to his place when they are all closed */
+    let covering = false;
+    function watchCover() {
+      const open = [...document.querySelectorAll('dialog[open], [popover]:popover-open, [role="dialog"], [aria-modal="true"], .ic')].filter(d => !mine(d) && d.offsetWidth > 0 && getComputedStyle(d).visibility !== 'hidden' && !(d.parentElement && d.parentElement.closest('dialog[open], [role="dialog"], .ic')));
+      if (open.length) {
+        covering = true;
+        if (open.some(d => /أورديس/.test(d.textContent || ''))) return;   // the tour is showing HIM: he holds still in its light
+        // text and controls only: the opening's moving picture wall must not chase him around
+        //   and pictures too (never over a saint's icon), but not the big moving ones of the opening's wall
+        const vw = document.documentElement.clientWidth;
+        const rects = open.flatMap(d => [...d.querySelectorAll('h1, h2, h3, p, button, a, input, textarea, select, label, img, svg, picture')]
+          .filter(n => !n.closest('.ic__hall, [class*="wall"], [class*="marquee"]'))
+          .map(n => n.getBoundingClientRect())
+          .filter(r => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.width < vw * 0.7));
+        if (rects.length && widget.avoid) widget.avoid(rects);
+      } else if (covering) { covering = false; widget.comeBack && widget.comeBack(); }
+    }
+    setInterval(() => { if (!document.hidden) watchCover(); }, 1200);
+    let gRaf = 0;
+    new MutationObserver(() => { if (!gRaf) gRaf = requestAnimationFrame(() => { gRaf = 0; watchGuide(); watchCover(); }); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['open'] });
+
+    /* late at night, once per visit */
+    const hr = new Date().getHours();
+    if ((hr >= 23 || hr < 5)) setTimeout(() => { try { if (sessionStorage.getItem('ordis-night')) return; sessionStorage.setItem('ordis-night', '1'); } catch {} N('night'); }, 14000);
+  }
+
+  // for checking from the console: what he hears right now
+  const hearing = () => [...tracks].map(s => ({ dur: Math.round(s.buffer.duration), state: s.context.state, loud: loud(s) }));
+  window.OrdisSenses = { attach, linkKind, hearing };
+})();

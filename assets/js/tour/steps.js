@@ -17,7 +17,8 @@
  *   since    the tour's version that added the step (plan.js news)
  *
  * Steps whose element isn't there and have no stand-in are left out. Nothing here is built before it ships:
- * «الألعاب» says «قريبًا» while its corner has no game, and Ordis or the apps are not mentioned until they exist.
+ * «الألعاب» says «قريبًا» while its corner has no game, and the apps are not mentioned until they exist. Ordis has his
+ * own step (since 2): what he is today, a companion; his chat is not mentioned until it exists (Stage 04B).
  * Rule: docs/USER-GUIDES.md.
  */
 
@@ -291,6 +292,13 @@ export const STEPS = [
     kicker: 'التنقل',
     title: 'الشريط ده معاك على طول',
     text: 'بيوريك إنت في أنهي جزء من الصفحة، ويوديك لأي قسم بلمسة. و«المزيد» فيه كل صفحات الموقع.'
+  },
+  {
+    key: 'ordis', group: 'end', fixed: true, icon: 'sparkle', since: 2,
+    find: () => pick('.ow:not(.ow--away)'),
+    kicker: 'أورديس',
+    title: 'ده أورديس، رفيقك في الموقع',
+    text: 'بيطير معاك في كل صفحة، وبيعلّق على اللي بتعمله بهزار. اسحبه لأي مكان، أو ارميه وشوف هيعمل إيه. وعمره ما بيقرا اللي بتكتبه.'
   },
   {
     key: 'doors', group: 'end', icon: 'info',
