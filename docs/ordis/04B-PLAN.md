@@ -137,3 +137,13 @@ and writes the real daily capacity here before anything opens.
   ChatGPT-level; step 3 is there to pick the best one.
 - On a very busy day the smart brain may switch to the light one or rest until tomorrow.
 - He knows only what the site says; if something is not on the site he will not know it.
+
+## 2026-12-11 — owner's round: more access, memory, look
+
+- **What he knows about the person (signed in):** points in the active season, coming bookings (event, date, status, amount left), the latest 3 competition results, store orders. Read fresh for each message (worker/src/ordis/mine.js), never stored. Never the phone, e-mail, full name, birth date or address.
+- **Today's «خبزنا اليومي»:** the verse, its reference, a part of the meditation and the day's question, the same pick the person sees (their account's seed, else the tab's `bread.seed`). Only when BREAD_MODULE=1.
+- **Cards in the chat:** the brain writes ⟦card:bread|points|booking|meeting⟧; the server turns them into card data; the tab draws them with a button. The meeting card on the home page scrolls to the meeting card there instead of leaving.
+- **Times:** the meeting's time is said the Egyptian way («8 بالليل»); the knowledge is read from the published site at most 5 minutes old, so a changed time is known within 5 minutes of publishing.
+- **Memory:** the talk is kept on the device (localStorage `ordis-chat-v2`) after closing; after 7 hours in a row closed (or away from the site) it is erased. Each message sends the last 20 turns plus a short line of the person's earlier lines. 🗑 in the header wipes it (two taps).
+- **Look:** opens out of Ordis and shrinks back into him; messages slide in; typing dots; a send-arrow flight; rotating notices (he can be wrong, no personal data, 7 hours, faith questions to the servants); «تم برمجة الذكاء الاصطناعي ده بواسطة مينا زكريا».
+- Still before opening for everyone: tour step «جولة في الصفحة» Ordis text, the section guides, the privacy page.

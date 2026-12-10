@@ -109,3 +109,33 @@ test('the digest, the mood tag, the prompt\'s rules', () => {
   assert.match(p, /كل سنة وإنت طيب/);
   assert.match(p, /متدّيش فتاوى/);
 });
+
+test('cards, the person\'s lines, the earlier talk', async () => {
+  const { cardsOf, mineLines, breadLines } = await import('../src/ordis/mine.js');
+  const bread = { program: 'رحلة', day: 3, days: 30, title: 'الغضب', verseRef: 'يع 1: 20', verse: 'لأن غضب الإنسان…', readingRef: '', meditation: 'تأمل', question: '' };
+  const mine = { points: 120, season: 'الموسم', bookings: [{ event: 'رحلة سفاجا', startAt: '2026-12-20T08:00', status: 'confirmed', left: 50 }], results: [], orders: [] };
+  const out = cardsOf('خد دي ⟦card:bread⟧ وكمان ⟦card:points⟧ ⟦card:bread⟧ ⟦card:booking⟧', { bread, mine, meeting: null });
+  assert.equal(out.text, 'خد دي وكمان');
+  assert.deepEqual(out.cards.map(c => c.kind), ['bread', 'points']);
+  assert.equal(out.cards[1].big, '120');
+  // a card without its data is dropped quietly
+  assert.deepEqual(cardsOf('⟦card:points⟧ ⟦card:meeting⟧', { bread: null, mine: null, meeting: null }).cards, []);
+  const lines = mineLines(mine).join('\n');
+  assert.match(lines, /120 نقطة/);
+  assert.match(lines, /باقي عليه 50 جنيه/);
+  assert.match(breadLines(bread).join('\n'), /يع 1: 20/);
+  const p = systemPrompt({ site: 'x', page: '/', who: { firstName: 'مينا' }, today: '2026-12-11', mine: mineLines(mine), bread: breadLines(bread), earlier: 'الرحلة' });
+  assert.match(p, /120 نقطة/);
+  assert.match(p, /اتكلمتوا قبل كده/);
+  assert.doesNotMatch(p, /@|01\d{9}/);
+});
+
+test('the person\'s numbers and today\'s bread read the real tables without failing', async () => {
+  const { mineOf, breadOfToday } = await import('../src/ordis/mine.js');
+  const { h } = await world();
+  await h.db.prepare("INSERT INTO seasons (id, name, status, created_at) VALUES ('s1', 'الموسم', 'active', 0)").run().catch(() => {});
+  const m = await mineOf({ env: h.env, request: new Request('https://x/') }, { id: 'acc-none' }, {});
+  assert.ok(m.points === null || m.points === 0);
+  assert.deepEqual(m.bookings, []);
+  assert.equal(await breadOfToday(h.db, 'seed-123456', null), null);   // the section is off
+});

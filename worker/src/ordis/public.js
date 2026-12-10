@@ -3,7 +3,10 @@
  *
  *   GET  /v1/ordis/state   → { on }            on: the switch ORDIS_AI, or the owner's preview code (x-ordis-preview)
  *   GET  /v1/ordis/hello   (signed in)         → { firstName, birthday }  no AI: works even when the day is spent
- *   POST /v1/ordis/chat    { turns, page }     → { reply, mood, brain } | { reply: null, rest: true }
+ *   POST /v1/ordis/chat    { turns, page, earlier?, seed? } → { reply, mood, brain, cards } | { reply: null, rest: true }
+ *                          earlier: a short line of what was said before the last turns (kept in the tab, not here);
+ *                          seed: the tab's «خبزنا اليومي» seed, so «آية النهارده» is the one the person sees.
+ *                          Signed in: their points, coming bookings, latest results and orders (mine.js), never personal data.
  *
  * Privacy: the conversation lives only in the visitor's tab and is sent with each message (the last few turns);
  * nothing of it is stored here. The brain gets the first name only (never the phone, e-mail, full name or the
@@ -16,10 +19,12 @@ import { retry, cairoText } from '../lib/db.js';
 import { requireAccount } from '../account/session.js';
 import { readSettings } from '../account/routes.js';
 import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
+import { breadOfToday, mineOf, mineLines, breadLines, cardsOf } from './mine.js';
 
 const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused'];
 const SPENT_REST_MS = 15 * 60_000;           // a brain that said 429 rests this long, then is tried again
-const MAX_TURNS = 8;
+const MAX_TURNS = 20;
+const MAX_EARLIER = 900;
 const MAX_TEXT = 600;
 
 let cache = { at: 0, s: null };
@@ -68,7 +73,7 @@ async function person(ctx, now) {
       if (today.slice(5) < m[2] + '-' + m[3]) age -= 1;
     }
     const first = String(account.name || '').trim().split(/\s+/)[0] || '';
-    return { id: account.id, firstName: first, birthday: !!m && today.slice(5) === m[2] + '-' + m[3], age };
+    return { id: account.id, firstName: first, birthday: !!m && today.slice(5) === m[2] + '-' + m[3], age, account, settings };
   } catch {
     return null;
   }
@@ -103,6 +108,7 @@ const cornersLine = () => 'أركان الموقع: ' + CORNERS.map(([p, n, d]) 
 /* page paths → their names, for the reply's links (filled by digest) */
 let NAMES = Object.fromEntries(CORNERS.map(([p, n]) => [p, n]));
 let knowledge = { at: 0, text: '' };
+let MEETING = null;
 
 const t = (x, n = 90) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
 const titleOf = x => t(x && (x.title || x.name || x.label));
@@ -121,6 +127,7 @@ export function digest(c, now = Date.now()) {
   if (c.meeting) {
     const m = c.meeting;
     out.push('الاجتماع: ' + t(m.title) + ' كل ' + (DAYS[m.dayKey] || '') + ' الساعة ' + clockAr(m.time) + (m.note ? ' (' + t(m.note) + ')' : ''));
+    MEETING = { title: t(m.title, 60), when: 'كل ' + (DAYS[m.dayKey] || '') + ' الساعة ' + clockAr(m.time), place: c.location ? t(c.location.name, 80) : '' };
   }
   if (c.location) out.push('المكان: ' + t(c.location.name) + '، ' + t(c.location.address));
   for (const p of c.contacts || []) out.push('تواصل: ' + t(p.name) + ' (' + t(p.role) + ')' + (p.description ? ': ' + t(p.description) : '') + ' — كارته في الصفحة الرئيسية');
@@ -156,7 +163,7 @@ async function siteKnowledge(env, now) {
 
 /* ---------- who he is ---------- */
 
-export function systemPrompt({ site, page, who, today }) {
+export function systemPrompt({ site, page, who, today, mine = [], bread = [], earlier = '' }) {
   return [
     'إنت «أورديس»: روبوت صغير طاير، رفيق الشباب في موقع أسرة البابا أثناسيوس الرسولي للشباب بكنيسة الشهيد العظيم أبي سيفين في سفاجا.',
     'شخصيتك: غلس بس طيب وحنين، بتهزر بالعامية المصرية، سريع البديهة، بتحب الشباب وبتحب تساعد. اللي برمجك هو مينا زكريا (الدعم الفني)، وبتحبه وبتشتكي منه بهزار ("كان يوم أسود يوم ما عملني مينا زكريا").',
@@ -169,11 +176,17 @@ export function systemPrompt({ site, page, who, today }) {
     '- إنت أورديس بس: متقولش إنك نموذج ذكاء اصطناعي من شركة، ولو سألك "إنت إيه" قول إنك روبوت الأسرة اللي مينا زكريا عمله.',
     '- المواعيد قولها بالطريقة المصرية: "8 بالليل" أو "10 الصبح"، مش "20:00".',
     '- لو حتوجّه لصفحة في الموقع: اكتب اسمها في الجملة عادي، وبعدها مسارها بين ⟦ ⟧ زي: روح «نقاطي» ⟦/points/⟧ (من المسارات اللي تحت بس).',
+    '- تقدر تحط كارت في الشات لما يفيد: ⟦card:bread⟧ (آية وكلمة النهارده) أو ⟦card:points⟧ (نقاطه) أو ⟦card:booking⟧ (حجزه الجاي) أو ⟦card:meeting⟧ (الاجتماع). كارت واحد غالبًا، ومتكررش في الكلام كل اللي في الكارت.',
+    '- لو سأل عن آية النهارده أو خبزنا اليومي: قوله الآية وشاهدها، وكلمة صغيرة من التأمل، وحط ⟦card:bread⟧.',
+    '- لو سأل عن نقطه أو حجوزاته أو مسابقاته: جاوب من "بيانات اللي بيكلمك" بس. لو مش مسجل دخول قوله يدخل «حسابي» ⟦/account/⟧ علشان تقدر تعرف.',
     who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه بالكتير مرة كل 4 أو 5 ردود (في ترحيب أو لحظة دافية). لو ناديته باسمه في رد من آخر 3 ردودك، متناديهوش المرة دي.' : '- اللي بيكلمك زائر من غير حساب.',
+    earlier ? '- اتكلمتوا قبل كده (من بدري في نفس المحادثة) عن: ' + earlier + '. افتكر ده لو جه في الكلام.' : '',
     who && who.birthday ? '- النهارده عيد ميلاده! هنّيه مرة واحدة: "أورديس والخدمة فاكرينك… كل سنة وإنت طيب 🎂".' : '',
     'ابدأ ردك بكلمة واحدة بين قوسين مربعين تقول تعبير وشك: [happy] أو [wink] أو [thinking] أو [surprised] أو [calm] أو [confused]، وبعدها الرد.',
     '',
     'النهارده: ' + today + '. الصفحة اللي هو فيها دلوقتي: ' + (page || '/') + '.',
+    mine.length ? 'بيانات اللي بيكلمك (ليه هو بس):\n' + mine.join('\n') : '',
+    bread.length ? bread.join('\n') : '',
     'معلومات الموقع:',
     site
   ].filter(x => x !== '').join('\n');
@@ -216,13 +229,19 @@ export async function ordisChat(ctx) {
   const turns = cleanTurns(body.turns);
   const page = String(body.page || '/').replace(/[^\w\-/.]/g, '').slice(0, 120) || '/';
   const who = await person(ctx, now);
+  const earlier = String(body.earlier || '').replace(/\s+/g, ' ').trim().slice(0, MAX_EARLIER);
   const whoKey = who ? 'a:' + who.id : 'ip:' + clientIp(ctx.request);
   const ceiling = Math.max(10, Math.min(1000, Number(s.ORDIS_DAY_CEILING) || 100));
   await limit(ctx, 'ordis.min', whoKey, 10, 60);
   await limit(ctx, 'ordis.day', whoKey, ceiling, 86400);
 
   const day = cairoText(now).slice(0, 10);
-  const system = systemPrompt({ site: await siteKnowledge(env, now), page, who, today: day });
+  const site = await siteKnowledge(env, now);
+  const [bread, mine] = await Promise.all([
+    breadOfToday(env.DB, body.seed, who ? who.id : null, now),
+    who ? mineOf(ctx, who.account, who.settings).catch(() => null) : null
+  ]);
+  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), earlier });
   const spentRows = await retry(() => env.DB.prepare('SELECT brain, spent_at FROM ordis_usage WHERE day = ?').bind(day).all());
   const spent = {};
   for (const r of spentRows.results) spent[r.brain] = r.spent_at || 0;
@@ -238,7 +257,8 @@ export async function ordisChat(ctx) {
       const said = splitMood(out.text);
       // a page path gets its name, so the visitor's tab can say it and label the button
       said.reply = said.reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
-      return { ...said, brain };
+      const withCards = cardsOf(said.reply, { bread, mine, meeting: MEETING });
+      return { mood: said.mood, reply: withCards.text, cards: withCards.cards, brain };
     } catch (e) {
       const code = e instanceof BrainError ? e.code : 'down';
       await count(env.DB, day, brain, { fails: 1, error: code, spent: code === 'rate' });
