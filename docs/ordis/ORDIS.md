@@ -26,6 +26,8 @@ His design, rules and voice are in `ORDIS-BIBLE.md` (Arabic). The original desig
   - **sound**: anything else: a neutral «بسمع معاك».
   - `data-ordis-tune="hymn|show|music"` on a player or a parent always wins. Sounds under 6 s never count.
 - **Corners**: a live competition (`/competition/<slug>/`) keeps him quiet and calm so the person can focus; «خبزنا اليومي» never gets the "ignored" calls; service pages made in the admin get service-page words, not the home page's.
+- **The site's windows**: a social link's window (`#follow/facebook`…), a news item, a game, an activity, the meeting, the bell, a service page's clip (`#v/`) each get their own words; the two theatres are told apart («المسرح الأسود» / «المسرح الصامت»).
+- **The people**: the service leader's card and the technical support's card (Mena Zakaria, who built the site and Ordis) get a reaction once per visit (mouse dwell, or well in view on a phone); names are read from the card. Ordis jokes that Mena made him when someone annoys him or ignores him (owner 2026-12-10).
 - **Never reads what is typed**, never asks for personal data.
 - **No chat yet**: a tap is a playful reaction. The chat comes with Stage 04B (the real AI), only on the owner's order. Nothing on the site may promise it before then.
 - His lines: `lines.js` (ours) plus `lines-gpt.js` (written by GPT, reviewed), merged without replacing.

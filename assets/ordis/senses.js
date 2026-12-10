@@ -268,6 +268,65 @@
     let gRaf = 0;
     new MutationObserver(() => { if (!gRaf) gRaf = requestAnimationFrame(() => { gRaf = 0; watchGuide(); watchCover(); }); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['open'] });
 
+    /* the site's own windows (sheets): a social link's mini-experience (#follow/facebook…), a news item, a game,
+       an activity, the meeting, the bell, a service page's clip (#v/…). He reacts to WHAT opened, by its id and
+       its title, and tells the two theatres apart. */
+    const SHEET = [[/facebook|فيسبوك|فيس بوك/i, 'facebook'], [/instagram|إنستجرام|انستجرام|انستا/i, 'instagram'], [/tiktok|تيك ?توك/i, 'tiktok'],
+      [/youtube|يوتيوب/i, 'youtube'], [/whatsapp|واتساب|واتس/i, 'whatsapp'], [/voice|صوتك يهمنا/i, 'voice'],
+      [/المسرح الأسود|black-theatre/i, 'black'], [/صامت|silent/i, 'silent'], [/map|location|مكان|خريطة|الخريطة/i, 'maps'], [/call|اتصال|مكالمة/i, 'phone']];
+    const sheetTitle = () => {
+      const d = [...document.querySelectorAll('dialog[open], [role="dialog"]')].filter(x => !mine(x) && x.offsetWidth > 0).pop();
+      const h = d && d.querySelector('h1, h2, h3, [class*="title"]');
+      return ((h && h.textContent) || '').trim().slice(0, 80);
+    };
+    let lastSheet = '';
+    function onHash() {
+      const m = /^#(follow|news|game|activity|meeting|notifications|v)(?:\/([^?&]{1,80}))?/.exec(location.hash || '');
+      if (!m) { lastSheet = ''; return; }
+      if (location.hash === lastSheet) return;
+      lastSheet = location.hash;
+      setTimeout(() => {
+        const text = (m[2] || '') + ' ' + sheetTitle() + (m[1] === 'v' ? ' ' + location.pathname : '');
+        let sub = m[1] === 'follow' ? 'any' : m[1];
+        for (const [re, k] of SHEET) if (re.test(text)) { sub = k; break; }
+        if (m[1] === 'v' && !['black', 'silent'].includes(sub)) sub = 'clip';
+        N('sheet', { sub });
+      }, 700);
+    }
+    addEventListener('hashchange', onHash);
+    setTimeout(onHash, 1500);
+
+    /* the people on the home page: the service leader and the technical support (Mena Zakaria, who built the
+       site and Ordis). Mouse: a short dwell; a phone: once per visit, when the card is well in view. Names come
+       from the card itself, nothing invented. */
+    const PEOPLE = [['[data-area="contacts"]', 'leader'], ['[data-area="support"]', 'dev'], ['.footer__credit', 'dev']];
+    const who = el => { const n = el.querySelector('.person__name'); return n ? n.textContent.trim() : ''; };
+    function person(el, sub) {
+      const key = 'ordis-person-' + sub;
+      try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch {}
+      const r = el.getBoundingClientRect();
+      N('person', { sub, name: who(el), x: r.left + r.width / 2 });
+    }
+    let personT = 0;
+    document.addEventListener('pointerover', e => {
+      if (e.pointerType !== 'mouse' || mine(e.target)) return;
+      for (const [sel, sub] of PEOPLE) {
+        const el = e.target.closest && e.target.closest(sel);
+        if (el) { clearTimeout(personT); personT = setTimeout(() => person(el, sub), 900); return; }
+      }
+    }, true);
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(list => {
+        for (const en of list) if (en.isIntersecting && matchMedia('(pointer: coarse)').matches) {
+          const hit = PEOPLE.find(([sel]) => en.target.matches(sel));
+          if (hit) setTimeout(() => en.target.isConnected && person(en.target, hit[1]), 1200);
+        }
+      }, { threshold: 0.6 });
+      const seen = new WeakSet();
+      const scan = () => { for (const [sel] of PEOPLE) for (const el of document.querySelectorAll(sel)) if (!seen.has(el)) { seen.add(el); io.observe(el); } };
+      scan(); setInterval(scan, 4000);
+    }
+
     /* late at night, once per visit */
     const hr = new Date().getHours();
     if ((hr >= 23 || hr < 5)) setTimeout(() => { try { if (sessionStorage.getItem('ordis-night')) return; sessionStorage.setItem('ordis-night', '1'); } catch {} N('night'); }, 14000);

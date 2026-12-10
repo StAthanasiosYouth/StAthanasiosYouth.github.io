@@ -489,17 +489,18 @@
              select, videoStart, soundOff, soundOn, offline, online, rotate, submit, night, season, button…
        info: { sub, x, y } — sub picks a finer line (link kind…), x,y is where it happened */
     const lastKind = {};
-    const FACE_OF = { linkHover: 'thinking', linkClick: 'surprised', typing: 'typing', password: 'wink', scrollFast: 'dizzy',
+    const FACE_OF = { sheet: 'surprised', person: 'happy', linkHover: 'thinking', linkClick: 'surprised', typing: 'typing', password: 'wink', scrollFast: 'dizzy',
       scrollBottom: 'surprised', scrollTop: 'happy', tabBack: 'welcome', copy: 'confident', select: 'thinking', videoStart: 'surprised',
       soundOff: 'unsure', soundOn: 'happy', offline: 'confused', online: 'happy', rotate: 'dizzy', submit: 'confident', button: 'happy', image: 'surprised', night: 'sleepy', season: 'welcome', theme: 'surprised', idleLong: 'thinking' };
-    const GLYPH_OF = { linkHover: '?', select: '?', idleLong: '?', linkClick: '!', videoStart: '!', scrollBottom: '!', offline: '?', submit: '♥', online: '♥', tabBack: '♥', copy: '!' };
+    const GLYPH_OF = { sheet: '!', person: '♥', linkHover: '?', select: '?', idleLong: '?', linkClick: '!', videoStart: '!', scrollBottom: '!', offline: '?', submit: '♥', online: '♥', tabBack: '♥', copy: '!' };
     function notice(kind, info = {}) {
       const L = window.OrdisLines, now = Date.now();
       if (!L || el.classList.contains('ow--away') || down || mode !== 'idle') return false;
       const gap = L.GAP[kind] != null ? L.GAP[kind] : 20000;
       if (lastKind[kind] && now - lastKind[kind] < gap) return false;
       if (now - lastSay < (L.URGENT.includes(kind) ? 1200 : 4500)) return false;
-      const line = L.line(kind, info.sub, page, mood);
+      let line = L.line(kind, info.sub, page, mood);
+      if (line && line.includes('{name}')) line = line.replace('{name}', info.name || (info.sub === 'dev' ? 'مينا زكريا' : 'أمين الخدمة'));
       if (!line) return false;
       lastKind[kind] = now;
       if (asleep) { asleep = false; el.classList.remove('ow--sleep'); }

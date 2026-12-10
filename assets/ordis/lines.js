@@ -60,7 +60,8 @@
     about: { title: 'عن الأسرة', path: 'about/', mood: 'fun',
       greet: ['عاوز تعرف عننا؟ إحنا أسرة… وأنا أصغر واحد فيها 💛'], idle: [] },
     'about-site': { title: 'عن الموقع', path: 'about-site/', mood: 'fun',
-      greet: ['الموقع ده اتعمل بتعب… وأنا أحلى حتة فيه 😌'], idle: [] },
+      greet: ['الموقع ده اتعمل بتعب… وأنا أحلى حتة فيه 😌', 'هنا هتعرف مين عمل الموقع… ومين عملني أنا كمان 😏'],
+      idle: ['مينا زكريا عملني… فلو بقيت غلس، اللوم عليه 😏'] },
     legal: { title: 'الشروط والخصوصية', path: 'privacy/', mood: 'fun',
       greet: ['الشروط والخصوصية… أنا كمان مقرتهاش كلها 😅 بهزر، اقراها'], idle: [] },
     lost: { title: 'صفحة مش موجودة', path: '404.html', mood: 'fun',
@@ -123,6 +124,31 @@
     // a hymn: never dancing, never a joke about it; he listens, moves gently, warm words only
     hymnStart: { any: ['الله… ترنيمة حلوة 🎶', 'الترنيمة دي بتريّح القلب 💛', 'هسمع معاك… 🎶'] },
     hymnStop: { any: ['كانت حلوة أوي 💛', 'ربنا يفرّح قلبك 💛'] },
+    // a window of the site opened (lines.js sub from senses: the platform, the theatre, or what kind of window)
+    sheet: {
+      facebook: ['فيسبوك الأسرة! اعمل لايك… أنا معنديش صوابع 👍', 'بوستات الأسرة هنا… وأنا أول متابع 😎', 'فيسبوك؟ متقعدش تسكرول للصبح 😏'],
+      instagram: ['إنستجرام الأسرة! الصور دي أحلى من أي فلتر 📸', 'صورني معاهم… أنا فوتوجينيك 😎'],
+      tiktok: ['تيك توك الأسرة! فيديوهات قصيرة… وأنا مش بعرف أرقص 😅'],
+      youtube: ['قناة الأسرة! هات الفشار 🍿'],
+      whatsapp: ['الواتساب! ادخل الجروب… وسلّملي عليهم 📱', 'هتكلمهم؟ قولهم أورديس بيسلّم 👋'],
+      voice: ['صوتك يهمنا! قول اللي في قلبك… أنا مش ببص 🙈'],
+      maps: ['مكان الاجتماع! متتوهش… ولو تهت أنا مش هلومك 🗺️'],
+      phone: ['هتتصل؟ قولهم أورديس بيسلّم 📞'],
+      black: ['المسرح الأسود! النور بيرسم الحكاية في الضلمة ✨', 'أسود؟ متقلقش… أنا منوّر 😎'],
+      silent: ['المسرح الصامت! من غير ولا كلمة… وأنا كمان هسكت 🤫', 'صامت؟ تحدي كبير ليا والله 🤐'],
+      clip: ['مقطع! وريني وريني 👀🍿'],
+      news: ['خبر جديد! فضولي هيموتني… اقرا بسرعة 📰'],
+      game: ['لعبة؟! أنا جاهز… بس متغلبنيش 🎮'],
+      activity: ['ده نشاط حلو… بص على التفاصيل 👀'],
+      meeting: ['الاجتماع الجاي! متتأخرش… أنا بعدّ الدقايق ⏳'],
+      notifications: ['الإشعارات! كل جديد هنا 🔔'],
+      any: ['فتحت حاجة! وريني وريني 👀']
+    },
+    // the people on the home page ({name} is read from the card itself)
+    person: {
+      leader: ['ده {name}، أمين الخدمة! أي سؤال كلّمه… هو مش بيعض 😄', 'أمين الخدمة! الراجل اللي شايل الخدمة على كتافه 💪', '{name}… لو عندك سؤال عن الاجتماع، ده العنوان 👆'],
+      dev: ['ده {name}… اللي برمجني! لو لقيت فيا غلطة اشتكيله هو مش أنا 😅', 'الدعم الفني! لو حاجة باظت هو يصلحها… وأنا أتفرج 🛠️', 'مينا زكريا عملني… فلو بقيت غلس، اللوم عليه 😏', 'ده أبويا التقني 🤖❤️ بس متقولوش إني قلت كده']
+    },
     // a play / film / video with sound: he WATCHES (never hymn words, never a dance)
     showStart: { any: ['عرض! هقعد أتفرج بهدوء 🍿', 'شششش… بدأ 🤫', 'أنا متابع معاك… متكلمنيش دلوقتي 👀', 'استنى أقعد كويس… 🎬'] },
     showStop: { any: ['تحفة! 👏👏', 'برافو! 👏', 'خلص؟ كنت مندمج خالص 🥺'] },
@@ -165,6 +191,7 @@
     soundStart: ['بسمع معاك بهدوء.'],
     soundStop: ['ربنا يفرح قلبك.'],
     welcomeStart: ['أهلًا بيك.'],
+    sheet: { any: ['خد وقتك.'] },
     guideOpen: ['تعالى نشوف مع بعض.'],
     guideStep: { any: ['خد وقتك.'] },
     tabBack: ['أهلًا بيك تاني.'],
@@ -175,9 +202,9 @@
 
   // how long before the same kind of reaction can fire again (ms)
   const GAP = { linkHover: 9000, button: 25000, image: 30000, linkClick: 4000, typing: 30000, password: 60000, scrollFast: 25000, scrollBottom: 60000, scrollTop: 60000,
-    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000 };
+    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, sheet: 2500, person: 4000, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000 };
   // these may cut into a bubble that is still showing
-  const URGENT = ['guideStep', 'guideOpen', 'guideEnd', 'introEnd', 'linkClick', 'password', 'submit', 'soundOff', 'soundOn', 'offline', 'online', 'tabBack'];
+  const URGENT = ['guideStep', 'guideOpen', 'guideEnd', 'introEnd', 'linkClick', 'password', 'submit', 'soundOff', 'soundOn', 'offline', 'online', 'tabBack', 'sheet'];
 
   /* ---------- the church year (Coptic Orthodox dates on the Gregorian calendar) ---------- */
   function easter(y) {                       // Orthodox Easter: Julian computus + 13 days (1900–2099)
@@ -273,14 +300,16 @@
     grab: ['إيه ده!', 'واخدني فين؟', 'براحة عليا!', 'يا ساتر!'],
     whee: ['وييييي!'],
     bump: ['آي!', 'أوبا!', 'بالراحة!'],
-    dizzy: ['الدنيا بتلف…'],
+    dizzy: ['الدنيا بتلف…', 'يا مينا زكريا… تعالى شوف عملوا فيا إيه 😵‍💫'],
     show: ['هيييه! 🎉'],
-    enough: ['خلاص يا عم كفاية 😅'],
+    enough: ['خلاص يا عم كفاية 😅', 'كان يوم أسود يوم ما عملني مينا زكريا 😤', 'هشتكيك لمينا زكريا… هو اللي برمجني 😤', 'مينا زكريا مبرمجنيش على كده والله 😩'],
     tap: ['هاه؟ أنا صاحي! 😄', 'بتزغزغني كده 😆', 'أيوه، أنا هنا جنبك 👋', 'دوسة حلوة… كمان؟ 😁', 'أنا أورديس، رفيقك في الموقع 🤖', 'إيه؟ كنت بفكر في حاجة مهمة… نسيتها 😅']
   };
 
   /* merge the GPT lines (ordis-lines-gpt.js) into ours: arrays are added, never replaced */
   let ignoredSets = [IGNORED.slice()];
+  // he tells on you to the one who built him
+  ignoredSets.push(['بس بس… أنا هنا! 👋', 'هو أنا شفاف؟ ولا إيه؟ 👀', 'ماشي… هقول لمينا زكريا إنك مطنشني 😒']);
   const G = window.OrdisLinesGPT;
   if (G) {
     const add = (to, from) => { for (const t of from || []) if (!to.includes(t)) to.push(t); };
