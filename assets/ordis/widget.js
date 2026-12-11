@@ -150,8 +150,9 @@
     /* more moves (owner 2026-12-11: «حركات وتفاعلات أكتر»): a body move for a moment (ordis.css .ow--m-…) */
     const MOVES = { wiggle: 700, flip: 900, bounce: 1100, jelly: 800, nod: 900, peek: 1400, shiver: 700, twist: 900 };
     let moveT = 0;
+    const held = () => document.documentElement.classList.contains('spot-on');
     function move(name) {
-      if (RM.matches || !MOVES[name] || el.classList.contains('ow--away')) return;
+      if (RM.matches || !MOVES[name] || el.classList.contains('ow--away') || held()) return;
       for (const k of Object.keys(MOVES)) el.classList.remove('ow--m-' + k);
       void el.offsetWidth;
       el.classList.add('ow--m-' + name);
@@ -234,6 +235,8 @@
       }
       // the drift: only while he rests; touched or flying, it melts back to his real spot
       if (mode !== 'idle' || down) dTo = { x: 0, y: 0 };
+      // the page tour is on (tour/spotlight.js, html.spot-on): he holds still where he is, so its light stays on him (owner 2026-12-11)
+      if (held()) { dTo = { x: 0, y: 0 }; dx = dy = 0; }
       const dk = Math.min(1, dt * (mode === 'idle' ? 0.0026 : 0.02));
       dx += (dTo.x - dx) * dk; dy += (dTo.y - dy) * dk;
       // pixel exhaust while moving fast
@@ -449,6 +452,7 @@
       }
       if (mood !== 'calm' && !asleep && mode === 'idle' && !reacting && !down && !el.classList.contains('ow--hover') && !el.classList.contains('ow--away')
           && now - lastTrick > trickGap && now - lastAct < 120000) {
+        if (held()) { lastTrick = now; return; }
         lastTrick = now; trickGap = 5000 + Math.random() * 6000;     // owner 2026-12-11: more moves, short gaps
         const t = pick(['spin', 'spin2', 'wiggle', 'flip', 'bounce', 'jelly', 'twist', 'peek']);
         if (t === 'spin') doSpin(1, 700); else if (t === 'spin2') doSpin(2, 1000); else move(t);
@@ -652,7 +656,7 @@
     /* ---------- stay out of the way: fly to a free spot (rects = things he must not cover), and back ---------- */
     let parked = null;
     function avoid(rects) {
-      if (mode !== 'idle' || down) return;
+      if (mode !== 'idle' || down || held()) return;
       size();
       const b = bounds(), mine = { x, y };
       const over = (px, py) => rects.reduce((s, r) => s + Math.max(0, Math.min(px + w, r.right) - Math.max(px, r.left)) * Math.max(0, Math.min(py + h, r.bottom) - Math.max(py, r.top)), 0);
