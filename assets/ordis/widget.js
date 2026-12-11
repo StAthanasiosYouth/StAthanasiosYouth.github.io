@@ -477,7 +477,7 @@
     // the opening (intro-card.js) is still on: the chat would open behind it (owner 2026-12-11), so he laughs instead
     const INTRO_TAP = ['هههه بتزغزغني 😆 بس علشان أفتح معاك شات، ادخل الموقع الأول 👇', 'ههه كفاية زغزغة 😂 ادخل الموقع الأول وأنا أفتحلك الشات 💬',
       'إنت بتزغزغني وإحنا لسه على الباب؟ 😆 ادخل الأول وبعدين نتكلم 💬', 'استنى استنى 😂 دوس «ادخل الموقع» الأول، وأنا جوه مستنيك نتكلم 🤖'];
-    const introOn = () => document.documentElement.hasAttribute('data-intro') || !!document.querySelector('.ic:not([hidden])');
+    const introOn = () => document.documentElement.hasAttribute('data-intro') || !!document.querySelector('div.ic:not([hidden])');   // div: an icon svg.ic is not the opening
     function open() {
       touch();
       if (introOn()) {

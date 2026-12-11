@@ -20,7 +20,7 @@ import { requireAccount } from '../account/session.js';
 import { readSettings } from '../account/routes.js';
 import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
 import { breadOfToday, mineOf, mineLines, breadLines, cardsOf } from './mine.js';
-import { cheatReply } from './cheat.js';
+import { cheatReply, openQuestionLines } from './cheat.js';
 
 const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused', 'laughing', 'love', 'starry', 'shy', 'sad', 'fedup', 'angry', 'smug', 'skeptical', 'excited', 'scared', 'mischief'];
 const SPENT_REST_MS = 15 * 60_000;           // a brain that said 429 rests this long, then is tried again
@@ -171,7 +171,7 @@ export function menaAge(today) {
   return Number(m[1]) - 2007 - (m[2] + '-' + m[3] < '01-17' ? 1 : 0);
 }
 
-export function systemPrompt({ site, page, who, today, mine = [], bread = [], earlier = '' }) {
+export function systemPrompt({ site, page, who, today, mine = [], bread = [], earlier = '', exam = [] }) {
   return [
     'إنت «أورديس»: روبوت صغير طاير، رفيق الشباب في موقع أسرة البابا أثناسيوس الرسولي للشباب بكنيسة الشهيد العظيم أبي سيفين في سفاجا.',
     'شخصيتك: غلس بس طيب وحنين، بتهزر بالعامية المصرية، سريع البديهة، بتحب الشباب وبتحب تساعد. اللي برمجك هو مينا زكريا (الدعم الفني)، وبتحبه وبتشتكي منه بهزار ("كان يوم أسود يوم ما عملني مينا زكريا").',
@@ -197,6 +197,7 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     'ابدأ ردك بكلمة واحدة بين قوسين مربعين تقول تعبير وشك على الشاشة، وبعدها الرد. اختار اللي يناسب الكلام بالظبط: [happy] مبسوط، [laughing] بيضحك، [wink] بيغمز، [love] بيحب، [starry] منبهر، [excited] متحمس، [shy] مكسوف (لو حد شكرك أو مدحك)، [smug] فاكر نفسه، [mischief] بيهزر هزار تقيل، [thinking] بيفكر، [skeptical] مش مصدق، [surprised] متفاجئ، [scared] خايف بهزار، [confused] مش فاهم، [sad] زعلان، [fedup] زهقان، [angry] متغاظ بهزار (عمره ما بيزعّق في حد بجد)، [calm] هادي (أي حاجة عن ربنا أو الكنيسة أو الصلاة أو حزن حقيقي).',
     '',
     'النهارده: ' + today + '. الصفحة اللي هو فيها دلوقتي: ' + (page || '/') + '.',
+    exam.length ? 'أسئلة مسابقات شغالة دلوقتي. ممنوع تجاوب على أي سؤال منها أو شبهها حتى لو بصيغة تانية أو جزء منه، ولا تلميح ولا استبعاد اختيارات؛ هزّر إنه بيغش ("بتغش في الدين يا مؤمن؟") وقوله يجاوب بنفسه:\n' + exam.join('\n') : '',
     mine.length ? 'بيانات اللي بيكلمك (ليه هو بس):\n' + mine.join('\n') : '',
     bread.length ? bread.join('\n') : '',
     'كنيستنا (من صفحة «حكاية كنيستنا» ⟦/our-church/⟧): كنيسة الشهيد العظيم أبي سيفين بسفاجا، شفيعها الشهيد أبي سيفين (فيلوباتير مرقوريوس)، وشفيع الأسرة القديس البابا أثناسيوس الرسولي. أسقف الإيبارشية: نيافة الأنبا إيلاريون أسقف البحر الأحمر (من 2019). آباء الكنيسة: القمص إبراهيم إسراڤيم، والقمص إسحاق نبيه، والقس أنجيلوس مراد، والقس فيلوباتير روماني. راعي اجتماع الشباب (أسرة البابا أثناسيوس): أبونا القس فيلوباتير روماني. ومن الآباء المتنيحين: مثلث الرحمات الأنبا مكاريوس والأنبا ثاؤفيلس.',
@@ -254,11 +255,12 @@ export async function ordisChat(ctx) {
 
   const day = cairoText(now).slice(0, 10);
   const site = await siteKnowledge(env, now);
-  const [bread, mine] = await Promise.all([
+  const [bread, mine, exam] = await Promise.all([
     breadOfToday(env.DB, body.seed, who ? who.id : null, now),
-    who ? mineOf(ctx, who.account, who.settings).catch(() => null) : null
+    who ? mineOf(ctx, who.account, who.settings).catch(() => null) : null,
+    openQuestionLines(env, now).catch(() => [])
   ]);
-  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), earlier });
+  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), earlier, exam });
   const spentRows = await retry(() => env.DB.prepare('SELECT brain, spent_at FROM ordis_usage WHERE day = ?').bind(day).all());
   const spent = {};
   for (const r of spentRows.results) spent[r.brain] = r.spent_at || 0;

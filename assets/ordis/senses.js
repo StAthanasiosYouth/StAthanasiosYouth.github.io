@@ -367,7 +367,7 @@
     addEventListener('scroll', () => { if (Math.abs(scrollY) > 40) scrolledAt = Date.now(); }, { passive: true });
     setInterval(() => {
       const L = window.OrdisLines, p = L && L.PAGES[widget.page];
-      if (!L || widget.mood === 'calm' || (p && p.noNag) || document.hidden || Date.now() - scrolledAt > 9000) { here = null; return; }
+      if (!L || widget.mood === 'calm' || (p && (p.noNag || p.noSpots)) || document.hidden || Date.now() - scrolledAt > 9000) { here = null; return; }
       // the smallest part not yet talked about that crosses the middle of the screen (side by side: each in turn)
       const mid = innerHeight * 0.5;
       let best = null, bestH = Infinity;

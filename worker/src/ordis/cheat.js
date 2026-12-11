@@ -8,7 +8,7 @@
  *   away   they brought it from somewhere else («إنت فاكرني مش هعرف إن السؤال ده من المسابقة يا ذكي؟»)
  * Matching is on normalised Arabic: the whole question inside the message, or most of its words.
  */
-import { retry } from '../lib/db.js';
+import { retry, cairoText } from '../lib/db.js';
 
 const TTL = 5 * 60_000;
 let cache = { at: 0, list: [] };
@@ -36,26 +36,28 @@ export function asks(message, q) {
   if (!m || !nq) return false;
   if (nq.length >= 8 && m.includes(nq)) return true;
   const qw = [...new Set(words(q.text))];
-  if (qw.length < 2) return false;
+  if (qw.length < 2) return nq.length >= 5 && m.includes(nq);
   const mw = new Set(words(message));
-  const same = qw.filter(w => mw.has(w)).length;
-  if (same >= 2 && same / qw.length >= 0.75) return true;
+  const same = qw.filter(w => mw.has(w) || [...mw].some(m => m.length >= 3 && (m.includes(w) || w.includes(m)))).length;
+  if (same >= 2 && same / qw.length >= 0.6) return true;
   // the question in other words, with its choices pasted in
   const choices = (q.choices || []).map(c => norm(c.text)).filter(c => c.length >= 2);
   const named = choices.filter(c => (' ' + m + ' ').includes(' ' + c + ' ')).length;
-  return named >= 2 && same >= 1 && same / qw.length >= 0.5;
+  return named >= 2 || (named >= 1 && same >= 1 && same / qw.length >= 0.5);
 }
 
 async function openQuestions(env, now) {
   if (now - cache.at < TTL) return cache.list;
   let list = [];
+  const wall = cairoText(now).replace(' ', 'T');
   try {
     const rows = await retry(() => env.DB.prepare(
       `SELECT l.slug, v.def FROM comp_live l JOIN comp_versions v ON v.comp_id = l.comp_id AND v.version = l.version
-       WHERE l.closed_at IS NULL OR l.closed_at = ''`).all());
+       WHERE l.closed_at IS NULL OR l.closed_at = '' OR l.closed_at > ?`).bind(wall).all());
     for (const r of rows.results || []) {
       let def;
       try { def = JSON.parse(r.def); } catch { continue; }
+      if (def && def.endAt && wall > String(def.endAt).replace(' ', 'T')) continue;     // its time is over: fair game
       for (const q of (def && def.questions) || []) {
         if (q && q.text) list.push({ slug: r.slug, text: String(q.text).slice(0, 400), choices: (q.choices || []).map(c => ({ text: String((c && c.text) || '').slice(0, 120) })) });
       }
@@ -78,6 +80,12 @@ const AWAY = [
   'يعني أنا معرفتش إن السؤال ده من المسابقة؟ 😏 ذاكر وجاوب، وأنا هشجّعك من هنا',
   'سؤال مسابقة شغالة؟ 🤨 لا يا عم، أنا روبوت شريف… روح جاوب بنفسك'
 ];
+
+/* the open questions for the brain's prompt, so it refuses them even asked in other words (owner 2026-12-11) */
+export async function openQuestionLines(env, now = Date.now()) {
+  const list = await openQuestions(env, now);
+  return list.slice(0, 60).map(q => '- ' + q.text.replace(/\s+/g, ' ').slice(0, 160));
+}
 
 /* the reply when the last message asks an open competition's question, else null */
 export async function cheatReply(env, text, page, now = Date.now(), rnd = Math.random) {

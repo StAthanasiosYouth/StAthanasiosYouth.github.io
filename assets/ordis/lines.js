@@ -48,10 +48,10 @@
       greet: ['صفحة خدمة! تعالى نشوف بيعملوا إيه 👀', 'الخدمة دي فيها ناس بتتعب بجد… اتفرج 💛'],
       idle: ['لو عاوز تشارك… كلّم الخدمة من تحت 👇', 'الكروت دي فيها مقاطع حلوة… افتح واحد 🎬'],
       on: { showStart: ['عرض! هقعد أتفرج بهدوء 🍿', 'شششش… المقطع بدأ 🤫'] } },
-    // inside a live competition (the engine): he stays out of the way so the person can focus
-    'competition-live': { title: 'مسابقة', path: 'competition/', mood: 'calm',
-      greet: ['بالتوفيق! أنا هسكت خالص علشان تركّز 🤐', 'ركّز… أنا ساكت وبشجعك من بعيد 💪'],
-      idle: [] },
+    // inside a live competition (owner 2026-12-11: he is there like everywhere, cheering; never an answer)
+    'competition-live': { title: 'مسابقة', path: 'competition/', mood: 'fun', noSpots: true,   // no line on a question: no hints, no «اسألني»
+      greet: ['بالتوفيق! أنا هشجعك من هنا… بس الإجابات عليك إنت 😏', 'مسابقة! ركّز ومتبصليش كده، مش هغشّشك 🤐', 'يلا يا بطل… وأنا معاك بالتشجيع بس 💪'],
+      idle: ['متبصليش كده… الإجابة مش عندي 😏', 'فكّر بهدوء… إنت أشطر مما فاكر 💪', 'أنا ساكت أهو… بس بشجعك من جوايا 📣', 'لو سألتني على إجابة هبلّغ مينا 😤', 'خد وقتك… المسابقة مش هتجري 😄', 'سؤال صعب؟ ركّز تاني… إنت قدها 🤩'] },
     events: { title: 'الفعاليات', path: 'events/', mood: 'fun',
       greet: ['رحلات وفعاليات! احجز بدري، الأماكن بتخلص بسرعة 🚌'],
       idle: ['لو رحلة… خدني معاك، أنا خفيف 🎒'] },
