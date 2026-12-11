@@ -9,7 +9,7 @@
  */
 import { retry, cairoText } from '../lib/db.js';
 
-const TTL = 2 * 60_000;           // questions change: read again often
+const TTL = 2 * 60_000;           // questions change (the admin edits them): read again often
 let cache = { at: 0, list: [] };
 export function forgetCheat() { cache = { at: 0, list: [] }; }
 
