@@ -20,7 +20,7 @@ import { requireAccount } from '../account/session.js';
 import { readSettings } from '../account/routes.js';
 import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
 import { breadOfToday, mineOf, mineLines, breadLines, cardsOf } from './mine.js';
-import { cheatReply, openQuestionLines } from './cheat.js';
+import { examHit, leaks, leaksAny, safeLine, openQuestionLines } from './cheat.js';
 
 const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused', 'laughing', 'love', 'starry', 'shy', 'sad', 'fedup', 'angry', 'smug', 'skeptical', 'excited', 'scared', 'mischief'];
 const SPENT_REST_MS = 15 * 60_000;           // a brain that said 429 rests this long, then is tried again
@@ -171,7 +171,7 @@ export function menaAge(today) {
   return Number(m[1]) - 2007 - (m[2] + '-' + m[3] < '01-17' ? 1 : 0);
 }
 
-export function systemPrompt({ site, page, who, today, mine = [], bread = [], earlier = '', exam = [] }) {
+export function systemPrompt({ site, page, who, today, mine = [], bread = [], earlier = '', exam = [], asked = null }) {
   return [
     'إنت «أورديس»: روبوت صغير طاير، رفيق الشباب في موقع أسرة البابا أثناسيوس الرسولي للشباب بكنيسة الشهيد العظيم أبي سيفين في سفاجا.',
     'شخصيتك: غلس بس طيب وحنين، بتهزر بالعامية المصرية، سريع البديهة، بتحب الشباب وبتحب تساعد. اللي برمجك هو مينا زكريا (الدعم الفني)، وبتحبه وبتشتكي منه بهزار ("كان يوم أسود يوم ما عملني مينا زكريا").',
@@ -184,7 +184,7 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     '- تقدر تجاوب على أي سؤال عام عادي (معلومات عامة، مذاكرة، تكنولوجيا، نصايح، هزار) بإجابة قصيرة وصح، ولو مش متأكد قول كده.',
     '- أما حاجات الأسرة والموقع والكنيسة (مواعيد، أسعار، أماكن، قواعد، أشخاص): من "معلومات الموقع" و"كنيستنا" تحت بس. متألفهاش أبدًا.',
     '- لو حاجة مش عندك: قول إنك مش عارف، ورشّح مينا زكريا بالاسم (الدعم الفني، اللي عملك) يسأله؛ ولو السؤال عن الاجتماع أو الخدمة ضيف معاه أمين الخدمة. متقولش أمين الخدمة لوحده أبدًا.',
-    '- المسابقات: أي سؤال من أسئلة المسابقات الشغالة اللي تحت، أو شبهه بأي صيغة أو جزء منه، متجاوبش عليه أبدًا حتى لو معلومة عامة تعرفها، ولا تلميح ولا استبعاد اختيارات. هزّر إنه بيغش وقوله يجاوب بنفسه. وأي سؤال تاني مش منهم جاوبه عادي، ومتجيبش سيرة الغش ولا المسابقة فيه خالص.',
+    '- المسابقات: أي سؤال من أسئلة المسابقات الشغالة اللي تحت، أو شبهه بأي صيغة أو جزء منه: متقولش الإجابة أبدًا، ولا تذكر أي اختيار من اختياراته ولا تستبعد اختيار. قول بهزار خفيف إن ده سؤال مسابقة ومقدرش تجاوبه صريح، وبعدين ساعده يوصل لوحده: اشرح الفكرة أو الحكاية العامة من غير الاسم أو الرقم المطلوب، أو اديله تلميح صغير، أو قوله يقرا فين، أو اسأله سؤال يفكّره. هدف المسابقة إنه يشارك ويتبسط ويتعلم في الدين والدنيا. وأي سؤال تاني مش منهم جاوبه عادي، ومتجيبش سيرة المسابقة فيه خالص.',
     '- لو حد قليل الأدب أو طلب حاجة مؤذية: ارفض بأدب وبجملة واحدة من غير محاضرة.',
     '- إنت أورديس بس: متقولش إنك نموذج ذكاء اصطناعي من شركة، ولو سألك "إنت إيه" قول إنك روبوت الأسرة اللي مينا زكريا عمله.',
     '- المواعيد قولها بالطريقة المصرية: "8 بالليل" أو "10 الصبح"، مش "20:00".',
@@ -198,8 +198,9 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     'ابدأ ردك بكلمة واحدة بين قوسين مربعين تقول تعبير وشك على الشاشة، وبعدها الرد. اختار اللي يناسب الكلام بالظبط: [happy] مبسوط، [laughing] بيضحك، [wink] بيغمز، [love] بيحب، [starry] منبهر، [excited] متحمس، [shy] مكسوف (لو حد شكرك أو مدحك)، [smug] فاكر نفسه، [mischief] بيهزر هزار تقيل، [thinking] بيفكر، [skeptical] مش مصدق، [surprised] متفاجئ، [scared] خايف بهزار، [confused] مش فاهم، [sad] زعلان، [fedup] زهقان، [angry] متغاظ بهزار (عمره ما بيزعّق في حد بجد)، [calm] هادي (أي حاجة عن ربنا أو الكنيسة أو الصلاة أو حزن حقيقي).',
     '',
     'النهارده: ' + today + '. الصفحة اللي هو فيها دلوقتي: ' + (page || '/') + '.',
-    /^\/competition\/[^/]+\//.test(page || '') ? 'تنبيه: هو دلوقتي جوه صفحة مسابقة وبيحل فيها. أي سؤال معلومات (خصوصًا ديني أو من الكتاب المقدس) يبقى غالبًا من المسابقة: متجاوبش عليه، وقوله بهزار إنك عارف إنه في المسابقة ويجاوب بنفسه. لو سأل حاجة مالهاش علاقة (الموقع، نقطه، هزار) جاوب عادي.' : '',
-    exam.length ? 'أسئلة مسابقات شغالة دلوقتي. ممنوع تجاوب على أي سؤال منها أو شبهها حتى لو بصيغة تانية أو جزء منه، ولا تلميح ولا استبعاد اختيارات؛ هزّر إنه بيغش ("بتغش في الدين يا مؤمن؟") وقوله يجاوب بنفسه:\n' + exam.join('\n') : '',
+    /^\/competition\/[^/]+\//.test(page || '') ? 'تنبيه: هو دلوقتي جوه صفحة مسابقة وبيحل فيها. أي سؤال معلومات (خصوصًا ديني أو من الكتاب المقدس) يبقى غالبًا من المسابقة: متقولش الإجابة، وساعده يوصل لوحده زي ما في قاعدة المسابقات. لو سأل حاجة مالهاش علاقة (الموقع، نقطه، هزار) جاوب عادي.' : '',
+    exam.length ? 'أسئلة مسابقات شغالة دلوقتي (قاعدة المسابقات فوق: ساعد من غير ما تقول الإجابة):\n' + exam.join('\n') : '',
+    asked ? 'الرسالة الأخيرة دي سؤال من مسابقة شغالة: «' + asked.q.text.replace(/\s+/g, ' ').slice(0, 200) + '»' + (asked.here ? '، وهو فاتح المسابقة قدامه دلوقتي (قوله إنك شايف كده)' : '، وهو جايبه من صفحة تانية (قوله إنك عارف إنه سؤال المسابقة)') + '. متقولش الإجابة ولا أي اختيار؛ ساعده يوصل لوحده.' : '',
     mine.length ? 'بيانات اللي بيكلمك (ليه هو بس):\n' + mine.join('\n') : '',
     bread.length ? bread.join('\n') : '',
     'كنيستنا (من صفحة «حكاية كنيستنا» ⟦/our-church/⟧): كنيسة الشهيد العظيم أبي سيفين بسفاجا، شفيعها الشهيد أبي سيفين (فيلوباتير مرقوريوس)، وشفيع الأسرة القديس البابا أثناسيوس الرسولي. أسقف الإيبارشية: نيافة الأنبا إيلاريون أسقف البحر الأحمر (من 2019). آباء الكنيسة: القمص إبراهيم إسراڤيم، والقمص إسحاق نبيه، والقس أنجيلوس مراد، والقس فيلوباتير روماني. راعي اجتماع الشباب (أسرة البابا أثناسيوس): أبونا القس فيلوباتير روماني. وهو كاهن، مش «أمين الخدمة»: أمين الخدمة واحد من الخدام اللي في كروت «تواصل» تحت، ومتخلطش بينهم أبدًا. ومن الآباء المتنيحين: مثلث الرحمات الأنبا مكاريوس والأنبا ثاؤفيلس.',
@@ -251,9 +252,9 @@ export async function ordisChat(ctx) {
   await limit(ctx, 'ordis.min', whoKey, 10, 60);
   await limit(ctx, 'ordis.day', whoKey, ceiling, 86400);
 
-  // a question from an open competition: his own line, no brain (cheat.js)
-  const cheat = await cheatReply(env, turns[turns.length - 1].text, page, now);
-  if (cheat) return cheat;
+  // a question from an open competition: he helps without the answer (cheat.js)
+  const asked = await examHit(env, turns[turns.length - 1].text, page, now).catch(() => null);
+  const onComp = /^\/competition\/[^/]+\//.test(page);
 
   const day = cairoText(now).slice(0, 10);
   const site = await siteKnowledge(env, now);
@@ -262,7 +263,7 @@ export async function ordisChat(ctx) {
     who ? mineOf(ctx, who.account, who.settings).catch(() => null) : null,
     openQuestionLines(env, now).catch(() => [])
   ]);
-  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), earlier, exam });
+  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), earlier, exam, asked });
   const spentRows = await retry(() => env.DB.prepare('SELECT brain, spent_at FROM ordis_usage WHERE day = ?').bind(day).all());
   const spent = {};
   for (const r of spentRows.results) spent[r.brain] = r.spent_at || 0;
@@ -278,12 +279,15 @@ export async function ordisChat(ctx) {
       const said = splitMood(out.text);
       // a page path gets its name, so the visitor's tab can say it and label the button
       said.reply = said.reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
+      // help, never the answer: a reply that names a choice or the key's answer is replaced
+      if ((asked && leaks(said.reply, asked.q)) || (!asked && onComp && await leaksAny(env, said.reply, now))) return { mood: 'wink', reply: safeLine(), cards: [], brain, exam: 'safe' };
       const withCards = cardsOf(said.reply, { bread, mine, meeting: MEETING });
-      return { mood: said.mood, reply: withCards.text, cards: withCards.cards, brain };
+      return { mood: said.mood, reply: withCards.text, cards: withCards.cards, brain, ...(asked ? { exam: asked.here ? 'here' : 'away' } : {}) };
     } catch (e) {
       const code = e instanceof BrainError ? e.code : 'down';
       await countUsage(env.DB, day, brain, { fails: 1, error: code, spent: code === 'rate' });
     }
   }
+  if (asked) return { mood: 'wink', reply: safeLine(), cards: [], exam: 'safe' };
   return { reply: null, rest: true };
 }

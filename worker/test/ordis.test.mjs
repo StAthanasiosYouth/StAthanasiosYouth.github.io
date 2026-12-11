@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness, fakeGoogle } from './helpers.mjs';
 import { forgetOrdis, digest, splitMood, systemPrompt } from '../src/ordis/public.js';
-import { forgetCheat, asks } from '../src/ordis/cheat.js';
+import { forgetCheat, asks, leaks } from '../src/ordis/cheat.js';
 
 const P = 'p@example.com';
 
@@ -184,26 +184,41 @@ test('fresh lines: one brain call a day, unsafe lines dropped, served to the sit
   assert.equal(cleanFresh('{"hero":["جملة واحدة حلوة 😎"]}'), null);
 });
 
-test('a question from an open competition: his own line, no brain; on its page he says it is right in front of you', async () => {
+test('a question from an open competition: he helps without the answer; a reply naming a choice is replaced', async () => {
   const { h, admin } = await world();
   forgetCheat();
   await admin('POST', 'ordis', { on: true, keys: { groq: 'groq-key-1234567890' } });
   forgetOrdis();
-  const def = { questions: [{ id: 'q1', type: 'single', text: 'مين بنى الفُلك؟', choices: [{ id: 'a', text: 'نوح' }, { id: 'b', text: 'موسى' }, { id: 'c', text: 'إبراهيم' }] }] };
+  const def = { scoring: true, questions: [{ id: 'q1', type: 'single', text: 'مين بنى الفُلك؟', correct: 'a', choices: [{ id: 'a', text: 'نوح' }, { id: 'b', text: 'موسى' }, { id: 'c', text: 'إبراهيم' }] }] };
   await h.db.prepare("INSERT INTO comp_versions (comp_id, version, slug, def, synced_ms) VALUES ('c1', 'v1', 'quiz', ?, 0)").bind(JSON.stringify(def)).run();
   await h.db.prepare("INSERT INTO comp_live (slug, comp_id, version, closed_at, finalized_at, updated_ms) VALUES ('quiz', 'c1', 'v1', NULL, NULL, 0)").run();
-  const seen = [];
-  const ask = (page, text) => h.call('/v1/ordis/chat', { method: 'POST', fetch: brainsFetch(seen), body: { page, turns: [{ role: 'user', text }] } });
+  let say = '[wink] ده سؤال مسابقة 😏 بس افتكر حكاية الطوفان في سفر التكوين';
+  const systems = [];
+  const fetchFn = async (url, init) => {
+    const body = JSON.parse(init.body);
+    systems.push(body.messages[0].content);
+    return Response.json({ choices: [{ message: { content: say } }], usage: { total_tokens: 50 } });
+  };
+  const ask = (page, text) => h.call('/v1/ordis/chat', { method: 'POST', fetch: fetchFn, body: { page, turns: [{ role: 'user', text }] } });
   const here = (await ask('/competition/quiz/', 'مين اللي بنى الفلك؟')).body;
-  assert.equal(here.cheat, 'here');
+  assert.equal(here.exam, 'here');
+  assert.match(here.reply, /الطوفان/);
+  assert.ok(systems[0].includes('مين بنى الفُلك') && systems[0].includes('فاتح المسابقة قدامه'));
+  assert.ok(!systems[0].includes('نوح'), 'the brain never gets the key or the choices');
   const away = (await ask('/news/', 'مين بني الفلك نوح ولا موسى')).body;
-  assert.equal(away.cheat, 'away');
-  assert.equal(seen.length, 0, 'no brain was asked');
+  assert.equal(away.exam, 'away');
+  // a reply that names a choice (the answer, or ruling one out) never goes out
+  say = '[wink] مش موسى أكيد 😉';
+  const safe = (await ask('/news/', 'مين بنى الفلك؟')).body;
+  assert.equal(safe.exam, 'safe');
+  assert.ok(!/موسى|نوح/.test(safe.reply));
+  assert.ok(leaks('اسمه نوح طبعًا', { secrets: ['نوح'] }) && !leaks('افتكر الطوفان', { secrets: ['نوح'] }));
+  say = '[happy] اتبنت سنة كذا';
   const fair = (await ask('/news/', 'مين بنى الكنيسة؟')).body;
-  assert.equal(fair.brain, 'groq');
+  assert.equal(fair.exam, undefined);
   assert.ok(asks('مين بنى الفلك', def.questions[0]) && !asks('الفلك جميل', def.questions[0]));
   // closed: fair game again
   forgetCheat();
   await h.db.prepare("UPDATE comp_live SET closed_at = '2026-12-01T00:00'").run();
-  assert.equal((await ask('/news/', 'مين بنى الفلك؟')).body.brain, 'groq');
+  assert.equal((await ask('/news/', 'مين بنى الفلك؟')).body.exam, undefined);
 });

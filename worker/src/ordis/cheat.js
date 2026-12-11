@@ -1,12 +1,11 @@
 /*
  * ORDIS — he never answers a question from a competition that is still open (owner 2026-12-11).
  *
- * Before any brain is asked, the visitor's last message is matched against the questions of the open competitions
- * (comp_live + comp_versions; closed ones are fair game). A match gets one of his own lines, no brain call:
- *   here   the visitor is on that competition's page: the question is in front of them
- *          («طب سمّي الله في قلبك كده وجاوب، بدل ما أبلّغ عليك»)
- *   away   they brought it from somewhere else («إنت فاكرني مش هعرف إن السؤال ده من المسابقة يا ذكي؟»)
- * Matching is on normalised Arabic: the whole question inside the message, or most of its words.
+ * The visitor's last message is matched against the questions of the open competitions (comp_live + comp_versions,
+ * read again every 2 minutes; closed ones are fair game). A match still goes to a brain, told the question is from a
+ * competition: he says he can't give the answer, then helps without it (the idea, a hint, where to read), because the
+ * point is to take part, enjoy it and learn (owner 2026-12-11). The reply is checked: one that names a choice or the
+ * key's answer is replaced by a safe line. Matching is on normalised Arabic: the whole question, or most of its words.
  */
 import { retry, cairoText } from '../lib/db.js';
 
@@ -59,7 +58,10 @@ async function openQuestions(env, now) {
       try { def = JSON.parse(r.def); } catch { continue; }
       if (def && def.endAt && wall > String(def.endAt).replace(' ', 'T')) continue;     // its time is over: fair game
       for (const q of (def && def.questions) || []) {
-        if (q && q.text) list.push({ slug: r.slug, text: String(q.text).slice(0, 400), choices: (q.choices || []).map(c => ({ text: String((c && c.text) || '').slice(0, 120) })) });
+        if (!q || !q.text) continue;
+        const one = { slug: r.slug, text: String(q.text).slice(0, 400), choices: (q.choices || []).map(c => ({ id: c && c.id, text: String((c && c.text) || '').slice(0, 120) })), correct: q.correct };
+        one.secrets = secretsOf(one); delete one.correct;
+        list.push(one);
       }
     }
   } catch { list = []; }
@@ -67,32 +69,48 @@ async function openQuestions(env, now) {
   return list;
 }
 
-const HERE = [
-  'طب سمّي الله في قلبك كده وجاوب، بدل ما أبلّغ عليك 😏',
-  'بتغش في الدين يا مؤمن؟ وكمان بالـAI بتاع الموقع؟ والسؤال قدامك على الشاشة! 😤',
-  'السؤال قدامي وقدامك… وأنا مش هقولك 😏 ركّز إنت، إنت قدها 💪',
-  'لأ يا حبيبي، أنا شايف المسابقة مفتوحة قدامك 👀 جاوب بنفسك بدل ما أقول لمينا',
-  'إنت عايزني أغشّشك والسؤال لسه منوّر على الشاشة؟ 😂 لأ يا معلم، فكّر شوية'
-];
-const AWAY = [
-  'إنت فاكرني مش هعرف إن السؤال ده من المسابقة يا ذكي؟ 😏 جاوب إنت، وأنا مستني أشوف نتيجتك',
-  'آه… جايب سؤال المسابقة من صفحة تانية علشان مخدش بالي 😂 لأ يا معلم، جاوب بنفسك',
-  'يعني أنا معرفتش إن السؤال ده من المسابقة؟ 😏 ذاكر وجاوب، وأنا هشجّعك من هنا',
-  'سؤال مسابقة شغالة؟ 🤨 لا يا عم، أنا روبوت شريف… روح جاوب بنفسك'
-];
+/* never in a reply about it: its choices (no hint by naming or ruling one out) and a written answer from its key */
+function secretsOf(q) {
+  const out = new Set();
+  for (const c of q.choices || []) { const t = norm(c.text); if (t.length >= 3) out.add(t); }
+  const k = q.correct;
+  for (const v of Array.isArray(k) ? k : [k]) {
+    if (v == null || (q.choices || []).some(c => c.id === v)) continue;
+    const t = norm(v); if (t.length >= 2) out.add(t);
+  }
+  return [...out];
+}
 
-/* the open questions for the brain's prompt, so it refuses them even asked in other words (owner 2026-12-11) */
+/* a reply that gives away a question's answer or names one of its choices */
+export function leaks(reply, q) {
+  const m = ' ' + norm(reply) + ' ';
+  return (q.secrets || []).some(t => m.includes(' ' + t + ' ') || m.includes(' ال' + t + ' ') || m.includes(' و' + t + ' '));
+}
+
+/* what he says when the brain's help gave too much away, or no brain answered */
+const SAFE = [
+  'ده سؤال من المسابقة 😏 مقدرش أقولك الإجابة صريحة… بس اقرا السؤال تاني بهدوء وافتكر الحكاية، وإنت هتوصلها 💪',
+  'لأ لأ، الإجابة دي عليك إنت 😄 المسابقة معمولة علشان تتعلم وتتبسط… فكّر فيها شوية وأنا بشجعك 📣',
+  'سؤال مسابقة؟ 🤐 مش هقول الإجابة… بس لو عايز تفهم الموضوع نفسه بعد المسابقة، أنا موجود 😎'
+];
+export const safeLine = (rnd = Math.random) => SAFE[Math.floor(rnd() * SAFE.length)];
+
+/* the open questions for the brain's prompt, so it never answers them, even asked in other words (owner 2026-12-11) */
 export async function openQuestionLines(env, now = Date.now()) {
   const list = await openQuestions(env, now);
   return list.slice(0, 60).map(q => '- ' + q.text.replace(/\s+/g, ' ').slice(0, 160));
 }
 
-/* the reply when the last message asks an open competition's question, else null */
-export async function cheatReply(env, text, page, now = Date.now(), rnd = Math.random) {
+/* the open question the last message asks, if any: { q, here } (here: on that competition's own page) */
+export async function examHit(env, text, page, now = Date.now()) {
   const list = await openQuestions(env, now);
-  const hit = list.find(q => asks(text, q));
-  if (!hit) return null;
-  const here = String(page || '').startsWith('/competition/' + hit.slug + '/');
-  const pool = here ? HERE : AWAY;
-  return { mood: here ? 'mischief' : 'smug', reply: pool[Math.floor(rnd() * pool.length)], cards: [], cheat: here ? 'here' : 'away' };
+  const q = list.find(x => asks(text, x));
+  return q ? { q, here: String(page || '').startsWith('/competition/' + q.slug + '/') } : null;
+}
+
+/* on a competition page, a reply that names any open question's secret is a leak too (a question asked in words the
+   match missed) */
+export async function leaksAny(env, reply, now = Date.now()) {
+  const list = await openQuestions(env, now);
+  return list.some(q => leaks(reply, q));
 }

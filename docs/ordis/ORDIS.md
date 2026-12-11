@@ -92,3 +92,8 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   (they change), matched before any brain and listed in the prompt as forbidden in any wording; on a competition
   page any knowledge question counts as likely from it. Opening the chat inside a competition, he says once that he
   knows («مينا زكريا آه مطلّع عيني، بس مش مخليني غبي»).
+- **Help, never the answer (owner, same night):** a competition question no longer gets a flat refusal. The brain is
+  told it is one (and whether the visitor has the competition open), says it can't answer it outright, and helps
+  without it: the idea, a hint, where to read, a question back. The brain never gets the key or the choices; a
+  reply that names a choice or the key's written answer is swapped for a safe line (`cheat.js` `leaks`), and so is
+  any reply on a competition page that names an open question's choice.
