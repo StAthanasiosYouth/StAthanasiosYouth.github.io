@@ -216,7 +216,8 @@
     // spring for the body tilt: leans into movement, wobbles when it stops
     let last = performance.now();
     function frame(now) {
-      const dt = Math.min(40, now - last); last = now;
+      const raw = now - last, dt = Math.min(40, raw); last = now;
+      if (raw > 500 && mode === 'idle') { vx = vy = 0; dx += (dTo.x - dx); dy += (dTo.y - dy); }   // after a pause (hidden tab): no jump, no streak
       if (mode === 'fly') {
         x += vx * dt; y += vy * dt;
         const k = Math.pow(0.9, dt / 16); vx *= k; vy *= k;
@@ -442,6 +443,7 @@
     // every second: fall asleep, breathe while asleep, or now and then show off a little spin
     let lastTrick = Date.now(), trickGap = 5000 + Math.random() * 4000;
     setInterval(() => {
+      if (document.hidden) return;          // a hidden tab: no tricks, no floating, nothing piles up for later
       const now = Date.now();
       if (!asleep && mode === 'idle' && !reacting && now - lastAct > SLEEP_AFTER && !el.classList.contains('ow--away')) {
         asleep = true; clearTimeout(loopT); el.classList.add('ow--sleep'); setFace('sleepy');

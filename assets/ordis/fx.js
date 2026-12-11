@@ -21,10 +21,19 @@
     cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
   }
   function kick() { if (!running) { running = true; requestAnimationFrame(tick); } }
+  /* a hidden tab draws nothing, so nothing may pile up for it: no new effects while hidden, and the screen starts
+     clean when the visitor comes back (owner 2026-12-11: back from another window he was slow with a long streak) */
+  const away = () => document.hidden;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    parts = []; lastT = performance.now();
+    if (cv) { const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); }
+  });
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   /* emitters */
   function sparks(x, y, n = 14, { speed = 3.2, colors = COLORS, size = 3, life = 520 } = {}) {
+    if (away()) return;
     if (RM.matches) n = Math.min(n, 4);
     ensure();
     for (let i = 0; i < n; i++) {
@@ -34,6 +43,7 @@
     kick();
   }
   function trail(x, y, vx, vy) {
+    if (away()) return;
     if (RM.matches) return;
     ensure();
     for (let i = 0; i < 2; i++)
@@ -41,11 +51,13 @@
     kick();
   }
   function ring(x, y, r = 40, { color = '#7ff4ff', flat = .35, life = 520 } = {}) {
+    if (away()) return;
     ensure();
     parts.push({ k: 'ring', x, y, r0: r * .3, r1: r, flat, c: color, t: 0, life });
     kick();
   }
   function confetti(x, y, n = 36) {
+    if (away()) return;
     if (RM.matches) n = 8;
     ensure();
     for (let i = 0; i < n; i++) {
@@ -59,6 +71,7 @@
 
   /* a glyph that floats up and sways out of him: ♪ ♫ for music, z Z for sleep, ? ! ♥ for moods */
   function glyph(x, y, ch, { color = '#7ff4ff', size = 18, rise = 1.1, drift = 0, life = 1900, sway = 14, font = '700 SIZEpx Cairo, system-ui, sans-serif' } = {}) {
+    if (away()) return;
     if (RM.matches) life *= .6;
     ensure();
     parts.push({ k: 'glyph', ch, x, y, x0: x, vx: drift, vy: -rise, g: 0, d: 1, c: color, s: size, sway, ph: rnd(0, 6), font, t: 0, life });
