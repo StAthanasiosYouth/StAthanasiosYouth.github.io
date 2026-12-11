@@ -346,6 +346,8 @@
   const addTo = (to, from) => { for (const t of from || []) if (typeof t === 'string' && t && !to.includes(t)) to.push(t); };
   function addFresh(F) {
     if (!F) return;
+    // the server's day lines come flat ({ hero: [], idle: [], tap: [] }): the parts are spots
+    if (!F.spot && !F.person) { const { idle, tap, pages, ...spot } = F; F = { spot, idle, tap, pages }; }
     const spot = EVENTS.spot || (EVENTS.spot = {});
     for (const [k, a] of Object.entries(F.spot || {})) addTo(spot[k] || (spot[k] = []), a);
     const person = EVENTS.person || (EVENTS.person = {});
