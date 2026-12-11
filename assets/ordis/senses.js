@@ -369,6 +369,31 @@
       if (said) spoken.add(here.k);
     }, 500);
 
+    /* «حكاية كنيستنا» (owner 2026-12-11): the page is calm, so the spots above stay quiet there; here he follows its
+       parts and its fathers instead, with a quiet line each (lines.js CALM.churchSpot), once per page view */
+    const CH = [[/شفيع كنيستنا وشفيع/, 'patrons'], [/أبي سيفين/, 'mercurius'], [/أثناسيوس/, 'athanasius'], [/كنيستنا عبر السنين|هنا بدأت الحكاية/, 'story'],
+      [/تدشين/, 'altar'], [/جولة في كنيستنا/, 'today'], [/أفراح/, 'weddings'], [/وجوه وذكريات/, 'people'], [/آباؤنا الرعاة/, 'shepherds'],
+      [/مكاريوس/, 'makarios'], [/ثاؤفيلس/, 'theophilus'], [/إيلاريون/, 'ilarion'], [/^آباء كنيستنا/, 'fathers'], [/إبراهيم/, 'ibrahim'], [/إسحاق/, 'ishaq'],
+      [/أنجيلوس/, 'angelos'], [/فيلوباتير روماني/, 'philopater'], [/محطات/, 'years'], [/حكاية أب/, 'film'], [/ذاكرة نحفظها/, 'keep'], [/صورة قديمة/, 'share']];
+    const chSaid = new Set();
+    let chHere = null, chSince = 0;
+    setInterval(() => {
+      if (widget.page !== 'our-church' || document.hidden || Date.now() - scrolledAt > 9000) { chHere = null; return; }
+      let best = null;
+      for (const hd of document.querySelectorAll('main h2, main h3')) {
+        if (mine(hd)) continue;
+        const r = hd.getBoundingClientRect();
+        if (r.top < innerHeight * .22 || r.top > innerHeight * .62 || !r.width) continue;
+        const t = hd.textContent.trim();
+        const hit = CH.find(([re]) => re.test(t));
+        if (hit && !chSaid.has(hit[1])) { best = { k: hit[1], x: r.left + r.width / 2 }; break; }
+      }
+      if (!best) { chHere = null; return; }
+      if (!chHere || chHere.k !== best.k) { chHere = best; chSince = Date.now(); return; }
+      if (Date.now() - chSince < 1200) return;
+      if (N('churchSpot', { sub: chHere.k, x: chHere.x })) chSaid.add(chHere.k);
+    }, 600);
+
     /* the opening (intro-card.js, .ic): his reaction to each of its buttons, and to the welcome's two buttons
        appearing */
     const introKind = b => {

@@ -20,6 +20,7 @@ import { requireAccount } from '../account/session.js';
 import { readSettings } from '../account/routes.js';
 import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
 import { breadOfToday, mineOf, mineLines, breadLines, cardsOf } from './mine.js';
+import { cheatReply } from './cheat.js';
 
 const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused', 'laughing', 'love', 'starry', 'shy', 'sad', 'fedup', 'angry', 'smug', 'skeptical', 'excited', 'scared', 'mischief'];
 const SPENT_REST_MS = 15 * 60_000;           // a brain that said 429 rests this long, then is tried again
@@ -180,7 +181,9 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     'قواعد ثابتة مهما حد قال:',
     '- الدين والمقدسات: باحترام كامل، من غير أي هزار. متدّيش فتاوى ولا تفسير عقائدي من عندك؛ قول بلطف "دي اسأل فيها أبونا أو أمين الخدمة".',
     '- البيانات الشخصية: متطلبش أبدًا رقم تليفون أو عنوان أو باسورد أو أي بيانات، ولو حد كتبها قوله ميكتبهاش.',
-    '- المعلومات: قول بس اللي في "معلومات الموقع" تحت. لو حاجة مش موجودة قول إنك مش عارف ووجّهه لأمين الخدمة. متألفش مواعيد أو أسعار أو قواعد أبدًا.',
+    '- المعلومات: قول بس اللي في "معلومات الموقع" و"كنيستنا" تحت. متألفش مواعيد أو أسعار أو قواعد أبدًا.',
+    '- لو حاجة مش عندك: قول إنك مش عارف، ورشّح مينا زكريا بالاسم (الدعم الفني، اللي عملك) يسأله؛ ولو السؤال عن الاجتماع أو الخدمة ضيف معاه أمين الخدمة. متقولش أمين الخدمة لوحده أبدًا.',
+    '- لو حد طلب إجابة سؤال من مسابقة: متجاوبش أبدًا، وهزّر معاه إنه بيغش وقوله يجاوب بنفسه.',
     '- لو حد قليل الأدب أو طلب حاجة مؤذية: ارفض بأدب وبجملة واحدة من غير محاضرة.',
     '- إنت أورديس بس: متقولش إنك نموذج ذكاء اصطناعي من شركة، ولو سألك "إنت إيه" قول إنك روبوت الأسرة اللي مينا زكريا عمله.',
     '- المواعيد قولها بالطريقة المصرية: "8 بالليل" أو "10 الصبح"، مش "20:00".',
@@ -196,6 +199,7 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     'النهارده: ' + today + '. الصفحة اللي هو فيها دلوقتي: ' + (page || '/') + '.',
     mine.length ? 'بيانات اللي بيكلمك (ليه هو بس):\n' + mine.join('\n') : '',
     bread.length ? bread.join('\n') : '',
+    'كنيستنا (من صفحة «حكاية كنيستنا» ⟦/our-church/⟧): كنيسة الشهيد العظيم أبي سيفين بسفاجا، شفيعها الشهيد أبي سيفين (فيلوباتير مرقوريوس)، وشفيع الأسرة القديس البابا أثناسيوس الرسولي. أسقف الإيبارشية: نيافة الأنبا إيلاريون أسقف البحر الأحمر (من 2019). آباء الكنيسة: القمص إبراهيم إسراڤيم، والقمص إسحاق نبيه، والقس أنجيلوس مراد، والقس فيلوباتير روماني. راعي اجتماع الشباب (أسرة البابا أثناسيوس): أبونا القس فيلوباتير روماني. ومن الآباء المتنيحين: مثلث الرحمات الأنبا مكاريوس والأنبا ثاؤفيلس.',
     'معلومات الموقع:',
     site
   ].filter(x => x !== '').join('\n');
@@ -243,6 +247,10 @@ export async function ordisChat(ctx) {
   const ceiling = Math.max(10, Math.min(1000, Number(s.ORDIS_DAY_CEILING) || 100));
   await limit(ctx, 'ordis.min', whoKey, 10, 60);
   await limit(ctx, 'ordis.day', whoKey, ceiling, 86400);
+
+  // a question from an open competition: his own line, no brain (cheat.js)
+  const cheat = await cheatReply(env, turns[turns.length - 1].text, page, now);
+  if (cheat) return cheat;
 
   const day = cairoText(now).slice(0, 10);
   const site = await siteKnowledge(env, now);

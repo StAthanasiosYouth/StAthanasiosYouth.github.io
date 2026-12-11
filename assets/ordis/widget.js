@@ -634,6 +634,7 @@
       if (mood !== 'calm' && ['linkClick', 'tabBack', 'videoStart', 'scrollBottom', 'season', 'submit'].includes(kind)) hop();
       if (kind === 'rotate' || kind === 'scrollFast') { doSpin(1, 700); }
       else if (kind === 'spot' || kind === 'person') move(pick(['peek', 'nod', 'wiggle', 'bounce']));
+      else if (kind === 'churchSpot') move('nod');
       return true;
     }
 

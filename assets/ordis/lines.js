@@ -192,6 +192,30 @@
 
   /* calm pages and Holy Week: only these, warm and quiet */
   const CALM = {
+    /* «حكاية كنيستنا» (owner 2026-12-11): he follows the page, quietly, never a joke (senses.js church watcher) */
+    churchSpot: {
+      patrons: ['شفيع كنيستنا وشفيع أسرتنا… بركة صلواتهم تكون معانا 🙏', 'هنا شفعاؤنا… اقرا عنهم بهدوء 🤍'],
+      mercurius: ['الشهيد العظيم أبي سيفين… شفيع كنيستنا 🙏', 'أبو سيفين… بطل الإيمان، شفاعته تكون معانا 🤍'],
+      athanasius: ['البابا أثناسيوس الرسولي… شفيع أسرتنا، واسمنا على اسمه 🤍', 'حامي الإيمان… واسم أسرتنا كلها 🙏'],
+      story: ['من هنا بدأت حكاية كنيستنا… خد وقتك 🤍', 'كل صورة هنا ليها حكاية 🤍'],
+      altar: ['تدشين المذبح… لحظة غالية في تاريخ كنيستنا 🙏'],
+      today: ['دي كنيستنا النهارده… من صحن الكنيسة للهيكل 🤍'],
+      weddings: ['أفراح من ذاكرة كنيستنا… ربنا يفرّح الكل 🤍'],
+      people: ['وجوه وذكريات… ناس خدموا وحبّوا كنيستنا 🤍'],
+      shepherds: ['آباؤنا الرعاة… ربنا يديم علينا أبوتهم 🙏'],
+      makarios: ['مثلث الرحمات الأنبا مكاريوس… ذكراه عزيزة علينا 🤍'],
+      theophilus: ['مثلث الرحمات الأنبا ثاؤفيلس… أبوة لا تُنسى 🤍'],
+      ilarion: ['نيافة الأنبا إيلاريون، أسقف إيبارشية البحر الأحمر… ربنا يحفظه لينا 🙏'],
+      fathers: ['آباء كنيستنا… ربنا يحفظهم ويديم كهنوتهم 🙏'],
+      ibrahim: ['أبونا القمص إبراهيم إسراڤيم… ربنا يديم كهنوته 🙏'],
+      ishaq: ['أبونا القمص إسحاق نبيه… ربنا يحفظه 🙏'],
+      angelos: ['أبونا القس أنجيلوس مراد… ربنا يحفظه 🙏'],
+      philopater: ['أبونا القس فيلوباتير روماني… راعي اجتماعنا 🤍 ربنا يحفظه', 'أبونا فيلوباتير… راعي اجتماع الشباب، ربنا يديم خدمته 🙏'],
+      years: ['محطات في مسيرة كنيستنا… سنين من نعمة ربنا 🤍'],
+      film: ['«حكاية أب»… فيلم يستاهل تتفرج عليه بهدوء 🤍'],
+      keep: ['ذاكرة نحفظها للأجيال… وإنت منها 🤍'],
+      share: ['عندك صورة قديمة لكنيستنا؟ شاركها… هتفرّح الكل 🤍']
+    },
     musicStart: ['مزيكا هادية… هسمع معاك.'],
     musicStop: ['ربنا يفرح قلبك.'],
     hymnStart: ['ترنيمة حلوة… هسمع معاك.'],
@@ -212,7 +236,7 @@
 
   // how long before the same kind of reaction can fire again (ms)
   const GAP = { linkHover: 9000, button: 25000, image: 30000, linkClick: 4000, typing: 30000, password: 60000, scrollFast: 25000, scrollBottom: 60000, scrollTop: 60000,
-    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, introBtn: 2500, introChoice: 1e9, sheet: 2500, person: 4000, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000, spot: 6000 };
+    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, introBtn: 2500, introChoice: 1e9, sheet: 2500, person: 4000, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000, spot: 6000, churchSpot: 7000 };
   // these may cut into a bubble that is still showing
   const URGENT = ['guideStep', 'guideOpen', 'guideEnd', 'introEnd', 'linkClick', 'password', 'submit', 'soundOff', 'soundOn', 'offline', 'online', 'tabBack', 'sheet', 'introBtn', 'introChoice'];
 

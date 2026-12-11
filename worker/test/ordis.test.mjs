@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness, fakeGoogle } from './helpers.mjs';
 import { forgetOrdis, digest, splitMood, systemPrompt } from '../src/ordis/public.js';
+import { forgetCheat, asks } from '../src/ordis/cheat.js';
 
 const P = 'p@example.com';
 
@@ -181,4 +182,28 @@ test('fresh lines: one brain call a day, unsafe lines dropped, served to the sit
   // an answer that is not JSON, or too few good lines, is not kept
   assert.equal(cleanFresh('ok'), null);
   assert.equal(cleanFresh('{"hero":["جملة واحدة حلوة 😎"]}'), null);
+});
+
+test('a question from an open competition: his own line, no brain; on its page he says it is right in front of you', async () => {
+  const { h, admin } = await world();
+  forgetCheat();
+  await admin('POST', 'ordis', { on: true, keys: { groq: 'groq-key-1234567890' } });
+  forgetOrdis();
+  const def = { questions: [{ id: 'q1', type: 'single', text: 'مين بنى الفُلك؟', choices: [{ id: 'a', text: 'نوح' }, { id: 'b', text: 'موسى' }, { id: 'c', text: 'إبراهيم' }] }] };
+  await h.db.prepare("INSERT INTO comp_versions (comp_id, version, slug, def, synced_ms) VALUES ('c1', 'v1', 'quiz', ?, 0)").bind(JSON.stringify(def)).run();
+  await h.db.prepare("INSERT INTO comp_live (slug, comp_id, version, closed_at, finalized_at, updated_ms) VALUES ('quiz', 'c1', 'v1', NULL, NULL, 0)").run();
+  const seen = [];
+  const ask = (page, text) => h.call('/v1/ordis/chat', { method: 'POST', fetch: brainsFetch(seen), body: { page, turns: [{ role: 'user', text }] } });
+  const here = (await ask('/competition/quiz/', 'مين اللي بنى الفلك؟')).body;
+  assert.equal(here.cheat, 'here');
+  const away = (await ask('/news/', 'مين بني الفلك نوح ولا موسى')).body;
+  assert.equal(away.cheat, 'away');
+  assert.equal(seen.length, 0, 'no brain was asked');
+  const fair = (await ask('/news/', 'مين بنى الكنيسة؟')).body;
+  assert.equal(fair.brain, 'groq');
+  assert.ok(asks('مين بنى الفلك', def.questions[0]) && !asks('الفلك جميل', def.questions[0]));
+  // closed: fair game again
+  forgetCheat();
+  await h.db.prepare("UPDATE comp_live SET closed_at = '2026-12-01T00:00'").run();
+  assert.equal((await ask('/news/', 'مين بنى الفلك؟')).body.brain, 'groq');
 });

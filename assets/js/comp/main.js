@@ -23,6 +23,14 @@ import { accountBadge } from '../account/link.js';
 import { mountNav, homeLink } from '../nav.js';
 import { fetchPublished } from '../content-source.js';
 
+/* ORDIS: a competition page made from an older stub has no look.js, so the engine brings him itself (owner
+   2026-12-11: he belongs here too). load.js skips the admin's preview frame on its own. */
+if (!window.__ordis && !document.querySelector('script[src*="ordis/load.js"]')) {
+  const s = document.createElement('script');
+  s.src = new URL('../../ordis/load.js', import.meta.url).href;
+  document.head.append(s);
+}
+
 /* a page taken down stays reachable (links people have) but leaves search results (site wave 3) */
 function leaveSearch() {
   if (document.querySelector('meta[name="robots"]')) return;

@@ -76,3 +76,10 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
 - **His name for you, his curses for Mena:** signed in, about half his play lines use your first name
   (`lines-spots.js` `named`, `OrdisLines.setWho`); upset, he blames Mena with harmless everyday wishes (`mena`,
   `grumble`), and keeps grumbling twice after «كفاية».
+- **Competitions, the church story, who to ask (2026-12-11, late):** competition pages made from older stubs had no
+  look.js, so he was missing there; the engine (`assets/js/comp/main.js`) now loads him. He never answers a question
+  from an open competition (`worker/src/ordis/cheat.js`: normalised Arabic match against `comp_live` questions, no
+  brain call): on that competition's page he teases «سمّي الله في قلبك وجاوب… بتغش في الدين يا مؤمن؟», elsewhere
+  «إنت فاكرني مش هعرف إن السؤال ده من المسابقة يا ذكي؟». On «حكاية كنيستنا» he follows the parts and the fathers
+  with quiet lines (`CALM.churchSpot`, senses.js). The prompt knows the church's fathers (راعي الاجتماع: أبونا القس
+  فيلوباتير روماني), and for what he doesn't know he names Mena (plus the servant leader for meeting questions).
