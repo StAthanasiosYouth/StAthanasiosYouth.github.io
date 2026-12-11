@@ -274,6 +274,7 @@
       down();
     } else if (!on && typing) { typing.remove(); typing = null; }
   }
+  var examWarned = false;
   function hello() {
     ordisLine(me.birthday && me.firstName ? 'كل سنة وإنت طيب يا ' + me.firstName + '! 🎂 أورديس والخدمة فاكرينك. قولّي، أقدر أساعدك في إيه؟'
       : me.firstName ? 'أهلًا يا ' + me.firstName + '! 👋 أنا أورديس. اسألني عن نقطك، آية النهارده، الاجتماع، أو تعالى نرغي شوية 😄'
@@ -369,6 +370,14 @@
     keep();
     setFace('welcome');
     if (!log.childNodes.length) hello();
+    // opened inside a competition (owner 2026-12-11): he knows, and says so once per page view
+    if (/^\/competition\/[^/]+\//.test(location.pathname) && !examWarned) {
+      examWarned = true;
+      setTimeout(function () {
+        ordisLine('أنا عارف إنك فاتح المسابقة 👀 فلو عامل حسابك على الغش… فأنا مش الـAI اللي هيساعدك 😏 مينا زكريا آه مطلّع عيني، بس مش مخليني غبي 😤');
+        setFace('smug');
+      }, 450);
+    }
     noteI = Math.floor(Math.random() * NOTES.length);
     rotateNote();
     clearInterval(noteT);

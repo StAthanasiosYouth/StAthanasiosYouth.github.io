@@ -87,3 +87,8 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   cards (by name, `personCard`), the team, shows (`show`/`showT`), event and service cards (`card`/`cardT`), month
   groups, a service's «عن الخدمة» / «خدمات تانية», and any other titled part (`part`, with its title). A sacred
   title never gets a joke: a show or card about one gets a line without its title, a part gets none. Spot gap 4.5 s.
+- **Any question, never a competition's (2026-12-11, night):** he answers general questions from what he knows; the
+  family's own facts stay from the site data only. The open competitions' questions are read from D1 every 2 minutes
+  (they change), matched before any brain and listed in the prompt as forbidden in any wording; on a competition
+  page any knowledge question counts as likely from it. Opening the chat inside a competition, he says once that he
+  knows («مينا زكريا آه مطلّع عيني، بس مش مخليني غبي»).
