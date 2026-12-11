@@ -1,3 +1,15 @@
+/* a person's age that stays right every year (about-site: «عنده ١٩ سنة»), from data-age-born="YYYY-MM-DD" */
+(function () {
+  var AR = '٠١٢٣٤٥٦٧٨٩';
+  [].forEach.call(document.querySelectorAll('[data-age-born]'), function (el) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(el.getAttribute('data-age-born') || '');
+    if (!m) return;
+    var now = new Date(), age = now.getFullYear() - +m[1];
+    if (now.getMonth() + 1 < +m[2] || (now.getMonth() + 1 === +m[2] && now.getDate() < +m[3])) age--;
+    if (age > 0 && age < 120) el.textContent = String(age).replace(/\d/g, function (d) { return AR[d]; });
+  });
+})();
+
 /*
  * The text pages in the S8 look (/about/, /about-site/; privacy and terms in W9):
  * the contents strip lights the section being read, and «لفوق» shows after a

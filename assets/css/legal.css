@@ -801,9 +801,27 @@ html.legal-s8 .legal-toc a:hover {
   border-color: rgba(var(--gold-hi-rgb), .3);
 }
 
+/* the part you are on: gold with dark text (the strip's own background above hid it: dark on dark, owner 2026-12-11) */
+html.legal-s8 .legal-toc a.on {
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  border-color: transparent;
+  color: rgb(var(--gold-1b1203-rgb));
+}
+
 html.legal-s8 .legal-toc a.on::before {
   background: rgba(var(--gold-1b1203-rgb), .18);
   color: rgb(var(--gold-1b1203-rgb));
+}
+
+/* phones: a strip of a few chips wraps, so none is cut at the screen's edge (owner 2026-12-11); a long one still
+   scrolls, with soft edges so a cut chip reads as "more this way" */
+@media (max-width: 1023px) {
+  html.legal-s8 .legal-toc:not(:has(> a:nth-child(6))) { flex-wrap: wrap; justify-content: center; overflow: visible; scroll-snap-type: none; }
+  html.legal-s8 .legal-toc:has(> a:nth-child(6)) {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+    scroll-padding-inline: 22px;
+  }
 }
 
 /* ---- the cards ---- */

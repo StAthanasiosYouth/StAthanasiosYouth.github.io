@@ -135,8 +135,7 @@ test('structured data: parses, one family / church / site with shared @ids, the 
   assert.deepEqual(person.sameAs, ['https://github.com/MenaZak']);
   assert.deepEqual(person.memberOf.map(r => r.memberOf['@id']), [SITE + '#org', SITE + 'about-site/#bug']);
   assert.deepEqual(person.memberOf[1].memberOf.sameAs, ['https://www.facebook.com/BraveUnderGrace']);
-  assert.deepEqual(person.brand.sameAs, ['https://www.facebook.com/MZCreativeMediaStudio']);
-  assert.equal(person.brand.founder['@id'], person['@id']);
+  assert.equal(person.brand, undefined, 'MZ Creative Studio is no longer listed (owner 2026-12-11)');
   assert.equal(site.creator['@id'], person['@id']);
   // the home's social links = content.json's (no invented profiles)
   const social = content.sections.flatMap(s => s.links || []).map(l => l.url);
@@ -146,7 +145,7 @@ test('structured data: parses, one family / church / site with shared @ids, the 
 test('the developer page: the four project links exactly as given, WhatsApp support, no photo', () => {
   const html = read('about-site/index.html');
   for (const url of ['https://www.facebook.com/Pope.Athanasius.The.Apostolic.Safaga', SITE,
-    'https://www.facebook.com/BraveUnderGrace', 'https://www.facebook.com/MZCreativeMediaStudio', 'https://github.com/MenaZak']) {
+    'https://www.facebook.com/BraveUnderGrace', 'https://github.com/MenaZak']) {
     assert.ok(html.includes(`href="${url}"`), url);
   }
   assert.match(html, /href="https:\/\/wa\.me\/201276162016[?"]/);
