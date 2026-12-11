@@ -468,8 +468,18 @@
     }, 1000);
 
     /* ---------- open / close ---------- */
+    // the opening (intro-card.js) is still on: the chat would open behind it (owner 2026-12-11), so he laughs instead
+    const INTRO_TAP = ['هههه بتزغزغني 😆 بس علشان أفتح معاك شات، ادخل الموقع الأول 👇', 'ههه كفاية زغزغة 😂 ادخل الموقع الأول وأنا أفتحلك الشات 💬',
+      'إنت بتزغزغني وإحنا لسه على الباب؟ 😆 ادخل الأول وبعدين نتكلم 💬', 'استنى استنى 😂 دوس «ادخل الموقع» الأول، وأنا جوه مستنيك نتكلم 🤖'];
+    const introOn = () => document.documentElement.hasAttribute('data-intro') || !!document.querySelector('.ic:not([hidden])');
     function open() {
       touch();
+      if (introOn()) {
+        hop(); react([['laughing', 1600], [pick(['shy', 'wink']), 1200]]); move('jelly'); S.play('giggle');
+        if (FX) { const p = at(0.5, 0.45); FX.sparks(p.x, p.y, 10, { speed: 2.4 }); }
+        say(pick(INTRO_TAP), { talk: true });
+        return;
+      }
       if (!o.chat) {                    // no chat yet: he enjoys the tap and stays where he is
         hop(); react([[pick(['happy', 'love', 'shy', 'excited', 'smug', 'starry', 'laughing']), 1800]]); S.play('open');
         if (FX) { const p = at(0.5, 0.45); FX.sparks(p.x, p.y, 12, { speed: 2.6 }); }
