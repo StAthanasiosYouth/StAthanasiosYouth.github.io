@@ -622,7 +622,8 @@
       if (lastKind[kind] && now - lastKind[kind] < gap) return false;
       if (now - lastSay < (L.URGENT.includes(kind) ? 1200 : 4500)) return false;
       let line = L.line(kind, info.sub, page, mood);
-      if (line && line.includes('{name}')) line = line.replace('{name}', info.name || (info.sub === 'dev' ? 'مينا زكريا' : 'أمين الخدمة'));
+      if (line && line.includes('{name}')) line = line.replace(/\{name\}/g, info.name || (info.sub === 'dev' ? 'مينا زكريا' : 'أمين الخدمة'));
+      if (line && line.includes('{title}')) line = info.title ? line.replace(/\{title\}/g, info.title) : null;
       if (!line) return false;
       lastKind[kind] = now;
       if (asleep) { asleep = false; el.classList.remove('ow--sleep'); }

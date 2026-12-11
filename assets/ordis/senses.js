@@ -339,8 +339,28 @@
       if (AREA[area]) return AREA[area];
       if (AREA[el.id]) return AREA[el.id];
       if (/^s2-(side|people|sugg)$/.test(area)) return null;          // wrappers of parts that have their own
+      if (area) { for (const [re, k] of WORDS) if (re.test(head)) return k; return null; }
+      // every other page's cards and parts (owner 2026-12-11): each card once, by its own title
+      if (el.matches('.person')) { const n = clean(head).slice(0, 30); return n ? { k: 'p:' + n, sub: 'personCard', name: n } : null; }
+      if (/\bteam\b/.test(cls)) return 'team';
+      if (el.id === 'svc-shows') return 'shows';
+      if (el.id === 'svc-about') return 'about';
+      if (/svc-more/.test(cls)) return 'more';
+      if (/legal-lead/.test(cls)) return 'lead';
+      if (el.matches('.mcard')) return glance('show', head);
+      if (el.matches('.ecard, .ncard, .card')) return glance('card', head);
+      if (el.matches('.all-group')) return glance('month', head);
       for (const [re, k] of WORDS) if (re.test(head)) return k;
-      return null;
+      return glance('part', head);
+    }
+    // never a joke on a sacred title: a show or card about one gets a line without its title; a part, none
+    const SACRED = /الله|ربنا|يسوع|المسيح|المخل|العذراء|مريم|الصليب|قداس|صلا|تسبح|ترنيم|مديح|قديس|شهيد|كنيس|القيامة|الميلاد|الآلام|الإنجيل|المقدس|أبونا|الأنبا|البابا|الرب/;
+    const clean = t => String(t || '').replace(/[^\p{L}\p{N}\s–\-]/gu, '').replace(/\s+/g, ' ').trim();
+    function glance(sub, head) {
+      const t = clean(head).slice(0, 40);
+      if (!t) return null;
+      if (SACRED.test(t)) return sub === 'part' || sub === 'month' ? null : { k: sub + ':' + t, sub };
+      return { k: sub + ':' + t, sub: sub === 'part' || sub === 'month' ? sub : sub + 'T', title: t };
     }
     const spoken = new Set();
     let scrolledAt = 0, here = null, hereSince = 0;
@@ -351,12 +371,12 @@
       // the smallest part not yet talked about that crosses the middle of the screen (side by side: each in turn)
       const mid = innerHeight * 0.5;
       let best = null, bestH = Infinity;
-      for (const el of document.querySelectorAll('[data-area], main section[id], main > section')) {
+      for (const el of document.querySelectorAll('[data-area], main section, main article, main .all-group')) {
         if (mine(el)) continue;
         const r = el.getBoundingClientRect();
         if (r.height < 60 || r.top > mid || r.bottom < mid || r.height >= bestH) continue;
-        const k = spotOf(el);
-        if (k && !spoken.has(k)) { best = { el, k }; bestH = r.height; }
+        const s = spotOf(el), k = s && (typeof s === 'string' ? s : s.k);
+        if (k && !spoken.has(k)) { best = { el, k, s }; bestH = r.height; }
       }
       if (!best) { here = null; return; }
       if (!here || here.k !== best.k) { here = best; hereSince = Date.now(); return; }
@@ -365,6 +385,7 @@
       let said;
       if (here.k === 'support') said = person(here.el.matches('[data-area="support"]') ? here.el : (here.el.querySelector('[data-area="support"]') || here.el), 'dev');
       else if (here.k === 'contacts') said = person(here.el, 'leader');
+      else if (typeof here.s === 'object') said = N('spot', { sub: here.s.sub, title: here.s.title, name: here.s.name, x: r.left + r.width / 2 });
       else said = N('spot', { sub: here.k, x: r.left + r.width / 2 });
       if (said) spoken.add(here.k);
     }, 500);

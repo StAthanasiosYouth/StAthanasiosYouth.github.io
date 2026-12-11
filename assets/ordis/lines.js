@@ -236,7 +236,7 @@
 
   // how long before the same kind of reaction can fire again (ms)
   const GAP = { linkHover: 9000, button: 25000, image: 30000, linkClick: 4000, typing: 30000, password: 60000, scrollFast: 25000, scrollBottom: 60000, scrollTop: 60000,
-    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, introBtn: 2500, introChoice: 1e9, sheet: 2500, person: 4000, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000, spot: 6000, churchSpot: 7000 };
+    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, introBtn: 2500, introChoice: 1e9, sheet: 2500, person: 4000, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000, spot: 4500, churchSpot: 7000 };
   // these may cut into a bubble that is still showing
   const URGENT = ['guideStep', 'guideOpen', 'guideEnd', 'introEnd', 'linkClick', 'password', 'submit', 'soundOff', 'soundOn', 'offline', 'online', 'tabBack', 'sheet', 'introBtn', 'introChoice'];
 

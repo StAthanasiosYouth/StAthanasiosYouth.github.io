@@ -83,3 +83,7 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   «إنت فاكرني مش هعرف إن السؤال ده من المسابقة يا ذكي؟». On «حكاية كنيستنا» he follows the parts and the fathers
   with quiet lines (`CALM.churchSpot`, senses.js). The prompt knows the church's fathers (راعي الاجتماع: أبونا القس
   فيلوباتير روماني), and for what he doesn't know he names Mena (plus the servant leader for meeting questions).
+- **Every part he sees (2026-12-11, night):** the spot detector now covers every page, not only the home: people's
+  cards (by name, `personCard`), the team, shows (`show`/`showT`), event and service cards (`card`/`cardT`), month
+  groups, a service's «عن الخدمة» / «خدمات تانية», and any other titled part (`part`, with its title). A sacred
+  title never gets a joke: a show or card about one gets a line without its title, a part gets none. Spot gap 4.5 s.
