@@ -64,3 +64,15 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   shows them, drops one, or asks for new ones now. One message of the free share a day.
 - **Fixes:** no bubble while the chat is open (he is inside it); the chat folds INTO him and he pops out as it
   vanishes; no browser blue behind the chat's buttons.
+- **Same Ordis on every page (later the same day):** on `pagehide` he saves a copy of himself (`sessionStorage`
+  `ordis-ghost`); `load.js` shows that copy at once on the next page, in the same spot, and loads the rest at
+  DOMContentLoaded instead of after every image; the real one takes over with no entrance. A first visit, or another
+  screen size, comes in as before.
+- **Livelier:** a trick every 5–11 s, faces every 2–4 s, and he floats a little around his spot on his own
+  (only the drawing drifts, `dx/dy`; his spot and what he notices stay).
+- **Walls:** the screen's sides plus the site's own bars that stay on screen (top bar, phone tab bar) are his walls.
+  A hit squashes him against it, flashes the wall, makes the bar jump, and sounds (`bonk` soft, `thud` hard, `clang`
+  on a bar).
+- **His name for you, his curses for Mena:** signed in, about half his play lines use your first name
+  (`lines-spots.js` `named`, `OrdisLines.setWho`); upset, he blames Mena with harmless everyday wishes (`mena`,
+  `grumble`), and keeps grumbling twice after «كفاية».

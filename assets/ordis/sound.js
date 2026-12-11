@@ -118,6 +118,10 @@
     whee:   [1400, () => phrase([[0, .7, 900, 2100, { gain: .24, vib: 60, vibRate: 7, curve: 'lin' }]])],
     // bumps a wall: soft "bop" + small "oof"
     bonk:   [160, () => phrase([[0, .07, 520, 380, { gain: .3, fm: .6 }], [.08, .16, 820, 560, { gain: .16 }]])],
+    // a hard hit: a deep thud with a crack, then a dazed "ow"
+    thud:   [140, () => { chirp(0, .2, 230, 55, { gain: .55, fm: .9, ratio: 1.4 }); click(0, { gain: .24, f: 900 }); phrase([[.14, .18, 900, 520, { gain: .14, vib: 40, vibRate: 9 }]]); }],
+    // into one of the site's bars: a metal clang
+    clang:  [140, () => { [523, 761, 1187].forEach((f, i) => bell(0, f * (1 + i * .013), { gain: .11, dur: .55 })); click(0, { gain: .18, f: 2600 }); chirp(0, .12, 320, 120, { gain: .3, fm: .7 }); }],
     // dizzy: a warbly falling "wooo-ooo", then little twinkles circling
     dizzy:  [1600, () => {
       phrase([[0, .5, 1300, 700, { gain: .22, vib: 70, vibRate: 6 }], [.5, .55, 1000, 520, { gain: .2, vib: 80, vibRate: 5 }]]);

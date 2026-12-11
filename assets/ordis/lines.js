@@ -360,7 +360,19 @@
   addFresh(window.OrdisSpots);
   // one set of three ignored-calls per visit
   IGNORED.splice(0, IGNORED.length, ...pick(ignoredSets));
-  const play = kind => PLAY[kind] && PLAY[kind].length ? pick(PLAY[kind]) : null;
+  // the visitor's first name (chat.js, signed in): about half his play lines use it
+  let who = '';
+  const setWho = n => { who = String(n || '').trim().split(/\s+/)[0].replace(/[{}<>]/g, '').slice(0, 20); };
+  const NAMED = (window.OrdisSpots && window.OrdisSpots.named) || {};
+  const named = kind => who && NAMED[kind] && NAMED[kind].length ? pick(NAMED[kind]).replace(/\{first\}/g, who) : null;
+  // when upset he blames Mena now and then (lines-spots.js mena)
+  const MENA = (window.OrdisSpots && window.OrdisSpots.mena) || [];
+  PLAY.grumble = ((window.OrdisSpots && window.OrdisSpots.grumble) || []).slice();
+  const play = kind => {
+    if (who && NAMED[kind] && Math.random() < .5) return named(kind);
+    if (MENA.length && (kind === 'enough' || kind === 'grumble' || kind === 'dizzy') && Math.random() < .45) return pick(MENA);
+    return PLAY[kind] && PLAY[kind].length ? pick(PLAY[kind]) : null;
+  };
 
-  window.OrdisLines = { PAGES, EVENTS, CALM, GAP, URGENT, IGNORED, BACK, INTRO, PLAY, play, keyFor, line, stepKind, season, seasonLine, calmNow, easter, addFresh };
+  window.OrdisLines = { PAGES, EVENTS, CALM, GAP, URGENT, IGNORED, BACK, INTRO, PLAY, play, keyFor, line, stepKind, season, seasonLine, calmNow, easter, addFresh, setWho, named };
 })();

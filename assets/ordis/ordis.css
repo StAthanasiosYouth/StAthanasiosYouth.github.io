@@ -197,6 +197,24 @@
 /* away while the chat is open */
 .ow--away { opacity: 0; pointer-events: none; }
 .ow--away .ow-body { transform: scale(.4) translateY(30px); }
+/* hitting the walls (widget.js bump / wallHit): squash against the wall, a flash on it, the bar jumps */
+.ow--squash-x .ow-body { animation: ow-squash-x .36s ease-out; }
+.ow--squash-y .ow-body { animation: ow-squash-y .36s ease-out; }
+@keyframes ow-squash-x { 25% { transform: scale(.74, 1.18); } 60% { transform: scale(1.08, .94); } }
+@keyframes ow-squash-y { 25% { transform: scale(1.2, .74); } 60% { transform: scale(.94, 1.08); } }
+.ow-hit { position: fixed; z-index: 2147482999; pointer-events: none; border-radius: 999px; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255,240,200,.95), rgba(242,210,139,.55) 45%, rgba(0,227,255,0) 100%);
+  animation: ow-hit .62s ease-out forwards; }
+.ow-hit--l, .ow-hit--r { width: 16px; height: 150px; margin-top: -75px; }
+.ow-hit--t, .ow-hit--b { width: 170px; height: 16px; margin-left: -85px; margin-top: -8px; }
+@keyframes ow-hit { 0% { opacity: 1; transform: scale(.4); } 30% { opacity: 1; transform: scale(calc(1 * var(--hs, 1))); } 100% { opacity: 0; transform: scale(calc(1.5 * var(--hs, 1))); } }
+.ow-bar-hit-t { animation: ow-bar-t .42s cubic-bezier(.3,1.6,.5,1); }
+.ow-bar-hit-b { animation: ow-bar-b .42s cubic-bezier(.3,1.6,.5,1); }
+@keyframes ow-bar-t { 30% { transform: translateY(-4px); } 60% { transform: translateY(2px); } }
+@keyframes ow-bar-b { 30% { transform: translateY(4px); } 60% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .ow--squash-x .ow-body, .ow--squash-y .ow-body, .ow-bar-hit-t, .ow-bar-hit-b { animation: none; } .ow-hit { display: none; } }
+/* the copy from the last page (load.js) never takes a tap */
+.ow-ghost { pointer-events: none; }
 /* more moves (widget.js move()) */
 .ow--m-wiggle .ow-body { animation: ow-m-wiggle .7s ease-in-out; }
 @keyframes ow-m-wiggle { 20% { transform: rotate(-12deg); } 40% { transform: rotate(10deg); } 60% { transform: rotate(-7deg); } 80% { transform: rotate(4deg); } }

@@ -8,8 +8,9 @@
   const { faceSVG } = window.OrdisFace;
   const RM = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const IDLE_LOOP = [['neutral', 7000], ['happy', 3600], ['neutral', 5500], ['wink', 3200], ['neutral', 6000], ['thinking', 4200], ['happy', 3200],
-    ['neutral', 6500], ['smug', 2800], ['neutral', 5000], ['skeptical', 2600], ['happy', 3000], ['neutral', 6000], ['excited', 1800], ['mischief', 2200]];
+  const IDLE_LOOP = [['neutral', 3600], ['happy', 2600], ['neutral', 3000], ['wink', 2200], ['neutral', 3200], ['thinking', 2800], ['happy', 2400],
+    ['neutral', 3000], ['smug', 2400], ['neutral', 2800], ['skeptical', 2200], ['happy', 2400], ['neutral', 3000], ['excited', 1800], ['mischief', 2000],
+    ['neutral', 2800], ['love', 2000], ['neutral', 3000], ['shy', 2000], ['laughing', 1600]];
   // the face that goes with a line's emoji (owner 2026-12-11: every feeling shows on his screen)
   const EMO = [[/😭/u, 'crying'], [/😤|😠|😡|🤬/u, 'angry'], [/😩|😮‍💨|🙄|😒|😑/u, 'fedup'], [/😢|🥺|😞|😔|💔/u, 'sad'], [/😵‍💫|😵|🤯/u, 'fainted'],
     [/😱|😨|😰|🫣/u, 'scared'], [/😈/u, 'mischief'], [/🤨|🧐/u, 'skeptical'], [/😏/u, 'smug'], [/😳|☺️|🙈/u, 'shy'], [/🥰|😍|❤️|💛|💙|🤍|♥/u, 'love'],
@@ -36,7 +37,8 @@
     const bodySrc = o.body || o.master.replace('-blank-', '-body-');
     const flameSrc = o.flame || o.master.replace(/[^/]*$/, 'ordis-flame.png');
     const el = document.createElement('div');
-    el.className = 'ow ow--arrive';
+    const ghost = window.__ordisGhost && window.__ordisGhost.isConnected ? window.__ordisGhost : null;
+    el.className = ghost ? 'ow' : 'ow ow--arrive';      // from another page: he is already here, no entrance
     el.setAttribute('role', 'button');
     el.tabIndex = 0;
     el.setAttribute('aria-label', o.chat ? 'أورديس، المساعد الذكي — اضغط علشان تسأله' : 'أورديس، رفيقك في الموقع');
@@ -56,7 +58,22 @@
     document.body.append(el); window.OrdisTop && OrdisTop.lift(el);
     const tiltEl = el.querySelector('.ow-tilt');
     const screen = el.querySelector('.ow-screen');
-    setTimeout(() => { el.classList.remove('ow--arrive'); settled(); }, 950);
+    setTimeout(() => { el.classList.remove('ow--arrive'); settled(); }, ghost ? 60 : 950);
+    // the copy from the last page leaves once the real one is drawn (its picture decoded) in the same spot
+    if (ghost) {
+      const img = el.querySelector('.ow-img');
+      const swap = () => requestAnimationFrame(() => requestAnimationFrame(() => { ghost.remove(); window.__ordisGhost = null; }));
+      (img && img.decode ? img.decode() : Promise.resolve()).then(swap, swap);
+      setTimeout(() => { if (ghost.isConnected) ghost.remove(); }, 2500);
+    }
+    // leaving the page: save how he looks, so the next page shows him at once (load.js)
+    addEventListener('pagehide', () => {
+      try {
+        dx = dy = 0; dTo = { x: 0, y: 0 }; place();
+        if (mode !== 'idle') { mode = 'idle'; vx = vy = 0; save(); }
+        sessionStorage.setItem('ordis-ghost', JSON.stringify({ at: Date.now(), iw: innerWidth, ih: innerHeight, html: el.outerHTML }));
+      } catch {}
+    });
 
     /* ---------- face ---------- */
     let face = '';
@@ -100,8 +117,8 @@
     const pick = list => list[Math.floor(Math.random() * list.length)];
     // a point on his body (fractions of the body box), following tilt and spin
     function at(fx, fy) {
-      const hb = w * 1194 / 939, px = x + w / 2, py = y + hb * 0.2;
-      const lx = x + fx * w - px, ly = y + fy * hb - py;
+      const hb = w * 1194 / 939, X = x + dx, Y = y + dy, px = X + w / 2, py = Y + hb * 0.2;
+      const lx = X + fx * w - px, ly = Y + fy * hb - py;
       const r = (tilt + spin) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
       return { x: px + lx * c - ly * s, y: py + lx * s + ly * c };
     }
@@ -149,11 +166,36 @@
     let w = 0, h = 0, x = 0, y = 0, vx = 0, vy = 0, tilt = 0, tiltV = 0, mode = 'idle';
     let homeTo = null, plays = [], cheered = false, whee = false, lookAt = null;
     const size = () => { const r = el.getBoundingClientRect(); w = r.width; h = r.width * 1194 / 939 + r.width * 0.22; };   // + room for the flame
-    function bounds() {
+    /* the four walls (owner 2026-12-11): the screen's sides, and at the top and bottom the site's own bars when they
+       stay on screen (the top bar, the phone tab bar): he hits them, they feel it */
+    let bars = { top: null, bottom: null, at: -1e9 };
+    function walls() {
+      const t = performance.now();
+      if (t - bars.at < 400) return bars;
+      bars = { top: null, bottom: null, at: t };
       const vw = document.documentElement.clientWidth || innerWidth, vh = innerHeight;
-      return { minX: 6, maxX: vw - w - 6, minY: 6, maxY: vh - h - 6 - o.bottomInset(vw) };
+      for (const b of document.querySelectorAll('header, nav, .topbar, .tabbar, .lbar, .cbar')) {
+        if (b.closest('.ow, .ochat')) continue;
+        const cs = getComputedStyle(b);
+        if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+        if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < .2) continue;
+        const r = b.getBoundingClientRect();
+        if (r.width < vw * .5 || r.height < 24 || r.height > 160) continue;
+        if (r.top <= 4 && r.bottom > 20 && (!bars.top || r.bottom > bars.top.y)) bars.top = { el: b, y: r.bottom };
+        if (r.bottom >= vh - 40 && r.top < vh - 20 && (!bars.bottom || r.top < bars.bottom.y)) bars.bottom = { el: b, y: r.top };
+      }
+      return bars;
     }
-    function place() { el.style.transform = `translate3d(${x}px, ${y}px, 0)`; tiltEl.style.transform = `rotate(${tilt + spin}deg)`; }
+    function bounds() {
+      const vw = document.documentElement.clientWidth || innerWidth, vh = innerHeight, wl = walls();
+      const minY = wl.top ? wl.top.y + 4 : 6;
+      const maxY = wl.bottom ? wl.bottom.y - h - 2 : vh - h - 6 - o.bottomInset(vw);
+      return { minX: 6, maxX: vw - w - 6, minY, maxY: Math.max(minY, maxY) };
+    }
+    function place() { el.style.transform = `translate3d(${x + dx}px, ${y + dy}px, 0)`; tiltEl.style.transform = `rotate(${tilt + spin}deg)`; }
+    // drift: he floats a little around his spot on his own (owner 2026-12-11). Only the drawing moves (dx, dy):
+    // his spot, his state and what he notices stay as they are
+    let dx = 0, dy = 0, dTo = { x: 0, y: 0 }, lastWander = Date.now(), wanderGap = 2500, wanders = 0;
     function save() {
       const b = bounds();
       try { localStorage.setItem(o.storageKey, JSON.stringify({ rx: (x - b.minX) / Math.max(1, b.maxX - b.minX), ry: (y - b.minY) / Math.max(1, b.maxY - b.minY) })); } catch {}
@@ -177,12 +219,12 @@
       if (mode === 'fly') {
         x += vx * dt; y += vy * dt;
         const k = Math.pow(0.9, dt / 16); vx *= k; vy *= k;
-        const b = bounds(); let hit = false;
+        const b = bounds(); let hit = false; const speed = Math.hypot(vx, vy);
         if (x < b.minX) { x = b.minX; vx = -vx * 0.55; hit = true; }
         if (x > b.maxX) { x = b.maxX; vx = -vx * 0.55; hit = true; }
         if (y < b.minY) { y = b.minY; vy = -vy * 0.55; hit = true; }
         if (y > b.maxY) { y = b.maxY; vy = -vy * 0.55; hit = true; }
-        if (hit && Math.hypot(vx, vy) > 0.25) bump(x <= b.minX ? 'l' : x >= b.maxX ? 'r' : y <= b.minY ? 't' : 'b');
+        if (hit && speed > 0.25) bump(x <= b.minX ? 'l' : x >= b.maxX ? 'r' : y <= b.minY ? 't' : 'b', speed);
         if (Math.hypot(vx, vy) < 0.03) land();
       }
       if (mode === 'home' && homeTo) {          // flies back to his corner by himself
@@ -190,6 +232,10 @@
         vx = (nx - x) / Math.max(1, dt); vy = (ny - y) / Math.max(1, dt); x = nx; y = ny;
         if (Math.hypot(homeTo.x - x, homeTo.y - y) < 1.5) { x = homeTo.x; y = homeTo.y; homeTo = null; vx = vy = 0; mode = 'idle'; el.classList.remove('ow--boost'); settled(); if (!parked) save(); if (!reacting) react([['happy', 1800]]); }
       }
+      // the drift: only while he rests; touched or flying, it melts back to his real spot
+      if (mode !== 'idle' || down) dTo = { x: 0, y: 0 };
+      const dk = Math.min(1, dt * (mode === 'idle' ? 0.0026 : 0.02));
+      dx += (dTo.x - dx) * dk; dy += (dTo.y - dy) * dk;
       // pixel exhaust while moving fast
       if (FX && (mode === 'drag' || mode === 'fly' || mode === 'home') && Math.hypot(vx, vy) > 0.45) { const p = at(0.5, 0.99); FX.trail(p.x, p.y, vx, vy); }
       if (spinStart) {
@@ -207,15 +253,38 @@
     }
     requestAnimationFrame(frame);
 
-    function bump(side) {
-      el.classList.remove('ow--squash'); void el.offsetWidth; el.classList.add('ow--squash');
-      S.play('bonk');
+    function bump(side, speed = 1) {
+      const sq = side === 'l' || side === 'r' ? 'ow--squash-x' : 'ow--squash-y';
+      el.classList.remove('ow--squash', 'ow--squash-x', 'ow--squash-y'); void el.offsetWidth; el.classList.add(sq);
+      const wl = walls(), bar = side === 't' ? wl.top : side === 'b' ? wl.bottom : null;
+      // the sound: a bar rings like metal, a hard hit thuds, a soft one bops
+      S.play(bar ? 'clang' : speed > 1.3 ? 'thud' : 'bonk');
+      wallHit(side, speed, bar);
       if (FX) {
         const hb = w * 1194 / 939;
         const p = side === 'l' ? { x, y: y + hb * .5 } : side === 'r' ? { x: x + w, y: y + hb * .5 } : side === 't' ? { x: x + w / 2, y } : { x: x + w / 2, y: y + hb * 1.05 };
         FX.sparks(p.x, p.y, 12, { colors: ['#f2d28b', '#ffffff', '#7ff4ff'], speed: 3.6 });
       }
-      if (!dizzy) { setFace(Math.hypot(vx, vy) > 1.6 ? 'fainted' : pick(['surprised', 'scared', 'surprised'])); if (Math.random() < .5) say(window.OrdisLines.play('bump')); }
+      if (!dizzy) { setFace(speed > 1.6 ? 'fainted' : pick(['surprised', 'scared', 'surprised'])); if (Math.random() < .6) say(window.OrdisLines.play('bump')); }
+    }
+    // the wall itself feels it: a light flash along the wall where he hit, and the bar jumps a little
+    function wallHit(side, speed, bar) {
+      if (RM.matches) return;
+      const hb = w * 1194 / 939, vw = document.documentElement.clientWidth || innerWidth, vh = innerHeight;
+      const f = document.createElement('div');
+      f.className = 'ow-hit ow-hit--' + side;
+      const strong = Math.min(1, speed / 2);
+      f.style.setProperty('--hs', String(.5 + strong));
+      if (side === 'l' || side === 'r') { f.style.top = (y + hb * .5) + 'px'; f.style[side === 'l' ? 'left' : 'right'] = '0px'; }
+      else { f.style.left = (x + w / 2) + 'px'; f.style.top = (side === 't' ? (bar ? bar.y : 0) : (bar ? bar.y : vh)) + 'px'; }
+      document.body.append(f);
+      setTimeout(() => f.remove(), 700);
+      if (bar && bar.el) {
+        const c = side === 't' ? 'ow-bar-hit-t' : 'ow-bar-hit-b';
+        bar.el.classList.remove('ow-bar-hit-t', 'ow-bar-hit-b'); void bar.el.offsetWidth; bar.el.classList.add(c);
+        setTimeout(() => bar.el.classList.remove(c), 450);
+      }
+      if (FX && speed > 1.1) { const p = side === 'l' ? { x, y: y + hb * .5 } : side === 'r' ? { x: x + w, y: y + hb * .5 } : side === 't' ? { x: x + w / 2, y } : { x: x + w / 2, y: y + hb }; FX.ring(p.x, p.y, w * .9, { flat: side === 'l' || side === 'r' ? 1.6 : .4, color: '#f2d28b' }); }
     }
     function land() {
       mode = 'idle'; vx = vy = 0; settled();
@@ -234,6 +303,8 @@
       if (mood !== 'calm' && plays.length >= 7) {              // too much play: a cute pout, then he goes home himself
         plays = []; cheered = false;
         S.play('pout'); say(window.OrdisLines.play('enough'));
+        // and he stays upset a while, blaming the one who built him (owner 2026-12-11)
+        [8000, 17000].forEach((ms, i) => setTimeout(() => { if (mode === 'idle' && !down && !el.classList.contains('ow--away')) { say(window.OrdisLines.play('grumble'), { talk: true }); react([[i ? 'fedup' : 'angry', 2400], ['neutral', 1500]]); move(i ? 'nod' : 'shiver'); } }, ms));
         react([['angry', 1600], ['fedup', 2200], ['sad', 1400], ['neutral', 60000]]);
         setTimeout(() => goHome(), 1300);
         return;
@@ -366,7 +437,7 @@
     for (const ev of ['pointermove', 'pointerdown', 'keydown', 'touchstart', 'wheel'])
       addEventListener(ev, active, { passive: true, capture: true });
     // every second: fall asleep, breathe while asleep, or now and then show off a little spin
-    let lastTrick = Date.now(), trickGap = 30000 + Math.random() * 20000;
+    let lastTrick = Date.now(), trickGap = 5000 + Math.random() * 4000;
     setInterval(() => {
       const now = Date.now();
       if (!asleep && mode === 'idle' && !reacting && now - lastAct > SLEEP_AFTER && !el.classList.contains('ow--away')) {
@@ -377,13 +448,22 @@
         if (FX && !document.hidden) { const p = at(0.78, 0.02); zi++; FX.glyph(p.x, p.y, zi % 3 === 2 ? 'Z' : 'z', { size: w * (zi % 3 === 2 ? .2 : .14), drift: .22, rise: .75, sway: 7, life: 2600, color: '#bff9ff' }); }
       }
       if (mood !== 'calm' && !asleep && mode === 'idle' && !reacting && !down && !el.classList.contains('ow--hover') && !el.classList.contains('ow--away')
-          && now - lastTrick > trickGap && now - lastAct < 15000) {
-        lastTrick = now; trickGap = 16000 + Math.random() * 20000;
+          && now - lastTrick > trickGap && now - lastAct < 120000) {
+        lastTrick = now; trickGap = 5000 + Math.random() * 6000;     // owner 2026-12-11: more moves, short gaps
         const t = pick(['spin', 'spin2', 'wiggle', 'flip', 'bounce', 'jelly', 'twist', 'peek']);
         if (t === 'spin') doSpin(1, 700); else if (t === 'spin2') doSpin(2, 1000); else move(t);
         S.play('trick', { passive: true });
         if (FX) { const p = at(0.5, 0.5); setTimeout(() => FX.sparks(p.x, p.y, 10, { speed: 2.6 }), 300); }
         react([['happy', 1400]]);
+      }
+      // a little float around his spot every few seconds, back to it every third time
+      if (!RM.matches && mood !== 'calm' && !asleep && mode === 'idle' && !down && !parked && !document.hidden
+          && !el.classList.contains('ow--away') && !el.classList.contains('ow--hover') && !reacting && now - lastWander > wanderGap) {
+        lastWander = now; wanderGap = 2000 + Math.random() * 3000;
+        size();
+        const b = bounds(), back = ++wanders % 3 === 0;
+        const ang = Math.random() * Math.PI * 2, r = 14 + Math.random() * 34;
+        dTo = back ? { x: 0, y: 0 } : { x: clamp(x + Math.cos(ang) * r, b.minX, b.maxX) - x, y: clamp(y + Math.sin(ang) * r * .7, b.minY, b.maxY) - y };
       }
     }, 1000);
 
@@ -460,9 +540,9 @@
         react([[['skeptical', 'fedup', 'sad'][nags], 2600], ['happy', 1200]]);
         return;
       }
-      if (mood !== 'calm' && p && p.idle.length && quips < 2 && now - lastSay > 55000 && now - pageAt > 20000 && now - lastAct < 8000 && Math.random() < 0.15) {
+      if (mood !== 'calm' && p && p.idle.length && quips < 4 && now - lastSay > 30000 && now - pageAt > 15000 && now - lastAct < 8000 && Math.random() < 0.2) {
         quips++;
-        say(pick(p.idle), { talk: true });
+        say((L.named && L.named('idle')) || pick(p.idle), { talk: true });
         react([['happy', 2200]]);
       }
     }, 1000);

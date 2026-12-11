@@ -502,7 +502,11 @@
     freshLines();
     if (token()) {
       call('GET', '/v1/ordis/hello').then(function (h) {
-        if (h.status === 200 && h.data) { me.firstName = String(h.data.firstName || '').slice(0, 40); me.birthday = !!h.data.birthday; greetPerson(); }
+        if (h.status === 200 && h.data) {
+          me.firstName = String(h.data.firstName || '').slice(0, 40); me.birthday = !!h.data.birthday;
+          if (window.OrdisLines && OrdisLines.setWho) OrdisLines.setWho(me.firstName);     // his bubbles call you by name
+          greetPerson();
+        }
       }).catch(function () { /* fine */ });
     }
   }).catch(function () { /* the brain is away: he stays as in 04A */ });
