@@ -88,6 +88,46 @@
 
 /* calm — slow, soft glow */
 .face--calm .serene { animation: of-serene 5s ease-in-out infinite; }
+/* 2026-12-11: more feelings (face.js) */
+.face--angry .rage { animation: of-rage .12s linear infinite; }
+.face--angry .vein { animation: of-vein .5s ease-in-out infinite alternate; transform-origin: 386px 44px; }
+.face--angry .grit { animation: of-rage .2s linear infinite reverse; }
+@keyframes of-rage { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-3px, 1px); } 75% { transform: translate(3px, -1px); } }
+@keyframes of-vein { from { transform: scale(.8); opacity: .6; } to { transform: scale(1.15); opacity: 1; } }
+.face--fedup .huff { animation: of-huff 2.6s ease-in-out infinite; }
+.face--fedup .puff { opacity: 0; animation: of-puff 1.6s ease-out infinite; }
+.face--fedup .p2 { animation-delay: .8s; }
+@keyframes of-huff { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+@keyframes of-puff { 0% { opacity: 0; transform: translateY(14px) scale(.5); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px) scale(1.4); } }
+.face--sad .droop { animation: of-droop 3.4s ease-in-out infinite; }
+@keyframes of-droop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+.face--crying .sob { animation: of-sob .5s ease-in-out infinite; }
+.face--crying .tear { animation: of-tear 1.1s ease-in infinite; }
+.face--crying .tb { animation-delay: .55s; }
+@keyframes of-sob { 50% { transform: translateY(3px); } }
+@keyframes of-tear { 0% { opacity: 0; transform: translateY(-6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(70px); } }
+.face--love .beat { animation: of-beat .9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes of-beat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 35% { transform: scale(1.08); } }
+.face--starry .twirl { animation: of-twirl 2.4s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes of-twirl { to { transform: rotate(360deg); } }
+.face--shy .bashful { animation: of-bashful 2.4s ease-in-out infinite; }
+.face--shy .blush { animation: of-blush 1.6s ease-in-out infinite; }
+@keyframes of-bashful { 50% { transform: translate(-4px, 3px); } }
+@keyframes of-blush { 50% { opacity: .45; } }
+.face--scared .tremble { animation: of-rage .09s linear infinite; }
+.face--smug .smirk { animation: of-smug 2.8s ease-in-out infinite; transform-origin: 218px 120px; }
+@keyframes of-smug { 50% { transform: rotate(-4deg); } }
+.face--skeptical .lift { animation: of-lift 2.2s ease-in-out infinite; }
+@keyframes of-lift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.face--excited .hype { animation: of-hype .5s ease-in-out infinite; }
+.face--excited .spark { animation: of-blush .6s ease-in-out infinite; }
+.face--excited .s2 { animation-delay: .3s; }
+@keyframes of-hype { 50% { transform: translateY(-6px); } }
+.face--fainted .faint { animation: of-faint 2s ease-in-out infinite; transform-origin: 218px 120px; }
+@keyframes of-faint { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+.face--mischief .scheme { animation: of-scheme 1.8s ease-in-out infinite; }
+@keyframes of-scheme { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-8px); } 70% { transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { .face--angry *, .face--fedup *, .face--sad *, .face--crying *, .face--love *, .face--starry *, .face--shy *, .face--scared *, .face--smug *, .face--skeptical *, .face--excited *, .face--fainted *, .face--mischief * { animation: none !important; } .face--fedup .puff, .face--crying .tear { opacity: 1; } }
 @keyframes of-serene { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -157,6 +197,28 @@
 /* away while the chat is open */
 .ow--away { opacity: 0; pointer-events: none; }
 .ow--away .ow-body { transform: scale(.4) translateY(30px); }
+/* more moves (widget.js move()) */
+.ow--m-wiggle .ow-body { animation: ow-m-wiggle .7s ease-in-out; }
+@keyframes ow-m-wiggle { 20% { transform: rotate(-12deg); } 40% { transform: rotate(10deg); } 60% { transform: rotate(-7deg); } 80% { transform: rotate(4deg); } }
+.ow--m-flip .ow-body { animation: ow-m-flip .9s cubic-bezier(.45,0,.3,1); }
+@keyframes ow-m-flip { 0% { transform: none; } 30% { transform: translateY(-34px) rotate(-180deg); } 70% { transform: translateY(-34px) rotate(-360deg); } 100% { transform: rotate(-360deg); } }
+.ow--m-bounce .ow-body { animation: ow-m-bounce 1.1s ease-out; }
+@keyframes ow-m-bounce { 15% { transform: translateY(-26px) scale(.95, 1.06); } 30% { transform: scale(1.1, .9); } 45% { transform: translateY(-16px); } 60% { transform: scale(1.06, .94); } 75% { transform: translateY(-7px); } 100% { transform: none; } }
+.ow--m-jelly .ow-body { animation: ow-m-jelly .8s ease-in-out; }
+@keyframes ow-m-jelly { 20% { transform: scale(1.18, .84); } 40% { transform: scale(.88, 1.14); } 60% { transform: scale(1.08, .94); } 80% { transform: scale(.97, 1.03); } }
+.ow--m-nod .ow-body { animation: ow-m-nod .9s ease-in-out; transform-origin: 50% 90%; }
+@keyframes ow-m-nod { 25%, 75% { transform: rotate(9deg) translateY(4px); } 50% { transform: none; } }
+.ow--m-peek .ow-body { animation: ow-m-peek 1.4s cubic-bezier(.3,1.3,.5,1); }
+@keyframes ow-m-peek { 30%, 70% { transform: translateY(14px) rotate(14deg) scale(1.05); } }
+.ow--m-shiver .ow-body { animation: ow-m-shiver .1s linear 7; }
+@keyframes ow-m-shiver { 25% { transform: translateX(-3px) rotate(-2deg); } 75% { transform: translateX(3px) rotate(2deg); } }
+.ow--m-twist .ow-body { animation: ow-m-twist .9s ease-in-out; }
+@keyframes ow-m-twist { 30% { transform: scaleX(-1); } 60% { transform: scaleX(1) rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { [class*="ow--m-"] .ow-body { animation: none !important; } }
+/* he pops back out of the folded chat */
+.ow--catch .ow-body { animation: ow-catch .62s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes ow-catch { 0% { transform: scale(.2); filter: brightness(2.6); } 60% { transform: scale(1.14); filter: brightness(1.3); } 100% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .ow--catch .ow-body { animation: none; } }
 
 /* first arrival: flies up from below */
 .ow--arrive .ow-tilt { animation: ow-arrive .9s cubic-bezier(.2,1.3,.4,1) both; }
@@ -216,16 +278,23 @@ html[data-intro] body > .ow, html[data-intro] body > .ofx, html[data-intro] body
   font: 400 15px/1.7 "Cairo", system-ui, sans-serif; border: 1px solid var(--line); border-radius: 26px;
   box-shadow: 0 24px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(0,227,255,.06), 0 0 40px rgba(0,227,255,.08); overflow: hidden; }
 .ochat *, .ochat *::before, .ochat *::after { box-sizing: border-box; }
+/* no browser blue behind a tapped button (owner 2026-12-11); the keyboard still gets a gold ring */
+.ochat, .ochat *, .ow { -webkit-tap-highlight-color: transparent; }
+.ochat button:focus, .ochat a:focus { outline: none; }
+.ochat button:focus-visible, .ochat a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ochat button::-moz-focus-inner { border: 0; }
 .ochat { --ox: 90%; --oy: 100%; }
 .ochat.open { display: flex; animation: ochat-unfold .62s cubic-bezier(.16,1,.3,1) both; }
-.ochat.closing { display: flex; pointer-events: none; animation: ochat-fold .36s cubic-bezier(.7,0,.84,0) both; }
+.ochat.closing { display: flex; pointer-events: none; transform-origin: var(--ox) var(--oy); animation: ochat-fold .54s cubic-bezier(.55,0,.7,.25) both; }
 @keyframes ochat-unfold {
   0% { clip-path: circle(0 at var(--ox) var(--oy)); opacity: .2; filter: brightness(2.4) saturate(.4); transform: scale(.94); }
   45% { opacity: 1; filter: brightness(1.4); }
   100% { clip-path: circle(1600px at var(--ox) var(--oy)); opacity: 1; filter: none; transform: none; } }
+/* closing: the whole screen is pulled into Ordis: it shrinks toward him while a circle closes on him */
 @keyframes ochat-fold {
-  0% { clip-path: circle(1600px at var(--ox) var(--oy)); }
-  100% { clip-path: circle(0 at var(--ox) var(--oy)); opacity: .3; filter: brightness(2); transform: scale(.96); } }
+  0% { clip-path: circle(var(--or, 900px) at var(--ox) var(--oy)); transform: none; filter: none; opacity: 1; }
+  30% { filter: brightness(1.25); }
+  100% { clip-path: circle(0 at var(--ox) var(--oy)); transform: scale(.18); filter: brightness(2.4) saturate(.4); opacity: .2; } }
 /* the screen powering up: one bright line sweeps down, then the inside wakes row by row */
 .ochat-scan { position: absolute; inset: 0 0 auto; height: 40%; z-index: 3; pointer-events: none; opacity: 0;
   background: linear-gradient(180deg, transparent, rgba(0,227,255,.18) 85%, rgba(160,250,255,.9) 99%, transparent); }

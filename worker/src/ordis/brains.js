@@ -46,7 +46,7 @@ function codeOf(status) {
  * ask(fetch, brain, { key, model, system, turns }) → { text, tokens }
  * turns: [{ role: 'user' | 'ordis', text }] (oldest first, the last one is the person's)
  */
-export async function ask(fetch, brain, { key, model, system, turns }) {
+export async function ask(fetch, brain, { key, model, system, turns, max = 1024 }) {
   let res;
   try {
     if (brain === 'gemini') {
@@ -56,7 +56,7 @@ export async function ask(fetch, brain, { key, model, system, turns }) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: turns.map(t => ({ role: t.role === 'ordis' ? 'model' : 'user', parts: [{ text: t.text }] })),
-          generationConfig: { maxOutputTokens: 1024, temperature: 0.9 }
+          generationConfig: { maxOutputTokens: max, temperature: 0.9 }
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS)
       });
@@ -64,7 +64,7 @@ export async function ask(fetch, brain, { key, model, system, turns }) {
       const body = {
         model,
         messages: [{ role: 'system', content: system }, ...turns.map(t => ({ role: t.role === 'ordis' ? 'assistant' : 'user', content: t.text }))],
-        max_tokens: 1024,
+        max_tokens: max,
         temperature: 0.9
       };
       if (/gpt-oss/.test(model)) { if (brain === 'openrouter') body.reasoning = { effort: 'low' }; else body.reasoning_effort = 'low'; }

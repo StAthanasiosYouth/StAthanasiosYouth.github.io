@@ -8,7 +8,13 @@
   const { faceSVG } = window.OrdisFace;
   const RM = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const IDLE_LOOP = [['neutral', 7000], ['happy', 3600], ['neutral', 5500], ['wink', 3200], ['neutral', 6000], ['thinking', 4200], ['happy', 3200]];
+  const IDLE_LOOP = [['neutral', 7000], ['happy', 3600], ['neutral', 5500], ['wink', 3200], ['neutral', 6000], ['thinking', 4200], ['happy', 3200],
+    ['neutral', 6500], ['smug', 2800], ['neutral', 5000], ['skeptical', 2600], ['happy', 3000], ['neutral', 6000], ['excited', 1800], ['mischief', 2200]];
+  // the face that goes with a line's emoji (owner 2026-12-11: every feeling shows on his screen)
+  const EMO = [[/😭/u, 'crying'], [/😤|😠|😡|🤬/u, 'angry'], [/😩|😮‍💨|🙄|😒|😑/u, 'fedup'], [/😢|🥺|😞|😔|💔/u, 'sad'], [/😵‍💫|😵|🤯/u, 'fainted'],
+    [/😱|😨|😰|🫣/u, 'scared'], [/😈/u, 'mischief'], [/🤨|🧐/u, 'skeptical'], [/😏/u, 'smug'], [/😳|☺️|🙈/u, 'shy'], [/🥰|😍|❤️|💛|💙|🤍|♥/u, 'love'],
+    [/🤩|🌟/u, 'starry'], [/🎉|🥳|🔥|🚀/u, 'excited'], [/😂|🤣|😆|😹/u, 'laughing'], [/😎/u, 'confident'], [/😉|😜/u, 'wink'], [/🤔/u, 'thinking'], [/😴/u, 'sleepy']];
+  const faceOf = text => { for (const [re, f] of EMO) if (re.test(text)) return f; return null; };
   const CALM_LOOP = [['calm', 9000], ['neutral', 6000]];   // «حكاية كنيستنا»: quiet, no jokes
   const SLEEP_AFTER = 40000;
 
@@ -104,9 +110,12 @@
     // a bubble over his head; talk: he "says" it in robot babble. Jokes stay silent in calm pages.
     let mood = 'fun', lastSay = 0;
     function say(text, { joke = true, talk = false } = {}) {
-      if (!FX || !text || (joke && mood === 'calm')) return;
+      // while the chat is open he is inside it: no bubble over an empty spot (owner 2026-12-11)
+      if (!FX || !text || (joke && mood === 'calm') || el.classList.contains('ow--away')) return;
       lastSay = Date.now();
       FX.say(text, headTop, () => at(0.5, 1.05));
+      const f = mood !== 'calm' && faceOf(text);
+      if (f) setTimeout(() => { if (mode === 'idle' && !down) { react([[f, 2600], ['happy', 900]]); if (MOVE_OF[f] && Math.random() < .75) move(MOVE_OF[f]); } }, 0);
       if (talk && S.talk) S.talk(text, { calm: mood === 'calm' });
     }
     // he stopped somewhere new: the site's spotlight tour re-measures him (tour/spotlight.js listens)
@@ -121,6 +130,20 @@
     /* ---------- tricks: a full spin in the air ---------- */
     let spin = 0, spinStart = 0, spinTurns = 1, spinDur = 650;
     function doSpin(turns = 1, dur = 650) { if (RM.matches) return; spinTurns = turns; spinDur = dur; spinStart = performance.now(); }
+    /* more moves (owner 2026-12-11: «حركات وتفاعلات أكتر»): a body move for a moment (ordis.css .ow--m-…) */
+    const MOVES = { wiggle: 700, flip: 900, bounce: 1100, jelly: 800, nod: 900, peek: 1400, shiver: 700, twist: 900 };
+    let moveT = 0;
+    function move(name) {
+      if (RM.matches || !MOVES[name] || el.classList.contains('ow--away')) return;
+      for (const k of Object.keys(MOVES)) el.classList.remove('ow--m-' + k);
+      void el.offsetWidth;
+      el.classList.add('ow--m-' + name);
+      clearTimeout(moveT);
+      moveT = setTimeout(() => el.classList.remove('ow--m-' + name), MOVES[name]);
+    }
+    // the move that goes with a face
+    const MOVE_OF = { angry: 'shiver', fedup: 'nod', sad: 'peek', crying: 'shiver', love: 'jelly', starry: 'bounce', excited: 'bounce', shy: 'twist',
+      scared: 'shiver', smug: 'twist', skeptical: 'peek', mischief: 'wiggle', laughing: 'jelly', fainted: 'flip' };
 
     /* ---------- position + physics ---------- */
     let w = 0, h = 0, x = 0, y = 0, vx = 0, vy = 0, tilt = 0, tiltV = 0, mode = 'idle';
@@ -192,7 +215,7 @@
         const p = side === 'l' ? { x, y: y + hb * .5 } : side === 'r' ? { x: x + w, y: y + hb * .5 } : side === 't' ? { x: x + w / 2, y } : { x: x + w / 2, y: y + hb * 1.05 };
         FX.sparks(p.x, p.y, 12, { colors: ['#f2d28b', '#ffffff', '#7ff4ff'], speed: 3.6 });
       }
-      if (!dizzy) { setFace('surprised'); if (Math.random() < .5) say(window.OrdisLines.play('bump')); }
+      if (!dizzy) { setFace(Math.hypot(vx, vy) > 1.6 ? 'fainted' : pick(['surprised', 'scared', 'surprised'])); if (Math.random() < .5) say(window.OrdisLines.play('bump')); }
     }
     function land() {
       mode = 'idle'; vx = vy = 0; settled();
@@ -204,14 +227,14 @@
       plays = plays.filter(t => now - t < 20000);
       if (dizzy) {
         dizzy = false;
-        react([['dizzy', 1600], ['unsure', 900], ['happy', 1600]]);
+        react([['dizzy', 1600], ['fainted', 1200], ['fedup', 1000], ['happy', 1600]]);
         setTimeout(() => FX && FX.dizzyStars(null), 2400);
         return;
       }
       if (mood !== 'calm' && plays.length >= 7) {              // too much play: a cute pout, then he goes home himself
         plays = []; cheered = false;
         S.play('pout'); say(window.OrdisLines.play('enough'));
-        react([['unsure', 1400], ['neutral', 60000]]);
+        react([['angry', 1600], ['fedup', 2200], ['sad', 1400], ['neutral', 60000]]);
         setTimeout(() => goHome(), 1300);
         return;
       }
@@ -220,7 +243,7 @@
         S.play('giggle'); setTimeout(() => S.play('tada'), 280);
         doSpin(2, 900); say(window.OrdisLines.play('show'));
         if (FX) { const p = headTop(); setTimeout(() => FX.confetti(p.x, p.y + w * .3), 250); }
-        react([['laughing', 900], ['confident', 2000], ['happy', 1500]]);
+        react([['laughing', 900], ['starry', 1600], ['excited', 1400], ['confident', 1400], ['happy', 1500]]);
         return;
       }
       react([['happy', 1800]]);
@@ -339,14 +362,14 @@
       react([['surprised', 700], ['happy', 1500]]);
     }
     // only the visitor's own input counts (carousels that scroll by themselves do not keep him awake)
-    const active = e => { if (e && e.isTrusted === false) return; lastAct = Date.now(); if (asleep && mode === 'idle') wake(); };
+    const active = e => { if (e && e.isTrusted === false) return; lastAct = Date.now(); if (asleep && mode === 'idle' && !el.classList.contains('ow--away')) wake(); };
     for (const ev of ['pointermove', 'pointerdown', 'keydown', 'touchstart', 'wheel'])
       addEventListener(ev, active, { passive: true, capture: true });
     // every second: fall asleep, breathe while asleep, or now and then show off a little spin
     let lastTrick = Date.now(), trickGap = 30000 + Math.random() * 20000;
     setInterval(() => {
       const now = Date.now();
-      if (!asleep && mode === 'idle' && !reacting && now - lastAct > SLEEP_AFTER) {
+      if (!asleep && mode === 'idle' && !reacting && now - lastAct > SLEEP_AFTER && !el.classList.contains('ow--away')) {
         asleep = true; clearTimeout(loopT); el.classList.add('ow--sleep'); setFace('sleepy');
       }
       if (asleep && !el.classList.contains('ow--away')) {
@@ -355,8 +378,10 @@
       }
       if (mood !== 'calm' && !asleep && mode === 'idle' && !reacting && !down && !el.classList.contains('ow--hover') && !el.classList.contains('ow--away')
           && now - lastTrick > trickGap && now - lastAct < 15000) {
-        lastTrick = now; trickGap = 30000 + Math.random() * 25000;
-        doSpin(1, 700); S.play('trick', { passive: true });
+        lastTrick = now; trickGap = 16000 + Math.random() * 20000;
+        const t = pick(['spin', 'spin2', 'wiggle', 'flip', 'bounce', 'jelly', 'twist', 'peek']);
+        if (t === 'spin') doSpin(1, 700); else if (t === 'spin2') doSpin(2, 1000); else move(t);
+        S.play('trick', { passive: true });
         if (FX) { const p = at(0.5, 0.5); setTimeout(() => FX.sparks(p.x, p.y, 10, { speed: 2.6 }), 300); }
         react([['happy', 1400]]);
       }
@@ -366,7 +391,7 @@
     function open() {
       touch();
       if (!o.chat) {                    // no chat yet: he enjoys the tap and stays where he is
-        hop(); react([['happy', 1600]]); S.play('open');
+        hop(); react([[pick(['happy', 'love', 'shy', 'excited', 'smug', 'starry', 'laughing']), 1800]]); S.play('open');
         if (FX) { const p = at(0.5, 0.45); FX.sparks(p.x, p.y, 12, { speed: 2.6 }); }
         const L = window.OrdisLines; if (L && L.play) say(L.play('tap'), { talk: true });
         return;
@@ -376,8 +401,14 @@
       if (FX) { const p = at(0.5, 0.45); FX.sparks(p.x, p.y, 16, { speed: 3 }); }
       setTimeout(() => { el.classList.add('ow--away'); o.onOpen(); }, 260);
     }
+    // the chat folded back into him: he pops out of it (chat.js calls this as the fold ends)
     function show() {
+      if (asleep) { asleep = false; el.classList.remove('ow--sleep'); }
+      lastAct = Date.now();
       el.classList.remove('ow--away');
+      el.classList.remove('ow--catch'); void el.offsetWidth; el.classList.add('ow--catch');
+      setTimeout(() => el.classList.remove('ow--catch'), 700);
+      if (FX) { const p = at(0.5, 0.45); FX.sparks(p.x, p.y, 14, { speed: 2.8 }); }
       react([['welcome', 2200]]);
       const L = window.OrdisLines; if (L) setTimeout(() => say(pick(L.BACK), { talk: true }), 450);
     }
@@ -426,7 +457,7 @@
       if (mood !== 'calm' && !(p && p.noNag) && !ss('ordis-touched') && nags < L.IGNORED.length && activeSec >= [40, 100, 190][nags]) {
         ss('ordis-nags', String(nags + 1));
         say(L.IGNORED[nags], { talk: true }); hop();
-        react([[['wink', 'confused', 'unsure'][nags], 2400], ['happy', 1200]]);
+        react([[['skeptical', 'fedup', 'sad'][nags], 2600], ['happy', 1200]]);
         return;
       }
       if (mood !== 'calm' && p && p.idle.length && quips < 2 && now - lastSay > 55000 && now - pageAt > 20000 && now - lastAct < 8000 && Math.random() < 0.15) {
@@ -522,6 +553,7 @@
       if (FX && mood !== 'calm' && GLYPH_OF[kind]) { const p = at(0.82, 0.0); FX.glyph(p.x, p.y, GLYPH_OF[kind], { color: '#f2d28b', size: w * .22, rise: .8, life: 1400, sway: 5 }); }
       if (mood !== 'calm' && ['linkClick', 'tabBack', 'videoStart', 'scrollBottom', 'season', 'submit'].includes(kind)) hop();
       if (kind === 'rotate' || kind === 'scrollFast') { doSpin(1, 700); }
+      else if (kind === 'spot' || kind === 'person') move(pick(['peek', 'nod', 'wiggle', 'bounce']));
       return true;
     }
 
@@ -559,7 +591,7 @@
       o.chat = true; o.onOpen = onOpen;
       el.setAttribute('aria-label', 'أورديس، رفيقك في الموقع — اضغط علشان تكلمه');
     }
-    return { el, setFace, react, show, open, setPage, notice, groove, avoid, comeBack, enableChat, get page() { return page; }, get mood() { return mood; }, say: t => say(t, { joke: false, talk: true }),
+    return { el, setFace, react, show, open, setPage, notice, groove, avoid, comeBack, enableChat, move, get page() { return page; }, get mood() { return mood; }, say: t => say(t, { joke: false, talk: true }),
       reset() {
         try { localStorage.removeItem(o.storageKey); for (const k of Object.keys(sessionStorage)) if (k.startsWith('ordis-')) sessionStorage.removeItem(k); } catch {}
         activeSec = 0; restore(); setPage(page);

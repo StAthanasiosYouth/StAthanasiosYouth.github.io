@@ -46,3 +46,21 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
 - The site asks GET /v1/ordis/state once per tab every 5 minutes; off = Stage 04A unchanged.
 - The owner's preview: the admin's «لينك التجربة» (?ordis-ai=<code>, kept on that device; ?ordis-ai=off forgets it).
 - Before opening for everyone: rewrite the tour's Ordis step («وعمره ما بيقرا اللي بتكتبه» is true only outside the chat), the guides that mention him, and the privacy page (messages go to AI providers on their free tiers and may be used to improve them).
+
+## 2026-12-11: he reads the page, more faces, more moves, fresh lines every day (owner's round)
+
+- **Where you are:** `senses.js` watches the part of the page in the middle of the screen (its `data-area`, its `id`
+  or its heading). After a scroll, a part that stays there 1.3 s gets a line about it (`lines-spots.js`, merged into
+  `EVENTS.spot` and `person`); each part once per page view. Never on calm pages or `noNag` pages. The support card
+  is Mena's («ابقى سلّملي على مينا…»), the contacts card the service leader's.
+- **Faces:** 13 more on his screen (`face.js`, motion in `ordis.css` `.face--…`): angry, fedup, sad, crying, love,
+  starry, shy, scared, smug, skeptical, excited, fainted, mischief. A line's emoji picks the face (`widget.js` EMO).
+  His chat brain picks from them too (`[angry]` … in the prompt, `MOODS` in `public.js`).
+- **Moves:** `widget.move(name)`: wiggle, flip, bounce, jelly, nod, peek, shiver, twist (`.ow--m-…`); his show-off
+  tricks come every 16–36 s and pick from them; a face can bring its move.
+- **Fresh lines:** `worker/src/ordis/fresh.js`. Once a Cairo day (hourly cron, retried next hour) his brain writes
+  ~4 lines for each part; every line is checked (short, no digits, no links, no sacred words, no data requests).
+  `GET /v1/ordis/lines` serves them; `chat.js` merges them (`addFresh`) for the tab. The admin's «جمل النهارده» card
+  shows them, drops one, or asks for new ones now. One message of the free share a day.
+- **Fixes:** no bubble while the chat is open (he is inside it); the chat folds INTO him and he pops out as it
+  vanishes; no browser blue behind the chat's buttons.

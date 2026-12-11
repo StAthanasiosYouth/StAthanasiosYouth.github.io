@@ -3,7 +3,9 @@
  *
  *   GET  /v1/admin/ordis        → the switch, the preview link's code, each brain (key set?, model, today, 7 days),
  *                                 people who chatted today, the per-person ceiling. Numbers only: no conversation.
- *   POST /v1/admin/ordis        { on?, order?, ceiling?, keys?, models?, preview? }  the primary admin only (production)
+ *   POST /v1/admin/ordis        { on?, order?, ceiling?, keys?, models?, preview?, freshDrop?, freshNow? }  the primary admin only (production)
+ *                               freshDrop { key, text }: take one of today's fresh bubble lines out; freshNow: his brain writes new ones now
+ *                               (fresh.js). GET also returns fresh: { day, brain, at, lines }.
  *   POST /v1/admin/ordis/test   { brain }  → { works, code?, status?, detail?, models?, ms, reply? }  one tiny question
  *
  * A pasted key is kept in settings (ORDIS_KEY_<BRAIN>) and never sent back: the page sees only its last 4 characters.
@@ -15,6 +17,7 @@ import { activityStmt } from '../lib/activity.js';
 import { randomId } from '../lib/hash.js';
 import { BRAINS, BRAIN_IDS, DAILY, ask, models, BrainError } from './brains.js';
 import { ordisSettings, forgetOrdis, keyOf, modelOf, orderOf, systemPrompt, splitMood } from './public.js';
+import { readFresh, saveFresh, makeFresh, FRESH_KEYS } from './fresh.js';
 
 const DAY_S = 86400;
 
@@ -70,7 +73,8 @@ export async function adminOrdis(ctx) {
     ceiling: Number(s.ORDIS_DAY_CEILING) || 100,
     brains,
     today: { day, msgs: brains.reduce((n, b) => n + b.today.msgs, 0), people: (people.results[0] || {}).n || 0 },
-    week: Object.keys(days).sort().map(d => ({ day: d, msgs: days[d] }))
+    week: Object.keys(days).sort().map(d => ({ day: d, msgs: days[d] })),
+    fresh: await readFresh(env).then(f => f && f.lines ? { day: f.day, brain: f.brain, at: f.at, lines: f.lines, today: f.day === day } : null).catch(() => null)
   };
 }
 
@@ -109,7 +113,24 @@ export async function adminOrdisSave(ctx) {
   }
   if (b.preview === 'new') { put('ORDIS_AI_PREVIEW', randomId('op-', 12)); said.push('لينك تجربة جديد'); }
   if (b.preview === 'off') { put('ORDIS_AI_PREVIEW', ''); said.push('قفل لينك التجربة'); }
-  if (!set.length) throw new ApiError('bad', 'nothing');
+  // the day's fresh bubble lines (fresh.js): drop one, or have him write new ones now
+  if (b.freshDrop && typeof b.freshDrop === 'object') {
+    const k = String(b.freshDrop.key || ''), t = String(b.freshDrop.text || '');
+    if (!FRESH_KEYS.includes(k)) throw new ApiError('bad', 'key', { field: 'freshDrop' });
+    const f = await readFresh(ctx.env);
+    if (f && f.lines && Array.isArray(f.lines[k])) {
+      f.lines[k] = f.lines[k].filter(x => x !== t);
+      if (!f.lines[k].length) delete f.lines[k];
+      await saveFresh(ctx.env, f, ctx.actor.email);
+    }
+    said.push('شال جملة من جمل النهارده');
+  }
+  if (b.freshNow === true) {
+    const f = await makeFresh(ctx.env, now, { force: true, fetch: ctx.fetch, by: ctx.actor.email });
+    if (!f) throw new ApiError('busy', 'fresh', { message: 'المخ مقدرش يكتب جمل دلوقتي. جرّب كمان شوية.' });
+    said.push('كتب جمل جديدة للنهارده');
+  }
+  if (!set.length && !said.length) throw new ApiError('bad', 'nothing');
   set.push(activityStmt(ctx.env.DB, {
     actor: ctx.actor.email, actorName: ctx.actor.name, action: 'ordis.settings', entityType: 'settings', entityId: 'ORDIS',
     entityTitle: 'أورديس', summary: 'أورديس: ' + said.join('، ')

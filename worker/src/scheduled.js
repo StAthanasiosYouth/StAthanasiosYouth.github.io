@@ -26,6 +26,7 @@ import { breadTick } from './bread/tick.js';
 import { breadDaily } from './bread/alerts.js';
 import { talkSweep } from './bread/talk.js';
 import { notesTick } from './bread/notes.js';
+import { freshTick } from './ordis/fresh.js';
 
 const DAY = 24 * 3600 * 1000;
 export const RETENTION = {
@@ -149,6 +150,8 @@ export async function scheduled(controller, env) {
       await mirrorAccess(env, { now }).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'access', err: String(err && err.message).slice(0, 200) }));
       // Phase 5: an unconfirmed registration keeps its private data 30 minutes at most
       await pendingSweepStmt(env.DB, now).run().catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'pending', err: String(err && err.message).slice(0, 200) }));
+      // Ordis: his fresh bubble lines of the day, once a Cairo day (a failed try waits for the next hour)
+      await freshTick(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'ordis.fresh', err: String(err && err.message).slice(0, 200) }));
       // Phase 5: the bookers' deadline reminders, once a day in the Cairo morning (dedupe makes a repeat harmless)
       if (new Date(now).getUTCHours() === 7) {
         await bookingReminders(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'reminders', err: String(err && err.message).slice(0, 200) }));

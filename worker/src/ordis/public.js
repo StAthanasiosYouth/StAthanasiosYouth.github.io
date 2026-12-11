@@ -21,7 +21,7 @@ import { readSettings } from '../account/routes.js';
 import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
 import { breadOfToday, mineOf, mineLines, breadLines, cardsOf } from './mine.js';
 
-const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused'];
+const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused', 'laughing', 'love', 'starry', 'shy', 'sad', 'fedup', 'angry', 'smug', 'skeptical', 'excited', 'scared', 'mischief'];
 const SPENT_REST_MS = 15 * 60_000;           // a brain that said 429 rests this long, then is tried again
 const MAX_TURNS = 20;
 const MAX_EARLIER = 900;
@@ -150,7 +150,7 @@ export function digest(c, now = Date.now()) {
   return out.join('\n').slice(0, 5000);
 }
 
-async function siteKnowledge(env, now) {
+export async function siteKnowledge(env, now) {
   if (knowledge.text && now - knowledge.at < 5 * 60_000) return knowledge.text;
   let text = cornersLine();
   try {
@@ -183,7 +183,7 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه بالكتير مرة كل 4 أو 5 ردود (في ترحيب أو لحظة دافية). لو ناديته باسمه في رد من آخر 3 ردودك، متناديهوش المرة دي.' : '- اللي بيكلمك زائر من غير حساب.',
     earlier ? '- اتكلمتوا قبل كده (من بدري في نفس المحادثة) عن: ' + earlier + '. افتكر ده لو جه في الكلام.' : '',
     who && who.birthday ? '- النهارده عيد ميلاده! هنّيه مرة واحدة: "أورديس والخدمة فاكرينك… كل سنة وإنت طيب 🎂".' : '',
-    'ابدأ ردك بكلمة واحدة بين قوسين مربعين تقول تعبير وشك: [happy] أو [wink] أو [thinking] أو [surprised] أو [calm] أو [confused]، وبعدها الرد.',
+    'ابدأ ردك بكلمة واحدة بين قوسين مربعين تقول تعبير وشك على الشاشة، وبعدها الرد. اختار اللي يناسب الكلام بالظبط: [happy] مبسوط، [laughing] بيضحك، [wink] بيغمز، [love] بيحب، [starry] منبهر، [excited] متحمس، [shy] مكسوف (لو حد شكرك أو مدحك)، [smug] فاكر نفسه، [mischief] بيهزر هزار تقيل، [thinking] بيفكر، [skeptical] مش مصدق، [surprised] متفاجئ، [scared] خايف بهزار، [confused] مش فاهم، [sad] زعلان، [fedup] زهقان، [angry] متغاظ بهزار (عمره ما بيزعّق في حد بجد)، [calm] هادي (أي حاجة عن ربنا أو الكنيسة أو الصلاة أو حزن حقيقي).',
     '',
     'النهارده: ' + today + '. الصفحة اللي هو فيها دلوقتي: ' + (page || '/') + '.',
     mine.length ? 'بيانات اللي بيكلمك (ليه هو بس):\n' + mine.join('\n') : '',
@@ -207,10 +207,10 @@ function cleanTurns(raw) {
 export function splitMood(text) {
   const m = /^\s*\[(\w+)\]\s*/.exec(text);
   const mood = m && MOODS.includes(m[1].toLowerCase()) ? m[1].toLowerCase() : 'happy';
-  return { mood, reply: (m ? text.slice(m[0].length) : text).replace(/\[(happy|wink|thinking|surprised|calm|confused)\]/gi, '').trim().slice(0, 900) };
+  return { mood, reply: (m ? text.slice(m[0].length) : text).replace(/\[(happy|wink|thinking|surprised|calm|confused|laughing|love|starry|shy|sad|fedup|angry|smug|skeptical|excited|scared|mischief)\]/gi, '').trim().slice(0, 900) };
 }
 
-async function count(db, day, brain, fields) {
+export async function countUsage(db, day, brain, fields) {
   const now = Date.now();
   await retry(() => db.prepare(
     `INSERT INTO ordis_usage (day, brain, msgs, tokens, fails, last_error, last_error_at, spent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -254,7 +254,7 @@ export async function ordisChat(ctx) {
     if (brain === 'gemini' && who && who.age != null && who.age < 18) continue;   // Google's terms: 18+ only
     try {
       const out = await ask(ctx.fetch, brain, { key, model: modelOf(s, brain), system, turns });
-      await count(env.DB, day, brain, { msgs: 1, tokens: out.tokens });
+      await countUsage(env.DB, day, brain, { msgs: 1, tokens: out.tokens });
       const said = splitMood(out.text);
       // a page path gets its name, so the visitor's tab can say it and label the button
       said.reply = said.reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
@@ -262,7 +262,7 @@ export async function ordisChat(ctx) {
       return { mood: said.mood, reply: withCards.text, cards: withCards.cards, brain };
     } catch (e) {
       const code = e instanceof BrainError ? e.code : 'down';
-      await count(env.DB, day, brain, { fails: 1, error: code, spent: code === 'rate' });
+      await countUsage(env.DB, day, brain, { fails: 1, error: code, spent: code === 'rate' });
     }
   }
   return { reply: null, rest: true };

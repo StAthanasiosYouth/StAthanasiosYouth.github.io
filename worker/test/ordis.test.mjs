@@ -144,3 +144,41 @@ test('the person\'s numbers and today\'s bread read the real tables without fail
   assert.deepEqual(m.bookings, []);
   assert.equal(await breadOfToday(h.db, 'seed-123456', null), null);   // the section is off
 });
+
+/* the day's fresh bubble lines (fresh.js, owner 2026-12-11): written once a day, every line checked, the admin can drop one */
+test('fresh lines: one brain call a day, unsafe lines dropped, served to the site, dropped in the admin', async () => {
+  const { makeFresh, cleanFresh } = await import('../src/ordis/fresh.js');
+  const { h, admin } = await world();
+  // off: nothing is written and the site gets nothing
+  assert.equal(await makeFresh(h.env, Date.now(), { fetch: async () => { throw new Error('no call while off'); } }), null);
+  await admin('POST', 'ordis', { on: true, keys: { gemini: 'gem-key-1234567890' } });
+  forgetOrdis();
+  const answer = {
+    hero: ['أنا أول حاجة حلوة في الموقع 😏', 'ربنا يباركك يا حبيبي 💛', 'الاجتماع الساعة 8 بالليل 🤩', 'ابعتلي رقمك 😈'],
+    meeting: ['متتأخرش على الاجتماع يا بطل 😤', 'الاجتماع ده فيه ناس حلوة 💛'],
+    idle: ['أنا زهقت… حد يدوس عليا؟ 😩', 'بتدرب على وش زعلان 🥺', 'شوف https://x.com 😎'],
+    tap: ['بتزغزغني كده ليه 😆', 'كمان دوسة وهقول لمينا 😏', 'دوسة حلوة 😳'],
+    nope: ['مفتاح مش معروف']
+  };
+  let calls = 0;
+  const fetch = async u => { calls++; assert.ok(String(u).includes('generativelanguage')); return Response.json({ candidates: [{ content: { parts: [{ text: '```json\n' + JSON.stringify(answer) + '\n```' }] } }], usageMetadata: { totalTokenCount: 900 } }); };
+  const f = await makeFresh(h.env, Date.now(), { fetch });
+  assert.equal(calls, 1);
+  assert.deepEqual(f.lines.hero, ['أنا أول حاجة حلوة في الموقع 😏']);       // the sacred, the number and the data request are out
+  assert.equal(f.lines.idle.length, 2);
+  assert.equal(f.lines.nope, undefined);
+  // the same day again: no second call
+  await makeFresh(h.env, Date.now(), { fetch });
+  assert.equal(calls, 1);
+  forgetOrdis();
+  const site = (await h.call('/v1/ordis/lines')).body;
+  assert.equal(site.today, true);
+  assert.deepEqual(site.lines.meeting, answer.meeting);
+  const view = (await admin('GET', 'ordis')).body;
+  assert.equal(view.fresh.lines.tap.length, 3);
+  const after = (await admin('POST', 'ordis', { freshDrop: { key: 'tap', text: 'دوسة حلوة 😳' } })).body;
+  assert.deepEqual(after.fresh.lines.tap, ['بتزغزغني كده ليه 😆', 'كمان دوسة وهقول لمينا 😏']);
+  // an answer that is not JSON, or too few good lines, is not kept
+  assert.equal(cleanFresh('ok'), null);
+  assert.equal(cleanFresh('{"hero":["جملة واحدة حلوة 😎"]}'), null);
+});

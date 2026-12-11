@@ -59,6 +59,31 @@
       hint ? el('small', { class: 'kpi__hint', text: hint }) : null);
   }
 
+  /* his fresh bubble lines of the day (fresh.js): what he says over his head today, written by his brain */
+  var PART = { hero: 'أول الصفحة', featured: 'الكروت اللي بتلف', join: 'انضم لينا', meeting: 'الاجتماع', comps: 'المسابقات', events: 'الفعاليات',
+    services: 'خدماتنا', location: 'المكان', follow: 'تابعنا', share: 'شارك', doors: 'شرح الموقع', footer: 'آخر الصفحة', news: 'الأخبار',
+    points: 'النقط', bookings: 'الحجوزات', activities: 'الأنشطة', idle: 'وهو فاضي', tap: 'لما حد يدوس عليه' };
+  function freshCard(fr, canEdit) {
+    var lines = fr && fr.lines ? fr.lines : {};
+    var keys = Object.keys(lines);
+    var hint = keys.length
+      ? (fr.today ? 'كتبها النهارده ' : 'من ' + ar(fr.day) + ' (جمل النهارده لسه هتتكتب) ') + (fr.at ? '· ' + clock(fr.at) + ' ' : '') + '· مع جمله الثابتة. لو جملة مش عاجباك شيلها.'
+      : 'كل يوم الصبح مخه بيكتب جمل جديدة بيقولها فوق راسه وهو بيتفرج على الصفحة. لسه مفيش جمل النهارده.';
+    var body = el('div', { class: 'ordis-fresh' });
+    keys.forEach(function (k) {
+      body.append(el('h3', { class: 'ordis-fresh__part', text: PART[k] || k }));
+      var ul = el('ul', { class: 'ordis-fresh__list' });
+      lines[k].forEach(function (t) {
+        ul.append(el('li', {}, el('span', { text: t }), canEdit ? btn('', 'trash', 'btn--ghost btn--icon', { 'aria-label': 'شيل الجملة', title: 'شيل الجملة',
+          onclick: function (e) { A.withBusy(e.currentTarget, save({ freshDrop: { key: k, text: t } }, 'الجملة اتشالت')); } }) : null));
+      });
+      body.append(ul);
+    });
+    if (canEdit) body.append(el('div', { class: 'setrow' }, btn('خليه يكتب جمل جديدة دلوقتي', 'sparkle', 'btn--primary', {
+      onclick: function (e) { A.withBusy(e.currentTarget, save({ freshNow: true }, 'كتب جمل جديدة ✓')); } })));
+    return card('sparkle', 'جمل النهارده (فقاعاته برا الشات)', hint, body);
+  }
+
   function load() {
     return api('GET', '').then(function (d) { O.data = d; O.error = null; redraw(); }, function (e) { O.error = e; redraw(); });
   }
@@ -187,6 +212,7 @@
       r.append(card('shield', 'حد الشخص في اليوم', 'علشان واحد بس ميخلصش النصيب المجاني على الكل. من ١٠ لـ ١٠٠٠.',
         el('div', { class: 'setrow' }, ceil, btn('احفظ', 'check', 'btn--primary', { onclick: function (e) { A.withBusy(e.currentTarget, save({ ceiling: Number(ceil.value) }, 'الحد اتغير ✓')); } }))));
     }
+    r.append(freshCard(d.fresh, canEdit));
     r.append(card('lock', 'الخصوصية', '', el('ul', { class: 'ba-rules' },
       ['المحادثات مش بتتحفظ في أي حتة: هنا أرقام بس.', 'المخ بياخد الاسم الأول بس، عمره ما بياخد الرقم أو الإيميل أو تاريخ الميلاد.',
         'كله على النصيب المجاني: ممنوع نفعّل أي دفع (billing) في أي شركة.']

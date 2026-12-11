@@ -351,6 +351,7 @@
 
   function open() {
     if (!chat) build();
+    clearTimeout(closeT); clearTimeout(showT);
     chat.classList.remove('closing');
     chat.classList.add('open');
     // the screen unfolds out of where Ordis was (measured once the panel is laid out, before it paints)
@@ -375,15 +376,32 @@
     setTimeout(function () { down(true); }, 50);
     setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) { /* fine */ } }, 350);
   }
+  /* the screen folds back INTO Ordis (owner 2026-12-11): it shrinks toward where he waits, and he pops out
+     only as it vanishes, never before */
+  var closeT = 0, showT = 0;
+  function aim() {
+    try {
+      var w = widget.el.getBoundingClientRect(), c = chat.getBoundingClientRect();
+      var ox = w.left + w.width / 2 - c.left, oy = w.top + w.height * 0.4 - c.top;
+      chat.style.setProperty('--ox', Math.round(ox) + 'px');
+      chat.style.setProperty('--oy', Math.round(oy) + 'px');
+      var far = 0;
+      [[0, 0], [c.width, 0], [0, c.height], [c.width, c.height]].forEach(function (p) { far = Math.max(far, Math.hypot(p[0] - ox, p[1] - oy)); });
+      chat.style.setProperty('--or', Math.ceil(far + 4) + 'px');
+    } catch (e) { /* the corner */ }
+  }
   function close() {
     if (!chat.classList.contains('open')) return;
+    aim();
     chat.classList.remove('open');
     chat.classList.add('closing');
     SND('chatClose');
     clearInterval(noteT);
-    setTimeout(function () { chat.classList.remove('closing'); }, 380);
     if (turns.length) { state.closedAt = Date.now(); keep(); }
-    widget.show();
+    var quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    clearTimeout(closeT); clearTimeout(showT);
+    showT = setTimeout(function () { widget.show(); }, quick ? 0 : 430);
+    closeT = setTimeout(function () { chat.classList.remove('closing'); }, quick ? 0 : 560);
   }
 
   function send(text) {
@@ -458,6 +476,21 @@
     } catch (e) { /* private mode */ }
   }
 
+  /* his fresh bubble lines of the day (GET /v1/ordis/lines, written by his brain once a day): kept in the tab for
+     the day, merged into his own (lines.js addFresh) */
+  function freshLines() {
+    var KEY = 'ordis-fresh', add = function (l) { if (window.OrdisLines && OrdisLines.addFresh && l) OrdisLines.addFresh(l); };
+    try {
+      var kept = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+      if (kept && Date.now() - kept.at < 3 * 3600 * 1000) { add(kept.lines); return; }
+    } catch (e) { /* ask */ }
+    call('GET', '/v1/ordis/lines').then(function (r) {
+      if (r.status !== 200 || !r.data || !r.data.lines) return;
+      add(r.data.lines);
+      try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), lines: r.data.lines })); } catch (e) { /* fine */ }
+    }).catch(function () { /* his own lines are enough */ });
+  }
+
   window.OrdisChat = { open: open };
   // «off» is remembered for 5 minutes in this tab, so a visitor's pages do not each ask the server
   var OFF_KEY = 'ordis-ai-off';
@@ -466,6 +499,7 @@
   call('GET', '/v1/ordis/state').then(function (r) {
     if (!(r.status === 200 && r.data && r.data.on)) { try { sessionStorage.setItem(OFF_KEY, String(Date.now())); } catch (e) { /* fine */ } return; }
     widget.enableChat(open);
+    freshLines();
     if (token()) {
       call('GET', '/v1/ordis/hello').then(function (h) {
         if (h.status === 200 && h.data) { me.firstName = String(h.data.firstName || '').slice(0, 40); me.birthday = !!h.data.birthday; greetPerson(); }

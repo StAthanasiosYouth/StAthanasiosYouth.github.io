@@ -72,6 +72,7 @@ import { adminFilms, adminFilmSave, adminFilmUpload, adminFilmFiles, FILM_UPLOAD
 import { notesRecent, notesOptout, adminNotify, adminNotifySave, adminNotifyRule, adminNotifyTest } from './bread/notes.js';
 import { voiceState, voiceSubmit } from './voice/public.js';
 import { ordisState, ordisHello, ordisChat } from './ordis/public.js';
+import { ordisLines } from './ordis/fresh.js';
 import { adminOrdis, adminOrdisSave, adminOrdisTest } from './ordis/admin.js';
 import { adminVoiceList, adminVoiceUpdate, adminVoiceDelete, adminVoiceSettings, adminVoiceSettingsSave } from './voice/admin.js';
 import {
@@ -485,6 +486,7 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/push/remind', auth: 'public', maxBytes: 1024, handler: pushRemind },
   // Ordis's brain (ordis/*.js; docs/ordis/04B-PLAN.md): off until ORDIS_AI = '1' (or the owner's preview code)
   { method: 'GET', path: '/v1/ordis/state', auth: 'public', handler: ordisState },
+  { method: 'GET', path: '/v1/ordis/lines', auth: 'public', handler: ordisLines },
   { method: 'GET', path: '/v1/ordis/hello', auth: 'public', handler: ordisHello },
   { method: 'POST', path: '/v1/ordis/chat', auth: 'public', maxBytes: 16 * 1024, handler: ordisChat },
   { method: 'GET', path: '/v1/admin/ordis', auth: 'admin', handler: adminOrdis },

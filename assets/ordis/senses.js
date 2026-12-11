@@ -305,11 +305,13 @@
        from the card itself, nothing invented. */
     const PEOPLE = [['[data-area="contacts"]', 'leader'], ['[data-area="support"]', 'dev'], ['.footer__credit', 'dev']];
     const who = el => { const n = el.querySelector('.person__name'); return n ? n.textContent.trim() : ''; };
+    const metPeople = new Set();      // once per page view (owner 2026-12-11: he talks a lot more)
     function person(el, sub) {
-      const key = 'ordis-person-' + sub;
-      try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch {}
+      if (metPeople.has(sub)) return true;
       const r = el.getBoundingClientRect();
-      N('person', { sub, name: who(el), x: r.left + r.width / 2 });
+      if (!N('person', { sub, name: who(el), x: r.left + r.width / 2 })) return false;
+      metPeople.add(sub);
+      return true;
     }
     let personT = 0;
     document.addEventListener('pointerover', e => {
@@ -319,17 +321,53 @@
         if (el) { clearTimeout(personT); personT = setTimeout(() => person(el, sub), 900); return; }
       }
     }, true);
-    if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver(list => {
-        for (const en of list) if (en.isIntersecting && matchMedia('(pointer: coarse)').matches) {
-          const hit = PEOPLE.find(([sel]) => en.target.matches(sel));
-          if (hit) setTimeout(() => en.target.isConnected && person(en.target, hit[1]), 1200);
-        }
-      }, { threshold: 0.6 });
-      const seen = new WeakSet();
-      const scan = () => { for (const [sel] of PEOPLE) for (const el of document.querySelectorAll(sel)) if (!seen.has(el)) { seen.add(el); io.observe(el); } };
-      scan(); setInterval(scan, 4000);
+
+    /* where the visitor is on the page (owner 2026-12-11): the part in the middle of the screen for a moment, after
+       they scrolled to it, gets a line about that part (lines-spots.js). Each part once per page view; the people
+       cards are the «person» lines. Never on calm pages or pages for reading (noNag). */
+    const AREA = { hero: 'hero', featured: 'featured', 's2-join': 'join', meeting: 'meeting', location: 'location', place: 'location', contacts: 'contacts',
+      support: 'support', share: 'share', 'tour-doors': 'doors', footer: 'footer', news: 'news', games: 'games', announcement: 'announcement',
+      activities: 'activities', follow: 'follow', contact: 'contactUs', points: 'points', bookings: 'bookings' };
+    const WORDS = [[/الدعم الفني|مينا زكريا/, 'support'], [/أمين الخدمة/, 'contacts'], [/اجتماع/, 'meeting'], [/مسابق/, 'comps'], [/فعاليات|رحل/, 'events'],
+      [/خدمات/, 'services'], [/مكان|خريطة/, 'location'], [/تابعنا/, 'follow'], [/شارك/, 'share'], [/نق(ط|اط)/, 'points'], [/حجز|حجوز/, 'bookings'],
+      [/أخبار|جديد الأسرة/, 'news'], [/ألعاب|الألعاب/, 'games'], [/أنشطة|الأنشطة/, 'activities'], [/تواصل|كلّمنا|كلمنا/, 'contactUs']];
+    function spotOf(el) {
+      const area = el.getAttribute('data-area') || '', cls = String(el.className || '');
+      const head = ((el.querySelector('h1, h2, h3') || {}).textContent || '').trim();
+      if (area === 'items') return /competitions/.test(cls) ? 'comps' : /services/.test(cls) ? 'services' : /فعاليات/.test(head) ? 'events' : null;
+      if (area === 'section') return /تابعنا/.test(head) ? 'follow' : null;
+      if (AREA[area]) return AREA[area];
+      if (AREA[el.id]) return AREA[el.id];
+      if (/^s2-(side|people|sugg)$/.test(area)) return null;          // wrappers of parts that have their own
+      for (const [re, k] of WORDS) if (re.test(head)) return k;
+      return null;
     }
+    const spoken = new Set();
+    let scrolledAt = 0, here = null, hereSince = 0;
+    addEventListener('scroll', () => { if (Math.abs(scrollY) > 40) scrolledAt = Date.now(); }, { passive: true });
+    setInterval(() => {
+      const L = window.OrdisLines, p = L && L.PAGES[widget.page];
+      if (!L || widget.mood === 'calm' || (p && p.noNag) || document.hidden || Date.now() - scrolledAt > 9000) { here = null; return; }
+      // the smallest part not yet talked about that crosses the middle of the screen (side by side: each in turn)
+      const mid = innerHeight * 0.5;
+      let best = null, bestH = Infinity;
+      for (const el of document.querySelectorAll('[data-area], main section[id], main > section')) {
+        if (mine(el)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.height < 60 || r.top > mid || r.bottom < mid || r.height >= bestH) continue;
+        const k = spotOf(el);
+        if (k && !spoken.has(k)) { best = { el, k }; bestH = r.height; }
+      }
+      if (!best) { here = null; return; }
+      if (!here || here.k !== best.k) { here = best; hereSince = Date.now(); return; }
+      if (Date.now() - hereSince < 1300 || spoken.has(here.k)) return;
+      const r = here.el.getBoundingClientRect();
+      let said;
+      if (here.k === 'support') said = person(here.el.matches('[data-area="support"]') ? here.el : (here.el.querySelector('[data-area="support"]') || here.el), 'dev');
+      else if (here.k === 'contacts') said = person(here.el, 'leader');
+      else said = N('spot', { sub: here.k, x: r.left + r.width / 2 });
+      if (said) spoken.add(here.k);
+    }, 500);
 
     /* the opening (intro-card.js, .ic): his reaction to each of its buttons, and to the welcome's two buttons
        appearing */

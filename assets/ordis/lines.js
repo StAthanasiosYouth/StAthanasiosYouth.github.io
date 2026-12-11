@@ -212,7 +212,7 @@
 
   // how long before the same kind of reaction can fire again (ms)
   const GAP = { linkHover: 9000, button: 25000, image: 30000, linkClick: 4000, typing: 30000, password: 60000, scrollFast: 25000, scrollBottom: 60000, scrollTop: 60000,
-    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, introBtn: 2500, introChoice: 1e9, sheet: 2500, person: 4000, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000 };
+    tabBack: 20000, copy: 30000, select: 40000, videoStart: 30000, soundOff: 8000, soundOn: 8000, offline: 10000, online: 10000, rotate: 20000, submit: 5000, night: 1e9, musicStart: 0, musicStop: 0, hymnStart: 0, hymnStop: 0, showStart: 0, showStop: 0, introBtn: 2500, introChoice: 1e9, sheet: 2500, person: 4000, welcomeStart: 0, welcomeStop: 0, soundStart: 0, soundStop: 0, intro: 1e9, introEnd: 1e9, guideOpen: 15000, guideStep: 900, guideEnd: 15000, spot: 6000 };
   // these may cut into a bubble that is still showing
   const URGENT = ['guideStep', 'guideOpen', 'guideEnd', 'introEnd', 'linkClick', 'password', 'submit', 'soundOff', 'soundOn', 'offline', 'online', 'tabBack', 'sheet', 'introBtn', 'introChoice'];
 
@@ -342,9 +342,23 @@
     for (const [k, a] of Object.entries(G.season || {})) add((SEASON[k] || (SEASON[k] = { text: [] })).text, a);
     ignoredSets = ignoredSets.concat((G.ignored || []).filter(s => Array.isArray(s) && s.length === 3));
   }
+  /* the parts of the page (lines-spots.js) and the day's fresh lines from his brain (chat.js → addFresh) */
+  const addTo = (to, from) => { for (const t of from || []) if (typeof t === 'string' && t && !to.includes(t)) to.push(t); };
+  function addFresh(F) {
+    if (!F) return;
+    const spot = EVENTS.spot || (EVENTS.spot = {});
+    for (const [k, a] of Object.entries(F.spot || {})) addTo(spot[k] || (spot[k] = []), a);
+    const person = EVENTS.person || (EVENTS.person = {});
+    for (const [k, a] of Object.entries(F.person || {})) addTo(person[k] || (person[k] = []), a);
+    addTo(PLAY.tap, F.tap);
+    // idle quips: every fun page gets the general ones; greet/idle for one page when given
+    for (const [k, p] of Object.entries(PAGES)) if (p.mood !== 'calm' && !p.noNag && p.idle) addTo(p.idle, F.idle);
+    for (const [k, p] of Object.entries(F.pages || {})) if (PAGES[k] && PAGES[k].mood !== 'calm' && !PAGES[k].noNag) { addTo(PAGES[k].greet, p.greet); addTo(PAGES[k].idle, p.idle); }
+  }
+  addFresh(window.OrdisSpots);
   // one set of three ignored-calls per visit
   IGNORED.splice(0, IGNORED.length, ...pick(ignoredSets));
   const play = kind => PLAY[kind] && PLAY[kind].length ? pick(PLAY[kind]) : null;
 
-  window.OrdisLines = { PAGES, EVENTS, CALM, GAP, URGENT, IGNORED, BACK, INTRO, PLAY, play, keyFor, line, stepKind, season, seasonLine, calmNow, easter };
+  window.OrdisLines = { PAGES, EVENTS, CALM, GAP, URGENT, IGNORED, BACK, INTRO, PLAY, play, keyFor, line, stepKind, season, seasonLine, calmNow, easter, addFresh };
 })();
