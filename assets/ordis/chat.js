@@ -402,6 +402,8 @@
     faceBox = chat.querySelector('.ochat-face');
     status = chat.querySelector('.ochat-status');
     input = chat.querySelector('input');
+    input.addEventListener('focus', function () { setTimeout(fit, 60); setTimeout(fit, 350); });
+    input.addEventListener('blur', function () { setTimeout(fit, 60); });
     sendBtn = chat.querySelector('.ochat-send');
     wipeBtn = chat.querySelector('.ochat-wipe');
     noteBox = chat.querySelector('.ochat-note');
@@ -456,6 +458,7 @@
     rotateNote();
     clearInterval(noteT);
     noteT = setInterval(rotateNote, 9000);
+    fit();                                            // the screen's full height, before any keyboard
     setTimeout(function () { down(true); }, 50);
     setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) { /* fine */ } }, 350);
   }
@@ -473,6 +476,27 @@
       chat.style.setProperty('--or', Math.ceil(far + 4) + 'px');
     } catch (e) { /* the corner */ }
   }
+  /* a phone's keyboard (owner 2026-12-13): the panel sits exactly in the part of the screen the keyboard leaves,
+     whatever the phone, so what is typed and his last line stay in sight; back to its usual size when it closes */
+  var tallest = 0, wide = 0;
+  function fit() {
+    if (!chat) return;
+    var vv = window.visualViewport, st = chat.style;
+    var phone = innerWidth < 768 && vv;
+    if (innerWidth !== wide) { wide = innerWidth; tallest = 0; }     // turned or resized: the keyboard never changes the width
+    tallest = Math.max(tallest, innerHeight, phone ? vv.height : 0);
+    var kb = phone && chat.classList.contains('open') && document.activeElement === input && vv.height < tallest - 120;
+    chat.classList.toggle('ochat--kb', !!kb);
+    if (kb) {
+      var end = nearEnd();
+      st.top = Math.round(vv.offsetTop) + 'px'; st.bottom = 'auto'; st.height = Math.round(vv.height) + 'px';
+      if (end) down(true);
+    } else { st.top = ''; st.bottom = ''; st.height = ''; }
+  }
+  if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
+  addEventListener('resize', fit);     // phones that shrink the page itself for the keyboard
+  addEventListener('orientationchange', function () { setTimeout(fit, 300); });
+
   function close() {
     if (!chat.classList.contains('open')) return;
     aim();
@@ -480,6 +504,8 @@
     chat.classList.add('closing');
     SND('chatClose');
     clearInterval(noteT);
+    try { input.blur(); } catch (e) { /* fine */ }
+    chat.classList.remove('ochat--kb'); chat.style.top = chat.style.bottom = chat.style.height = '';
     if (turns.length) { state.closedAt = Date.now(); keep(); }
     var quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     clearTimeout(closeT); clearTimeout(showT);

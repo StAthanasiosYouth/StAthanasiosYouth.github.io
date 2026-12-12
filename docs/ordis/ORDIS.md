@@ -106,3 +106,6 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   poster, caption, program; owner asked for the corner, not the bare picture); a poster with no corner opens full size like the site's own
   viewer (fit, tap to zoom, tap beside or Esc to close; he and the chat hide meanwhile); a card's picture (an event or
   a service cover) opens its corner. Never a new tab. V=26.
+- **Phone keyboard (2026-12-13):** with the keyboard open the chat fills exactly the part of the screen left above it
+  (visualViewport: top and height), the chips and the footer step aside, and the last line stays in sight; it goes
+  back when the keyboard closes. The input is 16px so iPhones never zoom the page on focus. V=30.

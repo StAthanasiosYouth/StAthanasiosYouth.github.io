@@ -453,3 +453,11 @@ dialog.ochat-viewer::backdrop { background: rgba(2, 9, 20, .6); }
 .ochat-photo img { display: block; width: 100%; height: auto; max-height: 260px; object-fit: cover; }
 .ochat-photo__t { display: block; margin: 8px 4px 0; font-size: .86rem; }
 html.ochat-viewing .ow, html.ochat-viewing .ofx, html.ochat-viewing .ofx-bubble, html.ochat-viewing .ochat { visibility: hidden !important; }
+/* a phone's keyboard open (chat.js fit): the panel fills what is left above it; no zoom on focus (16px) */
+@media (max-width: 767px) {
+  .ochat input { font-size: 16px; }
+  .ochat.ochat--kb { border-radius: 0; max-height: none; }
+  .ochat.ochat--kb header { padding-top: 8px; padding-bottom: 6px; }
+  .ochat.ochat--kb footer, .ochat.ochat--kb .ochat-chips { display: none; }
+  .ochat.ochat--kb form { padding-bottom: 8px; }
+}
