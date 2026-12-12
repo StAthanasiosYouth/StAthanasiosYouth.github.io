@@ -439,6 +439,17 @@ html[data-intro] body > .ow, html[data-intro] body > .ofx, html[data-intro] body
 
 /* a picture from the site in his reply (chat.js card, kind photo) */
 .ochat-card--photo { padding: 8px; }
-.ochat-photo { display: block; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.04); }
+.ochat-photo { display: block; position: relative; width: 100%; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.04); cursor: pointer; font: inherit; color: inherit; }
+.ochat-photo--poster { cursor: zoom-in; }
+.ochat-photo__hint { position: absolute; bottom: 8px; inset-inline-start: 8px; padding: 3px 9px; border-radius: 999px; font-size: .74rem; color: #fff; background: rgba(2,9,20,.72); pointer-events: none; }
+/* the full poster (chat.js viewer): same look as the site's own viewer (sheets.css) */
+dialog.ochat-viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; color: #fff; background: rgba(2, 9, 20, .97); z-index: 2147483647; }
+dialog.ochat-viewer::backdrop { background: rgba(2, 9, 20, .6); }
+.ochat-viewer__scroll { display: flex; width: 100%; height: 100%; overflow: auto; overscroll-behavior: contain; padding: max(64px, calc(env(safe-area-inset-top) + 56px)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); cursor: zoom-out; box-sizing: border-box; }
+.ochat-viewer__img { width: auto; height: auto; max-width: 100%; max-height: 100%; margin: auto; border-radius: 6px; cursor: zoom-in; }
+.ochat-viewer--tall .ochat-viewer__img { max-height: none; width: min(100%, 720px); }
+.ochat-viewer__scroll.is-zoomed .ochat-viewer__img { width: auto; max-width: none; max-height: none; cursor: zoom-out; }
+.ochat-viewer__close { position: fixed; top: max(12px, env(safe-area-inset-top)); inset-inline-end: max(12px, env(safe-area-inset-right)); z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid rgba(232,196,104,.55); border-radius: 50%; color: #f3d98b; background: rgba(6, 26, 49, .9); font-size: 20px; cursor: pointer; }
 .ochat-photo img { display: block; width: 100%; height: auto; max-height: 260px; object-fit: cover; }
 .ochat-photo__t { display: block; margin: 8px 4px 0; font-size: .86rem; }
+html.ochat-viewing .ow, html.ochat-viewing .ofx, html.ochat-viewing .ofx-bubble, html.ochat-viewing .ochat { visibility: hidden !important; }

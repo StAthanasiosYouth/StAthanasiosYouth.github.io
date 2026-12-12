@@ -102,3 +102,6 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   service page in a few lines from its own file (dates, place, prices, booking, payment, terms; a page's text, works
   and team names, never numbers). Read again every 2 minutes. He may show a site picture with ⟦img:key⟧ (keys the
   digest lists: topic, ev-…, pg-…); the Worker turns it into a photo card from the site's own `media/` only.
+- **Pictures open right (2026-12-12):** a poster (the meeting topic) opens full size over the page like the site's own
+  viewer (fit, tap to zoom, tap beside or Esc to close; he and the chat hide meanwhile); a card's picture (an event or
+  a service cover) opens its corner. Never a new tab. V=25.

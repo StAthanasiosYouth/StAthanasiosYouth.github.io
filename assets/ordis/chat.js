@@ -185,6 +185,40 @@
   }
 
   var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪' };
+  /* the full poster over everything: fits the screen, a tap on it zooms to its real size, a tap beside it,
+     the close button or Esc closes it (the same as the site's own viewer in sheet.js) */
+  function viewer(src, c) {
+    var old = document.querySelector('dialog.ochat-viewer'); if (old) old.remove();
+    var img = document.createElement('img');
+    img.className = 'ochat-viewer__img'; img.src = src; img.alt = c.title || ''; img.decoding = 'async';
+    if (c.w && c.h) { img.width = c.w; img.height = c.h; }
+    var sc = el('div', 'ochat-viewer__scroll');
+    sc.setAttribute('role', 'button'); sc.tabIndex = 0; sc.setAttribute('aria-label', 'تكبير وتصغير الصورة');
+    sc.appendChild(img);
+    var x = el('button', 'ochat-viewer__close', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'قفل الصورة');
+    var d = document.createElement('dialog');
+    d.className = 'ochat-viewer' + (c.w && c.h && c.w / c.h < 0.5 ? ' ochat-viewer--tall' : '');
+    d.setAttribute('aria-label', c.title || 'الصورة');
+    d.appendChild(sc); d.appendChild(x);
+    // he and the chat live in the top layer too: out of sight while the poster is open, back when it closes
+    function shut() { if (d.open) d.close(); d.remove(); document.documentElement.classList.remove('ochat-viewing'); }
+    function zoom() {
+      var z = !sc.classList.contains('is-zoomed');
+      var fx = sc.scrollWidth ? (sc.scrollLeft + sc.clientWidth / 2) / sc.scrollWidth : 0.5, fy = sc.scrollHeight ? (sc.scrollTop + sc.clientHeight / 2) / sc.scrollHeight : 0.5;
+      sc.classList.toggle('is-zoomed', z);
+      sc.scrollLeft = fx * sc.scrollWidth - sc.clientWidth / 2; sc.scrollTop = fy * sc.scrollHeight - sc.clientHeight / 2;
+    }
+    sc.addEventListener('click', function (e) { if (e.target === img) zoom(); else shut(); });
+    sc.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoom(); } });
+    x.addEventListener('click', shut);
+    d.addEventListener('cancel', function (e) { e.preventDefault(); shut(); });
+    document.documentElement.classList.add('ochat-viewing');
+    document.body.appendChild(d);
+    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+    x.focus({ preventScroll: true });
+    SND('open');
+  }
+
   function card(c) {
     // a picture from the site itself (the Worker sends only its own media paths; the pages allow 'self' images only)
     if (c.kind === 'photo' && /^\/media\/[\w\-/.]+\.(webp|jpe?g|png)$/i.test(String(c.thumb || ''))) {
@@ -194,10 +228,24 @@
       if (c.w && c.h) { im.width = c.w; im.height = c.h; }
       im.addEventListener('error', function () { ph.remove(); });
       var full = /^\/media\/[\w\-/.]+$/.test(String(c.src || '')) ? c.src : c.thumb;
-      var open = document.createElement('a');
-      open.href = full; open.target = '_blank'; open.rel = 'noopener'; open.className = 'ochat-photo';
-      open.setAttribute('aria-label', 'افتح الصورة: ' + (c.title || ''));
-      open.appendChild(im);
+      var corner = c.href && /^\/[\w\-/.#]*$/.test(c.href) ? c.href : '';
+      var open;
+      if (c.poster || !corner) {
+        // a poster: opens full size over the page, like the meeting's poster (owner 2026-12-12), never a new tab
+        open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'ochat-photo ochat-photo--poster';
+        open.setAttribute('aria-label', 'افتح البوستر كامل: ' + (c.title || ''));
+        open.addEventListener('click', function () { viewer(full, c); });
+        open.appendChild(im);
+        open.appendChild(el('span', 'ochat-photo__hint', 'البوستر كامل ⤢'));
+      } else {
+        // a card's picture: a tap opens its corner
+        open = goTo(corner, c.spot, '');
+        open.className = 'ochat-photo';
+        open.setAttribute('aria-label', 'افتح: ' + (c.title || ''));
+        open.appendChild(im);
+      }
       ph.appendChild(open);
       if (c.title) ph.appendChild(el('b', 'ochat-photo__t', c.title));
       if (c.href && /^\/[\w\-/.#]*$/.test(c.href)) ph.appendChild(goTo(c.href, c.spot, (c.go || 'افتح') + ' ←'));
