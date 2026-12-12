@@ -186,6 +186,23 @@
 
   var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪' };
   function card(c) {
+    // a picture from the site itself (the Worker sends only its own media paths; the pages allow 'self' images only)
+    if (c.kind === 'photo' && /^\/media\/[\w\-/.]+\.(webp|jpe?g|png)$/i.test(String(c.thumb || ''))) {
+      var ph = el('div', 'ochat-card ochat-card--photo');
+      var im = document.createElement('img');
+      im.src = c.thumb; im.alt = c.title || ''; im.loading = 'lazy'; im.decoding = 'async';
+      if (c.w && c.h) { im.width = c.w; im.height = c.h; }
+      im.addEventListener('error', function () { ph.remove(); });
+      var full = /^\/media\/[\w\-/.]+$/.test(String(c.src || '')) ? c.src : c.thumb;
+      var open = document.createElement('a');
+      open.href = full; open.target = '_blank'; open.rel = 'noopener'; open.className = 'ochat-photo';
+      open.setAttribute('aria-label', 'افتح الصورة: ' + (c.title || ''));
+      open.appendChild(im);
+      ph.appendChild(open);
+      if (c.title) ph.appendChild(el('b', 'ochat-photo__t', c.title));
+      if (c.href && /^\/[\w\-/.#]*$/.test(c.href)) ph.appendChild(goTo(c.href, c.spot, (c.go || 'افتح') + ' ←'));
+      return ph;
+    }
     var d = el('div', 'ochat-card ochat-card--' + String(c.kind).replace(/\W/g, ''));
     var top = el('div', 'ochat-card__top');
     top.appendChild(el('span', 'ochat-card__icon', ICON[c.kind] || '✨'));

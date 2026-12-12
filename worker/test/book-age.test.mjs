@@ -9,9 +9,9 @@ import { ageAt, parseDob, checkBooker, ageRule } from '../src/book/age.js';
 import { rowFromJson } from '../src/book/event.js';
 
 const A = 'admin@example.com';
-const START = '2026-12-10T08:00';
+const START = '2026-12-10T08:00';   // ages are judged on this day; the trips end far ahead so they never close under the tests
 // the older scenarios: the range binds the booker only (the admin's «المرافقين مش ملزمين بشرط السن»)
-const AGE_EVENT = eventJson({ startAt: START, endAt: '2026-12-11T20:00' }, {
+const AGE_EVENT = eventJson({ startAt: START, endAt: '2099-12-11T20:00' }, {
   bookerAge: { min: 18, max: 30 }, ageCompanionsFree: true,
   pricing: { mode: 'group', categories: [
     { key: 'applicant', label: 'الحاجز', group: 'adult', price: 1500, seat: true, min: 1, max: 1, note: '' },
@@ -19,7 +19,7 @@ const AGE_EVENT = eventJson({ startAt: START, endAt: '2026-12-11T20:00' }, {
     { key: 'child', label: 'طفل', group: 'child', price: 800, seat: true, min: 0, max: 5, note: '', ageMin: 4, ageMax: 12, allowed: false }
   ] }
 });
-const PEOPLE_EVENT = eventJson({ startAt: START, endAt: '2026-12-11T20:00' }, {
+const PEOPLE_EVENT = eventJson({ startAt: START, endAt: '2099-12-11T20:00' }, {
   bookerAge: { min: 18, max: 30 }, ageCompanionsFree: true, participants: true, ageStrict: true,
   pricing: { mode: 'group', categories: [
     { key: 'applicant', label: 'فرد', group: 'adult', price: 100, seat: true, min: 0, max: 6, note: '', ageMin: 16, ageMax: 40 },
@@ -135,14 +135,14 @@ test('admin edit of a confirmed booking\'s counts: a switched-off category needs
 
   // the event's rule changes after the booking: flagged, the booking stays as it is
   const { saveRow } = await import('../src/book/event.js');
-  await saveRow(w.env, rowFromJson(eventJson({ startAt: START, endAt: '2026-12-11T20:00', v: 'rev2' }, { bookerAge: { min: 20, max: 25 } }), 't'));
+  await saveRow(w.env, rowFromJson(eventJson({ startAt: START, endAt: '2099-12-11T20:00', v: 'rev2' }, { bookerAge: { min: 20, max: 25 } }), 't'));
   d = await w.admin('GET', '/v1/admin/book/bookings/' + id);
   assert.equal(d.body.booking.age.ruleChanged, true);
   assert.equal(d.body.booking.status, 'confirmed');
 });
 
 // Stage 01 (owner): the event's range binds every companion unless the admin frees them
-const ALL_EVENT = eventJson({ startAt: START, endAt: '2026-12-11T20:00' }, {
+const ALL_EVENT = eventJson({ startAt: START, endAt: '2099-12-11T20:00' }, {
   bookerAge: { min: 18, max: 30 },
   pricing: { mode: 'single', categories: [{ key: 'applicant', label: 'فرد', group: 'adult', price: 100, seat: true, min: 0, max: 6, note: '' }] }
 });

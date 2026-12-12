@@ -110,6 +110,9 @@ const cornersLine = () => 'أركان الموقع: ' + CORNERS.map(([p, n, d]) 
 let NAMES = Object.fromEntries(CORNERS.map(([p, n]) => [p, n]));
 let knowledge = { at: 0, text: '' };
 let MEETING = null;
+/* the site's own pictures he may show in the chat (⟦img:key⟧ → a photo card): key → { src, thumb, w, h, title, href } */
+let PHOTOS = {};
+export const photosNow = () => PHOTOS;
 
 const t = (x, n = 90) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
 const titleOf = x => t(x && (x.title || x.name || x.label));
@@ -122,8 +125,32 @@ export function clockAr(hhmm) {
 }
 const dateOf = x => t(x && (x.date || x.startDate || x.start || x.startAt || x.from || ''), 25);
 
+/* a picture from the site's own media (same origin: the chat's pages only allow 'self' images) */
+const pic = (im, title, href) => im && typeof im.src === 'string' && /^media\/[\w\-/.]+\.(webp|jpe?g|png)$/i.test(im.src)
+  ? { src: '/' + im.src, thumb: '/' + (typeof im.thumb === 'string' && /^media\/[\w\-/.]+$/.test(im.thumb) ? im.thumb : im.src), w: Number(im.w) || 0, h: Number(im.h) || 0, title: t(title, 70), href } : null;
+const hhmm = s => { const m = /T?(\d{2}):(\d{2})/.exec(String(s || '')); return m ? clockAr(m[1] + ':' + m[2]) : ''; };
+
+/* the meeting's topic (sessions): the next one in full (caption and program), and the one before in a line */
+function sessionsOf(c, now, out, photos) {
+  const today = cairoText(now).slice(0, 10), wall = cairoText(now).replace(' ', 'T');
+  const all = (c.sessions || []).filter(s => s && s.date && s.topic && (!s.visibleFrom || String(s.visibleFrom).replace(' ', 'T') <= wall))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const next = all.find(s => s.date >= today);
+  const prev = all.filter(s => s.date < today).pop();
+  if (next) {
+    out.push('موضوع الاجتماع الجاي (نازل على الموقع في الصفحة الرئيسية): «' + t(next.topic, 80) + '» يوم ' + next.date + (next.time ? ' الساعة ' + clockAr(next.time) : '') + (next.speaker ? '، مع ' + t(next.speaker, 60) : '') + (next.status && next.status !== 'normal' ? ' (' + t(next.status, 20) + ')' : '') + '.');
+    if (next.description) out.push('كابشن الموضوع (كلامه بالظبط): ' + String(next.description).replace(/\s*\n\s*/g, ' / ').slice(0, 900));
+    const prog = (next.program || []).filter(p => p && p.title).map(p => t(p.title, 40) + (p.start ? ' (' + hhmm(p.start) + (p.end ? ' – ' + hhmm(p.end) : '') + ')' : ''));
+    if (prog.length) out.push('فقرات الاجتماع الجاي بالترتيب: ' + prog.join('، '));
+    const ph = pic(next.image, 'موضوع الاجتماع: ' + next.topic, '/#meeting');
+    if (ph) { photos.topic = ph; out.push('صورة الموضوع تقدر تعرضها: ⟦img:topic⟧'); }
+  }
+  if (prev) out.push('الاجتماع اللي فات (' + prev.date + '): «' + t(prev.topic, 80) + '»' + (prev.speaker ? ' مع ' + t(prev.speaker, 60) : '') + '.');
+}
+
 export function digest(c, now = Date.now()) {
   const out = [];
+  const photos = {};
   if (c.site) out.push('اسم الأسرة: ' + t(c.site.name, 120));
   if (c.meeting) {
     const m = c.meeting;
@@ -131,6 +158,7 @@ export function digest(c, now = Date.now()) {
     MEETING = { title: t(m.title, 60), when: 'كل ' + (DAYS[m.dayKey] || '') + ' الساعة ' + clockAr(m.time), place: c.location ? t(c.location.name, 80) : '' };
   }
   if (c.location) out.push('المكان: ' + t(c.location.name) + '، ' + t(c.location.address));
+  sessionsOf(c, now, out, photos);
   for (const p of c.contacts || []) out.push('تواصل: ' + t(p.name) + ' (' + t(p.role) + ')' + (p.description ? ': ' + t(p.description) : '') + ' — كارته في الصفحة الرئيسية');
   const list = (label, arr, path, n) => {
     const items = (arr || []).filter(x => x && !x.hidden && x.published !== false).slice(0, n)
@@ -145,19 +173,71 @@ export function digest(c, now = Date.now()) {
   list('المسابقات', c.competitions, x => '/competition/' + (x.slug || x.id) + '/', 6);
   list('الفعاليات', c.events, x => '/events/' + (x.slug || x.id) + '/', 6);
   list('صفحات الخدمة', c.pages, x => '/' + (x.slug || x.id) + '/', 8);
+  // their pictures, for ⟦img:…⟧
+  const more = [];
+  for (const e of (c.events || []).filter(x => x && !x.hidden && x.published !== false).slice(0, 6)) {
+    const k = 'ev-' + String(e.slug || e.id || '').replace(/[^\w-]/g, '').slice(0, 30), ph = pic(e.cover || e.image, e.title, '/events/' + (e.slug || e.id) + '/');
+    if (ph && k.length > 3) { photos[k] = ph; more.push('⟦img:' + k + '⟧ ' + titleOf(e).slice(0, 40)); }
+  }
+  for (const p of (c.pages || []).filter(x => x && !x.hidden && x.published !== false).slice(0, 8)) {
+    const k = 'pg-' + String(p.slug || p.id || '').replace(/[^\w-]/g, '').slice(0, 30), ph = pic(p.cover || p.image, p.title, '/' + (p.slug || p.id) + '/');
+    if (ph && k.length > 3) { photos[k] = ph; more.push('⟦img:' + k + '⟧ ' + titleOf(p).slice(0, 40)); }
+  }
+  if (more.length) out.push('صور تانية من الموقع تقدر تعرضها: ' + more.join(' | '));
+  PHOTOS = photos;
   list('الألعاب', c.games, null, 5);
   if (c.announcement && (c.announcement.text || c.announcement.title)) out.push('إعلان: ' + t(c.announcement.title || c.announcement.text, 160));
   out.push(cornersLine());
   return out.join('\n').slice(0, 5000);
 }
 
+/* every event's and service page's own file (published_revisions kind event / page), in a few lines each, so he can
+   answer about any corner without the visitor opening it (owner 2026-12-12: «مساعد حقيقي في كله»). Names only for
+   people: no phone numbers or links. */
+const money = n => Number.isFinite(Number(n)) ? Number(n) + ' جنيه' : '';
+const when = s => String(s || '').replace('T', ' ').slice(0, 16);
+export function detailsOf(kind, d) {
+  if (!d || typeof d !== 'object') return '';
+  const out = [];
+  if (kind === 'event') {
+    out.push('«' + t(d.title, 70) + '»' + (d.kindLabel ? ' (' + t(d.kindLabel, 20) + ')' : '') + (d.startAt ? ' من ' + when(d.startAt) : '') + (d.endAt ? ' لحد ' + when(d.endAt) : '') + (d.location && d.location.name ? '، المكان: ' + t(d.location.name, 60) : ''));
+    if (d.summary || d.body) out.push('التفاصيل: ' + t(d.summary || d.body, 320));
+    const b = d.booking || {};
+    const cats = ((b.pricing || {}).categories || []).filter(c => c && c.label).map(c => t(c.label, 30) + ' ' + money(c.price));
+    if (cats.length) out.push('السعر: ' + cats.join('، '));
+    if (b.online) out.push('الحجز من الموقع' + (b.opensAt ? ' بيفتح ' + when(b.opensAt) : '') + (b.closesAt ? ' وبيقفل ' + when(b.closesAt) : '') + (b.perBookingMax ? '، لحد ' + b.perBookingMax + ' في الحجز' : '') + (b.bookerAge && (b.bookerAge.min || b.bookerAge.max) ? '، سن اللي بيحجز ' + (b.bookerAge.min || '') + '–' + (b.bookerAge.max || '') : ''));
+    const pay = (b.methods || []).map(m => t(m && m.label, 20)).filter(Boolean);
+    if (pay.length) out.push('الدفع: ' + pay.join(' أو '));
+    if (d.terms) out.push('الشروط: ' + t(d.terms, 200));
+  } else {
+    out.push('«' + t(d.title, 70) + '»' + (d.tagline ? ': ' + t(d.tagline, 120) : ''));
+    if (d.description) out.push('عنها: ' + t(d.description, 360));
+    const shows = (d.media || []).map(m => t(m && m.title, 50)).filter(Boolean).slice(0, 8);
+    if (shows.length) out.push('أعمالها: ' + shows.join('، '));
+    const team = d.team && Array.isArray(d.team.people) ? d.team.people.map(p => t(p && p.name, 30) + (p && p.role ? ' (' + t(p.role, 20) + ')' : '')).filter(Boolean) : [];
+    if (team.length) out.push((t(d.team.title, 50) || 'المسؤولين') + ': ' + team.join('، ') + (d.team.text ? ' — ' + t(d.team.text, 60) : '') + ' (أرقامهم على واتساب في صفحتها)');
+  }
+  return out.join('. ');
+}
+
 export async function siteKnowledge(env, now) {
-  if (knowledge.text && now - knowledge.at < 5 * 60_000) return knowledge.text;
+  if (knowledge.text && now - knowledge.at < 2 * 60_000) return knowledge.text;     // new posts show within 2 minutes
   let text = cornersLine();
   try {
     const row = await retry(() => env.DB.prepare("SELECT body FROM published_revisions WHERE kind = 'content' AND key = 'site' AND live = 1").first());
     if (row && row.body) text = digest(JSON.parse(row.body), now);
   } catch { /* the corners alone */ }
+  try {
+    const rows = await retry(() => env.DB.prepare("SELECT kind, key, body FROM published_revisions WHERE live = 1 AND kind IN ('event', 'page')").all());
+    const lines = [];
+    for (const r of rows.results || []) {
+      let d; try { d = JSON.parse(r.body); } catch { continue; }
+      if (!d || d.withdrawn || d.hidden) continue;
+      const line = detailsOf(r.kind, d);
+      if (line) lines.push((r.kind === 'event' ? 'فعالية ⟦/events/' + r.key + '/⟧: ' : 'خدمة ⟦/' + r.key + '/⟧: ') + line);
+    }
+    if (lines.length) text += '\nتفاصيل كل فعالية وخدمة:\n' + lines.join('\n').slice(0, 4500);
+  } catch { /* the summary alone */ }
   knowledge = { at: now, text };
   return text;
 }
@@ -183,6 +263,7 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     '- البيانات الشخصية: متطلبش أبدًا رقم تليفون أو عنوان أو باسورد أو أي بيانات، ولو حد كتبها قوله ميكتبهاش.',
     '- تقدر تجاوب على أي سؤال عام عادي (معلومات عامة، مذاكرة، تكنولوجيا، نصايح، هزار) بإجابة قصيرة وصح، ولو مش متأكد قول كده.',
     '- أما حاجات الأسرة والموقع والكنيسة (مواعيد، أسعار، أماكن، قواعد، أشخاص): من "معلومات الموقع" و"كنيستنا" تحت بس. متألفهاش أبدًا.',
+    '- إنت مساعد حقيقي للموقع كله: لو سأل عن أي ركن (فعالية، خدمة، مسابقة، الاجتماع، النقط، الحجز) جاوب بالتفاصيل اللي تحت على طول، من غير ما تقوله "ادخل الصفحة وشوف"؛ وبعد ما تجاوب ممكن تحط زرار الصفحة لو هيفيده.',
     '- لو حاجة مش عندك: قول إنك مش عارف، ورشّح مينا زكريا بالاسم (الدعم الفني، اللي عملك) يسأله؛ ولو السؤال عن الاجتماع أو الخدمة ضيف معاه أمين الخدمة. متقولش أمين الخدمة لوحده أبدًا.',
     '- المسابقات: أي سؤال من أسئلة المسابقات الشغالة اللي تحت، أو شبهه بأي صيغة أو جزء منه: متقولش الإجابة أبدًا، ولا تذكر أي اختيار من اختياراته ولا تستبعد اختيار. قول بهزار خفيف إن ده سؤال مسابقة ومقدرش تجاوبه صريح، وبعدين ساعده يوصل لوحده: اشرح الفكرة أو الحكاية العامة من غير الاسم أو الرقم المطلوب، أو اديله تلميح صغير، أو قوله يقرا فين، أو اسأله سؤال يفكّره. هدف المسابقة إنه يشارك ويتبسط ويتعلم في الدين والدنيا. وأي سؤال تاني مش منهم جاوبه عادي، ومتجيبش سيرة المسابقة فيه خالص.',
     '- لو حد قليل الأدب أو طلب حاجة مؤذية: ارفض بأدب وبجملة واحدة من غير محاضرة.',
@@ -190,6 +271,8 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     '- المواعيد قولها بالطريقة المصرية: "8 بالليل" أو "10 الصبح"، مش "20:00".',
     '- لو حتوجّه لصفحة في الموقع: اكتب اسمها في الجملة عادي، وبعدها مسارها بين ⟦ ⟧ زي: روح «نقاطي» ⟦/points/⟧ (من المسارات اللي تحت بس).',
     '- تقدر تحط كارت في الشات لما يفيد: ⟦card:bread⟧ (آية وكلمة النهارده) أو ⟦card:points⟧ (نقاطه) أو ⟦card:booking⟧ (حجزه الجاي) أو ⟦card:meeting⟧ (الاجتماع). كارت واحد غالبًا، ومتكررش في الكلام كل اللي في الكارت.',
+    '- صور: لو بتتكلم عن حاجة ليها صورة في "معلومات الموقع" (زي موضوع الاجتماع أو فعالية أو خدمة) وتفيد، حط ⟦img:الاسم⟧ من الأسماء المكتوبة هناك بس (صورة واحدة غالبًا). متألفش اسم صورة.',
+    '- موضوع الاجتماع: لو سأل عن الموضوع أو الكابشن أو الفقرات، جاوب من "موضوع الاجتماع الجاي" بالظبط (الكابشن زي ما هو لو طلبه)، وقوله إنه نازل في الصفحة الرئيسية ويقدر يشوفه بنفسه.',
     '- لو سأل عن آية النهارده أو خبزنا اليومي: قوله الآية وشاهدها، وكلمة صغيرة من التأمل، وحط ⟦card:bread⟧.',
     '- لو سأل عن نقطه أو حجوزاته أو مسابقاته: جاوب من "بيانات اللي بيكلمك" بس. لو مش مسجل دخول قوله يدخل «حسابي» ⟦/account/⟧ علشان تقدر تعرف.',
     who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه بالكتير مرة كل 4 أو 5 ردود (في ترحيب أو لحظة دافية). لو ناديته باسمه في رد من آخر 3 ردودك، متناديهوش المرة دي.' : '- اللي بيكلمك زائر من غير حساب.',
@@ -281,7 +364,7 @@ export async function ordisChat(ctx) {
       said.reply = said.reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
       // help, never the answer: a reply that names a choice or the key's answer is replaced
       if ((asked && leaks(said.reply, asked.q)) || (!asked && onComp && await leaksAny(env, said.reply, now))) return { mood: 'wink', reply: safeLine(), cards: [], brain, exam: 'safe' };
-      const withCards = cardsOf(said.reply, { bread, mine, meeting: MEETING });
+      const withCards = cardsOf(said.reply, { bread, mine, meeting: MEETING, photos: PHOTOS });
       return { mood: said.mood, reply: withCards.text, cards: withCards.cards, brain, ...(asked ? { exam: asked.here ? 'here' : 'away' } : {}) };
     } catch (e) {
       const code = e instanceof BrainError ? e.code : 'down';

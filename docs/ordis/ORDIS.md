@@ -97,3 +97,8 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   without it: the idea, a hint, where to read, a question back. The brain never gets the key or the choices; a
   reply that names a choice or the key's written answer is swapped for a safe line (`cheat.js` `leaks`), and so is
   any reply on a competition page that names an open question's choice.
+- **A real helper for the whole site, with pictures (2026-12-12):** the knowledge now has the next meeting topic in
+  full (topic, speaker, its caption word for word, the program with times, the one before), and every live event and
+  service page in a few lines from its own file (dates, place, prices, booking, payment, terms; a page's text, works
+  and team names, never numbers). Read again every 2 minutes. He may show a site picture with ⟦img:key⟧ (keys the
+  digest lists: topic, ev-…, pg-…); the Worker turns it into a photo card from the site's own `media/` only.

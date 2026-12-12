@@ -95,8 +95,14 @@ export function breadLines(b) {
 }
 
 /* the cards a reply may carry: ⟦card:bread⟧ ⟦card:points⟧ ⟦card:booking⟧ ⟦card:meeting⟧ → data the tab draws */
-export function cardsOf(reply, { bread, mine, meeting }) {
+export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
   const cards = [];
+  // a picture from the site (public.js digest): only keys it listed, at most one
+  reply = String(reply).replace(/⟦\s*img:([\w-]{2,40})\s*⟧/g, (_, key) => {
+    const p = photos[key];
+    if (p && !cards.some(c => c.kind === 'photo')) cards.push({ kind: 'photo', title: p.title, src: p.src, thumb: p.thumb, w: p.w, h: p.h, href: p.href, go: 'شوفه في الموقع' });
+    return '';
+  });
   const text = String(reply).replace(/⟦\s*card:(\w+)\s*⟧/g, (_, kind) => {
     if (cards.some(c => c.kind === kind) || cards.length >= 2) return '';
     if (kind === 'bread' && bread) cards.push({ kind, title: bread.title, sub: bread.verseRef, text: bread.verse, href: '/daily-bread/', go: 'اقرا كلمة النهارده' });

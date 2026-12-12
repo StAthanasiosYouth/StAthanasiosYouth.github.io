@@ -222,3 +222,26 @@ test('a question from an open competition: he helps without the answer; a reply 
   await h.db.prepare("UPDATE comp_live SET closed_at = '2026-12-01T00:00'").run();
   assert.equal((await ask('/news/', 'مين بنى الفلك؟')).body.exam, undefined);
 });
+
+test('the meeting topic in full, every event and page in a few lines, and only the site\'s own pictures', async () => {
+  const { cardsOf } = await import('../src/ordis/mine.js');
+  const { detailsOf, photosNow } = await import('../src/ordis/public.js');
+  const now = Date.parse('2026-12-12T10:00:00Z');
+  const text = digest({ sessions: [
+    { date: '2026-12-06', time: '20:00', topic: 'قديم', speaker: 'أبونا' },
+    { date: '2026-12-13', time: '20:00', topic: 'الإباحية', speaker: 'أبونا فيلوباتير روماني', description: 'سطر أول\nسطر تاني', program: [{ title: 'صلاه', start: '2026-12-13T20:00', end: '2026-12-13T20:10' }], image: { src: 'media/2026/a.webp', thumb: 'media/2026/a-480.webp', w: 10, h: 12 } }
+  ], events: [{ slug: 'trip', title: 'رحلة', cover: { src: 'https://evil.example/x.webp' } }] }, now);
+  assert.match(text, /موضوع الاجتماع الجاي.*«الإباحية»/);
+  assert.match(text, /سطر أول \/ سطر تاني/);
+  assert.match(text, /صلاه \(8 بالليل/);
+  assert.match(text, /الاجتماع اللي فات.*«قديم»/);
+  assert.ok(photosNow().topic && !photosNow()['ev-trip'], 'a picture from another site is never offered');
+  const out = cardsOf('ده الموضوع ⟦img:topic⟧ ⟦img:nope⟧', { photos: photosNow() });
+  assert.equal(out.cards.length, 1);
+  assert.equal(out.cards[0].kind, 'photo');
+  assert.equal(out.cards[0].thumb, '/media/2026/a-480.webp');
+  assert.ok(!out.text.includes('⟦'));
+  const page = detailsOf('page', { title: 'المسرح', team: { title: 'المسؤولين', people: [{ name: 'كريستين', wa: 'https://wa.me/2012' }] } });
+  assert.match(page, /كريستين/);
+  assert.ok(!page.includes('wa.me'), 'no phone numbers or links');
+});
