@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "revision": "d0d4dbd25f49",
-  "publishedAt": "2026-12-12T22:03:44.673Z",
+  "revision": "d85e092f7d2a",
+  "publishedAt": "2026-12-12T22:05:30.778Z",
   "timezone": "Africa/Cairo",
   "site": {
     "name": "أسرة البابا أثناسيوس لخدمة شعب كنيستها الحبيبة في سفاجا",
@@ -436,37 +436,6 @@
       "ctaLabel": "شاهد أعمالنا",
       "watch": true,
       "partner": "bug"
-    },
-    {
-      "id": "act-0bd6574b",
-      "type": "trip",
-      "section": "activities",
-      "title": "رحلة لسفاجا",
-      "subtitle": "",
-      "description": "",
-      "image": {
-        "src": "media/2026/img-bcc3f824.webp",
-        "thumb": "media/2026/img-bcc3f824-480.webp",
-        "w": 1122,
-        "h": 1402,
-        "alt": "",
-        "color": "#075b71"
-      },
-      "icon": "",
-      "cta": null,
-      "location": "سفاجا",
-      "startAt": "2026-12-04T10:00",
-      "endAt": "2026-12-18T23:59",
-      "visibleFrom": "",
-      "visibleUntil": "2026-12-19T11:59",
-      "display": "",
-      "displayMobile": "",
-      "event": "tripfake",
-      "ctaLabel": "",
-      "booking": {
-        "opensAt": "",
-        "closesAt": ""
-      }
     }
   ],
   "types": [
@@ -475,13 +444,6 @@
       "label": "خدمة",
       "icon": "theatre",
       "theme": "night",
-      "banner": null
-    },
-    {
-      "key": "trip",
-      "label": "رحلة",
-      "icon": "bus",
-      "theme": "azure",
       "banner": null
     }
   ],
@@ -682,33 +644,6 @@
       },
       "partner": "bug",
       "v": "756764ceda61"
-    }
-  ],
-  "events": [
-    {
-      "id": "evt-d3f3bdd6",
-      "slug": "tripfake",
-      "kind": "trip",
-      "kindLabel": "رحلة",
-      "title": "رحلة لسفاجا",
-      "shortTitle": "رحلة لبيتك في مكانك",
-      "summary": "",
-      "cover": {
-        "src": "media/2026/img-bcc3f824.webp",
-        "thumb": "media/2026/img-bcc3f824-480.webp",
-        "w": 1122,
-        "h": 1402,
-        "alt": "",
-        "color": "#075b71"
-      },
-      "startAt": "2026-12-04T10:00",
-      "endAt": "2026-12-18T23:59",
-      "booking": {
-        "opensAt": "",
-        "closesAt": ""
-      },
-      "partner": null,
-      "v": "bca4bb97fd15"
     }
   ],
   "partners": {
