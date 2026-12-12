@@ -228,9 +228,10 @@
       if (c.w && c.h) { im.width = c.w; im.height = c.h; }
       im.addEventListener('error', function () { ph.remove(); });
       var full = /^\/media\/[\w\-/.]+$/.test(String(c.src || '')) ? c.src : c.thumb;
-      var corner = c.href && /^\/[\w\-/.#]*$/.test(c.href) ? c.href : '';
+      // a tap opens its corner: the meeting's window for the topic poster (/#meeting), an event's or a page's own page
+      var corner = /^\/[\w\-/.#]*$/.test(String(c.open || '')) ? c.open : (c.href && /^\/[\w\-/.#]*$/.test(c.href) ? c.href : '');
       var open;
-      if (c.poster || !corner) {
+      if (!corner) {
         // a poster: opens full size over the page, like the meeting's poster (owner 2026-12-12), never a new tab
         open = document.createElement('button');
         open.type = 'button';
@@ -240,11 +241,19 @@
         open.appendChild(im);
         open.appendChild(el('span', 'ochat-photo__hint', 'البوستر كامل ⤢'));
       } else {
-        // a card's picture: a tap opens its corner
-        open = goTo(corner, c.spot, '');
-        open.className = 'ochat-photo';
+        open = el('a', 'ochat-photo' + (c.poster ? ' ochat-photo--poster' : ''));
+        open.href = corner;
+        open.addEventListener('click', function (e) {
+          var at = corner.split('#'), here = location.pathname === at[0] || (at[0] === '/' && /^\/(index\.html)?$/.test(location.pathname));
+          close();
+          if (!here || !at[1]) return;                      // another page: the link loads it (its #… opens the window there)
+          e.preventDefault();                               // this page: the hash opens the window (router.js)
+          if (location.hash === '#' + at[1]) { history.replaceState(history.state, '', location.pathname + location.search); }
+          setTimeout(function () { location.hash = at[1]; }, 200);
+        });
         open.setAttribute('aria-label', 'افتح: ' + (c.title || ''));
         open.appendChild(im);
+        if (c.poster) open.appendChild(el('span', 'ochat-photo__hint', 'افتح التفاصيل ⤢'));
       }
       ph.appendChild(open);
       if (c.title) ph.appendChild(el('b', 'ochat-photo__t', c.title));

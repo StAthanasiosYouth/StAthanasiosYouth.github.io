@@ -100,7 +100,7 @@ export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
   // a picture from the site (public.js digest): only keys it listed, at most one
   reply = String(reply).replace(/⟦\s*img:([\w-]{2,40})\s*⟧/g, (_, key) => {
     const p = photos[key];
-    if (p && !cards.some(c => c.kind === 'photo')) cards.push({ kind: 'photo', title: p.title, src: p.src, thumb: p.thumb, w: p.w, h: p.h, href: p.href, spot: p.spot, poster: !!p.poster, go: 'شوفه في الموقع' });
+    if (p && !cards.some(c => c.kind === 'photo')) cards.push({ kind: 'photo', title: p.title, src: p.src, thumb: p.thumb, w: p.w, h: p.h, href: p.href, spot: p.spot, poster: !!p.poster, open: p.open || '', go: 'شوفه في الموقع' });
     return '';
   });
   const text = String(reply).replace(/⟦\s*card:(\w+)\s*⟧/g, (_, kind) => {

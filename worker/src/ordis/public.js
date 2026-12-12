@@ -143,7 +143,7 @@ function sessionsOf(c, now, out, photos) {
     const prog = (next.program || []).filter(p => p && p.title).map(p => t(p.title, 40) + (p.start ? ' (' + hhmm(p.start) + (p.end ? ' – ' + hhmm(p.end) : '') + ')' : ''));
     if (prog.length) out.push('فقرات الاجتماع الجاي بالترتيب: ' + prog.join('، '));
     const ph = pic(next.image, 'موضوع الاجتماع: ' + next.topic, '/');
-    if (ph) { ph.spot = 'meeting'; ph.poster = true; }     // a poster: a tap opens it full size; a cover: a tap opens its corner
+    if (ph) { ph.spot = 'meeting'; ph.poster = true; ph.open = '/#meeting'; }   // a tap on the poster opens the meeting's window (poster, caption, program)
     if (ph) { photos.topic = ph; out.push('صورة الموضوع تقدر تعرضها: ⟦img:topic⟧'); }
   }
   if (prev) out.push('الاجتماع اللي فات (' + prev.date + '): «' + t(prev.topic, 80) + '»' + (prev.speaker ? ' مع ' + t(prev.speaker, 60) : '') + '.');
