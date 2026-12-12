@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "revision": "6b08e706ad55",
-  "publishedAt": "2026-12-12T11:48:41.435Z",
+  "revision": "6b7aad080c23",
+  "publishedAt": "2026-12-12T22:02:19.283Z",
   "timezone": "Africa/Cairo",
   "site": {
     "name": "أسرة البابا أثناسيوس لخدمة شعب كنيستها الحبيبة في سفاجا",
@@ -48,6 +48,18 @@
       "key": "social",
       "title": "تابعنا",
       "links": [
+        {
+          "id": "link-d5399660",
+          "title": "YouTube",
+          "subtitle": "هنا بنشارك معاكم كلمة اجتماع الشباب، والعظات واللقاءات الروحية، ولحظات وذكريات من حياة أسرتنا.",
+          "url": "https://www.youtube.com/@StAthanasiosSafaga",
+          "icon": "youtube",
+          "style": "card",
+          "badge": "",
+          "startAt": "",
+          "endAt": "",
+          "experience": "youtube"
+        },
         {
           "id": "facebook",
           "title": "فيسبوك",
