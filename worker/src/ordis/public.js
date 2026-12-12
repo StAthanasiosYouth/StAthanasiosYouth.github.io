@@ -142,7 +142,8 @@ function sessionsOf(c, now, out, photos) {
     if (next.description) out.push('كابشن الموضوع (كلامه بالظبط): ' + String(next.description).replace(/\s*\n\s*/g, ' / ').slice(0, 900));
     const prog = (next.program || []).filter(p => p && p.title).map(p => t(p.title, 40) + (p.start ? ' (' + hhmm(p.start) + (p.end ? ' – ' + hhmm(p.end) : '') + ')' : ''));
     if (prog.length) out.push('فقرات الاجتماع الجاي بالترتيب: ' + prog.join('، '));
-    const ph = pic(next.image, 'موضوع الاجتماع: ' + next.topic, '/#meeting');
+    const ph = pic(next.image, 'موضوع الاجتماع: ' + next.topic, '/');
+    if (ph) ph.spot = 'meeting';
     if (ph) { photos.topic = ph; out.push('صورة الموضوع تقدر تعرضها: ⟦img:topic⟧'); }
   }
   if (prev) out.push('الاجتماع اللي فات (' + prev.date + '): «' + t(prev.topic, 80) + '»' + (prev.speaker ? ' مع ' + t(prev.speaker, 60) : '') + '.');
