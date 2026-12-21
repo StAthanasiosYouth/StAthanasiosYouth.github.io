@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness, fakeGoogle } from './helpers.mjs';
 import { signSync } from '../src/lib/sync.js';
+import { mirrorPending } from '../src/publish-mirror.js';
+import { loadEvent } from '../src/book/event.js';
 import { compWorld, adminApi, webp, wallAt, plain, scoredComp, ADMIN } from '../../tests/fakes/comp.mjs';
 
 const SECRET = 'sync-test-secret';
@@ -166,6 +168,35 @@ test('an event deleted for good leaves the site at the next publish: withdrawn J
   // publishing again changes nothing more
   await publish();
   assert.equal((await w.h.db.prepare("SELECT COUNT(*) AS n FROM published_revisions WHERE kind = 'event' AND key = 'alex-trip'").first()).n, 2);
+
+  // GitHub down: the withdrawal waits; the next mirror run sends it
+  const env = { ...w.h.env, ENVIRONMENT: 'staging', GITHUB_REPO: 'StAthanasiosYouth/publish-mirror-staging', GITHUB_BRANCH: 'main', GITHUB_TOKEN: 'ghp_test' };
+  assert.ok((await mirrorPending(env, { fetchImpl: async () => new Response('{}', { status: 502 }) })).failed);
+  let tree = null;
+  const github = async (url, init = {}) => {
+    const json = (status, value) => new Response(JSON.stringify(value), { status });
+    if (url.endsWith('/branches/main')) return json(200, { commit: { sha: 'c0', commit: { tree: { sha: 't0' } } } });
+    if (url.endsWith('/git/trees') && init.method === 'POST') { tree = JSON.parse(init.body).tree; return json(201, { sha: 't1' }); }
+    if (url.includes('/git/trees/')) return json(200, { tree: [] });
+    if (url.endsWith('/git/commits')) return json(201, { sha: 'c1' });
+    return json(200, { object: { sha: 'c1' } });
+  };
+  const sent = await mirrorPending(env, { now: Date.now() + 60_000, fetchImpl: github });
+  assert.equal(sent.committed, true, JSON.stringify(sent));
+  const file = path => tree.find(f => f.path === path).content;
+  assert.equal(JSON.parse(file('events/alex-trip/event.json')).withdrawn, true);
+  assert.equal(file('events/alex-trip/index.html'), stub);
+
+  // a new event with the deleted one's slug is live, and stays so
+  const again = await w.call('apiEventSave', null, { slug: 'alex-trip', kind: 'trip', title: 'رحلة جديدة', summary: 'بحر', startAt: wallAt(world, 9 * 1440), locationName: 'إسكندرية' });
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  await publish();
+  await publish();
+  const fresh = JSON.parse(await live('event', 'alex-trip'));
+  assert.equal(fresh.title, 'رحلة جديدة');
+  assert.notEqual(fresh.id, ev.id);
+  assert.doesNotMatch(await live('stub', 'events/alex-trip'), /noindex/);
+  assert.equal((await loadEvent({ env: w.h.env, fetch: w.fetch }, 'alex-trip')).id, fresh.id, 'the booking side takes the new event');
 });
 
 test('publish refusals: a stale review, a publish already running, Apps Script unreachable — nothing goes live', async () => {
