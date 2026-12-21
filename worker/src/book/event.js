@@ -76,6 +76,10 @@ export function rowFromJson(json, source, now = Date.now()) {
 }
 
 export async function saveRow(env, row) {
+  // a new event may reuse a deleted one's slug (UNIQUE): the old copy goes, never one that has bookings
+  await retry(() => env.DB.prepare(
+    "DELETE FROM event_cfg WHERE slug = ? AND id <> ? AND source <> 'fixture' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.event_id = event_cfg.id)"
+  ).bind(row.slug, row.id).run());
   await retry(() => env.DB.prepare(
     `INSERT INTO event_cfg (id, slug, title, start_at, end_at, end_ms, booking, online, capacity, price_rev, revision, withdrawn, source, fetched_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

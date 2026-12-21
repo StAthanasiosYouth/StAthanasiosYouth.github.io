@@ -99,6 +99,43 @@ async function localCompPart(ctx, { g, media, now, publishing, items }) {
   return { ...NONE_PART, none: false, built, errors, warnings, modules: draft.modules, files, reviewInfo: g.compReviewInfo_(built), stableUntil: g.compStableUntil_(draft, now), sig: 'worker', prepared: true, fresh: false };
 }
 
+/*
+ * An event that was live and is not in this publish's list leaves the site: taken down, or deleted
+ * for good (its draft row is gone, so Pages.gs cannot name it). Decided from what D1 serves now, so a
+ * publish that failed is simply retried; a new event that reuses the slug is in the list and kept.
+ * The stub is replaced too: the old one carries the title and the poster for search and link previews.
+ */
+const GONE_STUB = [
+  '<!doctype html>',
+  '<html lang="ar" dir="rtl">',
+  '<head>',
+  '  <meta charset="utf-8">',
+  '  <meta name="viewport" content="width=device-width, initial-scale=1">',
+  '  <meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'self\'; font-src \'self\'">',
+  '  <meta name="robots" content="noindex">',
+  '  <title>الفعالية مش متاحة</title>',
+  '  <link rel="stylesheet" href="../../assets/css/page.css">',
+  '</head>',
+  '<body>',
+  '  <main class="pg"><p class="pg-note">الفعالية دي مش متاحة دلوقتي. <a href="../../">ارجع للموقع</a></p></main>',
+  '</body>',
+  '</html>',
+  ''
+].join('\n');
+
+async function withdrawGoneEvents(db, files) {
+  if (!files['content.json']) return { files, gone: [] };
+  const listed = new Set((JSON.parse(files['content.json']).events || []).map(e => e.slug));
+  const live = await retry(() => db.prepare("SELECT key FROM published_revisions WHERE live = 1 AND kind = 'event' AND withdrawn = 0").all());
+  const gone = live.results.map(r => r.key).filter(slug => !listed.has(slug));
+  const out = { ...files };
+  for (const slug of gone) {
+    out['events/' + slug + '/event.json'] = JSON.stringify({ schema: 1, slug, withdrawn: true }, null, 2) + '\n';
+    out['events/' + slug + '/index.html'] = GONE_STUB;
+  }
+  return { files: out, gone };
+}
+
 async function release(db, id) {
   await retry(() => db.prepare("UPDATE settings SET value = '' WHERE key = 'PUBLISH_CLAIM' AND value LIKE ?").bind(id + ':%').run()).catch(() => {});
 }
@@ -201,10 +238,15 @@ export async function setupBuild(ctx, { fn, g, hooks, services, email, compLocal
       // the revisions this publish stores, in the caller's batch
       async statements() {
         if (!sent) return releaseStmt();
-        const prepared = await preparePublish(db, { id: 'pub-' + sent.revision + '-' + sent.at, mode: 'worker', by: sent.by || email, at: sent.at, files: sent.files });
+        const { files, gone } = await withdrawGoneEvents(db, sent.files);
+        const prepared = await preparePublish(db, { id: 'pub-' + sent.revision + '-' + sent.at, mode: 'worker', by: sent.by || email, at: sent.at, files });
         if (prepared.replayed) return releaseStmt();
         if (prepared.result.changed.length) mirrorId = prepared.result.id;
-        return prepared.stmts.concat(releaseStmt());
+        // the bookings filter lists event_cfg: a gone event with no bookings leaves it (one with bookings keeps its records reachable)
+        const forget = gone.length ? [db.prepare(
+          "UPDATE event_cfg SET withdrawn = 1 WHERE source <> 'fixture' AND slug IN (SELECT value FROM json_each(?)) AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.event_id = event_cfg.id)"
+        ).bind(JSON.stringify(gone))] : [];
+        return prepared.stmts.concat(forget, releaseStmt());
       },
       // after the batch, never on the admin's wait: the mirror, and Apps Script told what went live
       async finish() {

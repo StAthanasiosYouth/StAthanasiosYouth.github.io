@@ -132,6 +132,42 @@ test('publish: files = Apps Script\'s build; live at once in D1; pages\' liveV a
   console.log('publish (in-process) ms', ms);
 });
 
+test('an event deleted for good leaves the site at the next publish: withdrawn JSON, neutral noindex stub, out of the bookings filter', async () => {
+  const { world } = sheets();
+  const w = await worker(world);
+  const saved = await w.call('apiEventSave', null, { slug: 'other-trip', kind: 'trip', title: 'رحلة تانية', summary: 'جبل', startAt: wallAt(world, 5 * 1440), locationName: 'سينا' });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  const publish = async () => {
+    const p = await w.call('apiPublish', (await w.call('apiReview')).body.result.revision);
+    assert.equal(p.status, 200, JSON.stringify(p.body));
+  };
+  const live = async (kind, key) => (await w.h.db.prepare('SELECT body FROM published_revisions WHERE live = 1 AND kind = ? AND key = ?').bind(kind, key).first()).body;
+  await publish();
+  assert.match(await live('stub', 'events/alex-trip'), /og:image/);
+
+  const ev = await w.h.db.prepare("SELECT id, data FROM draft_rows WHERE kind = 'events' AND json_extract(data, '$.slug') = 'alex-trip'").first();
+  const title = JSON.parse(ev.data).title;
+  // the copy the booking side keeps (a visitor opened the page)
+  await w.h.db.prepare("INSERT INTO event_cfg (id, slug, title, start_at, end_ms, fetched_at) VALUES (?, 'alex-trip', ?, '2026-10-01 10:00', 0, 0)").bind(ev.id, title).run();
+  const del = await w.call('apiEventDelete', ev.id, { force: true, confirm: title });
+  assert.equal(del.status, 200, JSON.stringify(del.body));
+  await publish();
+
+  assert.deepEqual(JSON.parse(await live('event', 'alex-trip')), { schema: 1, slug: 'alex-trip', withdrawn: true });
+  const stub = await live('stub', 'events/alex-trip');
+  assert.match(stub, /noindex/);
+  assert.doesNotMatch(stub, /og:|twitter:/);
+  const served = await w.h.call('/v1/public/event/alex-trip');
+  assert.deepEqual(served.body, { schema: 1, slug: 'alex-trip', withdrawn: true });
+  assert.doesNotMatch(await live('sitemap', 'site'), /alex-trip/);
+  assert.equal((await w.h.db.prepare("SELECT withdrawn FROM event_cfg WHERE slug = 'alex-trip'").first()).withdrawn, 1);
+  assert.ok(JSON.parse(await live('event', 'other-trip')).title, 'the other event stays');
+
+  // publishing again changes nothing more
+  await publish();
+  assert.equal((await w.h.db.prepare("SELECT COUNT(*) AS n FROM published_revisions WHERE kind = 'event' AND key = 'alex-trip'").first()).n, 2);
+});
+
 test('publish refusals: a stale review, a publish already running, Apps Script unreachable — nothing goes live', async () => {
   const { world } = sheets();
   const w = await worker(world);
