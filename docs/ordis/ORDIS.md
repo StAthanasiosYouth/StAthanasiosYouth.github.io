@@ -109,3 +109,5 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
 - **Phone keyboard (2026-12-13):** with the keyboard open the chat fills exactly the part of the screen left above it
   (visualViewport: top and height), the chips and the footer step aside, and the last line stays in sight; it goes
   back when the keyboard closes. The input is 16px so iPhones never zoom the page on focus. V=30.
+- **A tap during the opening (2026-12-24):** the chat stays shut there, and every line says why and what to press now:
+  the logo at the gate, wait or double-tap while it plays, «ادخل الموقع» at the end, «تخطّي» in the guide after it (`INTRO_TAP` in widget.js). V=32.
