@@ -67,7 +67,7 @@ async function loadAll(db, sid, now, { activityRows = 15, activityMs = 10 * 60_0
   const [rows, kinds, admins, locks, router, recent, writer, view, waiting, online, comps, items] = await retry(() => db.batch([
     db.prepare('SELECT kind, id, pos, version, data, hash FROM draft_rows WHERE deleted_ms IS NULL ORDER BY kind, pos, id'),
     db.prepare('SELECT kind, version FROM draft_kinds'),
-    db.prepare('SELECT email, name, role FROM admins WHERE active = 1 ORDER BY email'),
+    db.prepare('SELECT email, name, role, promoted_by FROM admins WHERE active = 1 ORDER BY email'),
     db.prepare("SELECT l.kind, l.id, l.sid, l.email, l.since_ms, l.expires_ms, s.device, s.parked_ms, a.name FROM edit_locks l " +
       "JOIN admin_sessions s ON s.sid = l.sid LEFT JOIN admins a ON a.email = l.email WHERE l.kind <> 'booking' AND l.expires_ms > ?").bind(now),
     // the router's switch, and the meeting's live stage the panel shows (admin/tools.js writes it)
@@ -183,7 +183,9 @@ export async function runContentCall(ctx, fn, args, { expect = {}, now = Date.no
     mark('media');
   }
   mark('load');
-  const primary = (loaded.admins.find(a => a.role === 'primary') || {}).email || '';
+  // the ported code knows one Primary Admin (primaryAdmin_): the caller when they are one, else the original
+  const primaries = loaded.admins.filter(a => a.role === 'primary');
+  const primary = (primaries.find(a => a.email === email) || primaries.find(a => !a.promoted_by) || {}).email || '';
   const names = Object.fromEntries(loaded.admins.filter(a => a.name).map(a => [a.email, a.name]));
   const sheets = sheetsFrom(loaded);
 

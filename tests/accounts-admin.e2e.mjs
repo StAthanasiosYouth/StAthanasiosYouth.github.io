@@ -51,8 +51,8 @@ const fake = {
       { id: 'act-a00000000001', at: at - 1000, cairo: '2026-10-20 09:59', actor: ADMIN, actorName: 'مينا زكريا', action: 'accounts.add', type: 'admin', entityId: NEW, title: NEW, summary: 'ضاف «' + NEW + '» للوحة التحكم', text: '', changes: null, ref: '', count: 1, device: '', severity: 'critical', source: 'worker' }
     ];
     this.admins = [
-      { email: ADMIN, name: '', primary: true, active: true, servantId: null, lastSeen: null, grants: {} },
-      { email: SECOND, name: '', primary: false, active: true, servantId: null, lastSeen: null, grants: { 'bookings.view': 'all' } }
+      { email: ADMIN, name: '', primary: true, founder: true, active: true, servantId: null, lastSeen: null, grants: {} },
+      { email: SECOND, name: '', primary: false, founder: false, active: true, servantId: null, lastSeen: null, grants: { 'bookings.view': 'all' } }
     ];
   },
   listing() {
@@ -109,10 +109,12 @@ async function handle(request) {
   if (method === 'POST' && url.pathname.startsWith('/v1/admin/accounts')) {
     // like the Worker: changes need a Google ID token, never the panel's session token
     if (/^Bearer wk1\./.test(auth)) return json(403, { ok: false, code: 'google', message: 'محتاجين نتأكد إنه انت.' });
-    const m = /^\/v1\/admin\/accounts(?:\/([^/]+))?(\/remove)?$/.exec(url.pathname);
+    const m = /^\/v1\/admin\/accounts(?:\/([^/]+))?(\/remove|\/primary|\/servant)?$/.exec(url.pathname);
     const email = m[1] ? decodeURIComponent(m[1]) : body.email;
+    if (m[2] === '/servant') { fake.admins.find(a => a.email === email).servantId = body.servantId; return json(200, fake.listing()); }
     if (email === ADMIN) return json(403, { ok: false, code: 'protected', reason: 'primary', message: 'التغيير ده مش مسموح.' });
-    if (m[2]) fake.admins = fake.admins.filter(a => a.email !== email);
+    if (m[2] === '/primary') fake.admins.find(a => a.email === email).primary = body.on;
+    else if (m[2]) fake.admins = fake.admins.filter(a => a.email !== email);
     else if (m[1]) Object.assign(fake.admins.find(a => a.email === email), { grants: body.grants, servantId: body.servantId });
     else fake.admins.push({ email, name: '', primary: false, active: true, servantId: body.servantId, lastSeen: null, grants: body.grants });
     return json(200, fake.listing());
@@ -192,7 +194,7 @@ test('«الصلاحيات»: list from D1, add with a preset, change, remove �
   assert.match(text, /الفريق والصلاحيات/);
   assert.match(text, /الأساسي/, 'the Primary is marked');
   assert.match(text, /صلاحية واحدة/, 'the second admin: their grants count');
-  assert.equal(await page.$$eval('.tm8.is-primary .tm8__more, .tm8.is-primary .tm8__acts', n => n.length), 0, 'the Primary has no menu and no buttons');
+  assert.deepEqual(await page.$$eval('.tm8.is-primary .tm8__acts button', n => n.map(b => b.textContent)), ['اربط نفسك برقمك'], 'the Primary: their own link only');
 
   // add (team-add.png): who → the «خادم – حجوزات» role → review and confirm
   await page.click('.tm8-acts .btn--primary');
@@ -436,4 +438,77 @@ test('«نسخ النشر»: the last publishes; while the Worker is the truth o
   }, { timeout: 8000 });
   assert.deepEqual(problems, []);
   await context.close();
+});
+
+test('another Primary Admin: ⋯ → «أكّد» typed → raised with Google itself; back to an ordinary admin the same way', async () => {
+  fake.reset();
+  const { context, page, problems } = await openSettings();
+  await page.addStyleTag({ content: '.intro, .p8intro { display: none !important; }' });
+  await menuPick(page, SECOND, 'خلّيه أدمن أساسي');
+  await page.waitForSelector('dialog.sheet[open] .tm8c-typed input');
+  assert.equal(await page.$eval('dialog.sheet[open] .sheet__foot .btn--primary', b => b.disabled), true, 'nothing before the word');
+  await sleep(300);
+  await page.type('dialog.sheet[open] .tm8c-typed input', 'أكّد');
+  await page.screenshot({ path: `${SHOTS}make-primary.png` });
+  await sheetNext(page, 'خلّيه أساسي');
+  await page.waitForFunction(() => document.querySelectorAll('.tm8.is-primary').length === 2, { timeout: 8000 });
+  const call = fake.calls.find(c => c.path === `/v1/admin/accounts/${encodeURIComponent(SECOND)}/primary`);
+  assert.deepEqual(call.body, { on: true });
+  assert.doesNotMatch(call.auth, /^Bearer wk1\./);
+  await sleep(400);
+  await page.screenshot({ path: `${SHOTS}two-primaries.png` });
+
+  await menuPick(page, SECOND, 'رجّعه أدمن عادي');
+  await clickDialogButton(page, 'رجّعه عادي');
+  await page.waitForFunction(() => document.querySelectorAll('.tm8.is-primary').length === 1, { timeout: 8000 });
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test('the Primary links themself by mobile number: a servant who has it is picked; a new number adds the servant, then links', async () => {
+  fake.reset();
+  freshWorld();
+  const known = world.as(ADMIN).gs.apiServantSave(null, { name: 'بيشوي ماهر', phone: '01112345678' }).servant;
+  const off = world.gs.apiServantSave(null, { name: 'خادم قديم', phone: '01512345678', active: false }).servant;
+  world.as('');
+  for (const viewport of [undefined, { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]) {
+    fake.reset();
+    const { context, page, problems } = await openSettings(viewport);
+    const tel = 'dialog.sheet[open] input[type=tel]';
+    const retype = async v => { await page.$eval(tel, n => { n.value = ''; }); await page.type(tel, v); };
+    // the boot intro out of the pictures
+    await page.addStyleTag({ content: '.intro, .p8intro { display: none !important; }' });
+    await page.$eval('.tm8.is-primary .tm8__acts button', b => b.click());
+    await page.waitForSelector(tel);
+    await retype('0111');
+    assert.equal(await page.$eval('dialog.sheet[open] .sheet__foot .btn--primary', b => b.disabled), true, 'half a number saves nothing');
+    await retype('01512345678');
+    assert.match(await page.$eval('dialog.sheet[open]', n => n.innerText), /موقوف/);
+    assert.equal(await page.$eval('dialog.sheet[open] .sheet__foot .btn--primary', b => b.disabled), true, off.id);
+    await retype('+20 111 234 5678');
+    assert.equal(await page.$eval('dialog.sheet[open] select', n => n.value), known.id);
+    await sleep(300);
+    await page.screenshot({ path: `${SHOTS}link-found-${viewport ? 'phone' : 'desktop'}.png` });
+    await sheetNext(page, 'احفظ');
+    await page.waitForFunction(() => /بيشوي ماهر/.test(document.querySelector('.tm8.is-primary').innerText) && /01112345678/.test(document.querySelector('.tm8.is-primary').innerText), { timeout: 8000 });
+
+    if (!viewport) {
+      await menuPick(page, ADMIN, 'غيّر الخادم المربوط');
+      await page.waitForSelector(tel);
+      await retype('01000000123');
+      await sleep(400);
+      await page.screenshot({ path: `${SHOTS}link-new-number.png` });
+      await sheetNext(page, 'ضيف الخادم واربطه');
+      await page.waitForFunction(() => /01000000123/.test(document.querySelector('.tm8.is-primary').innerText), { timeout: 8000 });
+      const made = world.as(ADMIN).gs.apiServants().servants.filter(s => s.name === 'مينا زكريا');
+      world.as('');
+      assert.equal(made.length, 1);
+      assert.equal(fake.admins[0].servantId, made[0].id);
+    }
+    await sleep(500);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    await page.screenshot({ path: `${SHOTS}linked-${viewport ? 'phone' : 'desktop'}.png` });
+    assert.deepEqual(problems, []);
+    await context.close();
+  }
 });

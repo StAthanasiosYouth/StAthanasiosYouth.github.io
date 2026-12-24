@@ -15,7 +15,7 @@ import { putProof, readProof, deleteProof, sweepProofs } from './lib/proofs.js';
 import { PROOF_MAX_BYTES } from './lib/image.js';
 import { verifySync, syncStampStmt } from './lib/sync.js';
 import { grantsSnapshot } from './lib/perms.js';
-import { accountsList, accountAdd, accountUpdate, accountRemove, accountSignOut, accountsEnforce } from './lib/accounts.js';
+import { accountsList, accountAdd, accountUpdate, accountRemove, accountSignOut, accountPrimary, accountServant, accountsEnforce } from './lib/accounts.js';
 import { sessionStart, sessionResume, sessionRenew, sessionEnd, sessionPark, sessionHeartbeat, syncSession } from './admin/session.js';
 import { deviceTrust, deviceForget, deviceSignIn } from './admin/devices.js';
 import { adminMe, adminRename, adminAskAccess } from './admin/me.js';
@@ -359,6 +359,9 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/admin/me/avatar', auth: 'admin', maxBytes: 300 * 1024, handler: adminAvatarSave },
   { method: 'POST', path: '/v1/admin/me/avatar/delete', auth: 'admin', maxBytes: 256, handler: adminAvatarDelete },
   { method: 'POST', path: '/v1/admin/accounts/:email/signout', auth: 'admin', maxBytes: 256, handler: accountSignOut },
+  // owner 2026-12-24: another Primary Admin; the linked servant (a Primary Admin links themself)
+  { method: 'POST', path: '/v1/admin/accounts/:email/primary', auth: 'admin', maxBytes: 256, handler: accountPrimary },
+  { method: 'POST', path: '/v1/admin/accounts/:email/servant', auth: 'admin', maxBytes: 256, handler: accountServant },
   { method: 'GET', path: '/v1/admin/me', auth: 'admin', handler: adminMe },
   // Phase 8 A1: the admin's own look of the panel (admin/prefs.js)
   { method: 'POST', path: '/v1/admin/me/prefs', auth: 'admin', maxBytes: 1024, handler: adminPrefsSave },

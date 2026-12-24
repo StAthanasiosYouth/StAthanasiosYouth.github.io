@@ -204,6 +204,10 @@ test('P4-3: the primary admin approves a payment number → pay_dest in the same
   const other = await w.call('apiServantPayApprove', [id, 'instapay', '01212345678', false], { as: SECOND });
   assert.equal(other.status, 400);
   assert.match(other.body.error, /للأدمن الرئيسي/);
+  // raised to Primary (lib/accounts.js accountPrimary): the same call goes through, for them and still for the original
+  await w.h.db.prepare("UPDATE admins SET role = 'primary', promoted_by = ? WHERE email = ?").bind(ADMIN, SECOND).run();
+  assert.equal((await w.call('apiServantPayApprove', [id, 'instapay', '01212345678', false], { as: SECOND })).status, 200);
+  assert.equal((await w.call('apiServantPayApprove', [id, 'instapay', '01212345678', true])).status, 200);
 });
 
 test('concurrency: an editor opened at an older version is refused (stale), nothing written; another session\'s edit lock refuses too', async () => {

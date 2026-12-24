@@ -15585,6 +15585,8 @@ html[data-mode="light"] .tm8__role { background: rgb(11 42 76 / .04); }
 .tm8__note { margin: 12px 0 0; color: var(--text-3); font-size: 12px; }
 .tm8__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .tm8-note { margin-top: 14px; }
+/* the linked servant: one line, centred (the option text sat at the top of the 48px box) */
+select.tm8-servant { height: 48px; padding-block: 0; line-height: 46px; }
 .tm8-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .tm8-role { padding: 14px 16px; border: 1px solid var(--p-line-2); border-radius: 16px; background: var(--p-surface-2); }
 .tm8-role b { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; font-weight: 800; }
