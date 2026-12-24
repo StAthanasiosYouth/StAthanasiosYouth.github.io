@@ -1004,7 +1004,7 @@
           if (A.renameAdmin) A.renameAdmin(meEmail, me, event.currentTarget);
           else { var t = document.getElementById('set-team'); if (t) t.scrollIntoView({ behavior: 'smooth' }); }
         } }, icon('edit'), 'غيّر الاسم'), 'setrow--lead'),
-      setrow(null, 'الدور', access.primary ? 'الأدمن الأساسي: صلاحياته كاملة ومينفعش يتشال' : 'صلاحياتك حسب «الفريق والصلاحيات»',
+      setrow(null, 'الدور', access.primary ? 'الأدمن الأساسي: صلاحياتك كاملة' : 'صلاحياتك حسب «الفريق والصلاحيات»',
         A.chip(access.primary ? 'الأدمن الأساسي' : 'أدمن', access.primary ? 'gold' : 'info')),
       A.appCard ? setrow(null, 'الأجهزة اللي داخل منها', 'التطبيق والإشعارات على كل جهاز',
         el('button', { class: 'btn btn--small', type: 'button', onclick: function () {
@@ -1146,8 +1146,9 @@
     private: 'الشكاوى وطلبات الصلاة'
   };
   var PROTECTED_REASONS = {
-    primary: 'ده الحساب الأساسي: صلاحياته كاملة ومينفعش يتغير أو يتشال.',
-    self: 'مينفعش تشيل نفسك أو تشيل صلاحية إدارة الحسابات من نفسك.',
+    primary: 'ده أدمن أساسي: صلاحياته كاملة ومينفعش تتغير أو يتشال من هنا.',
+    giver: 'الأدمن الأساسي يرجّعه اللي خلّاه أساسي، أو الحساب الأصلي.',
+    self: 'مينفعش تشيل نفسك أو تقلّل صلاحياتك بنفسك.',
     last: 'لازم يفضل حد يقدر يدير الحسابات.',
     max: 'وصلت لأقصى عدد أدمنز.'
   };
@@ -1446,6 +1447,8 @@
     var data = null;       // apiAdmins: names, primary, me
     var acc = null;        // GET /v1/admin/accounts: admins + grants, catalog, presets, canManage, canRename, online, removed
     var servants = null;   // apiServants (for «مربوط بالخادم»), loaded once
+    var stopped = [];      // the servants switched off: a number of theirs is never added again
+    var servantsFailed = false;
     var W = window.AdminWorker;
 
     var grid = el('div', { class: 'tm8-grid', 'aria-busy': 'true' },
@@ -1532,6 +1535,7 @@
       A.openSheet('الصلاحيات بتشتغل إزاي', el('div', { class: 'tm8-how' },
         el('p', { text: 'كل أدمن ليه دور وصلاحيات. القائمة بتعرض له الأقسام اللي مسموح له بيها بس، وكل طلب للسيرفر بيتراجع: اللي مش مسموح له بحاجة مبيقدرش يعملها حتى لو فتح الرابط مباشرة.' }),
         el('p', { text: 'الأدمن الأساسي صلاحياته كاملة دايمًا. والصلاحيات الحساسة محتاجة تكتب «أكّد» قبل ما تديها، وكل تغيير بيتسجل في «سجل النشاط» ويوصلك إشعار بيه.' }),
+        el('p', { text: 'تقدر تخلّي أدمن تاني «أساسي» زيك من ⋯ جنب اسمه، وترجّعه عادي بنفس الطريقة. الحساب الأصلي بس هو اللي محدش يقدر يغيّره.' }),
         el('p', { text: '«شوف اللوحة بعينه» بيوريك اللوحة زي ما الأدمن ده هيشوفها، من غير ما يتغير حاجة.' })),
       [iAmPrimary() && W ? el('button', { class: 'btn btn--danger', type: 'button', onclick: function () { A.closeSheet(); setEnforce(false); } }, icon('shield'), 'اقفل تطبيق الصلاحيات') : null,
         el('button', { class: 'btn btn--ghost', type: 'button', text: 'قفل', onclick: function () { A.closeSheet(); } })], { size: 'sm', icon: 'shield', sub: 'الصلاحيات مطبقة على السيرفر' });
@@ -1573,6 +1577,17 @@
       return s ? s.name : '';
     }
 
+    /* '+201012345678', '٠١٠…' → '01012345678', or '' when it isn't an Egyptian mobile */
+    function localPhone(value) {
+      var d = String(value || '').replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); }).replace(/\D/g, '').replace(/^(?:00)?20(?=1)/, '0');
+      return /^01[0125]\d{8}$/.test(d) ? d : '';
+    }
+
+    function servantPhone(id) {
+      var s = (servants || []).filter(function (x) { return x.id === id; })[0];
+      return s ? localPhone(s.phone) : '';
+    }
+
     function isOnline(email) {
       if (data && email === data.me) return true;
       return !!(acc && (acc.online || []).indexOf(email) !== -1);
@@ -1606,6 +1621,11 @@
       var named = !!(data && data.stored && data.stored[email]);
       var role = roleOf(account, primary);
       var servantId = account && account.servantId;
+      // owner 2026-12-24: a Primary Admin links themself; the original one lowers any raised one, a raised one only
+      // those they raised, never who raised them (canLower comes from the Worker, which checks it again)
+      var linkMe = !!(primary && me && account && acc.canManage);
+      var raised = !!(primary && account && account.founder === false);
+      var canLower = !!(raised && account.canLower);
 
       function openMenu(event) {
         var anchor = event.currentTarget;
@@ -1615,7 +1635,14 @@
           items.push(A.menuItem('user', 'غيّر الخادم المربوط', function () { linkServant(account); }));
           items.push(A.menuItem('logout', 'اخرّجه من كل الأجهزة', function () { signOutAll(email); }));
         }
+        if (linkMe) items.push(A.menuItem('user', servantId ? 'غيّر الخادم المربوط' : 'اربط نفسك برقمك', function () { linkServant(account); }));
+        if (canLower) items.push(A.menuItem('logout', 'اخرّجه من كل الأجهزة', function () { signOutAll(email); }));
         if (renamable) items.push(A.menuItem('edit', 'غيّر الاسم', function () { rename(email, named ? shown : ''); }));
+        if (manage && !me && iAmPrimary()) items.push(A.menuItem('shield', 'خلّيه أدمن أساسي زيك…', function () { makePrimary(account); }));
+        if (canLower) {
+          items.push(el('hr', { class: 'menu__sep' }));
+          items.push(A.menuItem('userx', 'رجّعه أدمن عادي…', function () { unmakePrimary(account); }, { danger: true }));
+        }
         if (manage && !me) {
           items.push(el('hr', { class: 'menu__sep' }));
           items.push(A.menuItem('userx', 'شيله من الإدارة…', function () { remove(email); }, { danger: true }));
@@ -1623,7 +1650,7 @@
         A.menu(anchor, 'menu--p8', items, { align: 'start' });
       }
 
-      var more = !primary && (manage || renamable)
+      var more = (primary ? linkMe || canLower : manage || renamable)
         ? el('button', { class: 'p8-iconbtn tm8__more', type: 'button', 'aria-label': 'اختيارات تانية: ' + shown, 'aria-haspopup': 'menu', onclick: openMenu }, icon('dots'))
         : null;
 
@@ -1633,7 +1660,8 @@
           el('div', { class: 'tm8__who' },
             el('b', { class: 'tm8__name' + (named ? '' : ' is-unnamed'), dir: 'auto', text: shown, title: named ? null : 'من غير اسم: أول الإيميل' }),
             el('small', { class: 'tm8__email ltr', text: email })),
-          primary ? el('span', { class: 'p8-tag p8-tag--acc tm8__lock', role: 'img', 'aria-label': 'الأساسي: محمي، مينفعش يتشال' }, icon('lock'), 'الأساسي') : more),
+          primary ? el('span', { class: 'p8-tag p8-tag--acc tm8__lock', role: 'img', 'aria-label': raised ? 'أدمن أساسي' : 'الأساسي: محمي، مينفعش يتشال' }, icon(raised ? 'shield' : 'lock'), 'الأساسي') : null,
+          more),
         el('div', { class: 'tm8__role' },
           el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(role.icon)),
           el('div', null, el('b', { text: role.label }), el('small', { text: role.sub }))),
@@ -1641,9 +1669,15 @@
           el('span', null, icon('clock'), isOnline(email) ? 'متصل دلوقتي' : seenWords(account && account.lastSeen)),
           servantId && servantName(servantId)
             ? el('span', null, icon('user'), 'مربوط بالخادم «' + servantName(servantId) + '»')
-            : el('span', { class: 'is-muted' }, icon('user'), servantId ? 'مربوط بخادم' : 'مش مربوط بخادم')),
+            : el('span', { class: 'is-muted' }, icon('user'), servantId ? 'مربوط بخادم' : 'مش مربوط بخادم'),
+          servantId && servantPhone(servantId) ? el('span', null, icon('phone'), el('span', { class: 'ltr', text: servantPhone(servantId) })) : null),
         primary
-          ? el('p', { class: 'tm8__note', text: 'صلاحياته كاملة ومينفعش يتغير أو يتشال.' })
+          ? [
+            el('p', { class: 'tm8__note', text: raised ? 'صلاحياته كاملة زي الحساب الأصلي.' + (account.promotedBy ? ' خلّاه أساسي: ' + (account.promotedBy === data.me ? 'إنت' : nameOf(account.promotedBy)) + '.' : '') : 'صلاحياته كاملة ومينفعش يتغير أو يتشال.' }),
+            linkMe && !servantId
+              ? el('div', { class: 'tm8__acts' }, el('button', { class: 'btn btn--small btn--primary', type: 'button', onclick: function () { linkServant(account); } }, icon('phone'), 'اربط نفسك برقمك'))
+              : null
+          ]
           : manage
             ? el('div', { class: 'tm8__acts' },
               el('button', { class: 'btn btn--small btn--primary', type: 'button', onclick: function () { editGrants(account); } }, icon('shield'), 'الدور والصلاحيات'),
@@ -1777,16 +1811,19 @@
 
       if (servants) return Promise.resolve(servants);
       return A.call('apiServants').then(function (reply) {
-        servants = (reply && reply.servants || []).filter(function (s) { return s.active !== false; });
+        var all = reply && reply.servants || [];
+        servants = all.filter(function (s) { return s.active !== false; });
+        stopped = all.filter(function (s) { return s.active === false; });
         return servants;
-      }, function () { servants = []; return []; });
+      }, function () { servants = []; servantsFailed = true; return []; });
 
     }
 
     function servantSelect(selected) {
-      var select = el('select', { class: 'input', 'aria-label': 'الخادم المربوط' }, el('option', { value: '', text: 'من غير خادم مربوط' }));
+      var select = el('select', { class: 'input tm8-servant', 'aria-label': 'الخادم المربوط' }, el('option', { value: '', text: 'من غير خادم مربوط' }));
       (servants || []).forEach(function (s) {
-        select.appendChild(el('option', { value: s.id, text: s.name, selected: selected === s.id }));
+        var phone = localPhone(s.phone);
+        select.appendChild(el('option', { value: s.id, text: s.name + (phone ? ' · ' + phone : ''), selected: selected === s.id }));
       });
       return select;
     }
@@ -2135,17 +2172,134 @@
       });
     }
 
-    /* ⋯ «غيّر الخادم المربوط»: the same grants, another servant */
+    /*
+     * ⋯ «غيّر الخادم المربوط» / «اربط نفسك برقمك» (owner 2026-12-24): the servant from the list, or their mobile number.
+     * A number nobody has: a new servant with it, then the link (whoever may edit the servants).
+     */
     function linkServant(account) {
-      var sel = servantSelect(account.servantId);
+      // the list first: a number is matched against it before anything is added
+      loadServants().then(function () { openLink(account); });
+    }
+
+    function openLink(account) {
+      var self = !!data && account.email === data.me;
+      var mayAdd = !servantsFailed && (iAmPrimary() || !!(A.access && A.access.perms && A.access.perms['finance.manage'] === 'all'));
+      var fresh = '';   // the number to add as a new servant
       var lbox = A.errorBox();
-      var save = el('button', { class: 'btn btn--primary', type: 'button', onclick: function () {
-        change('/v1/admin/accounts/' + encodeURIComponent(account.email), { grants: account.grants || {}, servantId: sel.value || null }, save)
-          .then(function () { A.closeSheet(); A.toast('اتغيّر الخادم المربوط ✓'); })
-          .catch(function (error) { A.fail(error, lbox, { fields: false }); });
-      } }, icon('check'), 'احفظ');
-      A.openSheet('الخادم المربوط: ' + nameOf(account.email), [lbox, A.field('الخادم المربوط', sel, 'الخادم اللي الأدمن ده بيستلم الفلوس باسمه، ونطاق «بتوعه بس».')],
+      var sel = servantSelect(account.servantId);
+      var phone = el('input', { class: 'input ltr', type: 'tel', inputmode: 'tel', dir: 'ltr', autocomplete: 'off', maxlength: 20, placeholder: '01xxxxxxxxx', value: servantPhone(account.servantId) });
+      var found = el('p', { class: 'tm8p-muted', 'aria-live': 'polite' });
+      var name = A.textInput(nameOf(account.email), { max: 60 });
+      var nameField = A.field('اسم الخادم الجديد', name, 'هيتضاف في «الخدام» بالاسم والرقم دول.');
+      var save = el('button', { class: 'btn btn--primary', type: 'button' });
+
+      function paint(text) {
+        found.textContent = text || '';
+        found.hidden = !text;
+        nameField.hidden = !fresh;
+        A.fill(save, icon('check'), fresh ? 'ضيف الخادم واربطه' : 'احفظ');
+      }
+
+      phone.addEventListener('input', function () {
+        var n = localPhone(phone.value);
+        var has = function (s) { return localPhone(s.phone) === n; };
+        var hit = n ? servants.filter(has)[0] : null;
+        var off = n && !hit ? stopped.filter(has)[0] : null;
+        fresh = n && !hit && !off && mayAdd ? n : '';
+        sel.value = hit ? hit.id : '';
+        save.disabled = !!phone.value.trim() && !hit && !fresh;
+        paint(hit ? 'ده رقم «' + hit.name + '»'
+          : off ? 'الرقم ده لخادم موقوف: «' + off.name + '». شغّله من «الخدام» الأول.'
+            : fresh ? 'مفيش خادم بالرقم ده: هيتضاف خادم جديد.'
+              : n ? 'مفيش خادم بالرقم ده.'
+                : phone.value.trim() ? 'اكتب رقم موبايل مصري كامل (١١ رقم).' : '');
+      });
+      sel.addEventListener('change', function () {
+        fresh = '';
+        save.disabled = false;
+        phone.value = servantPhone(sel.value);
+        paint('');
+      });
+
+      function add() {
+        if (!fresh) return Promise.resolve(sel.value || null);
+        return A.call('apiServantSave', null, { name: name.value, phone: fresh, active: true }).then(function (reply) {
+          var s = reply.servant;
+          // kept even if the link fails after it: the second try links, never adds twice
+          servants.push(s);
+          sel.appendChild(el('option', { value: s.id, text: s.name + ' · ' + fresh }));
+          sel.value = s.id;
+          fresh = '';
+          paint('اتضاف «' + s.name + '» في الخدام.');
+          return s.id;
+        });
+      }
+
+      save.addEventListener('click', function () {
+        lbox.hidden = true;
+        A.withBusy(save, add().then(function (id) {
+          return change('/v1/admin/accounts/' + encodeURIComponent(account.email) + '/servant', { servantId: id });
+        })).then(function () {
+          A.dirty = false;
+          A.closeSheet();
+          A.toast(sel.value ? 'اتربط بالخادم «' + servantName(sel.value) + '» ✓' : 'اتفك الربط ✓');
+        }).catch(function (error) { paint(found.textContent); A.fail(error, lbox, { fields: false }); });
+      });
+
+      paint('');
+      A.openSheet(self ? 'اربط نفسك برقمك' : 'الخادم المربوط: ' + nameOf(account.email), [lbox,
+        A.field('رقم الموبايل', phone, 'اكتب الرقم، ولو متسجل لخادم هيتختار لوحده.'), found, nameField,
+        A.field('أو اختار الخادم', sel, 'الخادم اللي الأدمن ده بيستلم الفلوس باسمه، ونطاق «بتوعه بس».')],
         [save, el('button', { class: 'btn btn--ghost', type: 'button', text: 'إلغاء', onclick: function () { A.closeSheet(); } })], { size: 'sm', icon: 'user', sub: '' });
+    }
+
+    /* ⋯ «خلّيه أدمن أساسي زيك…» (owner 2026-12-24): what it opens, and «أكّد» typed */
+    function makePrimary(account) {
+      var name = nameOf(account.email);
+      var pbox = A.errorBox();
+      var typed = el('input', { class: 'input', type: 'text', autocomplete: 'off', 'aria-label': 'اكتب أكّد' });
+      var go = el('button', { class: 'btn btn--primary', type: 'button', disabled: true }, icon('shield'), 'خلّيه أساسي');
+      typed.addEventListener('input', function () { go.disabled = typed.value.trim() !== 'أكّد'; });
+      go.addEventListener('click', function () {
+        pbox.hidden = true;
+        change('/v1/admin/accounts/' + encodeURIComponent(account.email) + '/primary', { on: true }, go).then(function () {
+          A.dirty = false;
+          A.closeSheet();
+          A.toast(name + ' بقى أدمن أساسي ✓');
+        }).catch(function (error) { A.fail(error, pbox, { fields: false }); });
+      });
+      function line(text, warn) {
+        return el('div', { class: 'tm8c-item' + (warn ? ' is-warn' : '') },
+          el('span', { class: 'chipico ' + (warn ? 'chipico--warn' : 'chipico--ok'), 'aria-hidden': 'true' }, icon(warn ? 'alert' : 'plus')),
+          el('div', null, el('b', { text: text })));
+      }
+      A.openSheet('تخلّي «' + name + '» أدمن أساسي؟', [
+        pbox,
+        el('div', { class: 'tm8c-list' },
+          line('كل الصلاحيات زيك بالظبط، من غير استثناء'),
+          line('هيشوف باسوردات الشباب والشكاوى وطلبات الصلاة، ويعتمد أرقام الدفع ويمسح نهائي', true),
+          line('هيقدر يخلّي غيره أساسي، ويرجّع اللي هو خلّاه بس. مش هيقدر يشيلك إنت', true)),
+        el('div', { class: 'p8-typed tm8c-typed' }, el('b', null, 'للتأكيد اكتب ', el('span', { class: 'tm8c-word', text: 'أكّد' })), typed),
+        el('p', { class: 'tm8p-muted tm8c-note', text: 'تقدر ترجّعه أدمن عادي في أي وقت، وبترجعله صلاحياته اللي عنده دلوقتي.' })
+      ], [go, el('button', { class: 'btn btn--ghost', type: 'button', text: 'لأ، رجوع', onclick: function () { A.closeSheet(); } })], {
+        size: 'sm', icon: 'shield', sub: account.email, className: 'sheet--team-confirm is-sensitive'
+      });
+      setTimeout(function () { typed.focus(); }, 30);
+    }
+
+    function unmakePrimary(account) {
+      var name = nameOf(account.email);
+      A.confirm({
+        tone: 'danger', icon: 'shield',
+        title: 'ترجّع «' + name + '» أدمن عادي؟',
+        message: 'هيفضل يدخل اللوحة، بس بالصلاحيات اللي كانت عنده قبل ما يبقى أساسي (' + countWords(Object.keys(account.grants || {}).length) + ').',
+        confirmLabel: 'رجّعه عادي', cancelLabel: 'لأ، سيبه'
+      }).then(function (ok) {
+        if (!ok) return;
+        change('/v1/admin/accounts/' + encodeURIComponent(account.email) + '/primary', { on: false })
+          .then(function () { A.toast(name + ' رجع أدمن عادي'); })
+          .catch(function (error) { A.fail(error, box, { fields: false }); });
+      });
     }
 
     /* ⋯ «اخرّجه من كل الأجهزة» */
@@ -2294,7 +2448,7 @@
     notifications: 'إعدادات الإشعارات', system: 'النظام', bread: 'خبزنا اليومي', voice: 'صوتك يهمنا'
   };
   var NT_SPECIAL = {
-    'accounts.add': 'أدمن جديد اتضاف', 'accounts.grants': 'صلاحيات أدمن اتغيرت', 'accounts.remove': 'أدمن اتشال', 'accounts.signout': 'أدمن اتخرّج من كل الأجهزة', 'accounts.ask': 'طلب صلاحية', 'accounts.enforce': 'تشغيل/قفل تطبيق الصلاحيات',
+    'accounts.add': 'أدمن جديد اتضاف', 'accounts.grants': 'صلاحيات أدمن اتغيرت', 'accounts.remove': 'أدمن اتشال', 'accounts.signout': 'أدمن اتخرّج من كل الأجهزة', 'accounts.primary': 'أدمن بقى أساسي أو رجع عادي', 'accounts.servant': 'الخادم المربوط بأدمن اتغيّر', 'accounts.ask': 'طلب صلاحية', 'accounts.enforce': 'تشغيل/قفل تطبيق الصلاحيات',
     'admin.add': 'أدمن اتضاف (النظام القديم)', 'admin.remove': 'أدمن اتشال (النظام القديم)', 'notify.settings': 'إعدادات الإشعارات اتغيرت',
     'pay.approve': 'اعتماد رقم دفع لخادم', 'payment.void': 'إلغاء دفعة', 'event.cancelAll': 'إلغاء كل حجوزات فعالية',
     'code.export': 'تصدير أكواد المشتركين', migrate: 'نقل البيانات', 'job.failed': 'مهمة في الخلفية فشلت',

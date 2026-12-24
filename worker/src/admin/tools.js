@@ -257,13 +257,13 @@ export async function adminToolMigrate() {
 export const MAX_ADMINS = 20;   // Auth.gs MAX_ADMINS
 
 export async function adminToolAdmins(ctx) {
-  const rows = (await retry(() => ctx.env.DB.prepare('SELECT email, name, role FROM admins WHERE active = 1 ORDER BY email').all())).results;
+  const rows = (await retry(() => ctx.env.DB.prepare('SELECT email, name, role, promoted_by FROM admins WHERE active = 1 ORDER BY email').all())).results;
   const names = {};
   const stored = {};
   for (const a of rows) {
     names[a.email] = a.name || a.email.split('@')[0];
     if (a.name) stored[a.email] = a.name;
   }
-  const primary = rows.find(a => a.role === 'primary');
+  const primary = rows.find(a => a.role === 'primary' && !a.promoted_by);
   return { emails: rows.map(a => a.email), names, stored, primary: primary ? primary.email : '', me: ctx.actor.email, max: MAX_ADMINS };
 }

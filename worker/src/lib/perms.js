@@ -113,7 +113,9 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/accounts/:email': 'accounts.manage',
   'POST /v1/admin/accounts/:email/remove': 'accounts.manage',
   'POST /v1/admin/accounts/:email/signout': 'accounts.manage',
+  'POST /v1/admin/accounts/:email/servant': 'accounts.manage',
   // Primary Admin only, checked inside
+  'POST /v1/admin/accounts/:email/primary': 'accounts.manage',
   'POST /v1/admin/accounts/enforce': 'accounts.manage',
   'GET /v1/admin/notify/settings': 'notifications.view',
   'POST /v1/admin/notify/settings': 'notifications.manage',

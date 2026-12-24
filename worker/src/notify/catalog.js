@@ -21,6 +21,8 @@ const SPECIAL = {
   'accounts.grants': ['critical', 'accounts.manage'],
   'accounts.remove': ['critical', 'accounts.manage'],
   'accounts.signout': ['critical', 'accounts.manage'],
+  'accounts.primary': ['critical', 'accounts.manage'],
+  'accounts.servant': ['critical', 'accounts.manage'],
   'accounts.ask': ['critical', 'accounts.manage'],
   'accounts.enforce': ['critical', 'accounts.manage'],
   'admin.add': ['critical', 'accounts.manage'],

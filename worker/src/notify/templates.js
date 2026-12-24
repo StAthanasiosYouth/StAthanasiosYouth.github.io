@@ -332,6 +332,8 @@ const SUBJECTS = {
   'accounts.grants': 'تغيير صلاحيات[ {target}]',
   'accounts.remove': 'إزالة أدمن من لوحة التحكم[: {target}]',
   'accounts.signout': 'أدمن اتخرّج من كل الأجهزة[: {target}]',
+  'accounts.primary': 'تغيير في الأدمن الأساسي[: {target}]',
+  'accounts.servant': 'تغيير الخادم المربوط بأدمن[: {target}]',
   'accounts.ask': 'طلب صلاحية في لوحة التحكم[: {target}]',
   'accounts.enforce': 'تغيير في تطبيق الصلاحيات',
   'notify.settings': 'تغيير إعدادات الإشعارات',

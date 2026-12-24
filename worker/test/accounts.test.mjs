@@ -217,3 +217,108 @@ test('Phase 8B W6 (B12 me-avatar.png): each admin sets and removes their own pho
   await w.call(P, 'POST', '/v1/admin/accounts/' + encodeURIComponent(M) + '/remove', {});
   assert.deepEqual((await w.call(P, 'GET', '/v1/admin/avatars')).body.avatars, {}, 'a removed admin is not shown');
 });
+
+test('another Primary Admin (owner 2026-12-24): a Primary alone raises and takes back; full access at once; the original and oneself protected', async () => {
+  const w = await world({ enforce: '1' });
+  const path = e => `/v1/admin/accounts/${encodeURIComponent(e)}/primary`;
+  await w.grant(M, 'accounts.manage');
+  await w.grant(M, 'accounts.view');
+  await w.h.db.prepare("INSERT INTO admins (email, name, role, active, created_at) VALUES (?, 'B', 'admin', 1, 0)").bind(B).run();
+  await w.grant(B, 'bookings.view');
+
+  // an account manager may not, neither for another nor for themself; nor the panel's own token
+  for (const e of [B, M]) assert.equal((await w.call(M, 'POST', path(e), { on: true })).body.code, 'denied');
+  assert.equal((await w.call(P, 'POST', path(B), { on: true }, { authorization: 'Bearer ' + wk(P) })).body.code, 'google');
+  assert.equal((await w.call(P, 'POST', path(B), {})).body.field, 'on');
+  assert.equal((await w.call(P, 'POST', path('nobody@example.com'), { on: true })).body.code, 'not_found');
+
+  const up = await w.call(P, 'POST', path(B), { on: true });
+  assert.equal(up.status, 200, JSON.stringify(up.body));
+  assert.deepEqual(up.body.admins.map(a => [a.email, a.primary, a.founder]), [[P, true, true], [B, true, false], [M, false, false]]);
+  const me = await w.call(B, 'GET', '/v1/admin/me');
+  assert.equal(me.body.primary, true);
+  assert.equal(Object.keys(me.body.perms).length, PERMS.length, 'every permission');
+  assert.equal((await w.call(B, 'POST', '/v1/admin/tools/admins', {})).body.primary, P, 'the panel still names the original one');
+
+  // the raised one is protected from account managers, and must go back before a change or a removal
+  for (const [p, body] of [[`/v1/admin/accounts/${B}`, { grants: {} }], [`/v1/admin/accounts/${B}/remove`, {}], [`/v1/admin/accounts/${B}/signout`, {}]]) {
+    assert.equal((await w.call(M, 'POST', p, body)).body.reason, 'primary', p);
+  }
+  // as strong as the original, except over the original and themself
+  assert.equal((await w.call(B, 'POST', path(P), { on: false })).body.reason, 'primary');
+  assert.equal((await w.call(B, 'POST', `/v1/admin/accounts/${P}/signout`, {})).body.reason, 'primary');
+  assert.equal((await w.call(B, 'POST', path(B), { on: false })).body.reason, 'self');
+  assert.equal((await w.call(B, 'POST', path(M), { on: true })).status, 200);
+  assert.equal((await w.call(B, 'POST', path(M), { on: false })).status, 200);
+
+  const down = await w.call(P, 'POST', path(B), { on: false });
+  assert.equal(down.status, 200, JSON.stringify(down.body));
+  assert.deepEqual(await w.grantsOf(B), { 'bookings.view': 'all' }, 'their earlier grants');
+  const after = await w.call(B, 'GET', '/v1/admin/me');
+  assert.equal(after.body.primary, false);
+  assert.deepEqual(after.body.perms, { 'bookings.view': 'all' });
+  const rows = (await w.h.db.prepare("SELECT severity FROM activity WHERE action = 'accounts.primary'").all()).results;
+  assert.deepEqual(rows.map(r => r.severity), ['critical', 'critical', 'critical', 'critical']);
+});
+
+test('the chain of Primary Admins (owner 2026-12-24): each takes it back only from those they raised, never from who raised them; the original from anyone', async () => {
+  const w = await world({ enforce: '1' });
+  const C = 'c-chain@example.com', D = 'd-chain@example.com';
+  const url = (e, what) => `/v1/admin/accounts/${encodeURIComponent(e)}/${what}`;
+  const set = (by, e, on) => w.call(by, 'POST', url(e, 'primary'), { on });
+  for (const e of [B, C, D]) await w.h.db.prepare("INSERT INTO admins (email, role, active, created_at) VALUES (?, 'admin', 1, 0)").bind(e).run();
+  await w.grant(M, 'accounts.view');
+  // P raises B and D; B raises C
+  for (const [by, e] of [[P, B], [P, D], [B, C]]) assert.equal((await set(by, e, true)).status, 200, by + ' → ' + e);
+  const lower = async by => (await w.call(by, 'GET', '/v1/admin/accounts')).body.admins.filter(a => a.canLower).map(a => a.email).sort();
+  assert.deepEqual(await lower(P), [B, C, D].sort());
+  assert.deepEqual(await lower(B), [C]);
+  assert.deepEqual(await lower(C), []);
+  assert.deepEqual(await lower(M), []);
+
+  // refused: the original, the one who raised them, and one somebody else raised; nor signed out, removed or changed
+  for (const [by, e, reason] of [[B, P, 'primary'], [C, P, 'primary'], [C, B, 'giver'], [B, D, 'giver'], [D, C, 'giver']]) {
+    for (const r of [await set(by, e, false), await w.call(by, 'POST', url(e, 'signout'), {})]) {
+      assert.equal(r.status, 403, by + ' → ' + e);
+      assert.equal(r.body.reason, reason, by + ' → ' + e);
+    }
+    assert.equal((await w.call(by, 'POST', url(e, 'remove'), {})).body.reason, 'primary');
+    assert.equal((await w.call(by, 'POST', `/v1/admin/accounts/${encodeURIComponent(e)}`, { grants: {} })).body.reason, 'primary');
+  }
+  // raising one who already is does not take them over
+  assert.equal((await set(C, B, true)).status, 200);
+  assert.equal((await set(C, B, false)).body.reason, 'giver');
+
+  // lowered by the original, then raised again by the one they raised: neither may lower the other
+  assert.equal((await set(P, B, false)).status, 200);
+  assert.equal((await set(C, B, true)).status, 200);
+  assert.equal((await set(B, C, false)).body.reason, 'giver');
+  assert.equal((await set(C, B, false)).body.reason, 'giver');
+  // the original lowers anyone, whoever raised them
+  assert.equal((await set(P, C, false)).status, 200);
+  assert.equal((await set(P, B, false)).status, 200);
+  const roles = (await w.h.db.prepare("SELECT email FROM admins WHERE role = 'primary' ORDER BY email").all()).results.map(r => r.email);
+  assert.deepEqual(roles, [P, D].sort());
+});
+
+test('the linked servant alone: a Primary Admin links and unlinks themself, nobody does it for them; grants untouched', async () => {
+  const w = await world({ enforce: '1' });
+  const path = e => `/v1/admin/accounts/${encodeURIComponent(e)}/servant`;
+  const linked = e => w.h.db.prepare('SELECT servant_id FROM admins WHERE email = ?').bind(e).first('servant_id');
+  const mine = await w.call(P, 'POST', path(P), { servantId: 'srv-aaaa1111' });
+  assert.equal(mine.status, 200, JSON.stringify(mine.body));
+  assert.equal(await linked(P), 'srv-aaaa1111');
+  assert.equal((await w.call(P, 'GET', '/v1/admin/me')).body.servantId, 'srv-aaaa1111');
+  assert.equal((await w.call(P, 'GET', '/v1/admin/me')).body.primary, true);
+
+  assert.equal((await w.call(M, 'POST', path(M), { servantId: 'srv-aaaa1111' })).body.code, 'denied', 'accounts.manage needed');
+  await w.grant(M, 'accounts.manage');
+  assert.equal((await w.call(M, 'POST', path(P), { servantId: null })).body.reason, 'primary');
+  assert.equal((await w.call(P, 'POST', path(M), { servantId: 'srv-bbbb2222' })).status, 200);
+  assert.equal(await linked(M), 'srv-bbbb2222');
+  assert.deepEqual(await w.grantsOf(M), { 'accounts.manage': 'all' });
+  assert.equal((await w.call(P, 'POST', path(P), { servantId: 'x' })).body.field, 'servantId');
+  assert.equal((await w.call(P, 'POST', path(P), { servantId: null })).status, 200);
+  assert.equal(await linked(P), null);
+  assert.equal((await w.h.db.prepare("SELECT COUNT(*) AS n FROM activity WHERE action = 'accounts.servant' AND severity = 'critical'").first('n')), 3);
+});
