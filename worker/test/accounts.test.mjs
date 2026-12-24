@@ -261,6 +261,46 @@ test('another Primary Admin (owner 2026-12-24): a Primary alone raises and takes
   assert.deepEqual(rows.map(r => r.severity), ['critical', 'critical', 'critical', 'critical']);
 });
 
+test('the chain of Primary Admins (owner 2026-12-24): each takes it back only from those they raised, never from who raised them; the original from anyone', async () => {
+  const w = await world({ enforce: '1' });
+  const C = 'c-chain@example.com', D = 'd-chain@example.com';
+  const url = (e, what) => `/v1/admin/accounts/${encodeURIComponent(e)}/${what}`;
+  const set = (by, e, on) => w.call(by, 'POST', url(e, 'primary'), { on });
+  for (const e of [B, C, D]) await w.h.db.prepare("INSERT INTO admins (email, role, active, created_at) VALUES (?, 'admin', 1, 0)").bind(e).run();
+  await w.grant(M, 'accounts.view');
+  // P raises B and D; B raises C
+  for (const [by, e] of [[P, B], [P, D], [B, C]]) assert.equal((await set(by, e, true)).status, 200, by + ' → ' + e);
+  const lower = async by => (await w.call(by, 'GET', '/v1/admin/accounts')).body.admins.filter(a => a.canLower).map(a => a.email).sort();
+  assert.deepEqual(await lower(P), [B, C, D].sort());
+  assert.deepEqual(await lower(B), [C]);
+  assert.deepEqual(await lower(C), []);
+  assert.deepEqual(await lower(M), []);
+
+  // refused: the original, the one who raised them, and one somebody else raised; nor signed out, removed or changed
+  for (const [by, e, reason] of [[B, P, 'primary'], [C, P, 'primary'], [C, B, 'giver'], [B, D, 'giver'], [D, C, 'giver']]) {
+    for (const r of [await set(by, e, false), await w.call(by, 'POST', url(e, 'signout'), {})]) {
+      assert.equal(r.status, 403, by + ' → ' + e);
+      assert.equal(r.body.reason, reason, by + ' → ' + e);
+    }
+    assert.equal((await w.call(by, 'POST', url(e, 'remove'), {})).body.reason, 'primary');
+    assert.equal((await w.call(by, 'POST', `/v1/admin/accounts/${encodeURIComponent(e)}`, { grants: {} })).body.reason, 'primary');
+  }
+  // raising one who already is does not take them over
+  assert.equal((await set(C, B, true)).status, 200);
+  assert.equal((await set(C, B, false)).body.reason, 'giver');
+
+  // lowered by the original, then raised again by the one they raised: neither may lower the other
+  assert.equal((await set(P, B, false)).status, 200);
+  assert.equal((await set(C, B, true)).status, 200);
+  assert.equal((await set(B, C, false)).body.reason, 'giver');
+  assert.equal((await set(C, B, false)).body.reason, 'giver');
+  // the original lowers anyone, whoever raised them
+  assert.equal((await set(P, C, false)).status, 200);
+  assert.equal((await set(P, B, false)).status, 200);
+  const roles = (await w.h.db.prepare("SELECT email FROM admins WHERE role = 'primary' ORDER BY email").all()).results.map(r => r.email);
+  assert.deepEqual(roles, [P, D].sort());
+});
+
 test('the linked servant alone: a Primary Admin links and unlinks themself, nobody does it for them; grants untouched', async () => {
   const w = await world({ enforce: '1' });
   const path = e => `/v1/admin/accounts/${encodeURIComponent(e)}/servant`;

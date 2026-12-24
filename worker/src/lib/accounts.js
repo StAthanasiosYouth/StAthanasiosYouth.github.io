@@ -6,8 +6,9 @@
  *
  * Protections:
  * - the original Primary Admin's row is immutable through the API (their own linked servant aside);
- * - a Primary Admin raises another admin to Primary and takes it back (accountPrimary); a raised one is changed or
- *   removed only after going back to an ordinary admin, and nobody takes it from themself;
+ * - a Primary Admin raises another admin to Primary (accountPrimary); the original one takes it back from anyone, a
+ *   raised one only from those they raised themself, never from who raised them (mayLower); a raised one is changed
+ *   or removed only after going back to an ordinary admin, and nobody takes it from themself;
  * - nobody grants a permission (or a wider scope) they don't hold;
  * - an admin can't remove their own accounts.manage, nor themself;
  * - the last account manager can't be removed;
@@ -93,9 +94,20 @@ async function loadAll(db) {
     by.get(g.email)[g.perm] = g.scope === 'own' ? 'own' : 'all';
   }
   return admins.results.map(a => ({
-    email: a.email, name: a.name || '', primary: a.role === 'primary', founder: a.role === 'primary' && !a.promoted_by, active: !!a.active,
+    email: a.email, name: a.name || '', primary: a.role === 'primary', founder: a.role === 'primary' && !a.promoted_by, promotedBy: (a.role === 'primary' && a.promoted_by) || null, active: !!a.active,
     servantId: a.servant_id || null, lastSeen: a.last_seen || null, grants: by.get(a.email) || {}
   }));
+}
+
+/*
+ * Owner 2026-12-24: who may take «أساسي» back from a raised Primary Admin (or sign them out). The original one: from
+ * anyone. A raised one: only from those they raised themself, and never from who raised them (even when each raised
+ * the other at some time).
+ */
+export function mayLower(all, actorEmail, row) {
+  const actor = all.find(a => a.email === actorEmail && a.active && a.primary);
+  if (!actor || !row.primary || row.founder || row.email === actorEmail) return false;
+  return actor.founder || (row.promotedBy === actorEmail && actor.promotedBy !== row.email);
 }
 
 /* Phase 8B W6 (team.png): who has the panel open now (a live heartbeat, the page not left) */
@@ -115,7 +127,7 @@ async function listing(ctx) {
     perms: PERMS,
     primaryDefault: PRIMARY_DEFAULT,
     presets: PRESETS,
-    admins: all.filter(a => a.active),
+    admins: all.filter(a => a.active).map(a => ({ ...a, canLower: mayLower(all, ctx.actor.email, a) })),
     online: live.results.map(r => r.email),
     // «اللي اتشالوا»: removed admins (no grants left), to bring back through the add form
     removed: all.filter(a => !a.active && !a.primary).map(a => ({ email: a.email, name: a.name, lastSeen: a.lastSeen }))
@@ -213,7 +225,7 @@ export async function accountSignOut(ctx) {
   const all = await loadAll(ctx.env.DB);
   const row = all.find(a => a.email === email && a.active);
   if (!row) throw new ApiError('not_found', 'admin');
-  if (row.primary && (ctx.actor.role !== 'primary' || (row.founder && email !== ctx.actor.email))) throw protect('primary');
+  if (row.primary && email !== ctx.actor.email && !mayLower(all, ctx.actor.email, row)) throw protect(ctx.actor.role === 'primary' && !row.founder ? 'giver' : 'primary');
   const db = ctx.env.DB;
   await retry(() => db.batch([
     db.prepare('DELETE FROM admin_devices WHERE email = ?').bind(email),
@@ -273,7 +285,8 @@ export async function accountUpdate(ctx) {
 /*
  * POST /v1/admin/accounts/:email/primary { on } — a Primary Admin alone, with Google itself, audited as critical.
  * on: the same full access as the actor. off: an ordinary admin again, with the grants they had before.
- * The original Primary Admin stays as they are, and nobody takes it from themself.
+ * The original Primary Admin stays as they are, nobody takes it from themself, and a raised one takes it back only
+ * from those they raised (mayLower).
  */
 export async function accountPrimary(ctx) {
   requireGoogle(ctx);
@@ -283,15 +296,17 @@ export async function accountPrimary(ctx) {
   if (!ctx.body || typeof ctx.body.on !== 'boolean') throw invalid('on');
   const on = ctx.body.on;
   const db = ctx.env.DB;
-  const row = (await loadAll(db)).find(a => a.email === email && a.active);
+  const all = await loadAll(db);
+  const row = all.find(a => a.email === email && a.active);
   if (!row) throw new ApiError('not_found', 'admin');
   if (row.founder) throw protect('primary');
   if (email === ctx.actor.email) throw protect('self');
   if (row.primary === on) return listing(ctx);
+  if (!on && !mayLower(all, ctx.actor.email, row)) throw protect('giver');
   await retry(() => db.batch([
     on
       ? db.prepare("UPDATE admins SET role = 'primary', promoted_by = ?, promoted_at = ? WHERE email = ? AND active = 1 AND role != 'primary'").bind(ctx.actor.email, Date.now(), email)
-      : db.prepare("UPDATE admins SET role = 'admin', promoted_by = NULL, promoted_at = NULL WHERE email = ? AND role = 'primary' AND promoted_by IS NOT NULL").bind(email),
+      : db.prepare("UPDATE admins SET role = 'admin', promoted_by = NULL, promoted_at = NULL WHERE email = ? AND role = 'primary' AND promoted_by = ?").bind(email, row.promotedBy),
     activityStmt(db, {
       actor: ctx.actor.email, actorName: ctx.actor.name, action: 'accounts.primary', entityType: 'admin', entityId: email, entityTitle: email,
       summary: on ? 'خلّى «' + email + '» أدمن أساسي' : 'رجّع «' + email + '» أدمن عادي', changes: { from: on ? 'admin' : 'primary', to: on ? 'primary' : 'admin' }, severity: 'critical'

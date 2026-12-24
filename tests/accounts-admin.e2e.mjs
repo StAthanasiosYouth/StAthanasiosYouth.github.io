@@ -113,7 +113,7 @@ async function handle(request) {
     const email = m[1] ? decodeURIComponent(m[1]) : body.email;
     if (m[2] === '/servant') { fake.admins.find(a => a.email === email).servantId = body.servantId; return json(200, fake.listing()); }
     if (email === ADMIN) return json(403, { ok: false, code: 'protected', reason: 'primary', message: 'التغيير ده مش مسموح.' });
-    if (m[2] === '/primary') fake.admins.find(a => a.email === email).primary = body.on;
+    if (m[2] === '/primary') Object.assign(fake.admins.find(a => a.email === email), { primary: body.on, promotedBy: body.on ? ADMIN : null, canLower: body.on });
     else if (m[2]) fake.admins = fake.admins.filter(a => a.email !== email);
     else if (m[1]) Object.assign(fake.admins.find(a => a.email === email), { grants: body.grants, servantId: body.servantId });
     else fake.admins.push({ email, name: '', primary: false, active: true, servantId: body.servantId, lastSeen: null, grants: body.grants });
@@ -461,6 +461,27 @@ test('another Primary Admin: ⋯ → «أكّد» typed → raised with Google i
   await menuPick(page, SECOND, 'رجّعه أدمن عادي');
   await clickDialogButton(page, 'رجّعه عادي');
   await page.waitForFunction(() => document.querySelectorAll('.tm8.is-primary').length === 1, { timeout: 8000 });
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test('a raised Primary Admin: lowers only who they raised — no menu on the original or on one somebody else raised', async () => {
+  fake.reset();
+  const [mine, original] = fake.admins;
+  Object.assign(mine, { founder: false, promotedBy: SECOND, canLower: false });
+  Object.assign(original, { primary: true, founder: true, promotedBy: null, canLower: false });
+  const row = (email, promotedBy, canLower) => ({ email, name: '', primary: true, founder: false, promotedBy, canLower, active: true, servantId: null, lastSeen: null, grants: {} });
+  fake.admins.push({ ...row('ordinary@example.com', null, false), primary: false, grants: { 'bookings.view': 'all' } }, row('theirs@example.com', SECOND, false), row('raised-by-me@example.com', ADMIN, true));
+  const { context, page, problems } = await openSettings(undefined, 5);
+  await page.addStyleTag({ content: '.intro, .p8intro { display: none !important; }' });
+  await page.waitForFunction(() => document.querySelectorAll('.tm8.is-primary').length === 4, { timeout: 8000 });
+  for (const email of [SECOND, 'theirs@example.com']) assert.equal(await page.$(`.tm8[data-email="${email}"] .tm8__more`), null, email);
+  assert.match(await page.$eval('.tm8[data-email="raised-by-me@example.com"] .tm8__note', n => n.textContent), /خلّاه أساسي: إنت/);
+  assert.match(await page.$eval('.tm8[data-email="theirs@example.com"] .tm8__note', n => n.textContent), /خلّاه أساسي: فادي يوسف/);
+  await page.screenshot({ path: `${SHOTS}raised-view.png` });
+  await menuPick(page, 'raised-by-me@example.com', 'رجّعه أدمن عادي');
+  await clickDialogButton(page, 'رجّعه عادي');
+  await page.waitForFunction(() => document.querySelectorAll('.tm8.is-primary').length === 3, { timeout: 8000 });
   assert.deepEqual(problems, []);
   await context.close();
 });

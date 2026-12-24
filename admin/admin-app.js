@@ -7735,6 +7735,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   };
   var PROTECTED_REASONS = {
     primary: 'ده أدمن أساسي: صلاحياته كاملة ومينفعش تتغير أو يتشال من هنا.',
+    giver: 'الأدمن الأساسي يرجّعه اللي خلّاه أساسي، أو الحساب الأصلي.',
     self: 'مينفعش تشيل نفسك أو تقلّل صلاحياتك بنفسك.',
     last: 'لازم يفضل حد يقدر يدير الحسابات.',
     max: 'وصلت لأقصى عدد أدمنز.'
@@ -8208,9 +8209,11 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       var named = !!(data && data.stored && data.stored[email]);
       var role = roleOf(account, primary);
       var servantId = account && account.servantId;
-      // owner 2026-12-24: a Primary Admin links themself; one they raised goes back the same way (the Worker checks it again)
+      // owner 2026-12-24: a Primary Admin links themself; the original one lowers any raised one, a raised one only
+      // those they raised, never who raised them (canLower comes from the Worker, which checks it again)
       var linkMe = !!(primary && me && account && acc.canManage);
-      var raised = !!(primary && !me && account && account.founder === false && iAmPrimary());
+      var raised = !!(primary && account && account.founder === false);
+      var canLower = !!(raised && account.canLower);
 
       function openMenu(event) {
         var anchor = event.currentTarget;
@@ -8221,10 +8224,10 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
           items.push(A.menuItem('logout', 'اخرّجه من كل الأجهزة', function () { signOutAll(email); }));
         }
         if (linkMe) items.push(A.menuItem('user', servantId ? 'غيّر الخادم المربوط' : 'اربط نفسك برقمك', function () { linkServant(account); }));
-        if (raised) items.push(A.menuItem('logout', 'اخرّجه من كل الأجهزة', function () { signOutAll(email); }));
+        if (canLower) items.push(A.menuItem('logout', 'اخرّجه من كل الأجهزة', function () { signOutAll(email); }));
         if (renamable) items.push(A.menuItem('edit', 'غيّر الاسم', function () { rename(email, named ? shown : ''); }));
         if (manage && !me && iAmPrimary()) items.push(A.menuItem('shield', 'خلّيه أدمن أساسي زيك…', function () { makePrimary(account); }));
-        if (raised) {
+        if (canLower) {
           items.push(el('hr', { class: 'menu__sep' }));
           items.push(A.menuItem('userx', 'رجّعه أدمن عادي…', function () { unmakePrimary(account); }, { danger: true }));
         }
@@ -8235,7 +8238,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         A.menu(anchor, 'menu--p8', items, { align: 'start' });
       }
 
-      var more = (primary ? linkMe || raised : manage || renamable)
+      var more = (primary ? linkMe || canLower : manage || renamable)
         ? el('button', { class: 'p8-iconbtn tm8__more', type: 'button', 'aria-label': 'اختيارات تانية: ' + shown, 'aria-haspopup': 'menu', onclick: openMenu }, icon('dots'))
         : null;
 
@@ -8258,7 +8261,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
           servantId && servantPhone(servantId) ? el('span', null, icon('phone'), el('span', { class: 'ltr', text: servantPhone(servantId) })) : null),
         primary
           ? [
-            el('p', { class: 'tm8__note', text: account && account.founder === false ? 'صلاحياته كاملة زي الحساب الأصلي.' : 'صلاحياته كاملة ومينفعش يتغير أو يتشال.' }),
+            el('p', { class: 'tm8__note', text: raised ? 'صلاحياته كاملة زي الحساب الأصلي.' + (account.promotedBy ? ' خلّاه أساسي: ' + (account.promotedBy === data.me ? 'إنت' : nameOf(account.promotedBy)) + '.' : '') : 'صلاحياته كاملة ومينفعش يتغير أو يتشال.' }),
             linkMe && !servantId
               ? el('div', { class: 'tm8__acts' }, el('button', { class: 'btn btn--small btn--primary', type: 'button', onclick: function () { linkServant(account); } }, icon('phone'), 'اربط نفسك برقمك'))
               : null
@@ -8863,7 +8866,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         el('div', { class: 'tm8c-list' },
           line('كل الصلاحيات زيك بالظبط، من غير استثناء'),
           line('هيشوف باسوردات الشباب والشكاوى وطلبات الصلاة، ويعتمد أرقام الدفع ويمسح نهائي', true),
-          line('هيقدر يخلّي غيره أساسي، ويرجّع أي أساسي عادي ما عدا الحساب الأصلي', true)),
+          line('هيقدر يخلّي غيره أساسي، ويرجّع اللي هو خلّاه بس. مش هيقدر يشيلك إنت', true)),
         el('div', { class: 'p8-typed tm8c-typed' }, el('b', null, 'للتأكيد اكتب ', el('span', { class: 'tm8c-word', text: 'أكّد' })), typed),
         el('p', { class: 'tm8p-muted tm8c-note', text: 'تقدر ترجّعه أدمن عادي في أي وقت، وبترجعله صلاحياته اللي عنده دلوقتي.' })
       ], [go, el('button', { class: 'btn btn--ghost', type: 'button', text: 'لأ، رجوع', onclick: function () { A.closeSheet(); } })], {
