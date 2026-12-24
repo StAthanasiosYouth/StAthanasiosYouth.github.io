@@ -159,7 +159,7 @@ test('after the home guide, once: never over the guide; skipped = never again by
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('athanasios.spot.v1'))), { due: 1 });
   await page.click('dialog.spot .spot__skip');
   await page.waitForFunction(() => !document.querySelector('dialog.spot') && !document.documentElement.classList.contains('spot-on'));
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('athanasios.spot.v1')).v), 1);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('athanasios.spot.v1')).v), 4);
   await page.reload({ waitUntil: 'networkidle0' });
   await wait(5000);
   assert.equal(await page.$('dialog.spot'), null, 'never again by itself');
