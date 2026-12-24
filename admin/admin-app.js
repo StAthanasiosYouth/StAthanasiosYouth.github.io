@@ -19853,12 +19853,23 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     }
 
     function stepper(p) {
-      var out = el('output', { 'aria-live': 'polite', text: ar(amountOf(p)) });
+      // the number itself is typed, in either digits; + and − are for the usual steps
+      var out = el('input', { class: 'att-step__n', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', 'aria-label': 'اكتب نقط ' + p.name });
+      function show() { out.value = ar(amountOf(p)).replace(/[^٠-٩]/g, ''); }
+      out.addEventListener('focus', function () { out.select(); });
+      out.addEventListener('input', function () {
+        var n = Number(out.value.replace(/[٠-٩]/g, function (x) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(x); }).replace(/\D/g, ''));
+        give.each[p.personId] = Math.min(ATT_MAX, n);
+        sum();
+      });
+      out.addEventListener('blur', show);
+      out.addEventListener('keydown', function (event) { if (event.key === 'Enter') out.blur(); });
       function move(by) {
         give.each[p.personId] = Math.max(0, Math.min(ATT_MAX, amountOf(p) + by));
-        out.textContent = ar(amountOf(p));
+        show();
         sum();
       }
+      show();
       return el('span', { class: 'att-step', role: 'group', 'aria-label': 'نقط ' + p.name },
         el('button', { type: 'button', 'aria-label': 'زوّد', onclick: function () { move(ATT_STEP); } }, '+'), out,
         el('button', { type: 'button', 'aria-label': 'قلّل', onclick: function () { move(-ATT_STEP); } }, '−'));
@@ -19878,10 +19889,12 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         face,
         el('div', {}, el('bdi', { class: 'att-p__name', text: p.name }), el('span', { class: 'att-p__at', text: attTime(p.at) }),
           p.late ? late('اتسجل من غير نت', 'info') : null, p.via !== 'scan' ? late('بالاسم', 'gold') : null),
+        el('dl', { class: 'att-p__facts' }, line('الموبايل', p.phone, 'ltr'), line('الإيميل', p.email, 'ltr'), line('الميلاد', p.birthDate ? dayText(p.birthDate) : '')),
         el('div', { class: 'att-p__foot' },
           el('span', { class: 'att-by' }, p.byId ? 'سجّله الخادم' : 'سجّله الأدمن', el('b', { dir: 'auto', text: p.by })),
           p.servant ? A.chip('خادم، من غير نقط') : p.points !== null ? A.chip('أخد ' + ar(p.points) + ' نقطة', 'ok') : d.can.points ? stepper(p) : null));
     }
+    function line(label, value, dir) { return value ? el('div', {}, el('dt', { text: label }), el('dd', { dir: dir || null, text: value })) : null; }
     function late(text, tone) { var chip = A.chip(text, tone); chip.classList.add('att-late'); return chip; }
 
     function givePoints() {

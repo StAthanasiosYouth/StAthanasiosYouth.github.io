@@ -68,6 +68,27 @@ test('points: nothing until the button, one person more than the rest, once only
   const ledger = () => raw.prepare("SELECT participant_id AS p, amount AS a FROM points_ledger WHERE idem_key LIKE 'att:%'").all();
   await page.evaluate(() => { const plus = document.querySelectorAll('.att-p')[2].querySelector('[aria-label="زوّد"]'); plus.click(); plus.click(); });
   assert.equal(await text('[data-att-total]'), '٧٠');
+  // a number of his own for one person, typed in either digits
+  const typed = async v => { await page.click('.att-p:nth-child(2) .att-step__n'); await page.keyboard.type(v); await page.keyboard.press('Enter'); await sleep(100); return page.$eval('.att-p:nth-child(2) .att-step__n', n => n.value); };
+  assert.equal(await typed('37'), '٣٧');
+  assert.equal(await text('[data-att-total]'), '٩٧');
+  assert.equal(await typed('9999'), '١٠٠٠', 'the most is a thousand');
+  assert.equal(await typed('ab'), '٠');
+  assert.equal(await text('[data-act="att-give"]'), 'ضيف النقط لـ ٥', 'zero gets nothing');
+  assert.equal(await typed('١٣'), '١٣');
+  const facts = await text('.att-p .att-p__facts');
+  assert.match(facts, /01230000000/);
+  assert.match(facts, /demo0@example\.com/);
+  assert.match(facts, /مارس/);
+  await clean('typed');
+  await page.screenshot({ path: SHOTS + '11-typed.png' });
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
+  await sleep(500);
+  await page.evaluate(() => document.querySelector('.att-list').scrollIntoView({ block: 'start' }));
+  await clean('typed, phone');
+  await page.screenshot({ path: SHOTS + '11-typed-phone.png' });
+  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 });
+  await sleep(400);
   assert.equal(await text('[data-act="att-give"]'), 'ضيف النقط لـ ٦');
   assert.equal(ledger().length, 0);
   await act('att-give');
@@ -76,6 +97,7 @@ test('points: nothing until the button, one person more than the rest, once only
   await until(() => !document.querySelector('.att-step'));
   assert.equal(ledger().length, 6);
   assert.equal(ledger().find(x => x.p === ids[NAMES[2]]).a, 20);
+  assert.equal(ledger().find(x => x.p === ids[NAMES[1]]).a, 13, 'the typed number is what is given');
   assert.equal(await page.$('[data-act="att-give"]'), null, 'nobody left to give');
 });
 

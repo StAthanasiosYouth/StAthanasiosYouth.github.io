@@ -17340,7 +17340,12 @@ html[data-mode="light"] .sa-pp__list { background: #fffdf7; }
 .att-step { display: flex; align-items: center; flex: none; border: 1px solid var(--p-acc-line); border-radius: 14px; overflow: hidden; background: rgb(2 12 24 / .4); }
 .att-step button { width: 44px; height: 44px; border: 0; font: inherit; font-size: 15px; line-height: 1; color: var(--acc-hi); background: none; cursor: pointer; }
 .att-step button:focus-visible { outline: 2px solid var(--acc-hi); outline-offset: -4px; border-radius: 12px; }
-.att-step output { min-width: 38px; text-align: center; font-weight: 800; }
+.att-step__n { width: 60px; height: 44px; padding: 0 4px; border: 0; border-inline: 1px solid var(--p-line-2); border-radius: 0; font: inherit; font-size: 16px; font-weight: 800; text-align: center; color: var(--text); background: rgb(255 255 255 / .05); }
+.att-step__n:focus { outline: 2px solid var(--acc-hi); outline-offset: -2px; }
+.att-p__facts { grid-column: 1 / -1; display: grid; gap: 6px; margin: 0; padding-top: 12px; border-top: 1px solid var(--p-line-2); font-size: 13px; }
+.att-p__facts div { display: flex; justify-content: space-between; gap: 14px; }
+.att-p__facts dt { flex: none; color: var(--text-2); }
+.att-p__facts dd { min-width: 0; margin: 0; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
 .att-late { display: inline-block; margin-inline-start: 6px; }
 .att-give { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--p-line-2); }
 .att-give .btn { flex: none; }

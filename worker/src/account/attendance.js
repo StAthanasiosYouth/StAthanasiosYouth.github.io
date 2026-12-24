@@ -208,7 +208,7 @@ export async function adminAttendance(ctx) {
   const today = dayOf(now);
   const open = when.openAt(now);
   const day = asked || (open || when.planned(today) || !days.results.length ? today : days.results[0].day);
-  const { results } = await retry(() => db.prepare(`SELECT a.*, p.name, p.is_servant, p.avatar_key, p.avatar_version, s.name AS servant_name, ad.name AS admin_name, l.amount AS points
+  const { results } = await retry(() => db.prepare(`SELECT a.*, p.name, p.phone, p.email, p.birth_date, p.is_servant, p.avatar_key, p.avatar_version, s.name AS servant_name, ad.name AS admin_name, l.amount AS points
     FROM attendance a JOIN participants p ON p.id = a.participant_id
     LEFT JOIN participants s ON s.id = a.by_id LEFT JOIN admins ad ON ad.email = a.by_admin
     LEFT JOIN points_ledger l ON l.idem_key = 'att:' || a.day || ':' || a.participant_id
@@ -216,7 +216,7 @@ export async function adminAttendance(ctx) {
   return {
     day, weekday: when.weekday, meeting: when.planned(day), open, today, plannedToday: when.planned(today), switched: !!when.switchedAt(now), days: days.results,
     people: results.map(r => ({
-      id: r.id, personId: r.participant_id, name: r.name, servant: !!r.is_servant, avatar: r.avatar_key ? r.avatar_version : null, at: r.scanned_ms, via: r.via,
+      id: r.id, personId: r.participant_id, name: r.name, phone: r.phone, email: r.email, birthDate: r.birth_date, servant: !!r.is_servant, avatar: r.avatar_key ? r.avatar_version : null, at: r.scanned_ms, via: r.via,
       by: r.by_id ? r.servant_name || 'خادم' : r.admin_name || 'أدمن', byId: r.by_id, late: r.via !== 'admin' && r.received_ms - r.scanned_ms > SYNCED_LATE_MS,
       points: r.points == null ? null : r.points
     })),
