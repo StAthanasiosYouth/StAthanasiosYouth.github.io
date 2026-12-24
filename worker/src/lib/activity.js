@@ -32,12 +32,12 @@ export function activityStmt(db, a) {
  * the technical rows (diagnostics, feeds, syncs); without it, every row.
  */
 export const FAMILIES = {
-  add: ['create', 'upload', 'import', 'duplicate', 'booking.create', 'payment.add', 'handover.add', 'accounts.add', 'proof.upload'],
+  add: ['create', 'upload', 'import', 'duplicate', 'booking.create', 'payment.add', 'handover.add', 'accounts.add', 'proof.upload', 'attendance.add'],
   edit: ['update', 'settings', 'reorder', 'enable', 'disable', 'archive', 'unarchive', 'media.update', 'media.restore', 'live.stage',
-    'review', 'finalize', 'regrade', 'close', 'code.view', 'code.reset', 'code.export', 'participant.phone', 'points.adjust', 'redemption.status',
+    'review', 'finalize', 'regrade', 'close', 'code.view', 'code.reset', 'code.export', 'participant.phone', 'participant.role', 'points.adjust', 'redemption.status',
     'booking.confirm', 'booking.update', 'booking.reopen', 'booking.remind', 'modules.book', 'pay.approve'],
   remove: ['delete', 'media.delete', 'media.purge', 'booking.cancel', 'booking.reject', 'booking.withdraw', 'payment.void', 'payment.refund',
-    'handover.void', 'event.cancelAll', 'proof.delete', 'accounts.remove'],
+    'handover.void', 'event.cancelAll', 'proof.delete', 'accounts.remove', 'attendance.remove'],
   publish: ['publish'],
   push: ['push'],
   admins: ['admin.add', 'admin.remove', 'admin.rename', 'migrate', 'session.takeover', 'accounts.add', 'accounts.grants', 'accounts.remove', 'accounts.signout', 'accounts.ask', 'accounts.enforce']
@@ -52,7 +52,7 @@ export const SECTIONS = {
   media: ['media'],
   site: ['site', 'data'],
   admins: ['admins', 'session', 'admin'],
-  competitions: ['competition', 'participant', 'points', 'shopitem', 'redemption'],
+  competitions: ['competition', 'participant', 'points', 'shopitem', 'redemption', 'attendance'],
   pages: ['page', 'event', 'servant'],
   bookings: ['booking', 'bookings', 'proof', 'handover'],
   delivery: ['notify']

@@ -142,7 +142,7 @@ export async function shopRedeem(ctx) {
     if (twin.participant_id !== account.id) throw new ApiError('bad', 'key');
     return { redemption: { id: twin.id, status: twin.status, itemName: twin.item_name, cost: twin.cost }, balance: await balanceNow(twin.season_id) };
   }
-  if (eligibility(account, rulesFrom(settings), now).state !== 'eligible') throw refuse('not_eligible', 'حسابك خارج النطاق العمري للخدمة، فالطلب مقفول.');
+  if (eligibility(account, rulesFrom(settings), now).state !== 'eligible') throw refuse('not_eligible', account.is_servant ? 'حسابك حساب خادم، والمتجر للمخدومين.' : 'حسابك خارج النطاق العمري للخدمة، فالطلب مقفول.');
   const store = await storeOf(db, wallOf(now));
   if (store.state !== 'open') throw refuse('shop_closed', 'المتجر مقفول دلوقتي.');
   const item = await retry(() => db.prepare('SELECT * FROM store_items WHERE id = ? AND active = 1').bind(body.itemId).first());
@@ -190,7 +190,7 @@ export async function shopCancel(ctx) {
   const now = Date.now();
   const row = await retry(() => db.prepare('SELECT * FROM redemptions WHERE id = ? AND participant_id = ?').bind(id, account.id).first());
   if (!row) throw refuse('not_found', 'الطلب ده مش موجود.');
-  if (eligibility(account, rulesFrom(settings), now).state !== 'eligible') throw refuse('not_eligible', 'حسابك خارج النطاق العمري للخدمة، فالطلب مقفول.');
+  if (eligibility(account, rulesFrom(settings), now).state !== 'eligible') throw refuse('not_eligible', account.is_servant ? 'حسابك حساب خادم، والمتجر للمخدومين.' : 'حسابك خارج النطاق العمري للخدمة، فالطلب مقفول.');
   const store = await storeOf(db, wallOf(now));
   if (store.state !== 'open') throw refuse('shop_closed', 'المتجر مقفول دلوقتي.');
   const season = await activeSeason(db);

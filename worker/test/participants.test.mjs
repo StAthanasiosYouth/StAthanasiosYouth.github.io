@@ -675,5 +675,5 @@ test('the list sends counts over every account: all, eligible, guest, blocked (n
   const r = await w.call(P, 'GET', '/v1/admin/participants?q=' + encodeURIComponent(a.email));
   assert.equal(r.status, 200);
   assert.equal(r.body.people.length, 1);
-  assert.deepEqual(r.body.counts, { all: 4, eligible: 2, guest: 1, blocked: 1 });
+  assert.deepEqual(r.body.counts, { all: 4, eligible: 2, guest: 1, blocked: 1, servant: 0 });
 });

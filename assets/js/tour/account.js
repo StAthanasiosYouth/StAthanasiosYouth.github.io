@@ -19,7 +19,7 @@
 
 import { shown } from './steps.js';
 
-export const ACCOUNT_PLAN = { v: 1, news: [] };
+export const ACCOUNT_PLAN = { v: 2, news: [2] };   // 2: «كود حضوري»
 
 const root = () => document.getElementById('acct-main');
 const home = () => root()?.querySelector('[data-home]') || null;
@@ -54,6 +54,14 @@ export const ACCOUNT_STEPS = [
     kicker: 'صورتك',
     title: 'حط صورتك',
     text: 'اختيارية. دوس على الصورة عشان تضيفها أو تغيّرها أو تمسحها. بتظهر ليك وللخدام المسؤولين عن حسابات الشباب بس.'
+  },
+  {
+    key: 'attendance', group: 'top', icon: 'check', since: 2,
+    find: () => on() ? pick('[data-nav="attendance"]') : null,
+    kicker: 'الاجتماع',
+    title: 'كود حضوري',
+    text: 'كود QR بتاعك إنت. وريه للخادم وإنت داخل الاجتماع أو وإنت خارج، وحضورك يتسجل. بيفتح من غير نت، وتقدر تنزّله على موبايلك.',
+    go: 'كود حضوري'
   },
   {
     key: 'now', group: 'top', icon: 'bell',

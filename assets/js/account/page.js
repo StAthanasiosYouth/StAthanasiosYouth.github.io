@@ -5,3 +5,4 @@ import { mountNav } from '../nav.js';
 
 mountAccount(document.getElementById('acct-main'));
 mountNav();
+setTimeout(() => import('../attendance/keep.js').then(m => m.keepForOffline()).catch(() => {}), 3000);

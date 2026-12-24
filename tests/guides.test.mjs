@@ -109,7 +109,7 @@ test('every page kind has its own guide: a list and the page it opens are separa
     assert.ok(GUIDES[key], key);
   }
   const acct = readFileSync(`${ROOT}assets/js/account/guides.js`, 'utf8');
-  for (const key of ['my-bookings', 'my-results', 'my-points', 'my-orders', 'my-profile', 'my-notify', 'my-security', 'my-support']) {
+  for (const key of ['my-attendance', 'my-scanner', 'my-bookings', 'my-results', 'my-points', 'my-orders', 'my-profile', 'my-notify', 'my-security', 'my-support']) {
     assert.ok(acct.includes(`'${key}'`) && GUIDES[key], key);
   }
 });

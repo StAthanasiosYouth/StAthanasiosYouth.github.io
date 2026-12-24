@@ -172,6 +172,7 @@
     a.addEventListener('click', function (e) {
       var here = location.pathname === href.split('#')[0];
       var target = here && spot ? document.querySelector('[data-area="' + spot + '"]') : null;
+      if (here && !target && href.indexOf('#') > 0) close();   // a section of this page (the account's): out of its way
       if (!target) return;
       e.preventDefault();
       close();
@@ -184,7 +185,7 @@
     return a;
   }
 
-  var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪' };
+  var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪', scanner: '📷', pass: '🔳' };
   /* the full poster over everything: fits the screen, a tap on it zooms to its real size, a tap beside it,
      the close button or Esc closes it (the same as the site's own viewer in sheet.js) */
   function viewer(src, c) {

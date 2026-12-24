@@ -8,7 +8,7 @@
  *                                       (owner): a competition running now, an event whose booking is open.
  */
 
-const GUIDE_OF = { bookings: 'my-bookings', results: 'my-results', points: 'my-points', orders: 'my-orders', profile: 'my-profile', notifications: 'my-notify', security: 'my-security', support: 'my-support' };
+const GUIDE_OF = { attendance: 'my-attendance', scanner: 'my-scanner', bookings: 'my-bookings', results: 'my-results', points: 'my-points', orders: 'my-orders', profile: 'my-profile', notifications: 'my-notify', security: 'my-security', support: 'my-support' };
 
 export function guideFor(view, route, replayTour, { guest = false, onboarded = true } = {}) {
   const parts = route.split('/');

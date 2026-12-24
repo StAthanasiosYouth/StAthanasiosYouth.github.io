@@ -13,6 +13,8 @@ export const FACE_KEY = 'athanasios.account.face.v1';
 export const MODE_KEY = 'athanasios.account.mode.v1';
 /* the account's site colour (look.js reads it before the first paint): beside the session, and gone with it */
 export const LOOK_KEY = 'athanasios.account.look.v1';
+/* the member's attendance code (attendance/store.js): kept so it opens with no connection; gone with the session */
+export const PASS_KEY = 'athanasios.att.pass.v1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const USER_ICON = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4.4 4-6 8-6s7 1.6 8 6';
@@ -54,6 +56,7 @@ export function clearSession(local, session) {
         store.removeItem(SESSION_KEY);
         store.removeItem(FACE_KEY);
         store.removeItem(LOOK_KEY);
+        store.removeItem(PASS_KEY);
       }
     }
     catch { /* nothing to clear */ }
@@ -86,6 +89,17 @@ export function writeFace(local, session, face) {
     store.setItem(FACE_KEY, JSON.stringify(face));
   }
   catch { /* full or blocked: the icon just shows less */ }
+}
+
+/* { code, name, servant, weekday, at, today } of the signed-in member, or null */
+export function readPass(local = storage('localStorage'), session = storage('sessionStorage')) {
+  const saved = readSession(local, session);
+  if (!saved) return null;
+  for (const store of [session, local]) {
+    const value = store ? read(store, PASS_KEY) : null;
+    if (value && value.email === saved.email && /^[a-z2-7]{16}$/.test(value.code)) return value;
+  }
+  return null;
 }
 
 const here = () => location.pathname + location.search + location.hash;

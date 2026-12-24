@@ -11,4 +11,4 @@
  * version in the same change. A section that opens after showing «قريبًا» updates its step too.
  */
 
-export const TOUR = { v: 3, news: [2, 3] };   // 2: Ordis (أورديس) joined the site · 3: you can talk to him (Stage 04B)
+export const TOUR = { v: 4, news: [2, 3, 4] };   // 2: Ordis (أورديس) joined the site · 3: you can talk to him (Stage 04B) · 4: the servants' scanner

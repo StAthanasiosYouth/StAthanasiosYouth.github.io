@@ -199,8 +199,8 @@ test('a new member: the walkthrough first, then the tour, once; never over the w
   const keys = await walk(page, 'new');
   assert.ok(keys.includes('start'), 'a new member: «تبدأ منين؟»');
   assert.ok(!keys.includes('band'), 'no summary band without activity');
-  for (const k of ['hello', 'photo', 'bookings', 'results', 'points', 'orders', 'profile', 'notifications', 'security', 'support', 'signout', 'doors']) assert.ok(keys.includes(k), 'step ' + k);
-  assert.equal((await state(page)).v, 1);
+  for (const k of ['hello', 'photo', 'attendance', 'bookings', 'results', 'points', 'orders', 'profile', 'notifications', 'security', 'support', 'signout', 'doors']) assert.ok(keys.includes(k), 'step ' + k);
+  assert.equal((await state(page)).v, 2);
   // the home page's own tour is untouched
   assert.equal(await page.evaluate(() => localStorage.getItem('athanasios.spot.v1')), null);
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -219,7 +219,7 @@ test('a member with activity, on a phone: every step, the page whole after', asy
   const first = await settled(page, 15000);
   assert.equal(first.key, 'hello');
   const keys = await walk(page, 'phone', 'phone');
-  for (const k of ['hello', 'photo', 'now', 'band', 'bookings', 'results', 'points', 'orders', 'profile', 'notifications', 'tint', 'security', 'support', 'signout', 'doors']) assert.ok(keys.includes(k), 'step ' + k);
+  for (const k of ['hello', 'photo', 'attendance', 'now', 'band', 'bookings', 'results', 'points', 'orders', 'profile', 'notifications', 'tint', 'security', 'support', 'signout', 'doors']) assert.ok(keys.includes(k), 'step ' + k);
   assert.ok(!keys.includes('start') && !keys.includes('recent'), 'no first steps, no computer-only row');
   await page.waitForFunction(() => scrollY < 3, { timeout: 4000 });
   assert.deepEqual(await page.evaluate(() => ({ on: document.documentElement.classList.contains('spot-on'), at: sessionStorage.getItem('athanasios.spot.account.at') })), { on: false, at: null });

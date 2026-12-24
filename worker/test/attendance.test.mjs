@@ -1,0 +1,191 @@
+// Meeting attendance by QR (src/account/attendance.js): the member's fixed code, the servant's scan (also one sent
+// later), who sees what, one row per person per day, and points only when an admin gives them.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { harness, fakeGoogle } from './helpers.mjs';
+import { cairoText } from '../src/lib/db.js';
+
+const KEYS = { PW_PEPPER: 'pepper-test', PW_KEY: Buffer.alloc(32, 7).toString('base64'), OTP_PEPPER: 'otp-test', ACCOUNT_PAD_MS: '0' };
+const P = 'p@example.com', A = 'a@example.com';
+const DAY = 86400000;
+const today = () => cairoText(Date.now()).slice(0, 10);
+const weekday = d => new Date(d + 'T12:00:00Z').getUTCDay();
+let serial = 100;
+
+async function world() {
+  const g = await fakeGoogle();
+  const h = harness({ env: { ENVIRONMENT: 'staging', ADMIN_EMAILS: '', ...KEYS } });
+  await h.db.prepare(`INSERT INTO admins (email, name, role, active, created_at) VALUES ('${P}', 'P', 'primary', 1, 0), ('${A}', 'A', 'admin', 1, 0)`).run();
+  await h.db.prepare("UPDATE settings SET value = '1' WHERE key = 'PERMS_ENFORCE'").run();
+  await h.db.prepare("UPDATE settings SET value = 'on' WHERE key = 'accounts_mode'").run();
+  await h.db.prepare("UPDATE settings SET value = ? WHERE key = 'attendance_weekday'").bind(String(weekday(today()))).run();
+  const admin = async (method, path, body, email = P) => h.call('/v1/admin/' + path, { method, body, headers: { authorization: 'Bearer ' + await g.sign(g.claims({ email, sub: 'sub-' + email })) }, fetch: g.fetch });
+  const member = async (name = 'مينا زكريا فؤاد', servant = false) => {
+    serial++;
+    const email = `u${serial}@example.com`;
+    const c = await admin('POST', 'participants', { name, email, emailConfirm: email, checkMethod: 'in_person_readback', phone: '0100' + String(1000000 + serial), birthDate: '2003-03-12' });
+    assert.equal(c.status, 200, JSON.stringify(c.body));
+    if (servant) assert.equal((await admin('POST', `participants/${c.body.id}/role`, { servant: true })).status, 200);
+    const s = await h.call('/v1/account/signin', { method: 'POST', body: { email, password: c.body.password } });
+    const headers = { authorization: 'Bearer ' + s.body.session.token };
+    const call = (method, path, body) => h.call('/v1/account/' + path, { method, body, headers });
+    return { id: c.body.id, email, call, mine: () => call('GET', 'attendance') };
+  };
+  return { h, admin, member };
+}
+
+test('the member\'s code is made once and never changes; it is not the servant\'s', async () => {
+  const w = await world();
+  const m = await w.member();
+  const a = await m.mine();
+  assert.equal(a.status, 200);
+  assert.match(a.body.code, /^[a-z2-7]{16}$/);
+  assert.equal(a.body.servant, false);
+  assert.equal(a.body.meetingDay, true);
+  assert.equal(a.body.today, null);
+  assert.equal((await m.mine()).body.code, a.body.code);
+  const both = await w.member();
+  const [x, y] = await Promise.all([both.mine(), both.mine()]);
+  assert.equal(x.body.code, y.body.code, 'two first openings at once: one code');
+});
+
+test('no session or not a servant: nothing about anyone', async () => {
+  const w = await world();
+  const m = await w.member(), other = await w.member();
+  const code = (await other.mine()).body.code;
+  for (const [method, path, body] of [['POST', 'look', { code }], ['POST', 'record', { code }], ['POST', 'undo', { id: 'att-aaaaaaaa' }], ['GET', 'people?q=مينا', undefined], ['GET', 'face/' + other.id, undefined]]) {
+    const r = await m.call(method, 'attendance/' + path, body);
+    assert.equal(r.status, 403, path);
+    assert.ok(!JSON.stringify(r.body).includes(other.email), path);
+    assert.equal((await w.h.call('/v1/account/attendance/' + path, { method, body })).status, 401, path);
+  }
+  assert.equal((await w.h.db.prepare('SELECT COUNT(*) AS n FROM attendance').first('n')), 0);
+});
+
+test('a scan: the card\'s facts, looking records nothing, recording twice keeps the first; the member sees it', async () => {
+  const w = await world();
+  const s = await w.member('مريم سمير نبيل', true), s2 = await w.member('مينا عادل حنا', true), m = await w.member();
+  const code = (await m.mine()).body.code;
+  const look = await s.call('POST', 'attendance/look', { code });
+  assert.deepEqual(Object.keys(look.body.person).sort(), ['avatar', 'birthDate', 'email', 'id', 'name', 'phone']);
+  assert.equal(look.body.record, null);
+  assert.equal((await m.mine()).body.today, null);
+  const one = await s.call('POST', 'attendance/record', { code });
+  assert.equal(one.status, 200, JSON.stringify(one.body));
+  assert.equal(one.body.already, false);
+  const two = await s2.call('POST', 'attendance/record', { code });
+  assert.equal(two.body.already, true);
+  assert.equal(two.body.record.id, one.body.record.id);
+  assert.equal((await m.mine()).body.today.at, one.body.record.at);
+  const list = (await w.admin('GET', 'attendance?day=' + today())).body;
+  assert.equal(list.people.length, 1);
+  assert.equal(list.people[0].by, 'مريم سمير نبيل', 'the admin sees which servant recorded');
+  assert.equal(list.people[0].late, false);
+  assert.equal((await s.call('POST', 'attendance/look', { code: 'zzzzzzzzzzzzzzzz' })).status, 404);
+  assert.equal((await s.call('POST', 'attendance/look', { code: "' OR 1=1 --" })).status, 404);
+});
+
+test('a scan kept without a connection keeps its time and its day; too old, and another weekday, are refused', async () => {
+  const w = await world();
+  const s = await w.member('مريم سمير نبيل', true), m = await w.member(), m2 = await w.member();
+  const code = (await m.mine()).body.code, code2 = (await m2.mine()).body.code;
+  const at = Date.now() - 7 * DAY + 60000;   // last meeting, still inside the week
+  const r = await s.call('POST', 'attendance/record', { code, at });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.record.at, at);
+  assert.equal(r.body.record.day, cairoText(at).slice(0, 10));
+  assert.equal((await m.mine()).body.today, null, 'last week\'s row is not today\'s');
+  assert.equal((await w.admin('GET', 'attendance?day=' + r.body.record.day)).body.people[0].late, true);
+  assert.equal((await s.call('POST', 'attendance/record', { code, at })).body.already, true, 'sent twice');
+  const old = await s.call('POST', 'attendance/record', { code: code2, at: Date.now() - 8 * DAY });
+  assert.equal(old.status, 409, 'never 401: that would sign the servant out');
+  assert.equal((await s.call('POST', 'attendance/record', { code: code2, at: Date.now() - 2 * DAY })).body.code, 'not_allowed');
+  assert.equal((await s.call('POST', 'attendance/record', { code: code2, at: 'x' })).status, 400);
+  const ahead = await s.call('POST', 'attendance/record', { code: code2, at: Date.now() + 5 * DAY });
+  assert.equal(ahead.body.record.day, today(), 'a phone clock that runs ahead');
+});
+
+test('outside the meeting day a scan is refused, and the admin can change the day', async () => {
+  const w = await world();
+  const s = await w.member('مريم سمير نبيل', true), m = await w.member();
+  const code = (await m.mine()).body.code;
+  const other = (weekday(today()) + 1) % 7;
+  assert.equal((await w.admin('POST', 'attendance/settings', { weekday: 7 })).status, 400);
+  assert.equal((await w.admin('POST', 'attendance/settings', { weekday: other })).status, 200);
+  assert.equal((await s.call('POST', 'attendance/record', { code })).status, 409);
+  assert.equal((await s.call('POST', 'attendance/look', { code })).body.meetingDay, false);
+  assert.equal((await w.admin('POST', 'attendance/add', { personId: m.id, day: today() })).status, 200, 'the admin still can');
+});
+
+test('undo: the servant\'s own, today; not another\'s, and not after points', async () => {
+  const w = await world();
+  await w.h.db.prepare("INSERT INTO seasons (id, name, status, created_ms) VALUES ('sea-1', 'موسم', 'active', 0)").run().catch(async () => {
+    await w.admin('POST', 'points/seasons', { name: 'موسم', status: 'active' });
+  });
+  const s = await w.member('مريم سمير نبيل', true), s2 = await w.member('مينا عادل حنا', true), m = await w.member();
+  const code = (await m.mine()).body.code;
+  const id = (await s.call('POST', 'attendance/record', { code })).body.record.id;
+  assert.equal((await s2.call('POST', 'attendance/undo', { id })).status, 409);
+  assert.equal((await s.call('POST', 'attendance/undo', { id })).body.removed, true);
+  assert.equal((await m.mine()).body.today, null);
+  assert.equal((await s.call('POST', 'attendance/undo', { id })).body.removed, false);
+  const again = (await s.call('POST', 'attendance/record', { code })).body.record.id;
+  const give = await w.admin('POST', 'attendance/points', { day: today(), items: [{ personId: m.id, amount: 10 }] });
+  assert.equal(give.body.given, 1, JSON.stringify(give.body));
+  assert.equal((await s.call('POST', 'attendance/undo', { id: again })).status, 409);
+  assert.equal((await w.admin('POST', 'attendance/remove', { id: again })).status, 409);
+});
+
+test('points: only when the admin gives them, once a day each, different per person, never to a servant or someone absent', async () => {
+  const w = await world();
+  const s = await w.member('مريم سمير نبيل', true), a = await w.member(), b = await w.member(), absent = await w.member();
+  for (const m of [a, b, s]) assert.equal((await s.call('POST', 'attendance/record', { code: (await m.mine()).body.code })).status, 200);
+  const sum = id => w.h.db.prepare('SELECT COALESCE(SUM(amount), 0) AS n FROM points_ledger WHERE participant_id = ?').bind(id).first('n');
+  assert.equal(await sum(a.id), 0);
+  const none = await w.admin('POST', 'attendance/points', { day: today(), items: [{ personId: a.id, amount: 10 }] });
+  if (none.status !== 200) {
+    assert.equal(none.status, 409, 'no season running');
+    await w.h.db.prepare("INSERT INTO seasons (id, name, status, created_ms) VALUES ('sea-1', 'موسم', 'active', 0)").run();
+  }
+  const items = [{ personId: a.id, amount: 10 }, { personId: b.id, amount: 25 }, { personId: s.id, amount: 10 }, { personId: absent.id, amount: 10 }];
+  const give = await w.admin('POST', 'attendance/points', { day: today(), items });
+  assert.equal(give.status, 200, JSON.stringify(give.body));
+  await w.admin('POST', 'attendance/points', { day: today(), items });
+  assert.deepEqual([await sum(a.id), await sum(b.id), await sum(s.id), await sum(absent.id)], [10, 25, 0, 0]);
+  const seen = (await w.admin('GET', 'attendance?day=' + today())).body.people;
+  assert.equal(seen.find(p => p.personId === b.id).points, 25);
+  for (const amount of [0, -5, 1.5, 1001, '10']) assert.equal((await w.admin('POST', 'attendance/points', { day: today(), items: [{ personId: a.id, amount }] })).status, 400, String(amount));
+});
+
+test('a servant: no points (earlier ones frozen, not deleted), and back again', async () => {
+  const w = await world();
+  await w.h.db.prepare("INSERT INTO seasons (id, name, status, created_ms) VALUES ('sea-1', 'موسم', 'active', 0)").run().catch(() => {});
+  const m = await w.member();
+  assert.equal((await w.admin('POST', `participants/${m.id}/points`, { amount: 40, note: 'تجربة', key: 'test-key-0001' })).status, 200);
+  assert.equal((await m.call('GET', 'me')).body.account.eligible, true);
+  const r = await w.admin('POST', `participants/${m.id}/role`, { servant: true });
+  assert.equal(r.body.person ? r.body.person.isServant : r.body.isServant, true);
+  const me = (await m.call('GET', 'me')).body.account;
+  assert.equal(me.servant, true);
+  assert.equal(me.eligible, false);
+  const pts = (await m.call('GET', 'points')).body;
+  assert.equal(pts.frozen, true);
+  assert.equal(pts.balance, 40);
+  await w.admin('POST', `participants/${m.id}/role`, { servant: false });
+  assert.equal((await m.call('GET', 'me')).body.account.eligible, true);
+  assert.equal((await w.admin('POST', `participants/${m.id}/role`, { servant: 'yes' })).status, 400);
+});
+
+test('the admin routes need their grants; people by name gives names only', async () => {
+  const w = await world();
+  const s = await w.member('مريم سمير نبيل', true), m = await w.member('كيرلس سامي عادل');
+  for (const [method, path, body] of [['GET', 'attendance'], ['POST', 'attendance/add', { personId: m.id, day: today() }], ['POST', 'attendance/remove', { id: 'att-aaaaaaaa' }], ['POST', 'attendance/points', { day: today(), items: [] }], ['POST', 'attendance/settings', { weekday: 0 }], ['POST', `participants/${m.id}/role`, { servant: true }]]) {
+    assert.equal((await w.admin(method, path, body, A)).status, 403, path);
+  }
+  const found = (await s.call('GET', 'attendance/people?q=' + encodeURIComponent('كيرلس'))).body.people;
+  assert.deepEqual(found, [{ id: m.id, name: 'كيرلس سامي عادل' }]);
+  assert.deepEqual((await s.call('GET', 'attendance/people?q=' + encodeURIComponent('%%'))).body.people, []);
+  const r = await s.call('POST', 'attendance/record', { id: m.id });
+  assert.equal(r.body.already, false);
+  assert.equal((await w.admin('GET', 'attendance')).body.people[0].via, 'name');
+});

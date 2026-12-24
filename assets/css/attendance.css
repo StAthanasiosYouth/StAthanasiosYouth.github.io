@@ -1,0 +1,117 @@
+/* =========================================================
+   أسرة البابا أثناسيوس — attendance: the member's code, the servant's card and scanner, the account offline.
+   Loaded by attendance/card.js on the page that needs it: the account (over comp.css + account.css) or the home page
+   (over main.css). The card's small drawn parts are repeated here from account.css, scoped, for the home page.
+   Approved look: docs/attendance/shots/.
+========================================================= */
+
+.at-dialog, .at-pass, .at-done, .at-queue {
+  --att-ok: #a6efc8;
+  --att-ok-wash: rgba(79, 202, 140, .12);
+  --att-lattice: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 12v32M12 28h32M24 12h8M24 44h8M12 24v8M44 24v8' fill='none' stroke='%23f2d28b' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- the member's code: a white tile, so any camera reads it ---------- */
+
+.at-pass {
+  position: relative; display: grid; justify-items: center; gap: 14px; padding: 24px 18px 22px; border: 1px solid transparent; border-radius: 26px; text-align: center; overflow: hidden; isolation: isolate;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(var(--gold-rgb), .3), transparent 60%) padding-box,
+    radial-gradient(90% 60% at 0% 100%, #1c5fa0, transparent 70%) padding-box,
+    linear-gradient(165deg, #0f3a6b, #071a35 58%, rgb(var(--gold-1b1203-rgb))) padding-box,
+    linear-gradient(150deg, var(--gold-hi), rgba(var(--gold-rgb), .25) 40%, var(--gold)) border-box;
+}
+.at-pass::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--att-lattice) center / 56px; opacity: .08; }
+.at-qrframe { padding: 5px; border-radius: 28px; background: linear-gradient(145deg, rgb(var(--gold-f7e2ad-rgb)), rgb(var(--gold-b98a35-rgb)) 38%, rgb(var(--gold-f6dda0-rgb)) 62%, rgb(var(--gold-8c6423-rgb))); }
+.at-pass__name { font: 700 1.6rem / 1.4 var(--font-display); color: var(--gold-hi); overflow-wrap: anywhere; }
+.at-qr { display: block; width: min(72vw, 288px); aspect-ratio: 1; padding: 6px; border-radius: 23px; background: linear-gradient(150deg, #fff 45%, rgb(var(--gold-f2e4c4-rgb))); }
+.at-qr svg { display: block; width: 100%; height: 100%; }
+.at-pass__hint { color: var(--text-2); }
+.at-under { display: grid; gap: 14px; }
+.at-done { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid rgba(166, 239, 200, .3); border-radius: var(--radius-md); background: var(--att-ok-wash); }
+.at-done .ac-ic { width: 28px; height: 28px; color: var(--att-ok); }
+.at-done b { display: block; line-height: 1.5; }
+.at-done span { font-size: .88rem; color: var(--text-2); }
+.at-under .btn--primary { background: linear-gradient(180deg, rgb(var(--gold-f6dda0-rgb)), var(--gold) 55%, rgb(var(--gold-b98a35-rgb))); }
+
+/* ---------- the scanned person's card ---------- */
+
+.at-dialog { position: fixed; inset: 0; display: none; place-items: end center; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); border: 0; color: var(--text); background: none; overflow: auto; overscroll-behavior: contain; }
+.at-dialog[open] { display: grid; }
+.at-dialog::backdrop { background: rgba(2, 9, 20, .72); }
+.at-card {
+  display: grid; gap: 16px; width: 100%; max-width: 440px; padding: 28px 18px 18px; border: 1px solid transparent; border-radius: 28px;
+  background:
+    radial-gradient(110% 46% at 50% 0%, rgba(var(--gold-rgb), .28), transparent 65%) padding-box,
+    linear-gradient(170deg, #0f3a6b, #071a35 55%, #04101f) padding-box,
+    linear-gradient(150deg, var(--gold-hi), rgba(var(--gold-rgb), .22) 45%, var(--gold)) border-box;
+}
+.at-card:focus { outline: none; }
+.at-card p, .at-card h1, .at-card dl, .at-card dd { margin: 0; }
+.at-card__who { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.at-card__name { font: 800 1.4rem / 1.4 "Cairo", system-ui, sans-serif; overflow-wrap: anywhere; }
+.at-card__ic { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; color: var(--gold-hi); border: 1px solid var(--gold-line-strong); background: rgba(var(--gold-rgb), .1); }
+.at-card__ic .ac-ic { width: 34px; height: 34px; }
+.at-card__wait { padding-block: 26px; }
+.at-spin { width: 44px; height: 44px; border-radius: 50%; border: 3px solid rgba(var(--gold-rgb), .25); border-top-color: var(--gold-hi); animation: at-turn .8s linear infinite; }
+.at-say { text-align: center; color: var(--text-2); font-size: .95rem; line-height: 1.7; }
+.at-say[role="alert"] { color: var(--carmine-hi); }
+.at-btns { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.at-btns--one { grid-template-columns: 1fr; }
+.at-btns .btn { min-height: 54px; margin: 0; }
+.at-btns .btn--primary { color: var(--gold-ink); border-color: transparent; background: linear-gradient(180deg, rgb(var(--gold-f6dda0-rgb)), var(--gold) 55%, rgb(var(--gold-b98a35-rgb))); }
+.at-btns .btn:disabled { opacity: .6; cursor: progress; }
+.at-check { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: .95rem; line-height: 1.5; cursor: pointer; }
+.at-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--gold); }
+.at-ok { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: var(--radius-md); font-weight: 800; color: var(--att-ok); background: var(--att-ok-wash); }
+
+/* repeated from account.css, for the home page */
+.at-dialog .ac-ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.at-dialog .at-card__ic .ac-ic { width: 34px; height: 34px; }
+.at-dialog .ac-arch { --s: 118px; position: relative; display: block; flex: none; width: var(--s); height: var(--s); }
+.at-dialog .ac-arch__face { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 50% 50% 14% 14% / 50% 50% 14% 14%; background: linear-gradient(180deg, var(--navy-700), var(--navy-900)); box-shadow: 0 0 0 1px var(--gold-line-strong), 0 0 0 4px var(--ink), 0 0 0 5px var(--gold-line-strong); }
+.at-dialog .ac-arch__face::before { content: ""; position: absolute; inset: 0; background: var(--att-lattice) center / 28px; opacity: .1; }
+.at-dialog .ac-arch__img { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.at-dialog .ac-arch__initial { position: relative; font: 700 calc(var(--s) * .44) / 1 var(--font-display); color: var(--gold-hi); transform: translateY(4%); }
+.at-dialog .ac-arch__cross { position: absolute; inset-block-start: -16px; inset-inline-start: 50%; transform: translateX(50%); width: 13px; height: 13px; color: var(--gold); }
+.at-dialog .ac-arch__cross .ac-ic { display: block; width: 100%; height: 100%; stroke-width: 2.4; }
+.at-dialog .ac-facts { display: grid; }
+.at-dialog .ac-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 46px; padding-block: 9px; }
+.at-dialog .ac-fact + .ac-fact { border-block-start: 1px solid var(--gold-line); }
+.at-dialog .ac-fact dt { color: var(--text-2); font-size: .92rem; }
+.at-dialog .ac-fact dd { font-weight: 700; text-align: end; min-width: 0; overflow-wrap: anywhere; }
+.at-dialog .ac-fact dd[dir="ltr"] { text-align: right; }
+
+/* ---------- the scanner ---------- */
+
+.at-cam { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 4; max-height: 62vh; width: 100%; border-radius: var(--radius-lg); background: #0a0f16; overflow: hidden; }
+.at-cam__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.at-cam__frame { position: relative; width: min(66%, 300px); aspect-ratio: 1; border-radius: 24px; box-shadow: 0 0 0 3px var(--gold-hi), 0 0 0 999px rgba(2, 9, 20, .5); }
+.at-cam.is-off .at-cam__video, .at-cam.is-off .at-cam__frame { display: none; }
+.at-cam__msg { display: grid; justify-items: center; gap: 12px; padding: 24px; text-align: center; }
+.at-cam__msg .ac-ic { width: 40px; height: 40px; color: var(--gold-hi); }
+.at-cam__msg b { font-size: 1.1rem; }
+.at-cam__msg span { color: var(--text-2); font-size: .95rem; line-height: 1.7; }
+.at-names, .at-wait { display: grid; gap: 12px; }
+.at-wait:empty { display: none; }
+.at-queue { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--gold-line-strong); border-radius: var(--radius-md); background: rgba(var(--gold-rgb), .1); }
+.at-queue > .ac-ic { color: var(--gold-hi); }
+.at-queue p { flex: 1; min-width: 0; line-height: 1.5; }
+.at-queue b, .at-queue span { display: block; }
+.at-queue span { font-size: .86rem; color: var(--text-2); }
+.at-queue--bad { border-color: rgba(255, 138, 125, .45); background: rgba(200, 67, 58, .14); }
+.at-queue--bad > .ac-ic { color: var(--carmine-hi); }
+
+/* ---------- no connection ---------- */
+
+.at-off { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0; padding: 8px 14px; font-size: .92rem; font-weight: 700; background: var(--navy-800); }
+[data-off] { opacity: .45; }
+
+@media (min-width: 700px) { .at-dialog { place-items: center; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .at-dialog[open] .at-card { animation: at-rise .34s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes at-rise { from { opacity: 0; transform: translateY(26px); } }
+}
+@media (prefers-reduced-motion: reduce) { .at-spin { animation-duration: 2.4s; } }
+@keyframes at-turn { to { transform: rotate(1turn); } }

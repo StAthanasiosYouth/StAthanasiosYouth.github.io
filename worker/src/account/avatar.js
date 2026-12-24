@@ -85,10 +85,11 @@ export async function accountAvatarRead(ctx) {
   const settings = await gate(ctx);
   const { session, account } = await requireAccount(ctx, settings);
   await limit(ctx, 'acct.avatar.read', account.id, 120, 60);
-  return { __response: await send(ctx, account, session.kind === 'shared') };
+  return { __response: await sendAvatar(ctx, account, session.kind === 'shared') };
 }
 
-async function send(ctx, person, shared) {
+/* a person's photo; shared: nothing is left in the browser's cache */
+export async function sendAvatar(ctx, person, shared) {
   if (!person.avatar_key) throw new ApiError('not_found', 'avatar');
   const etag = `"av${person.avatar_version}"`;
   if (!shared && ctx.request.headers.get('if-none-match') === etag) return imageResponse(ctx, null, { mime: 'image/webp', etag, shared, status: 304 });
@@ -115,7 +116,7 @@ export async function adminAvatarRead(ctx) {
   await limit(ctx, 'participants.avatar', ctx.actor.email, 300, 60);
   const person = await retry(() => ctx.env.DB.prepare("SELECT avatar_key, avatar_version FROM participants WHERE id = ? AND status <> 'deleted'").bind(String(ctx.params.id)).first());
   if (!person) throw new ApiError('not_found', 'participant');
-  return { __response: await send(ctx, person, true) };
+  return { __response: await sendAvatar(ctx, person, true) };
 }
 
 /* the admin's removal (participants.edit): file gone, reason in the account's history, a row in the activity; never its bytes */

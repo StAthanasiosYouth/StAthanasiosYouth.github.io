@@ -47,7 +47,7 @@ import { syncCompSig } from './content/comps.js';
 import { syncMediaCopy, adminMediaStatus, adminMediaFile } from './content/media.js';
 import {
   adminParticipants, adminParticipantsReview, adminParticipantsExport, adminParticipantCreate, adminParticipant, adminParticipantProfile, adminParticipantEmail, adminParticipantPhone,
-  adminParticipantDob, adminParticipantEligibility, adminParticipantViewPassword, adminParticipantResetPassword, adminParticipantBlock, adminParticipantUnblock, adminParticipantRevoke, adminParticipantAvatarDelete,
+  adminParticipantDob, adminParticipantEligibility, adminParticipantRole, adminParticipantViewPassword, adminParticipantResetPassword, adminParticipantBlock, adminParticipantUnblock, adminParticipantRevoke, adminParticipantAvatarDelete,
   adminParticipantResend, adminParticipantSettings, adminParticipantSettingsSave
 } from './account/admin.js';
 import { adminPointsAdjust, adminPointsTransfer, adminSeasons, adminSeasonSave, adminSeasonPreview, adminSeasonClose } from './points/ledger.js';
@@ -85,6 +85,10 @@ import { adminPushAuto, adminPushSchedule, adminPushScheduleCancel } from './pus
 import { adminComps, adminCompBadges, adminCompSubmissions, adminCompSubmission, adminCompGrade, adminCompVoid, adminCompRegrade } from './comp/admin.js';
 import { shopRedeem, shopCancel, adminStoreItems, adminStoreItemSave, adminStoreItemDelete, adminRedemptions, adminRedemptionStatus, adminStoreSchedule, adminStoreScheduleSave, syncStoreImport } from './store/shop.js';
 import { accountSummary } from './account/summary.js';
+import {
+  accountAttendance, attendanceLook, attendanceRecord, attendanceUndo, attendancePeople, attendanceFace,
+  adminAttendance, adminAttendanceAdd, adminAttendanceRemove, adminAttendancePoints, adminAttendanceSettings
+} from './account/attendance.js';
 import { AVATAR_MAX_BYTES, accountAvatarSave, accountAvatarRead, accountAvatarDelete, adminAvatarRead } from './account/avatar.js';
 import { accountOnboarded, accountConfig, accountSignin, accountRegisterStart, accountRegisterVerify, accountMe, accountBookingsList, accountBookingsLink, accountCompanionConfirm, accountPoints, accountSecurity, accountPrefs, accountPrefsSave, accountLogout, accountForgot, accountForgotVerify } from './account/routes.js';
 
@@ -440,6 +444,20 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/account/logout', auth: 'public', maxBytes: 1024, handler: accountLogout },
   { method: 'POST', path: '/v1/account/forgot', auth: 'public', maxBytes: 4 * 1024, handler: accountForgot },
   { method: 'POST', path: '/v1/account/forgot/verify', auth: 'public', maxBytes: 1024, handler: accountForgotVerify },
+
+  // meeting attendance by QR (account/attendance.js): the member's code, and what a servant's account may do
+  { method: 'GET', path: '/v1/account/attendance', auth: 'public', handler: accountAttendance },
+  { method: 'POST', path: '/v1/account/attendance/look', auth: 'public', maxBytes: 1024, handler: attendanceLook },
+  { method: 'POST', path: '/v1/account/attendance/record', auth: 'public', maxBytes: 1024, handler: attendanceRecord },
+  { method: 'POST', path: '/v1/account/attendance/undo', auth: 'public', maxBytes: 1024, handler: attendanceUndo },
+  { method: 'GET', path: '/v1/account/attendance/people', auth: 'public', handler: attendancePeople },
+  { method: 'GET', path: '/v1/account/attendance/face/:id', auth: 'public', handler: attendanceFace },
+  { method: 'GET', path: '/v1/admin/attendance', auth: 'admin', handler: adminAttendance },
+  { method: 'POST', path: '/v1/admin/attendance/add', auth: 'admin', maxBytes: 1024, handler: adminAttendanceAdd },
+  { method: 'POST', path: '/v1/admin/attendance/remove', auth: 'admin', maxBytes: 1024, handler: adminAttendanceRemove },
+  { method: 'POST', path: '/v1/admin/attendance/points', auth: 'admin', maxBytes: 64 * 1024, handler: adminAttendancePoints },
+  { method: 'POST', path: '/v1/admin/attendance/settings', auth: 'admin', maxBytes: 1024, handler: adminAttendanceSettings },
+  { method: 'POST', path: '/v1/admin/participants/:id/role', auth: 'admin', maxBytes: 1024, handler: adminParticipantRole },
 
   // Phase 5 — accounts in the admin (account/admin.js), points and seasons (points/ledger.js)
   { method: 'GET', path: '/v1/admin/participants', auth: 'admin', handler: adminParticipants },

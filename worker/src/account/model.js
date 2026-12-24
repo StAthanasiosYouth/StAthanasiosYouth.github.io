@@ -99,6 +99,8 @@ export function eligibility(account, rules, now = Date.now()) {
   const dob = parseDob(account.birth_date, now);
   const age = dob ? ageAt(dob, today) : null;
   if (account.status === 'blocked') return { state: 'blocked', source: 'status', age, soon: false, leavesAt: null };
+  // a servant takes part without points; earlier points stay, frozen
+  if (account.is_servant) return { state: 'guest', source: 'servant', age, soon: false, leavesAt: null };
   if (account.eligibility_override === 'guest' || account.eligibility_override === 'eligible') {
     return { state: account.eligibility_override, source: 'override', age, soon: false, leavesAt: null };
   }

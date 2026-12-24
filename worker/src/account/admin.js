@@ -73,7 +73,7 @@ const rowView = (p, rules, now) => {
   return {
     id: p.id, name: p.name, email: p.email, emailVerified: !!p.email_verified_at, emailVia: p.email_verified_via || null, phone: p.phone, birthDate: p.birth_date, age: e.age,
     eligibility: { state: e.state, source: e.source, soon: e.soon, leavesAt: e.soon ? e.leavesAt : null, override: p.eligibility_override || null },
-    group: p.grp || '', church: p.church || '', servant: p.servant || '', status: p.status, createdVia: p.created_via, createdAt: p.created_at,
+    group: p.grp || '', church: p.church || '', servant: p.servant || '', isServant: !!p.is_servant, status: p.status, createdVia: p.created_via, createdAt: p.created_at,
     avatar: p.avatar_key ? p.avatar_version : null
   };
 };
@@ -94,6 +94,7 @@ export async function adminParticipants(ctx) {
     if (!q.replace(/\D/g, '')) args[args.length - 1] = '-';
   }
   if (u.get('status') === 'blocked') where.push("status = 'blocked'");
+  if (u.get('state') === 'servant') where.push('is_servant = 1');
   const clause = where.join(' AND ');
   const [rows, count, season, all] = await retry(() => db.batch([
     db.prepare(`SELECT *, (SELECT COALESCE(SUM(l.amount), 0) FROM points_ledger l WHERE l.participant_id = participants.id AND l.season_id = (SELECT id FROM seasons WHERE status = 'active')) AS balance
@@ -101,12 +102,12 @@ export async function adminParticipants(ctx) {
     db.prepare(`SELECT COUNT(*) AS n FROM participants WHERE ${clause}`).bind(...args),
     db.prepare("SELECT id, name FROM seasons WHERE status = 'active'"),
     // Phase 8B (youth-list.png): the four counts on top, over every account (not the page or the search)
-    db.prepare("SELECT status, birth_date, eligibility_override FROM participants WHERE status <> 'deleted'")
+    db.prepare("SELECT status, birth_date, eligibility_override, is_servant FROM participants WHERE status <> 'deleted'")
   ]));
   const rules = rulesFrom(await settingsOf(db));
   const now = Date.now();
-  const counts = { all: 0, eligible: 0, guest: 0, blocked: 0 };
-  for (const p of all.results) { counts.all++; counts[eligibility(p, rules, now).state]++; }
+  const counts = { all: 0, eligible: 0, guest: 0, blocked: 0, servant: 0 };
+  for (const p of all.results) { counts.all++; counts[eligibility(p, rules, now).state]++; if (p.is_servant) counts.servant++; }
   let people = rows.results.map(p => ({ ...rowView(p, rules, now), balance: p.balance }));
   const state = u.get('state');
   if (state === 'guest' || state === 'eligible') people = people.filter(p => p.eligibility.state === state);
@@ -150,7 +151,7 @@ export async function adminParticipantsExport(ctx) {
   await limit(ctx, 'participants.export', ctx.actor.email, 10, 600);
   const rules = rulesFrom(await settingsOf(db));
   const now = Date.now();
-  const rows = (await retry(() => db.prepare(`SELECT id, name, email, email_verified_at, phone, birth_date, status, eligibility_override, grp, church, servant, notes,
+  const rows = (await retry(() => db.prepare(`SELECT id, name, email, email_verified_at, phone, birth_date, status, eligibility_override, is_servant, grp, church, servant, notes,
       (SELECT COALESCE(SUM(l.amount), 0) FROM points_ledger l WHERE l.participant_id = participants.id AND l.season_id = (SELECT id FROM seasons WHERE status = 'active')) AS balance
     FROM participants WHERE status <> 'deleted' ORDER BY created_at`).all())).results;
   await retry(() => activityStmt(db, { at: now, actor: ctx.actor.email, actorName: ctx.actor.name, action: 'export', entityType: 'participant', summary: 'تصدير الحسابات: ' + rows.length }).run());
@@ -160,7 +161,7 @@ export async function adminParticipantsExport(ctx) {
       return {
         id: p.id, name: p.name, email: p.email, emailVerified: !!p.email_verified_at, phone: p.phone, birthDate: p.birth_date, age: e.age,
         eligibility: e.state, eligibilitySource: e.source, frozen: e.state === 'guest' && p.balance > 0 ? p.balance : 0, status: p.status,
-        group: p.grp || '', church: p.church || '', servant: p.servant || '', notes: p.notes || ''
+        group: p.grp || '', church: p.church || '', servant: p.servant || '', isServant: !!p.is_servant, notes: p.notes || ''
       };
     })
   };
@@ -342,6 +343,22 @@ export async function adminParticipantEligibility(ctx) {
     db.prepare('UPDATE participants SET eligibility_override = ?, updated_at = ?, version = version + 1 WHERE id = ?').bind(value, now, p.id),
     auditStmt(db, { id: p.id, at: now, actor: ctx.actor.email, action: 'eligibility', field: 'eligibility_override', oldValue: p.eligibility_override, newValue: value, reason }),
     act(ctx, now, 'participant.eligibility', p.id, 'غيّر أهلية مشترك')
+  ]));
+  return adminParticipant(ctx);
+}
+
+/* POST /:id/role { servant: true|false } (participants.manage): a servant scans attendance and earns no points */
+export async function adminParticipantRole(ctx) {
+  const db = ctx.env.DB;
+  const p = await personOr404(db, ctx.params.id);
+  const servant = (ctx.body || {}).servant;
+  if (typeof servant !== 'boolean') throw new ApiError('bad', 'servant');
+  if (servant === !!p.is_servant) return adminParticipant(ctx);
+  const now = Date.now();
+  await retry(() => db.batch([
+    db.prepare('UPDATE participants SET is_servant = ?, updated_at = ?, version = version + 1 WHERE id = ?').bind(servant ? 1 : 0, now, p.id),
+    auditStmt(db, { id: p.id, at: now, actor: ctx.actor.email, action: 'role', field: 'is_servant', oldValue: p.is_servant ? 'servant' : 'member', newValue: servant ? 'servant' : 'member' }),
+    act(ctx, now, 'participant.role', p.id, servant ? 'خلّى حساب خادم' : 'رجّع حساب مخدوم', 'important')
   ]));
   return adminParticipant(ctx);
 }

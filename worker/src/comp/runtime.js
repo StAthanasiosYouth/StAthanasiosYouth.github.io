@@ -27,6 +27,7 @@ import {
 } from './model.js';
 
 const AGE_NOTICE = 'حسابك خارج النطاق العمري للخدمة، فتقدر تشارك كضيف بدون نقاط.';
+const SERVANT_NOTICE = 'حسابك حساب خادم، فبتشارك من غير نقاط.';
 const SENT_SQL = "('submitted', 'pending_review', 'graded')";
 const fail = (code, message, extra) => new ApiError(code, code, { ...(message ? { message } : {}), ...(extra || {}) });
 
@@ -294,7 +295,7 @@ export async function compMe(ctx) {
     participant: { name: account.name, group: account.grp || '' },
     features: { wallet: true, shop: true },
     eligible: state === 'eligible',
-    ...(state === 'eligible' ? {} : { notice: AGE_NOTICE }),
+    ...(state === 'eligible' ? {} : { notice: account.is_servant ? SERVANT_NOTICE : AGE_NOTICE }),
     frozen: state !== 'eligible' && balance > 0,
     store,
     season: season ? { id: season.id, name: season.name, startAt: season.start_at || '', endAt: season.end_at || '', earned: ledger.results.filter(l => l.kind === 'competition' || l.kind === 'correction').reduce((n, l) => n + l.amount, 0), maxTheoretical: null } : null,

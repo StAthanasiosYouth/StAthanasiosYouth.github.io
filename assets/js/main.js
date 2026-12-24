@@ -18,7 +18,7 @@ import { openExperience, prepareExperience, hasScene } from './xp.js';
 import { iconNode } from './icons.js';
 import { startFeel } from './feel.js';
 import { play, soundEnabled, setSoundEnabled } from './sound.js';
-import { accountBadge } from './account/link.js';
+import { accountBadge, readPass } from './account/link.js';
 import { mountNav } from './nav.js';
 import { playGameIntro } from './game-intro.js';
 import { watchInstall } from './install.js';
@@ -399,10 +399,29 @@ function startPush() {
    START
 ========================================================= */
 
+/* a servant's phone camera opened a member's attendance code (/#att/<code>): the ordinary home page, no opening or
+   guides, and the person's card over it (attendance/card.js) */
+const ATT = /^#att\/([a-z2-7]{16})$/;
+
+function attendanceLink() {
+
+  const code = (ATT.exec(location.hash) || [])[1];
+  if (!code) return false;
+  import('./attendance/card.js').then(m => m.openCard({ code }))
+    .then(() => { if (ATT.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search); })
+    .catch(error => console.warn(error));
+  return true;
+
+}
+
+
 function startSite() {
 
   // #competition/<slug> and #points are other pages: go there before anything loads
   if (followPageHash()) return;
+
+  const scanned = attendanceLink();
+  window.addEventListener('hashchange', attendanceLink);
 
   setInterval(tick, 15000);
 
@@ -443,9 +462,14 @@ function startSite() {
   if (document.documentElement.getAttribute('data-intro') === 'card') setTimeout(load, 1300);
   else load();
   startIntro();
-  startPush();
-  homeGuide();
-  homeTour();
+  if (!scanned) {
+    startPush();
+    homeGuide();
+    homeTour();
+  }
+  // the code and the site with no connection, and a servant's waiting scans (attendance/keep.js: signed in only)
+  setTimeout(() => import('./attendance/keep.js').then(m => m.keepForOffline()).catch(() => {}), scanned ? 1500 : 5000);
+  offlineStrip();
 
 }
 
@@ -471,6 +495,31 @@ function startIntro() {
     };
     wait();
   }
+}
+
+
+/* no connection: a strip that says so, with the way to the attendance code (approved: docs/attendance/shots/7-offline) */
+function offlineStrip() {
+
+  let strip = null;
+  const paint = () => {
+    const off = navigator.onLine === false && !!readPass();
+    if (off && !strip) {
+      strip = document.createElement('a');
+      strip.className = 'offline-strip';
+      strip.href = new URL('../../account/#me/attendance', import.meta.url).href;
+      strip.textContent = 'إنت من غير نت. كود حضورك شغال، دوس تفتحه.';
+      document.body.prepend(strip);
+    }
+    else if (!off && strip) {
+      strip.remove();
+      strip = null;
+    }
+  };
+  addEventListener('online', paint);
+  addEventListener('offline', paint);
+  paint();
+
 }
 
 

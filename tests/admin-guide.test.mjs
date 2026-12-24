@@ -16,7 +16,7 @@ test('admin/guide.json is current', () => {
 
 test('every screen of the panel opens its own article', () => {
   const screens = ['home', 'meetings', 'news', 'games', 'competitions', 'activities', 'services', 'notifications', 'push', 'comps', 'compsettings',
-    'comp-questions', 'comp-results', 'svcpages', 'events', 'servants', 'bookings', 'finance', 'paymethods', 'youth', 'youth-review', 'youth-results',
+    'comp-questions', 'comp-results', 'svcpages', 'events', 'servants', 'bookings', 'finance', 'paymethods', 'youth', 'attendance', 'youth-review', 'youth-results',
     'youth-store', 'youth-seasons', 'layout', 'links', 'location', 'contacts', 'media', 'activity', 'actarchive', 'actapp',
     'settings-me', 'settings-notify', 'settings-site', 'settings-content', 'settings-publish', 'settings-team', 'settings-system', 'settings-guide'];
   assert.deepEqual(screens.filter(k => !ctx.has(k)), []);

@@ -151,6 +151,8 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
         h('p', { class: 'ac-rail__email', dir: 'ltr' }, S.account.email)),
       h('nav', { class: 'ac-rail__nav' },
         railLink('#me', 'home', 'الرئيسية', 'home'),
+        S.account.servant ? railLink('#me/scanner', 'camera', 'سكانر الحضور', 'scanner') : null,
+        railLink('#me/attendance', 'check', 'كود حضوري', 'attendance'),
         railLink('#me/bookings', 'ticket', 'حجوزاتي', 'bookings'),
         railLink('#me/results', 'trophy', 'مسابقاتي ونتايجي', 'results'),
         railLink('#me/points', 'star', 'نقاطي والمتجر', 'points'),
@@ -287,6 +289,11 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     h('span', { class: 'ac-row__body' }, h('span', { class: 'ac-row__t' }, 'لون الموقع'), h('span', { class: 'ac-row__s' }, 'الموقع بيفتح باللون اللي تختاره')),
     ic('go', 'ac-row__go')) : null;
 
+  /* first on the page: the code on every meeting day; a servant's scanner before it */
+  const codeRows = () => rows(
+    S.account.servant ? row({ icon: 'camera', title: 'سكانر الحضور', sub: 'اعمل scan لكود المخدوم', href: '#me/scanner', attrs: { 'data-nav': 'scanner' } }) : null,
+    row({ icon: 'check', title: 'كود حضوري', sub: 'وريه للخادم وإنت داخل أو وإنت خارج', href: '#me/attendance', attrs: { 'data-nav': 'attendance' } }));
+
   const accountRows = () => rows(
     row({ icon: 'user', title: 'بياناتي', sub: 'اسمك وإيميلك وموبايلك', href: '#me/profile', attrs: { 'data-nav': 'profile' } }),
     row({ icon: 'bell', title: 'الإشعارات', sub: 'الإيميلات اللي بتوصلك', href: '#me/notifications', attrs: { 'data-nav': 'notifications' } }),
@@ -343,6 +350,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
         ic('go', 'ac-row__go'));
       return h('div', { class: 'ac-view', 'data-home': '' },
         hero('أهلاً بيك يا ' + A.firstName, eligible ? 'حسابك جاهز. ده مكانك في الأسرة.' : 'بتشارك معانا كضيف.', staged),
+        codeRows(),
         section('تبدأ منين؟', firstSteps(step, eligible)),
         h('div', { class: 'ac-groups ac-groups--m' }, section('نشاطي', activityRows(w)), section('حسابي', accountRows())),
         signoutButton('ac-signout--m'));
@@ -351,6 +359,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     return h('div', { class: 'ac-view' + (staged ? ' ac-in ac-in--slow' : ''), 'data-home': '' },
       hero(greet() + ' يا ' + A.firstName, eligible ? s.points.season || 'أسرة البابا أثناسيوس' : 'بتشارك معانا كضيف', staged),
       nowList(s),
+      codeRows(),
       h('nav', { class: 'ac-band', 'aria-label': 'ملخص' },
         seg('#me/points', s.points.balance, 'نقطة', true, staged),
         seg('#me/bookings', s.bookings.coming.length, 'حجز جاي', false, staged),
@@ -687,7 +696,24 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     else if (part[1] === 'companion') viewCompanion(part.slice(2).join('/'), kind);
     else if (part[1] === 'results') viewResults(part[2] || '', kind);
     else if (part[1] === 'orders') viewOrders(part[2] || '', kind);
+    else if (part[1] === 'attendance' || part[1] === 'scanner') viewAttendance(part[1], kind);
     else viewHome(kind);
+  }
+
+  /* «كود حضوري» and the servants' scanner: attendance/page.js, not in the account's first bytes */
+  async function viewAttendance(name, kind) {
+    const mine = route;
+    put(skeleton(), kind);
+    let view;
+    try {
+      const m = await import('../attendance/page.js');
+      view = await (name === 'scanner' && S.account.servant ? m.scannerView() : m.passView({ sessionOver }));
+    }
+    catch (error) {
+      console.warn(error);
+      view = failed('الحضور', { code: 'network' }, '#me');
+    }
+    if (mine === route && S.account) put(view, '');
   }
 
   function openRoute({ kind = '' } = {}) {

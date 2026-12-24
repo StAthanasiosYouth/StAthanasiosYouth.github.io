@@ -588,11 +588,11 @@ test('the walkthrough: once for a new account, not again on this or another devi
     }
     if (i < 5) await page.click('[data-tour-next]');
   }
-  assert.deepEqual(titles, ['ده حسابك', 'نقطك ونتايجك', 'حجوزاتك', 'صورتك', 'الإشعارات والدعم', 'لما تخلص']);
+  assert.deepEqual(titles, ['ده حسابك', 'كود حضورك', 'نقطك ونتايجك', 'حجوزاتك', 'صورتك', 'الإشعارات والدعم والخروج']);
   assert.equal(new Set(heights).size, 1, 'the sheet stays still: ' + heights);
   assert.equal(await page.$eval('[data-tour-skip]', n => n.hidden), true, 'no skip on the last');
   await page.click('[data-tour-back]');
-  assert.equal(await page.$eval('[data-tour] .gd__t', n => n.textContent), 'الإشعارات والدعم');
+  assert.equal(await page.$eval('[data-tour] .gd__t', n => n.textContent), 'صورتك');
   await page.click('[data-tour-next]');
   assert.equal((await h.db.prepare('SELECT onboarded_at FROM participants WHERE id = ?').bind(m.id).first()).onboarded_at, null, 'not marked until it closes');
   await page.click('[data-tour-next]');
@@ -633,7 +633,7 @@ test('the walkthrough: skipping counts as seen; swipe follows RTL; a guest reads
   await page.mouse.down();
   await page.mouse.move(box.x + 200, y);
   await page.mouse.up();
-  assert.equal(await page.$eval('[data-tour] .gd__t', n => n.textContent), 'نقطك ونتايجك', 'a swipe to the right goes forward');
+  assert.equal(await page.$eval('[data-tour] .gd__t', n => n.textContent), 'كود حضورك', 'a swipe to the right goes forward');
   await page.click('[data-tour-skip]');
   await page.waitForFunction(() => !document.querySelector('[data-tour]'));
   await sleep(300);
@@ -645,6 +645,8 @@ test('the walkthrough: skipping counts as seen; swipe follows RTL; a guest reads
   await signIn(guest.page, g);
   await home(guest.page);
   await guest.page.waitForSelector('[data-tour]', { timeout: 5000 });
+  await guest.page.click('[data-tour-next]');
+  await sleep(400);
   await guest.page.click('[data-tour-next]');
   assert.match(await text(guest.page, '[data-tour] .gd__copy'), /كضيف بدون نقاط/);
   await sleep(900);

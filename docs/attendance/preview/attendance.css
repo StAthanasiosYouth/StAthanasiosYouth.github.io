@@ -1,0 +1,46 @@
+/* Attendance screens: only what comp.css and account.css do not have yet. */
+
+/* the member's QR card: white, so any camera reads it */
+.at-pass { position: relative; display: grid; justify-items: center; gap: 14px; padding: 24px 18px 22px; border: 1px solid transparent; border-radius: 26px; text-align: center; overflow: hidden; isolation: isolate;
+  background: radial-gradient(120% 70% at 50% 0%, rgba(var(--gold-rgb), .3), transparent 60%) padding-box, radial-gradient(90% 60% at 0% 100%, #1c5fa0, transparent 70%) padding-box, linear-gradient(165deg, #0f3a6b, #071a35 58%, #1f1606) padding-box, linear-gradient(150deg, var(--gold-hi), rgba(var(--gold-rgb), .25) 40%, var(--gold)) border-box; }
+.at-pass::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--lattice) center / 56px; opacity: .08; }
+.at-qrframe { padding: 5px; border-radius: 28px; background: linear-gradient(145deg, #fbe7b4, #c08c34 38%, #f6dda0 62%, #8c6423); }
+.at-pass__name { font: 700 1.6rem / 1.4 var(--font-display); color: var(--gold-hi); }
+.at-qr { display: block; width: min(72vw, 288px); aspect-ratio: 1; padding: 6px; border-radius: 23px; background: linear-gradient(150deg, #fff 45%, #f8edd2); }
+.at-qr svg { display: block; width: 100%; height: 100%; }
+.at-pass__hint { color: var(--text-2); }
+.at-done { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid rgba(166, 239, 200, .3); border-radius: var(--radius-md); background: var(--ok-wash); }
+.at-done .ac-ic { width: 28px; height: 28px; color: var(--ok-hi); }
+.at-done b { display: block; line-height: 1.5; }
+.at-done span { font-size: .88rem; color: var(--text-2); }
+
+/* the scanned person's card over the ordinary home page */
+.at-home { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+.at-veil { position: fixed; z-index: 50; inset: 0; display: grid; place-items: end center; padding: 12px; background: rgba(2, 9, 20, .72); }
+.at-card { display: grid; gap: 16px; width: 100%; max-width: 440px; padding: 28px 18px 18px; border: 1px solid transparent; border-radius: 28px;
+  background: radial-gradient(110% 46% at 50% 0%, rgba(var(--gold-rgb), .28), transparent 65%) padding-box, linear-gradient(170deg, #0f3a6b, #071a35 55%, #04101f) padding-box, linear-gradient(150deg, var(--gold-hi), rgba(var(--gold-rgb), .22) 45%, var(--gold)) border-box; }
+.at-card__who { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.at-card__name { font-size: 1.4rem; font-weight: 800; line-height: 1.4; }
+.at-card .ac-fact dd[dir="ltr"] { text-align: right; }
+.at-btns { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.at-btns .btn { min-height: 54px; }
+.at-btns .btn--primary, .ac-view > .btn--primary { background: linear-gradient(180deg, #f6dda0, #d7aa50 55%, #b98a35); }
+.at-check { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: .95rem; line-height: 1.5; cursor: pointer; }
+.at-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--gold); }
+.at-ok { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: var(--radius-md); font-weight: 800; color: var(--ok-hi); background: var(--ok-wash); }
+@media (min-width: 700px) { .at-veil { place-items: center; } }
+
+/* the scanner inside the site */
+.at-cam { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 4; border-radius: var(--radius-lg); background: #0a0f16; overflow: hidden; }
+.at-cam__phone { width: 48%; transform: rotate(-4deg); }
+.at-cam__phone .at-qr { width: 100%; }
+.at-cam__frame { position: absolute; width: 66%; aspect-ratio: 1; border-radius: 24px; box-shadow: 0 0 0 3px var(--gold-hi), 0 0 0 999px rgba(2, 9, 20, .5); }
+
+/* a phone notification */
+.at-push { position: fixed; inset: 12px 12px auto; z-index: 200; display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 20px; color: #14181f; background: #f3f5f8; }
+.at-push img { width: 42px; height: 42px; border-radius: 50%; }
+.at-push b, .at-push span { display: block; line-height: 1.5; font-size: .92rem; }
+
+/* no connection */
+.at-off { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 14px; font-size: .92rem; font-weight: 700; background: var(--navy-800); }
+.at-row--off { opacity: .45; }

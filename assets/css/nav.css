@@ -671,3 +671,29 @@ html[data-arrive] main > *:nth-child(n+4) { animation-delay: .18s; }
 @media (prefers-reduced-motion: reduce) {
   html[data-arrive] main > * { animation: none; }
 }
+
+/* a servant's bar has one more fixed place, «السكانر»: a little tighter, the icon in gold (owner, 2026-12-24) */
+.tabbar--servant .tabbar__tab {
+  font-size: 10.5px;
+}
+
+.tabbar--servant .tabbar__slots {
+  flex: 3.8;
+}
+
+.tabbar [data-tab="scanner"] .icon {
+  color: var(--gold-hi, rgb(var(--gold-hi-rgb)));
+}
+
+/* no connection on the home page: the way to the attendance code (main.js offlineStrip) */
+.offline-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: 700 .92rem/1.5 "Cairo", system-ui, sans-serif;
+  text-align: center;
+  color: var(--text, #eef3fa);
+  background: var(--navy-800, #0b2a4c);
+}

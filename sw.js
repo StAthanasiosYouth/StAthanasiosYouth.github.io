@@ -1,13 +1,15 @@
 /**
- * SERVICE WORKER: push notifications, and «خبزنا اليومي» offline.
+ * SERVICE WORKER: push notifications, and the site with no connection.
  *
- * The site itself has no cache here: the page, content.json and every
- * asset keep coming from the network exactly as before (a cached
- * content.json could show stale meetings). The one exception is
- * «خبزنا اليومي» (docs/daily-bread/PLAN.md W5): its page, its files and
- * today's reading are kept (network first, the copy only when the network
- * fails), so the reading stays there when the connection drops. Every other
- * request is never touched (no respondWith). This file also
+ * Everything keeps coming from the network, exactly as before. A copy is
+ * used only when the network fails (or gives nothing for SLOW_MS):
+ *  - «خبزنا اليومي» (docs/daily-bread/PLAN.md W5): its page, its files and
+ *    today's reading;
+ *  - the home page and the account (docs/attendance/README.md): kept for a
+ *    signed-in member by assets/js/attendance/keep.js, so the attendance code
+ *    and the servants' scanner open with no connection. A page that isn't kept
+ *    says it needs the connection.
+ * The API's answers are never kept here. This file also
  *  - shows a push (sent by apps-script/Push.gs through Firebase Cloud
  *    Messaging as a data-only message) as a notification, and
  *  - opens the site at the item's deep link when it is tapped.
@@ -224,6 +226,72 @@ async function breadFetch(request) {
 
 }
 
+/* =========================================================
+   THE SITE OFFLINE: the home, the account, and what they load
+========================================================= */
+
+const SITE_CACHE = 'site-v1';       // keep.js has the same name
+const SLOW_MS = 6000;
+const SITE_FILE = /^\/(?:content\.json|assets\/(?:(?:js|css|fonts|vendor|img)\/[\w/.-]{1,120}\.(?:m?js|css|woff2|webp|png|svg)))$/;
+const MAX_KEPT = 300 * 1024;
+
+/* the page is one copy whatever its ?query and #hash ('/' and '/index.html' are the same page) */
+function sitePage(path) {
+
+  if (path === '/' || path === HOME) return HOME;
+  if (path === '/account/' || path === '/account/index.html') return '/account/';
+  return '';
+
+}
+
+function siteKind(request) {
+
+  if (request.method !== 'GET' || (request.headers && request.headers.has('range'))) return '';
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || /^\/admin\//.test(url.pathname)) return '';
+  if (request.mode === 'navigate') return sitePage(url.pathname) ? 'page' : 'other';
+  return SITE_FILE.test(url.pathname) ? 'file' : '';
+
+}
+
+const needsNet = kept => new Response(NEEDS_NET + (kept ? KEPT_LINKS : '<p>جرّب تاني لما النت يرجع.</p>') + '</html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+
+const NEEDS_NET = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>محتاج نت</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:14px;padding:24px;text-align:center;font:17px/1.7 Cairo,system-ui,sans-serif;color:#eef3fa;background:#020914}h1{margin:0;font-size:1.5rem}p{margin:0;color:#b9c6d8}a{display:block;padding:13px 20px;border-radius:14px;color:#1b1306;background:#d7aa50;font-weight:700;text-decoration:none}a+a{color:#eef3fa;background:#0b2a4c}</style>
+<h1>الصفحة دي محتاجة نت</h1>`;
+const KEPT_LINKS = '<p>كود حضورك والصفحة الرئيسية شغالين من غيره.</p><a href="/account/#me/attendance">افتح كود حضوري</a><a href="/">الصفحة الرئيسية</a>';
+
+async function siteFetch(request, kind, wait) {
+
+  const path = new URL(request.url).pathname;
+  const key = self.location.origin + (kind === 'page' ? sitePage(path) : path);
+  const kept = async () => ((await caches.has(SITE_CACHE)) ? (await caches.open(SITE_CACHE)).match(key) : undefined);
+  const net = fetch(request).then(response => {
+    // kept only where keep.js already keeps the site (a signed-in member's device); never a big file
+    if (response.status === 200 && kind !== 'other' && !(Number(response.headers.get('content-length')) > MAX_KEPT)) {
+      const copy = response.clone();
+      wait(caches.has(SITE_CACHE).then(on => on && caches.open(SITE_CACHE).then(cache => cache.put(key, copy))).catch(() => {}));
+    }
+    return response;
+  });
+  if (kind === 'other') return net.catch(async () => needsNet(await caches.has(SITE_CACHE)));
+  let timer = 0;
+  const slow = new Promise(done => { timer = setTimeout(() => done(kept()), SLOW_MS); }).then(copy => copy || net);
+  try {
+    return await Promise.race([net, slow]);
+  }
+  catch (error) {
+    const copy = await kept();
+    if (copy) return copy;
+    if (kind === 'page') return needsNet(false);
+    throw error;
+  }
+  finally {
+    clearTimeout(timer);
+  }
+
+}
+
 self.addEventListener('fetch', event => {
 
   const request = event.request;
@@ -231,10 +299,14 @@ self.addEventListener('fetch', event => {
     event.respondWith(breadFetch(request));
     return;
   }
-  // the one indirect file: answered from the network as always, kept only for the section's page
-  if (request.method === 'GET' && request.url === self.location.origin + '/assets/js/icons-brand.js') {
-    event.respondWith(breadClient(event).then(bread => (bread ? breadFetch(request) : fetch(request))));
+  const kind = siteKind(request);
+  if (!kind) return;
+  // the one indirect file: kept in the section's own copy when its page asked for it
+  if (request.url === self.location.origin + '/assets/js/icons-brand.js') {
+    event.respondWith(breadClient(event).then(bread => (bread ? breadFetch(request) : siteFetch(request, kind, p => p))));
+    return;
   }
+  event.respondWith(siteFetch(request, kind, promise => event.waitUntil(promise)));
 
 });
 

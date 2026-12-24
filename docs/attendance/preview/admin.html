@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>معاينة الحضور في الأدمن</title>
+<link rel="stylesheet" href="../../../admin/admin.css">
+<script src="../../../admin/look.js"></script>
+<style>
+  body { padding: 16px; }
+  .at-wrap { display: grid; gap: 16px; max-width: 1080px; margin-inline: auto; }
+  .at-title { margin: 0; font-size: 1.5rem; }
+  .at-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .at-bar .btn { flex: 1 1 150px; }
+  .at-pts { display: flex; align-items: center; gap: 8px; flex: none; }
+  .at-pts .input { width: 76px; text-align: center; }
+  .at-line { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 2px; }
+  .at-line + .at-line { border-block-start: 1px solid var(--p-line-3); }
+  .at-line__face { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; font-weight: 800; color: var(--gold-hi); background: var(--p-acc-soft); }
+  .at-line__body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .at-line__body small { color: var(--text-3); }
+</style>
+</head>
+<body>
+<main class="at-wrap" id="at"></main>
+<script>
+  var people = [['كيرلس سامي عادل', '٧:١٢ م', 'مينا', 10], ['مارينا عادل فؤاد', '٧:١٥ م', 'مينا', 10], ['يوسف هاني رزق', '٧:٢٠ م', 'مريم', 20], ['بيشوي نادر كمال', '٧:٣١ م', 'بالاسم، مريم', 10]];
+  var line = function (p, end) { return '<div class="at-line"><span class="at-line__face">' + p[0][0] + '</span><span class="at-line__body"><b>' + p[0] + '</b><small>' + p[1] + '، سجّله ' + p[2] + '</small></span>' + end + '</div>'; };
+  var kpi = function (k, v) { return '<div class="kpi"><small>' + k + '</small><b>' + v + '</b></div>'; };
+  var day = '<h1 class="at-title">الحضور</h1>' +
+    '<div class="y8-kpis">' + kpi('حضروا', '٤') + kpi('خدام سجّلوا', '٢') + kpi('أخدوا نقط', '٠') + kpi('يوم الاجتماع', 'الأحد') + '</div>' +
+    '<section class="card p8-card"><div class="p8-card__head"><div class="p8-card__titles"><h2 class="card__title">الأحد ٢٧ ديسمبر</h2><p class="card__hint">النقط مش بتتضاف غير لما تدوس «ضيف النقط».</p></div></div>' +
+    '<div class="at-bar"><button class="btn">يوم تاني</button><button class="btn">نفس النقط للكل</button><button class="btn">سجّل حد بالاسم</button></div>' +
+    '<div>' + people.map(function (p) { return line(p, '<label class="at-pts"><input class="input" inputmode="numeric" aria-label="نقط ' + p[0] + '" value="' + p[3] + '"><span>نقطة</span></label>'); }).join('') + '</div>' +
+    '<div class="at-bar"><button class="btn btn--primary">ضيف النقط لـ ٤</button></div></section>';
+  var servant = '<h1 class="at-title">مينا عادل</h1><section class="card p8-card"><div class="p8-card__head"><div class="p8-card__titles"><h2 class="card__title">نوع الحساب</h2><p class="card__hint">الخادم يقدر يسجّل حضور المخدومين، ومش بياخد نقط. نقطه القديمة بتتجمد ومش بتتمسح.</p></div></div>' +
+    '<div class="seg" role="radiogroup" aria-label="نوع الحساب"><label class="seg__opt"><input type="radio" name="k"><span>مخدوم</span></label><label class="seg__opt"><input type="radio" name="k" checked><span>خادم</span></label></div></section>';
+  document.getElementById('at').innerHTML = new URLSearchParams(location.search).get('s') === 'servant' ? servant : day;
+</script>
+</body>
+</html>

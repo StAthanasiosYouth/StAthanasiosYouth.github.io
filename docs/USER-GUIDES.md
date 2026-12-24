@@ -23,6 +23,7 @@ The home page has a second, separate way to learn it: the spotlight tour «خد 
 - **A section that shows «قريبًا» and then opens** (the games corner today): update its step to say what it really does now. This belongs to that section's own launch, not to a later cleanup.
 - **Ordis** (live 2026-12-10, chat opened 2026-12-11, `docs/ordis/ORDIS.md`): the tour's `ordis` step (`since: 3`, tour v3) says you can talk to him, that he can be wrong, and to keep personal data out. The privacy page has his section (#ordis). The picture guide (`home`) does not show him. A change to what he knows or keeps updates the tour step and the privacy section in the same change.
 - A feature is not done if the guides or the tour become out of date because of it. Nobody has to ask for this.
+- **Attendance** (2026-12-24, `docs/attendance/README.md`): members get `my-attendance`, servants get `my-scanner` (a guide of its own, so having seen one never hides the other). Tour v4 adds the `scanner` step (`since: 4`), shown only where the servant's button exists.
 - Every change to the steps raises `TOUR.v` in `tour/plan.js`. A new step worth showing to people who already took the tour gets `since: <new v>`, and `<new v>` goes into `TOUR.news`.
 
 ### The account has its own spotlight tour, under the same rule
@@ -67,7 +68,7 @@ Every new page explains itself the first time it opens. A list and the page it o
 «حسابي»:
 
 - Its first page has the walkthrough right after signing in: the guide `account` (`guides/account.js`), the same look as every guide, opened by `assets/js/account/onboard.js`. Its seen-state belongs to the account: it is kept on the server (`POST /v1/account/onboarded`) and applies on every device. The first page ends with a «شرح «حسابي»» button that replays it, and «الدعم الفني» ← «إزاي تستخدم حسابك» opens it too.
-- Each of its sections has its own guide, `my-*`: حجوزاتي، مسابقاتي ونتايجي، نقاطي والمتجر، طلباتي، بياناتي، الإشعارات، أمان الحساب، الدعم الفني.
+- Each of its sections has its own guide, `my-*`: كود حضوري (a servant gets the scanner's steps instead: `ctx.servant`)، حجوزاتي، مسابقاتي ونتايجي، نقاطي والمتجر، طلباتي، بياناتي، الإشعارات، أمان الحساب، الدعم الفني.
 
 Pages with no guide:
 

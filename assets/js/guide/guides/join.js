@@ -1,7 +1,7 @@
 /*
- * «مميزات الحساب» — the short first guide after «اعمل حساب» (Stage 02 §3): why an account, in five pictures, then
+ * «مميزات الحساب» — the short first guide after «اعمل حساب» (Stage 02 §3): why an account, in six pictures, then
  * straight to making it. Only what an account really gives today (accounts, competitions and points, the store, the
- * bookings, the emails); the posters are earlier events, labelled as such.
+ * bookings, the attendance code, the emails); the posters are earlier events, labelled as such.
  */
 
 export default {
@@ -58,6 +58,16 @@ export default {
           h('span', { class: 'gd-ticket__top' }, h('b', {}, 'حجزك'), h('span', { class: 'gd-ticket__st' }, h('em', { class: 'gd-ticket__wait' }, 'قيد المراجعة'), h('em', { class: 'gd-ticket__ok' }, ic('check'), 'مؤكد'))),
           h('span', { class: 'gd-ticket__bar' }, h('i', {})),
           h('span', { class: 'gd-ticket__pay' }, 'دفعت ', h('b', {}, ar(600)), ' من ' + ar(900) + ' جنيه')))
+    },
+    {
+      kicker: 'كود الحضور',
+      title: 'احضر… وحضورك يتسجل',
+      text: 'حسابك ليه كود QR بتاعك إنت. وريه للخادم وإنت داخل الاجتماع أو وإنت خارج، وحضورك يتسجل في ثانية. وتقدر تنزّله على موبايلك وتفتحه من غير نت.',
+      look: 'zoom',
+      pre: ['assets/img/guide/attendance-qr.webp'],
+      art: ({ h, img }) => h('div', { class: 'gd-stack' },
+          h('div', { class: 'gd-pass' }, h('b', { class: 'gd-pass__name' }, 'اسمك هنا'), img('assets/img/guide/attendance-qr.webp', 'gd-pass__qr')),
+          h('span', { class: 'gd-eg gd-eg--corner' }, 'مثال'))
     },
     {
       kicker: 'كل جديد يوصلك',

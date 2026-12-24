@@ -136,6 +136,26 @@ test('cards, the person\'s lines, the earlier talk', async () => {
   assert.doesNotMatch(p, /@|01\d{9}/);
 });
 
+test('attendance: a servant gets the scanner; a member gets a joke and their own code; a visitor is sent to sign in', async () => {
+  const { cardsOf, mineLines } = await import('../src/ordis/mine.js');
+  const base = { points: null, season: '', bookings: [], results: [], orders: [] };
+  const servant = { ...base, servant: true };
+  const member = { ...base, servant: false };
+  const scanner = mine => cardsOf('أهو ⟦card:scanner⟧ ⟦card:pass⟧', { bread: null, mine, meeting: null }).cards.map(c => c.href);
+  assert.deepEqual(scanner(servant), ['/account/#me/scanner', '/account/#me/attendance']);
+  // whatever the brain wrote, a member never gets the scanner
+  assert.deepEqual(scanner(member), ['/account/#me/attendance']);
+  assert.deepEqual(scanner(null), []);
+  assert.match(mineLines(servant)[0], /خادم في الأسرة/);
+  assert.match(mineLines(member)[0], /مش خادم/);
+  const p = who => systemPrompt({ site: 'x', page: '/', who, today: '2026-12-24' });
+  assert.match(p({ firstName: 'مينا', account: { is_servant: 1 } }), /card:scanner/);
+  assert.doesNotMatch(p({ firstName: 'مينا', account: { is_servant: 1 } }), /بقيت خادم/);
+  assert.match(p({ firstName: 'كيرلس', account: { is_servant: 0 } }), /بقيت خادم وأنا مش عارف/);
+  assert.doesNotMatch(p({ firstName: 'كيرلس', account: { is_servant: 0 } }), /card:scanner/);
+  assert.match(p(null), /بقيت خادم وأنا مش عارف/);
+});
+
 test('the person\'s numbers and today\'s bread read the real tables without failing', async () => {
   const { mineOf, breadOfToday } = await import('../src/ordis/mine.js');
   const { h } = await world();

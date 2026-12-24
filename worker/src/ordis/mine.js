@@ -52,7 +52,7 @@ export async function mineOf(ctx, account, settings) {
   const now = Date.now();
   const wall = wallOf(now);
   const today = wall.slice(0, 10);
-  const out = { points: null, season: '', bookings: [], results: [], orders: [] };
+  const out = { servant: !!account.is_servant, points: null, season: '', bookings: [], results: [], orders: [] };
   const season = await activeSeason(db).catch(() => null);
   const [balance, history, orders, booked] = await Promise.all([
     season ? retry(() => db.prepare(`SELECT COALESCE(SUM(l.amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL}`).bind(account.id, season.id).first('n')).catch(() => null) : null,
@@ -73,7 +73,7 @@ const STATUS = { pending: 'مستني التأكيد', confirmed: 'متأكد', 
 /* the brain's lines about the person */
 export function mineLines(m) {
   if (!m) return [];
-  const out = [];
+  const out = [m.servant ? 'اللي بيكلمك خادم في الأسرة (بيسجّل حضور المخدومين بسكانر الحضور).' : 'اللي بيكلمك مخدوم، مش خادم.'];
   if (m.points !== null) out.push('نقطه في موسم «' + m.season + '»: ' + m.points + ' نقطة (التفاصيل في «نقاطي» ⟦/points/⟧).');
   else out.push('مفيش موسم نقط شغال دلوقتي.');
   if (m.bookings.length) out.push('حجوزاته الجاية: ' + m.bookings.map(b => b.event + (b.startAt ? ' [' + b.startAt.slice(0, 10) + ']' : '') + ' — ' + (STATUS[b.status] || b.status) + (b.left ? '، باقي عليه ' + b.left + ' جنيه' : '')).join(' | ') + ' (في «حسابي» ⟦/account/⟧).');
@@ -94,7 +94,8 @@ export function breadLines(b) {
   ].filter(Boolean);
 }
 
-/* the cards a reply may carry: ⟦card:bread⟧ ⟦card:points⟧ ⟦card:booking⟧ ⟦card:meeting⟧ → data the tab draws */
+/* the cards a reply may carry: ⟦card:bread⟧ ⟦card:points⟧ ⟦card:booking⟧ ⟦card:meeting⟧
+   ⟦card:scanner⟧ (a servant's only) ⟦card:pass⟧ (the person's own attendance code) → data the tab draws */
 export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
   const cards = [];
   // a picture from the site (public.js digest): only keys it listed, at most one
@@ -110,7 +111,10 @@ export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
     else if (kind === 'booking' && mine && mine.bookings.length) {
       const b = mine.bookings[0];
       cards.push({ kind, title: b.event, sub: (b.startAt ? b.startAt.slice(0, 10) + ' · ' : '') + (STATUS[b.status] || b.status), text: b.left ? 'باقي ' + b.left + ' جنيه' : '', href: '/account/', go: 'افتح حجوزاتي' });
-    } else if (kind === 'meeting' && meeting) cards.push({ kind, title: meeting.title, sub: meeting.when, text: meeting.place, href: '/', spot: 'meeting', go: 'شوفه في الصفحة' });
+    } else if (kind === 'scanner' && mine && mine.servant) cards.push({ kind, title: 'سكانر الحضور', sub: 'وجّه الكاميرا على كود المخدوم', href: '/account/#me/scanner', go: 'افتح السكانر' });
+    // never the scanner for a member, whatever the brain wrote: their own code instead
+    else if ((kind === 'pass' || kind === 'scanner') && mine && !cards.some(c => c.kind === 'pass')) cards.push({ kind: 'pass', title: 'كود حضوري', sub: 'وريه للخادم وإنت داخل أو وإنت خارج', href: '/account/#me/attendance', go: 'افتح الكود' });
+    else if (kind === 'meeting' && meeting) cards.push({ kind, title: meeting.title, sub: meeting.when, text: meeting.place, href: '/', spot: 'meeting', go: 'شوفه في الصفحة' });
     return '';
   });
   return { text: text.replace(/\s{2,}/g, ' ').trim(), cards };

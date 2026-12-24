@@ -7,6 +7,7 @@
  *    every place in one sheet. Every other page (account, «نقاطي», a service page, an event, a competition) keeps
  *    its own top bar with the Home icon and the account icon, and no bottom bar (owner, 2026-11-04).
  *    Wide screens keep today's navigation.
+ *    A servant also has «السكانر» there (owner, 2026-12-24): the attendance scanner, one tap from the home page.
  *  - The top bar's «ارجع للموقع» shows as a Home icon (nav.css; the link and its text stay for no-JS and the
  *    builders' markup). It and «الرئيسية» go back in history when the page before was the home page, so the
  *    visitor lands where they were; otherwise they open the home page.
@@ -17,7 +18,7 @@
  * admin's preview). Imported once by each page's entry module: mountNav().
  */
 
-import { accountBadge } from './account/link.js';
+import { accountBadge, readPass } from './account/link.js';
 import { homePath } from './home-path.js';
 
 const ROOT = new URL('../../', import.meta.url);
@@ -28,6 +29,7 @@ const ICONS = {
   home: ['M4 10.6 12 4l8 6.6V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5h-6v5.5H5.5A1.5 1.5 0 0 1 4 19z', 'M4 10.6 12 4l8 6.6'],
   calendar: ['M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V7.5A2.5 2.5 0 0 1 6 5z', 'M3.5 9.5h17M8 3v4M16 3v4M8 13.5h2M14 13.5h2M8 16.5h2'],
   trophy: ['M8 4h8v5a4 4 0 0 1-8 0z', 'M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v3.5M8.5 20.5h7M9.5 16.5h5'],
+  scan: ['M7 7h10v10H7z', 'M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4.5 12h15'],
   more: ['M5.5 4.5h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM14.5 13.5h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z', 'M5.5 4.5h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM14.5 4.5h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM5.5 13.5h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM14.5 13.5h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z']
 };
 /* the home page's sections «الفعاليات» lands on, the first one that is showing */
@@ -255,7 +257,7 @@ function tab(href, name, word, cls) {
   if (href) link.href = href;
   else link.type = 'button';
   link.dataset.tab = name;
-  link.append(icon({ events: 'calendar', comps: 'trophy', more: 'more' }[name] || 'home'));
+  link.append(icon({ events: 'calendar', comps: 'trophy', more: 'more', scanner: 'scan' }[name] || 'home'));
   const label = document.createElement('span');
   label.className = 'tabbar__word';
   label.textContent = word;
@@ -453,6 +455,17 @@ function buildBar() {
   more.setAttribute('aria-haspopup', 'dialog');
   more.addEventListener('click', () => openMore(more));
   bar.append(more);
+  // «السكانر»: the servants' only (what the account last said about this member, kept on the device: attendance/store.js)
+  const scanner = tab(new URL('account/#me/scanner', ROOT).href, 'scanner', 'السكانر', 'tabbar__fixed');
+  const forServant = () => {
+    const pass = readPass();
+    if (pass && pass.servant) { if (!scanner.isConnected || scanner.parentNode !== bar) more.before(scanner); }
+    else scanner.remove();
+    bar.classList.toggle('tabbar--servant', !!(pass && pass.servant));
+    placeLens(bar, true);
+  };
+  forServant();
+  for (const type of ['athanasios:attendance', 'storage', 'pageshow']) addEventListener(type, forServant);
   // the tab of the page you are on takes you to its top
   bar.addEventListener('click', event => {
     const link = event.target.closest('[data-tab]');

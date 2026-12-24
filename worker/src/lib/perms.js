@@ -158,6 +158,12 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/participants/:id/dob': 'participants.manage',
   'POST /v1/admin/participants/:id/eligibility': 'participants.manage',
   // Primary Admin only, checked inside (§12.3)
+  'POST /v1/admin/participants/:id/role': 'participants.manage',
+  'GET /v1/admin/attendance': 'participants.view',
+  'POST /v1/admin/attendance/add': 'participants.edit',
+  'POST /v1/admin/attendance/remove': 'participants.edit',
+  'POST /v1/admin/attendance/points': 'points.edit',
+  'POST /v1/admin/attendance/settings': 'participants.manage',
   'POST /v1/admin/participants/:id/view-password': 'participants.view',
   'POST /v1/admin/participants/:id/reset-password': 'participants.manage',
   'GET /v1/admin/participants/:id/avatar': 'participants.view',

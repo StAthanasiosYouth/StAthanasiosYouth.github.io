@@ -268,7 +268,7 @@ export async function adminSeasonPreview(ctx) {
   const { rows, key } = await totalsOf(db, id);
   const settings = Object.fromEntries((await retry(() => db.prepare("SELECT key, value FROM settings WHERE key IN ('age_min', 'age_max', 'age_warn_days')").all())).results.map(r => [r.key, r.value]));
   const rules = rulesFrom(settings);
-  const people = rows.length ? (await retry(() => db.prepare('SELECT DISTINCT p.id, p.birth_date, p.status, p.eligibility_override FROM participants p JOIN points_ledger l ON l.participant_id = p.id WHERE l.season_id = ?').bind(id).all())).results : [];
+  const people = rows.length ? (await retry(() => db.prepare('SELECT DISTINCT p.id, p.birth_date, p.status, p.eligibility_override, p.is_servant FROM participants p JOIN points_ledger l ON l.participant_id = p.id WHERE l.season_id = ?').bind(id).all())).results : [];
   const guests = new Set(people.filter(p => eligibility(p, rules).state === 'guest').map(p => p.id));
   const frozen = rows.filter(r => guests.has(r.participant_id) && r.final > 0);
   return { season: seasonView(season), participants: rows.length, total: rows.reduce((n, r) => n + r.final, 0), frozen: { participants: frozen.length, total: frozen.reduce((n, r) => n + r.final, 0) }, key };

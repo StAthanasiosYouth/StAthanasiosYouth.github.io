@@ -108,6 +108,7 @@ export function accountViewOf(account, settings, now = Date.now()) {
     avatar: account.avatar_key ? account.avatar_version : null,
     onboarded: !!account.onboarded_at,
     tint: tintOf(account),
+    servant: !!account.is_servant,
     eligible: e.state === 'eligible',
     eligibility: { state: e.state, soon: e.soon, leavesAt: e.soon ? e.leavesAt : null }
   };

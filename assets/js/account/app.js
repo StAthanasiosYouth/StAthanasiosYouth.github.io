@@ -838,6 +838,14 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
     main.dataset.state = 'loading';
     const config = await call('GET', '/v1/account/config');
     if (!config.ok) {
+      if (config.code === 'network' && readSession(local, tab)) {
+        // no connection: the attendance code and the scanner still work
+        try {
+          await (await import('../attendance/offline.js')).openOffline(main, { retry: start });
+          return;
+        }
+        catch { /* not kept on this device yet */ }
+      }
       viewBroken();
       return;
     }

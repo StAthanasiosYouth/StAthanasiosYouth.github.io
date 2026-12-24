@@ -378,6 +378,11 @@ html[data-ak="light"] .gd-again--church .gd-again__btn svg { stroke: #8e2a2f; }
 .gd-chip.is-on { background: rgb(var(--gd-acc)); color: #0b0816; border-color: transparent; }
 .gd-chips--rail { flex-wrap: nowrap; overflow: hidden; justify-content: flex-start; max-width: 100%; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
 .gd-b { font-style: normal; }
+
+/* «كود حضوري»: the member's attendance code */
+.gd-pass { display: grid; justify-items: center; gap: 10px; padding: 16px 18px 18px; border: 1px solid rgba(var(--gold-hi-rgb), .5); border-radius: 26px; background: radial-gradient(80% 50% at 100% 100%, rgba(var(--gold-rgb), .22), transparent 70%), linear-gradient(160deg, #0f3a6b, #071a35 60%); box-shadow: 0 26px 60px rgba(0, 0, 0, .45); }
+.gd-pass__name { font-size: 1.05rem; color: rgb(var(--gold-hi-rgb)); }
+.gd-pass__qr { width: min(46vw, 200px); height: auto; aspect-ratio: 1; border: 4px solid rgb(var(--gold-rgb)); border-radius: 20px; background: #fff; }
 .gd-pulse { animation: gd-call 2.2s ease-in-out .8s infinite; }
 .gd-grid { display: grid; grid-template-columns: repeat(var(--c, 3), 1fr); gap: 8px; width: min(100%, 540px); }
 .gd-grid--ways { --c: 4; }

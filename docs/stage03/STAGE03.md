@@ -66,6 +66,7 @@ Each film shows the real flow end to end with demo data, including the site befo
 ## Not filmed yet (real features, candidates for the next films)
 
 Publish history/versions, booking review and money, the media library, youth accounts, daily bread, links/place/contacts, mobile push.
+«الحضور» and «نوع الحساب» (2026-12-24): built for the 27 December opening; the written guide (`attendance`) went in with them, the film follows once the owner has used the screen and its look has settled.
 Each gets a film under the DoD rule when it is next touched, or earlier on the owner's order.
 
 ## Release

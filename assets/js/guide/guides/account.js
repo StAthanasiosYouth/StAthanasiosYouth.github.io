@@ -1,7 +1,7 @@
 /*
  * «حسابي» — the first-time walkthrough, right after signing in (account/onboard.js opens it; its seen-state is on
- * the server, so it shows once on every device). The same six things as before, in the site's guide: the account
- * home, results and points (a guest: no points), bookings, the photo, emails and support, and signing out.
+ * the server, so it shows once on every device). Six things, in the site's guide: the account home, the attendance
+ * code, results and points (a guest: no points), bookings, the photo, and last emails, support and signing out.
  * ctx: { person: { firstName, photo }, guest }. The person's own name and photo are used; the rest is «مثال».
  */
 
@@ -29,6 +29,16 @@ export default {
             seq(h('div', { class: 'gd-member__band' },
               h('span', {}, h('b', {}, ar(180)), 'نقطة'), h('span', {}, h('b', {}, ar(1)), 'حجز جاي'), h('span', {}, h('b', {}, ar(3)), 'مسابقات'))))),
           seq(h('span', { class: 'gd-b gd-b--ghost' }, ic('clock'), 'باقي ' + ar(300) + ' جنيه على رحلة')),
+          h('span', { class: 'gd-eg gd-eg--corner' }, 'مثال'))
+      },
+      {
+        kicker: 'كود حضوري',
+        title: 'كود حضورك',
+        text: 'ده كود QR بتاعك. وريه للخادم وإنت داخل الاجتماع أو وإنت خارج، وحضورك يتسجل. بيفتح من غير نت، وتقدر تنزّله على موبايلك.',
+        look: 'zoom',
+        pre: ['assets/img/guide/attendance-qr.webp'],
+        art: ({ h, img }) => h('div', { class: 'gd-stack' },
+          h('div', { class: 'gd-pass' }, h('b', { class: 'gd-pass__name' }, name || 'اسمك'), img('assets/img/guide/attendance-qr.webp', 'gd-pass__qr')),
           h('span', { class: 'gd-eg gd-eg--corner' }, 'مثال'))
       },
       {
@@ -69,24 +79,15 @@ export default {
       },
       {
         kicker: 'الإشعارات والدعم',
-        title: 'الإشعارات والدعم',
-        text: 'اختار الإيميلات اللي تحب توصلك، ومن «لون الموقع» اختار اللون اللي يريحك. ولو في بيانات غلط أو مشكلة، الدعم الفني بيحلها معاك.',
+        title: 'الإشعارات والدعم والخروج',
+        text: 'اختار الإيميلات اللي تحب توصلك، ومن «لون الموقع» اختار اللون اللي يريحك. ولو في مشكلة، الدعم الفني بيحلها معاك. ولو الجهاز مش بتاعك، «خروج وانسَ الجهاز ده» من أمان الحساب.',
         look: 'drop',
         art: ({ h, ic, seq }) => h('div', { class: 'gd-stack' },
           seq(h('div', { class: 'gd-rows gd-rows--wide' },
             h('span', { class: 'gd-row' }, 'النتايج والنقط', h('i', { class: 'gd-sw gd-row__end is-on' })),
-            h('span', { class: 'gd-row' }, 'دخول من جهاز جديد', h('i', { class: 'gd-sw gd-row__end' })))),
+            h('span', { class: 'gd-row' }, 'دخول من جهاز جديد', h('i', { class: 'gd-sw gd-row__end' })),
+            h('span', { class: 'gd-row' }, ic('shield'), h('span', {}, 'خروج وانسَ الجهاز ده', h('small', {}, 'جهاز مش بتاعك'))))),
           h('span', { class: 'gd-pill gd-pill--ok' }, ic('whatsapp'), 'الدعم الفني: واتساب أو مكالمة'))
-      },
-      {
-        kicker: 'لما تخلص',
-        title: 'لما تخلص',
-        text: '«خروج» لو الجهاز بتاعك. ولو الجهاز مش بتاعك، «خروج وانسَ الجهاز ده» من أمان الحساب.',
-        look: 'rise',
-        art: ({ h, ic, seq }) => h('div', { class: 'gd-stack' },
-          seq(h('div', { class: 'gd-rows gd-rows--wide' },
-            h('span', { class: 'gd-row' }, ic('logout'), h('span', {}, 'خروج', h('small', {}, 'جهازك، وهيفتكر إيميلك'))),
-            h('span', { class: 'gd-row' }, ic('shield'), h('span', {}, 'خروج وانسَ الجهاز ده', h('small', {}, 'جهاز مش بتاعك'))))))
       }
     ];
   }

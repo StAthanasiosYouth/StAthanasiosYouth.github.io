@@ -12,7 +12,7 @@ export async function ageOutNotices(env, now = Date.now()) {
   const settings = Object.fromEntries((await retry(() => db.prepare("SELECT key, value FROM settings WHERE key IN ('MEMBER_EMAIL', 'accounts_mode', 'age_min', 'age_max', 'age_warn_days')").all())).results.map(r => [r.key, r.value]));
   if (settings.MEMBER_EMAIL !== '1' || settings.accounts_mode !== 'on') return 0;
   const rules = rulesFrom(settings);
-  const people = (await retry(() => db.prepare(`SELECT p.id, p.birth_date, p.status, p.eligibility_override FROM participants p
+  const people = (await retry(() => db.prepare(`SELECT p.id, p.birth_date, p.status, p.eligibility_override, p.is_servant FROM participants p
     WHERE p.status = 'active' AND p.email_verified_at IS NOT NULL
       AND (SELECT COALESCE(SUM(l.amount), 0) FROM points_ledger l WHERE l.participant_id = p.id AND l.season_id = (SELECT id FROM seasons WHERE status = 'active')) > 0`).all())).results;
   const stmts = [];
