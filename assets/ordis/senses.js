@@ -253,15 +253,17 @@
     /* he never covers an open window of the site (the opening, the welcome, a guide, a sheet): while one is open
        he moves off its text and buttons, and comes back to his place when they are all closed */
     let covering = false;
+    // an old browser throws on a selector it doesn't know (:popover-open), and he would then cover every window
+    const POPOVER = window.CSS && CSS.supports && CSS.supports('selector(:popover-open)') ? ', [popover]:popover-open' : '';
     function watchCover() {
-      const open = [...document.querySelectorAll('dialog[open], [popover]:popover-open, [role="dialog"], [aria-modal="true"], .ic')].filter(d => !mine(d) && d.offsetWidth > 0 && getComputedStyle(d).visibility !== 'hidden' && !(d.parentElement && d.parentElement.closest('dialog[open], [role="dialog"], .ic')));
+      const open = [...document.querySelectorAll('dialog[open]' + POPOVER + ', [role="dialog"], [aria-modal="true"], .ic')].filter(d => !mine(d) && d.offsetWidth > 0 && getComputedStyle(d).visibility !== 'hidden' && !(d.parentElement && d.parentElement.closest('dialog[open], [role="dialog"], .ic')));
       if (open.length) {
         covering = true;
         if (open.some(d => /أورديس/.test(d.textContent || ''))) return;   // the tour is showing HIM: he holds still in its light
         // text and controls only: the opening's moving picture wall must not chase him around
         //   and pictures too (never over a saint's icon), but not the big moving ones of the opening's wall
         const vw = document.documentElement.clientWidth;
-        const rects = open.flatMap(d => [...d.querySelectorAll('h1, h2, h3, p, button, a, input, textarea, select, label, img, svg, picture')]
+        const rects = open.flatMap(d => [...d.querySelectorAll('h1, h2, h3, p, dt, dd, button, a, input, textarea, select, label, img, svg, picture')]
           .filter(n => !n.closest('.ic__hall, [class*="wall"], [class*="marquee"]'))
           .map(n => n.getBoundingClientRect())
           .filter(r => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.width < vw * 0.7));
