@@ -395,7 +395,7 @@
       '<button type="button" class="ochat-x" aria-label="اقفل" title="اقفل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></header>' +
       '<div class="ochat-body"><div class="ochat-log" role="log" aria-live="polite"></div><button type="button" class="ochat-new">رسالة جديدة ↓</button></div><div class="ochat-chips"></div>' +
       '<form><input maxlength="500" autocomplete="off" enterkeyhint="send" aria-label="رسالتك لأورديس" placeholder="اكتب لأورديس أي حاجة…"><button type="submit" class="ochat-send" aria-label="ابعت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12L4 4l3 8-3 8z" fill="currentColor"/></svg></button></form>' +
-      '<footer><p class="ochat-note" aria-live="off"></p><p class="ochat-credit">تم برمجة الذكاء الاصطناعي ده بواسطة <b>مينا زكريا</b> ✨</p></footer>';
+      '<footer><p class="ochat-note" aria-live="off"></p><p class="ochat-credit">تم برمجة الذكاء الاصطناعي ده بواسطة <b>شباب الأسرة</b> ✨</p></footer>';
     document.body.appendChild(chat);
     if (window.OrdisTop) OrdisTop.lift(chat);
     log = chat.querySelector('.ochat-log');
