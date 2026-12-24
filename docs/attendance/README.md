@@ -7,7 +7,8 @@ Approved by the owner 2026-12-24. Look: `shots/` (approved mock-ups; `preview/` 
 - Every youth account has one fixed code. The QR is a link to the site: `/#att/<16 characters>`. It holds no data, and after `#` it never reaches a server log.
 - The member shows it from «حسابي» → «كود حضوري», or from the picture they saved. It opens offline.
 - A servant reads it with the phone's own camera or with «سكانر الحضور» (bottom bar and account, servants only). A card shows who it is; «سجّل الحضور», or at once if the servant ticked that.
-- One attendance per person per day (Cairo day). The member gets «تم تسجيل حضورك في الاجتماع اليوم».
+- It opens by itself on the published meeting's day (weekday, a session on another date, a cancelled one) and that day ends at 5:00, so a meeting that passes midnight stays one day. The admin's «اقفل التسجيل» / «افتح التسجيل» wins until the same 5:00 (setting `attendance_switch`, the last forty, so a scan sent later is judged by its own evening).
+- One attendance per person per day (Cairo day, from 5:00 to 5:00). The member gets «تم تسجيل حضورك في الاجتماع اليوم».
 - Anyone who isn't a servant sees no data about the person, whatever they scan.
 - Points are never automatic: an admin gives them in «الشباب» → «الحضور», once per person per day. A servant earns none; the old ones are frozen, not deleted.
 
@@ -21,7 +22,7 @@ Approved by the owner 2026-12-24. Look: `shots/` (approved mock-ups; `preview/` 
 
 | Part | File |
 |---|---|
-| Table and setting | `worker/migrations/0051_attendance.sql` (`attendance_weekday`, default Sunday) |
+| Table and setting | `worker/migrations/0051_attendance.sql` (`attendance_weekday`: used only while no content is published) |
 | Routes and rules | `worker/src/account/attendance.js` |
 | Member and scanner pages, card, queue | `assets/js/attendance/`, `assets/css/attendance.css` |
 | Admin | `apps-script/AdminAccounts.html` (`attendanceView`, «نوع الحساب»), `AdminStyles.html` `.att…` |

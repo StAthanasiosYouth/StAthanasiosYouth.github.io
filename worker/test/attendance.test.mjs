@@ -8,7 +8,9 @@ import { cairoText } from '../src/lib/db.js';
 const KEYS = { PW_PEPPER: 'pepper-test', PW_KEY: Buffer.alloc(32, 7).toString('base64'), OTP_PEPPER: 'otp-test', ACCOUNT_PAD_MS: '0' };
 const P = 'p@example.com', A = 'a@example.com';
 const DAY = 86400000;
-const today = () => cairoText(Date.now()).slice(0, 10);
+const HOUR = 3600000;
+const dayAt = ms => cairoText(ms - 5 * HOUR).slice(0, 10);   // the meeting's day ends at 5 in the morning
+const today = () => dayAt(Date.now());
 const weekday = d => new Date(d + 'T12:00:00Z').getUTCDay();
 let serial = 100;
 
@@ -93,7 +95,7 @@ test('a scan kept without a connection keeps its time and its day; too old, and 
   const r = await s.call('POST', 'attendance/record', { code, at });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.record.at, at);
-  assert.equal(r.body.record.day, cairoText(at).slice(0, 10));
+  assert.equal(r.body.record.day, dayAt(at));
   assert.equal((await m.mine()).body.today, null, 'last week\'s row is not today\'s');
   assert.equal((await w.admin('GET', 'attendance?day=' + r.body.record.day)).body.people[0].late, true);
   assert.equal((await s.call('POST', 'attendance/record', { code, at })).body.already, true, 'sent twice');
@@ -105,16 +107,83 @@ test('a scan kept without a connection keeps its time and its day; too old, and 
   assert.equal(ahead.body.record.day, today(), 'a phone clock that runs ahead');
 });
 
-test('outside the meeting day a scan is refused, and the admin can change the day', async () => {
+const publish = async (w, meeting, sessions = []) => {
+  await w.h.db.prepare("DELETE FROM published_revisions").run();
+  await w.h.db.prepare("INSERT INTO published_revisions (id, kind, key, rev, hash, body, live, publish_id, published_at) VALUES ('rev-1', 'content', 'site', 1, 'h', ?, 1, 'pub-1', 0)").bind(JSON.stringify({ meeting, sessions })).run();
+};
+
+test('the day is the published meeting\'s: its weekday, a session on another date, a cancelled one', async () => {
   const w = await world();
   const s = await w.member('مريم سمير نبيل', true), m = await w.member();
   const code = (await m.mine()).body.code;
-  const other = (weekday(today()) + 1) % 7;
-  assert.equal((await w.admin('POST', 'attendance/settings', { weekday: 7 })).status, 400);
-  assert.equal((await w.admin('POST', 'attendance/settings', { weekday: other })).status, 200);
-  assert.equal((await s.call('POST', 'attendance/record', { code })).status, 409);
-  assert.equal((await s.call('POST', 'attendance/look', { code })).body.meetingDay, false);
+  const now = weekday(today()), other = (now + 1) % 7;
+  const open = async () => (await s.call('POST', 'attendance/look', { code })).body.meetingDay;
+  await publish(w, { day: other });
+  const no = await s.call('POST', 'attendance/record', { code });
+  assert.equal(no.status, 409, 'the published day wins over the old setting');
+  assert.match(no.body.message, /يوم الاجتماع بس/);
+  assert.equal(await open(), false);
+  assert.equal((await m.mine()).body.weekday, other);
+  await publish(w, { day: other }, [{ date: today(), status: 'normal' }]);
+  assert.equal(await open(), true, 'this week it is today');
+  await publish(w, { day: now }, [{ date: today(), status: 'cancelled' }]);
+  assert.equal(await open(), false);
+  await publish(w, { day: now, skipDates: [today()] });
+  assert.equal(await open(), false);
   assert.equal((await w.admin('POST', 'attendance/add', { personId: m.id, day: today() })).status, 200, 'the admin still can');
+  await publish(w, { day: now });
+  assert.equal(await open(), true);
+});
+
+test('a meeting that passes midnight is one day, until 5 in the morning', async () => {
+  const w = await world();
+  const s = await w.member('مريم سمير نبيل', true), a = await w.member(), b = await w.member(), c = await w.member();
+  const codes = [];
+  for (const x of [a, b, c]) codes.push((await x.mine()).body.code);
+  // the newest Cairo midnight that is at least 6 hours behind us; the evening before it is the meeting's
+  let night = Date.now() - 6 * HOUR;
+  while (cairoText(night).slice(11, 13) !== '00') night -= HOUR;
+  night -= Number(cairoText(night).slice(14, 16)) * 60000;
+  const evening = cairoText(night - 4 * HOUR).slice(0, 10);
+  await publish(w, { day: weekday(evening) });
+  const at = async (code, ms) => s.call('POST', 'attendance/record', { code, at: ms });
+  assert.equal((await at(codes[0], night - 4 * HOUR)).body.record.day, evening);
+  const late = await at(codes[1], night + HOUR);
+  assert.equal(late.status, 200, JSON.stringify(late.body));
+  assert.equal(late.body.record.day, evening, '1:00 after midnight is still that meeting');
+  assert.equal((await at(codes[0], night + HOUR)).body.already, true, 'before and after midnight: once');
+  assert.equal((await at(codes[2], night + 5 * HOUR + 120000)).status, 409, 'after 5:00 it is another day');
+});
+
+test('the admin\'s switch: closes and opens now, a scan is judged by its own time, and it goes back by itself', async () => {
+  const w = await world();
+  const s = await w.member('مريم سمير نبيل', true), a = await w.member(), b = await w.member();
+  const code = (await a.mine()).body.code, code2 = (await b.mine()).body.code;
+  const now = weekday(today());
+  await publish(w, { day: now });
+  assert.equal((await w.admin('POST', 'attendance/settings', { weekday: 1 })).status, 400);
+  assert.equal((await w.admin('POST', 'attendance/settings', { open: 1 })).status, 400);
+  const before = Date.now() - 1000;
+  const shut = await w.admin('POST', 'attendance/settings', { open: false });
+  assert.equal(shut.status, 200, JSON.stringify(shut.body));
+  let state = (await w.admin('GET', 'attendance')).body;
+  assert.deepEqual([state.open, state.switched, state.plannedToday, state.day], [false, true, true, today()]);
+  const no = await s.call('POST', 'attendance/record', { code });
+  assert.equal(no.status, 409);
+  assert.match(no.body.message, /المسؤول قفل/);
+  assert.match((await s.call('POST', 'attendance/look', { code })).body.closed, /المسؤول قفل/);
+  if (dayAt(before) === today()) assert.equal((await s.call('POST', 'attendance/record', { code: code2, at: before })).status, 200, 'scanned before it was closed, sent after');
+  await publish(w, { day: (now + 1) % 7 });
+  assert.equal((await w.admin('POST', 'attendance/settings', { open: true })).status, 200);
+  assert.equal((await s.call('POST', 'attendance/record', { code })).status, 200, 'opened on a day that is not the meeting\'s');
+  // yesterday's switch says nothing about today
+  await w.h.db.prepare("UPDATE settings SET value = json_array(json_object('at', ?, 'open', json('true'))) WHERE key = 'attendance_switch'").bind(Date.now() - DAY).run();
+  state = (await w.admin('GET', 'attendance')).body;
+  assert.deepEqual([state.open, state.switched], [false, false]);
+  for (let i = 0; i < 45; i++) await w.admin('POST', 'attendance/settings', { open: i % 2 === 0 });
+  const kept = JSON.parse(await w.h.db.prepare("SELECT value FROM settings WHERE key = 'attendance_switch'").first('value'));
+  assert.equal(kept.length, 40);
+  assert.equal(kept.at(-1).open, true, 'the newest is kept');
 });
 
 test('undo: the servant\'s own, today; not another\'s, and not after points', async () => {
@@ -179,7 +248,7 @@ test('a servant: no points (earlier ones frozen, not deleted), and back again', 
 test('the admin routes need their grants; people by name gives names only', async () => {
   const w = await world();
   const s = await w.member('مريم سمير نبيل', true), m = await w.member('كيرلس سامي عادل');
-  for (const [method, path, body] of [['GET', 'attendance'], ['POST', 'attendance/add', { personId: m.id, day: today() }], ['POST', 'attendance/remove', { id: 'att-aaaaaaaa' }], ['POST', 'attendance/points', { day: today(), items: [] }], ['POST', 'attendance/settings', { weekday: 0 }], ['POST', `participants/${m.id}/role`, { servant: true }]]) {
+  for (const [method, path, body] of [['GET', 'attendance'], ['POST', 'attendance/add', { personId: m.id, day: today() }], ['POST', 'attendance/remove', { id: 'att-aaaaaaaa' }], ['POST', 'attendance/points', { day: today(), items: [] }], ['POST', 'attendance/settings', { open: true }], ['POST', `participants/${m.id}/role`, { servant: true }]]) {
     assert.equal((await w.admin(method, path, body, A)).status, 403, path);
   }
   const found = (await s.call('GET', 'attendance/people?q=' + encodeURIComponent('كيرلس'))).body.people;

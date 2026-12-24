@@ -25,10 +25,13 @@ const local = () => store('localStorage');
 const tab = () => store('sessionStorage');
 export const session = () => readSession(local(), tab());
 const changed = () => dispatchEvent(new Event(CHANGED));
-const cairoDay = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(ms));
+// the meeting's day ends at 5 in the morning, as on the server: 1:00 on Monday still belongs to Sunday's meeting
+const cairoDay = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(ms - 5 * 3600000));
 export const timeText = ms => new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 export const dayText = ms => new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(ms));
-export const isMeetingDay = weekday => DAYS[weekday] === undefined || new Date(cairoDay(Date.now()) + 'T12:00:00Z').getUTCDay() === weekday;
+/* open now, as far as this device knows: what the server said today, else the meeting's weekday */
+export const openNow = pass => (typeof pass.open === 'boolean' && pass.day === cairoDay(Date.now()) ? pass.open
+  : DAYS[pass.weekday] === undefined || new Date(cairoDay(Date.now()) + 'T12:00:00Z').getUTCDay() === pass.weekday);
 
 /* the reply's body, or { ok: false, code: 'network' }: no answer in time is no connection */
 export async function ask(method, path, body) {
@@ -63,7 +66,7 @@ export async function refreshPass() {
   const reply = await ask('GET', '');
   const now = session();
   if (!reply.ok || !saved || !now || now.email !== saved.email) return reply;
-  const pass = { email: saved.email, code: reply.code, name: reply.name, servant: reply.servant, weekday: reply.weekday, today: reply.today, day: cairoDay(Date.now()), at: Date.now() };
+  const pass = { email: saved.email, code: reply.code, name: reply.name, servant: reply.servant, weekday: reply.weekday, open: reply.meetingDay, today: reply.today, day: cairoDay(Date.now()), at: Date.now() };
   try {
     const shared = tab() && readSession(null, tab());
     (shared ? tab() : local()).setItem(PASS_KEY, JSON.stringify(pass));

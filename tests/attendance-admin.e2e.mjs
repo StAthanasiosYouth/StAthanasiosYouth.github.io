@@ -103,15 +103,25 @@ test('by name, then the same points for all give only the new one; taking a reco
   await page.evaluate(() => A.closeSheet());
 });
 
-test('another day, and the meeting\'s own weekday', async () => {
+test('open and close by hand; another day says which day the meeting is', async () => {
   await sleep(400);
+  const was = await page.$eval('[data-att-gate]', n => n.dataset.attGate);
+  const other = was === 'open' ? 'closed' : 'open';
+  await act('att-gate');
+  await until(x => document.querySelector('[data-att-gate]')?.dataset.attGate === x, other);
+  await sleep(400);
+  await clean('switched ' + other);
+  await page.screenshot({ path: SHOTS + '10-gate-' + other + '.png' });
+  await act('att-gate');
+  await until(x => document.querySelector('[data-att-gate]')?.dataset.attGate === x, was);
+  assert.equal(JSON.parse(raw.prepare("SELECT value FROM settings WHERE key = 'attendance_switch'").get().value).length, 2);
+  await sleep(400);
+  await page.screenshot({ path: SHOTS + '10-gate-' + was + '.png' });
   await act('att-days');
   await until(() => document.querySelector('[data-att-day]'));
-  await page.evaluate(() => { const s = [...document.querySelectorAll('dialog[open] select')].pop(); s.value = '5'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await until(() => /^الأحد/.test(document.querySelector('.att-hero h2').textContent));
-  assert.equal(raw.prepare("SELECT value FROM settings WHERE key = 'attendance_weekday'").get().value, '5');
-  raw.exec("UPDATE settings SET value = '0' WHERE key = 'attendance_weekday'");
-  await page.evaluate(() => A.closeSheet());
+  assert.match(await text('dialog[open] .note'), /يوم الاجتماع دلوقتي الأحد/);
+  await page.evaluate(() => document.querySelector('[data-att-day]').click());
+  await until(() => document.querySelectorAll('.att-p').length === 6);
 });
 
 test('an account becomes a servant and comes back', async () => {

@@ -1088,14 +1088,28 @@
     var hero = el('section', { class: 'att-hero' },
       el('div', { class: 'att-ring' }, el('span', {}, el('b', { 'data-att-count': '', text: ar(people.length) }), 'حضروا')),
       el('div', {},
-        el('h2', { text: (weekdayOf(d.day) === d.weekday ? 'اجتماع ' : '') + attDay(d.day) }),
+        el('h2', { text: (d.meeting ? 'اجتماع ' : '') + attDay(d.day) }),
         el('p', { text: !people.length ? 'لسه محدش اتسجل.' : people.length === 1 ? 'اتسجل ' + attTime(first.at) : 'أول واحد ' + attTime(first.at) + '، وآخر واحد ' + attTime(last.at) }),
         byWhom.length ? el('div', { class: 'att-facts' }, byWhom.map(function (x) { return el('span', {}, el('bdi', { text: x.name }), ' سجّل ' + ar(x.n)); })) : null),
       el('div', { class: 'att-hero__acts' },
         el('button', { class: 'btn', type: 'button', 'data-act': 'att-days', text: 'يوم تاني', onclick: daysSheet }),
         d.can.edit ? el('button', { class: 'btn', type: 'button', 'data-act': 'att-add', text: 'سجّل حد بالاسم', onclick: addSheet }) : null));
 
-    if (!people.length) return [hero, el('section', { class: 'card p8-card' }, el('div', { class: 'p8-empty' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('users')), el('b', { text: 'لسه مفيش حضور في اليوم ده.' })))];
+    /* --- open or closed now: by itself on the meeting's day, or by hand until 5 in the morning --- */
+    var gate = el('section', { class: 'att-gate' + (d.open ? ' is-open' : ''), 'data-att-gate': d.open ? 'open' : 'closed' },
+      el('span', { class: 'att-gate__ic', 'aria-hidden': 'true' }, icon(d.open ? 'check' : 'lock')),
+      el('div', {},
+        el('h3', { text: d.open ? 'التسجيل مفتوح دلوقتي' : 'التسجيل مقفول دلوقتي' }),
+        el('p', { text: d.open ? 'هيقفل لوحده الساعة ٥ الصبح.' : d.switched ? 'إنت قفلته. هيفتح لوحده الاجتماع الجاي.' : 'بيفتح لوحده يوم الاجتماع، يوم ' + WEEKDAYS[d.weekday] + '.' })),
+      d.can.settings ? el('button', { class: 'btn' + (d.open ? '' : ' btn--primary'), type: 'button', 'data-act': 'att-gate', text: d.open ? 'اقفل التسجيل' : 'افتح التسجيل', onclick: function (event) {
+        A.withBusy(event.currentTarget, api('POST', 'attendance/settings', { open: !d.open })).then(function (reply) {
+          A.toast(reply.open ? 'التسجيل اتفتح ✓' : 'التسجيل اتقفل ✓');
+          if (reply.open) Y.attDay = d.today;
+          return load();
+        }).catch(function (error) { A.fail(error); });
+      } }) : null);
+
+    if (!people.length) return [hero, gate, el('section', { class: 'card p8-card' }, el('div', { class: 'p8-empty' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('users')), el('b', { text: 'لسه مفيش حضور في اليوم ده.' })))];
 
     /* --- the people --- */
     var total = el('b', { 'data-att-total': '' });
@@ -1218,21 +1232,17 @@
       function go(day) { A.closeSheet().then(function () { Y.attDay = day; load(); }); }
       var pick = el('input', { class: 'input', type: 'date', max: cairoToday(), value: d.day, 'aria-label': 'اختار يوم' });
       pick.addEventListener('change', function () { if (/^\d{4}-\d{2}-\d{2}$/.test(pick.value) && pick.value <= cairoToday()) go(pick.value); });
-      var weekday = d.can.settings ? select(WEEKDAYS.map(function (name, i) { return [String(i), name]; }), String(d.weekday), 'يوم الاجتماع') : null;
-      if (weekday) weekday.addEventListener('change', function () {
-        api('POST', 'attendance/settings', { weekday: Number(weekday.value) }).then(function () { A.toast('يوم الاجتماع بقى ' + WEEKDAYS[Number(weekday.value)] + ' ✓'); return load(); }).catch(function (error) { A.fail(error, errors); });
-      });
       A.dirty = false;
       A.openSheet('يوم تاني', [errors,
         d.days.length ? el('div', { class: 'att-pick' }, d.days.map(function (x) {
           return el('button', { class: 'att-pick__b', type: 'button', 'data-att-day': x.day, 'aria-current': x.day === d.day ? 'date' : null, onclick: function () { go(x.day); } }, el('b', { text: attDay(x.day) }), el('small', { text: ar(x.n) + ' حضروا' }));
         })) : null,
-        el('div', { class: 'form' }, A.field('أو اختار يوم', pick, ''), weekday ? A.field('يوم الاجتماع الثابت', weekday, 'اللي بيتسجل فيه الحضور كل أسبوع.') : null)], []);
+        el('div', { class: 'form' }, A.field('أو اختار يوم', pick, '')), el('p', { class: 'note', text: 'يوم الاجتماع دلوقتي ' + WEEKDAYS[d.weekday] + '. لو غيّرته من إعدادات «الاجتماع» ونشرت، الحضور بيمشي معاه لوحده.' })], []);
     }
 
     var canGive = d.can.points && waiting.length;
     sum();
-    return [hero, el('section', { class: 'card p8-card' },
+    return [hero, gate, el('section', { class: 'card p8-card' },
       el('div', { class: 'p8-card__head' },
         el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: 'اللي حضروا' }), el('p', { class: 'card__hint', text: 'تحت كل اسم: مين الخادم اللي سجّله. النقط مش بتتضاف غير لما تدوس الزرار تحت.' })),
         canGive ? el('div', { class: 'p8-card__acts' }, el('button', { class: 'btn btn--ghost', type: 'button', 'data-act': 'att-same', text: 'نفس النقط للكل', onclick: sameForAll })) : null),

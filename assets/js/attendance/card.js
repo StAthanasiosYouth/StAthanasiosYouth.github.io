@@ -12,7 +12,7 @@ import { h } from '../dom.js';
 import { play } from '../sound.js';
 import { ic, arch, fillArch } from '../account/parts.js';
 import { goSignIn } from '../account/link.js';
-import { ask, face, readPass, refreshPass, autoOn, setAuto, enqueue, unqueue, watchQueue, session, timeText, isMeetingDay, DAYS } from './store.js';
+import { ask, face, readPass, refreshPass, autoOn, setAuto, enqueue, unqueue, watchQueue, session, timeText, openNow, DAYS } from './store.js';
 
 const ROOT = new URL('../../../', import.meta.url);
 const FAIL = 'حصلت مشكلة. جرّب تاني.';
@@ -130,7 +130,7 @@ export async function openCard(who) {
     };
     const offline = pass => {
       if (!pass || !pass.servant) { message('محتاج نت', 'وصّل النت وافتح الكود تاني.', button('تمام', true, close)); return; }
-      if (!isMeetingDay(pass.weekday)) { message('مش يوم الاجتماع', 'التسجيل بيشتغل يوم الاجتماع بس، يوم ' + DAYS[pass.weekday] + '.', button('تمام', true, close)); return; }
+      if (!openNow(pass)) { message('التسجيل مقفول', 'التسجيل بيشتغل يوم الاجتماع بس، يوم ' + DAYS[pass.weekday] + '.', button('تمام', true, close)); return; }
       if (!who.code) { message('محتاج نت', 'التسجيل بالاسم محتاج نت. الكود بيشتغل من غيره.', button('تمام', true, close)); return; }
       if (autoOn()) { saved(null); return; }
       draw(h('div', { class: 'at-card__who' }, h('span', { class: 'at-card__ic' }, ic('wifi')), h('h1', { class: 'at-card__name' }, 'إنت من غير نت'),
@@ -155,13 +155,13 @@ export async function openCard(who) {
       if (!session()) { refused({ code: 'session' }); return; }
       const pass = readPass();
       // records at once: one request, no card to read first
-      if (who.code && autoOn() && pass && pass.servant && isMeetingDay(pass.weekday)) { await record(null); return; }
+      if (who.code && autoOn() && pass && pass.servant && openNow(pass)) { await record(null); return; }
       const reply = await ask('POST', '/look', who.code ? { code: who.code } : { id: who.id });
       if (!reply.ok) { refused(reply); return; }
       if (!pass) refreshPass();
       if (reply.record) { recorded(reply.person, reply.record, true); return; }
       if (!reply.meetingDay) {
-        draw(personOf(reply.person), say('التسجيل بيشتغل يوم الاجتماع بس، يوم ' + reply.meetingName + '.'), h('div', { class: 'at-btns at-btns--one' }, button('تمام', true, close)));
+        draw(personOf(reply.person), say(reply.closed || 'التسجيل بيشتغل يوم الاجتماع بس، يوم ' + reply.meetingName + '.'), h('div', { class: 'at-btns at-btns--one' }, button('تمام', true, close)));
         return;
       }
       if (autoOn()) { await record(reply.person); return; }
