@@ -221,7 +221,12 @@ test('the member\'s open page finds out by itself', async () => {
   await wordIn(page, '.at-done', 'تم تسجيل حضورك');
   await axe(page, 'done');
   await shot(page, '3-done');
+  await sleep(5000);
+  assert.ok(await page.$('.at-done'), 'it stays');
+  // the meeting's day ends while the page is open
   await wipe();
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) { try { const v = JSON.parse(localStorage[k]); if (v && v.code && v.today) localStorage[k] = JSON.stringify({ ...v, day: '2026-01-04' }); } catch { /* not the pass */ } } });
+  await page.waitForFunction(() => !document.querySelector('.at-done') && document.querySelector('[data-att-save]'), { timeout: 26000 });
   await page.close();
 });
 
@@ -233,7 +238,10 @@ test('the site\'s scanner reads the code from the camera; by name; never twice',
   await page.waitForFunction(() => !document.querySelector('.at-dialog'));
   await sleep(400);
   await shot(page, '6-scanner');
-  await wordIn(page, '.at-card', 'متسجل قبل كده', 9000);
+  await wordIn(page, '.at-card', 'تم تسجيل الحضور بالفعل', 9000);
+  assert.equal(await page.$('.at-card .btn--primary'), null, 'no gold button once recorded');
+  await sleep(700);
+  await shot(page, '5-already');
   await press(page, 'تمام');
   await page.waitForFunction(() => !document.querySelector('.at-dialog'));
   await press(page, 'سجّل بالاسم من غير كود');

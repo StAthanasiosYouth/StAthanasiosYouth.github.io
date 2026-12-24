@@ -95,8 +95,14 @@ export async function openCard(who) {
       result = 'recorded';
       play('success');
       buzz(60);
-      draw(personOf(p), ok(already ? 'متسجل قبل كده، الساعة ' + timeText(record.at) : 'تم تسجيل الحضور'),
-        h('div', { class: 'at-btns' + (already ? ' at-btns--one' : '') }, button('تمام', true, close), already ? null : button('تراجع', false, async () => {
+      if (already) {
+        // the green words stand where the gold button was: nothing is left to press by mistake (owner 2026-12-24)
+        draw(personOf(p), say('اتسجل النهارده الساعة ' + timeText(record.at) + '.'),
+          h('div', { class: 'at-btns at-btns--one at-btns--already' }, ok('تم تسجيل الحضور بالفعل'), button('تمام', false, close)), check());
+        return;
+      }
+      draw(personOf(p), ok('تم تسجيل الحضور'),
+        h('div', { class: 'at-btns' }, button('تمام', true, close), button('تراجع', false, async () => {
           busy(true);
           const reply = await ask('POST', '/undo', { id: record.id });
           if (!reply.ok) { wrong(reply); return; }

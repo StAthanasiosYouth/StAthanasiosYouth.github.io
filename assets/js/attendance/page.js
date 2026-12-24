@@ -75,7 +75,9 @@ export async function passView({ sessionOver, offline = false } = {}) {
   const started = Date.now();
   const watch = async () => {
     if (!view.isConnected) return;
-    if (!document.hidden && !shownDone && navigator.onLine !== false && !(await update())) return;
+    // recorded: it stays until the meeting's day ends, then this page left open goes back to the plain code
+    if (shownDone) { const now = readPass(); if (now) draw(now); }
+    else if (!document.hidden && navigator.onLine !== false && !(await update())) return;
     setTimeout(watch, Date.now() - started < 240000 ? 4000 : 20000);
   };
   if (kept) setTimeout(async () => { if (offline || await update()) setTimeout(watch, 4000); }, 0);

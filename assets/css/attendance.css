@@ -58,6 +58,7 @@
 .at-say[role="alert"] { color: var(--carmine-hi); }
 .at-btns { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
 .at-btns--one { grid-template-columns: 1fr; }
+.at-btns--already .at-ok { min-height: 54px; margin: 0; padding: 8px 12px; border: 1px solid rgba(166, 239, 200, .45); }
 .at-btns .btn { min-height: 54px; margin: 0; }
 .at-btns .btn--primary { color: var(--gold-ink); border-color: transparent; background: linear-gradient(180deg, rgb(var(--gold-f6dda0-rgb)), var(--gold) 55%, rgb(var(--gold-b98a35-rgb))); }
 .at-btns .btn:disabled { opacity: .6; cursor: progress; }
