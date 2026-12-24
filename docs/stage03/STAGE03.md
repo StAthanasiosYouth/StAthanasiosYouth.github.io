@@ -18,10 +18,10 @@ Definition of Done (permanent): **Admin Video Tutorial updates are part of the D
 | `layout` ترتيب الصفحة وإخفاء الأقسام | الصفحة والصور | content.edit | 64 s · 9.7 MB | 71 s · 11.6 MB |
 | `event-new` إزاي تعمل فعالية جديدة | الفعاليات والحجوزات | events.add / events.edit | 106 s · 13.3 MB | 108 s · 16.5 MB |
 | `comp-new` مسابقة جديدة في ٣ خطوات | المسابقات والنقاط | competitions.add | 62 s · 7.7 MB | 61 s · 9.0 MB |
-| `team-add` إزاي تضيف خادم للإدارة | الفريق والإعدادات | accounts.manage | 69 s · 9.7 MB | 75 s · 11.6 MB |
+| `team-add` إزاي تضيف خادم للإدارة | الفريق والإعدادات | accounts.manage | 113 s · 15.1 MB | 123 s · 18.6 MB |
 | `activity` سجل النشاط | الفريق والإعدادات | activity.view | 25 s · 3.9 MB | 24 s · 4.1 MB |
 
-Total ≈ 187 MB per bucket (two buckets ≈ 375 MB, well inside R2's free 10 GB). Posters (webp) 8–11 KB each.
+Total ≈ 191 MB per bucket (two buckets ≈ 375 MB, well inside R2's free 10 GB). Posters (webp) 8–11 KB each.
 Encoding: H.264 High, CRF 25, 30 fps, faststart; AAC 112 kb/s; −18 LUFS. The phone version is captured on a 390×844 phone panel, never cropped from the computer one.
 
 Each film shows the real flow end to end with demo data, including the site before/after where the change shows there
@@ -76,3 +76,4 @@ Each gets a film under the DoD rule when it is next touched, or earlier on the o
 - Left to the owner: watch a film signed in on a real phone and computer (I can't sign in, so playback through a real signed link wasn't checked live).
 - 2026-12-09 fix `e7484b2`: live posters/films showed broken — the panel CSP allowed images and media only from the site, and the files come from the Worker host. The host was added to `img-src`/`media-src`; a test now keeps them in step with `connect-src`.
 - Slow first open after a deploy is the 1.9 MB `admin-app.js` (≈520 KB gzipped, same size before Stage 03; tutorials add ≈22 KB) being fetched again from GitHub Pages. Tutorials load nothing on startup except one small list call after the home draws.
+- 2026-12-24 `team-add` re-made for the second Primary Admin and «اربط نفسك برقمك» (main `64ed678`, `45680bd`): both versions uploaded to both buckets; the other films were not touched.

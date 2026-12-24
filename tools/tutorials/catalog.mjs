@@ -35,7 +35,7 @@ export const CATALOG = [
     perm: ['events.add', 'events.edit'], ctx: ['events', 'sheet:event-edit'], guide: 'events' },
   { id: 'comp-new', cat: 'comps', title: 'مسابقة جديدة في ٣ خطوات', summary: 'الاسم والنوع، المواعيد، والرابط.',
     perm: ['competitions.add'], ctx: ['comps', 'sheet:comp-new'], guide: 'comp-new' },
-  { id: 'team-add', cat: 'team', title: 'إزاي تضيف خادم للإدارة', summary: 'الإيميل والدور الجاهز والمراجعة، ويدخل يلاقي الأقسام اللي دوره يسمح بيها بس.',
+  { id: 'team-add', cat: 'team', title: 'إزاي تضيف خادم للإدارة', summary: 'الإيميل والدور والمراجعة، وتربط نفسك برقمك، وتعمل أدمن أساسي تاني.',
     perm: ['accounts.manage'], ctx: ['settings-team', 'sheet:team-add'], guide: 'team-add' },
   { id: 'activity', cat: 'team', title: 'سجل النشاط', summary: 'مين عمل إيه وإمتى في اللوحة.',
     perm: ['activity.view'], ctx: ['activity'], guide: 'activity' }
