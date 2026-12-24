@@ -83,14 +83,14 @@ function markup() {
 </div>
 <span class="ic__flare"></span>
 <div class="ic__flash"></div>
-<div class="ic__brand">
+<div class="ic__brand"><div class="ic__col">
   <div class="ic__logo"><span class="ic__wave"></span><span class="ic__wave ic__wave--2"></span><img src="${logo}" alt=""></div>
   <p class="ic__name">أسرة البابا أثناسيوس</p>
   <p class="ic__sub">لخدمة شعب كنيستها الحبيبة في سفاجا</p>
   <p class="ic__slogan">كل اللي يخص اجتماعنا… في مكان واحد</p>
   <p class="ic__welcome">مرحبًا بك في تطبيق <b>أسرة البابا أثناسيوس</b> لخدمة شعب سفاجا</p>
-  <div class="ic__cta"><p><b>اعمل حسابك في دقيقة</b>علشان تتابع حجوزاتك ونقطك والمسابقات، ويوصلك كل جديد.</p><div class="ic__row"><a class="is-main" href="${asset('account/')}">اعمل حساب</a><button type="button" data-enter>ادخل الموقع</button></div></div>
-</div>
+  <div class="ic__cta"><p><b>اعمل حسابك في دقيقة</b><span class="ic__cta-more">علشان تتابع حجوزاتك ونقطك والمسابقات، ويوصلك كل جديد.</span></p><div class="ic__row"><a class="is-main" href="${asset('account/')}">اعمل حساب</a><button type="button" data-enter>ادخل الموقع</button></div></div>
+</div></div>
 <span class="ic__dawn" aria-hidden="true"></span>
 <div class="ic__gate">
   <video class="ic__film" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1"></video>
@@ -223,14 +223,42 @@ export function playCardIntro({ onEnd } = {}) {
     function placeChurch() {
       const ch = $('.ic__church');
       if (L.portrait) { ch.style.backgroundSize = ''; ch.style.backgroundPosition = ''; return; }
-      const r = $('.ic__logo').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const r = $('.ic__logo').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2 + $('.ic__brand').scrollTop;
       const k = Math.max(W / 1134, H / 543) * 1.18;
       ch.style.backgroundSize = (1134 * k) + 'px auto';
       ch.style.backgroundPosition = (cx - 567 * k) + 'px ' + (cy - 160 * k) + 'px';
     }
+    /* the height the person really sees, in any browser: bars that shrink the page are in the root's own height, bars
+       laid over it only in the visual viewport (× scale: a pinch is not a bar) */
+    function view() {
+      const full = root.clientHeight || innerHeight, v = window.visualViewport;
+      const seen = v ? Math.min(full, v.height * v.scale) : full;
+      const below = full - seen > 2 ? full - seen : 0;
+      root.style.setProperty('--vh', (full - below) / 100 + 'px');
+      root.style.setProperty('--below', below + 'px');
+    }
+    /* the welcome fits that height: close the gaps, then the pictures a little, then drop the secondary lines. What
+       is still too tall (a tiny screen, a huge font) scrolls a little under the docked buttons. */
+    const FITS = [[1, 1], [0.8, 1], [0.6, 0.94], [0.4, 0.88], [0.4, 0.88, 'is-short'], [0.25, 0.8, 'is-short', 'is-shorter']];
+    function fit() {
+      const brand = $('.ic__brand'), col = $('.ic__col'), name = $('.ic__name'), plaques = root.querySelectorAll('.ic__saint');
+      for (const [air, pic, ...names] of FITS) {
+        root.style.setProperty('--air', air);
+        root.style.setProperty('--pic', pic);
+        for (const n of ['is-short', 'is-shorter']) root.classList.toggle(n, names.includes(n));
+        // standing up, the saints' names sit beside the logo: the family's name never climbs onto them
+        brand.style.setProperty('--push', '0px');
+        if (L.portrait) {
+          const low = Math.max(...[...plaques].map(p => p.offsetTop + p.offsetHeight));
+          brand.style.setProperty('--push', Math.max(0, low - name.offsetTop) + 'px');
+        }
+        if (col.offsetHeight <= brand.clientHeight + 1) break;
+      }
+    }
     function layout() {
       sizeCanvas();
-      const portrait = W / H < 0.8;
+      view();
+      const portrait = W / H <= 0.8 || W <= 480;      // as the sheet's media query
       let cw, s, rz, pw;
       if (portrait) {
         cw = Math.min(0.9 * W, 760);
@@ -249,6 +277,7 @@ export function playCardIntro({ onEnd } = {}) {
       QXr = L.QX; QYr = L.QY;
       root.style.setProperty('--cw', cw + 'px');
       root.style.setProperty('--pw', pw + 'px');
+      fit();
       placeChurch();
     }
     const tf = (z, rz, sc, rx, ry) => `translateZ(${z}px) rotateZ(${rz}deg) scale(${sc}) rotateX(${rx}deg) rotateY(${ry}deg)`;
@@ -332,11 +361,16 @@ export function playCardIntro({ onEnd } = {}) {
       }, 120);
     };
     addEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
+    document.fonts?.ready.then(() => { if (root.isConnected) fit(); });
+    // the saints go with the words when a small screen scrolls
+    $('.ic__brand').addEventListener('scroll', e => root.style.setProperty('--sy', e.target.scrollTop + 'px'), { passive: true });
 
     function end() {
       if (root.classList.contains('is-leaving')) return;
       cancelAnimationFrame(raf);
       removeEventListener('resize', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
       fadeMusic();
       sound && sound.stop();
       for (const n of [main, bar]) n && n.removeAttribute('inert');
