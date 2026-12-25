@@ -4318,8 +4318,11 @@
 
     // Phase 8 A2: the rail in its groups, with one light that glides to the current area
     if (!railLight) railLight = el('span', { class: 'rail__light', 'aria-hidden': 'true' });
+    var railTop = rail.scrollTop;
     rail.replaceChildren.apply(rail, [railLight].concat(railNav(A.visibleAreas().filter(function (a) { return a.key !== 'settings'; }))));
-    requestAnimationFrame(function () { moveRailLight(false); });
+    rail.scrollTop = railTop;
+    watchRail(rail);
+    requestAnimationFrame(function () { moveRailLight(false); showCurrentLink(rail); });
     // the phones' dock: the first four areas and «المزيد» (the rest, the settings, the account, sign-out)
     var docked = dockAreas();
     var inMain = docked.main.indexOf(current);
@@ -4661,6 +4664,7 @@
   function setRail(closed) {
     document.documentElement.setAttribute('data-rail', closed ? 'closed' : 'open');
     try { window.localStorage.setItem(RAIL_KEY, closed ? 'closed' : 'open'); } catch (ignored) { /* this device forgets */ }
+    railShown = '';
     renderNav();
   }
 
@@ -4683,7 +4687,43 @@
     if (instant) { void railLight.offsetHeight; railLight.classList.remove('is-instant'); }
   }
 
-  window.addEventListener('resize', function () { moveRailLight(true); });
+  window.addEventListener('resize', function () {
+    moveRailLight(true);
+    railShown = '';
+    var nav = document.getElementById('rail-nav');
+    if (nav) showCurrentLink(nav);
+  });
+
+  // a link that changes its size or place (a late font, a badge, the screen's height) takes the light along
+  var railWatch = window.ResizeObserver ? new ResizeObserver(function () { moveRailLight(false); railEdges(); }) : null;
+  function watchRail(nav) {
+    if (!nav.onscroll) nav.onscroll = railEdges;
+    if (!railWatch) return;
+    railWatch.disconnect();
+    railWatch.observe(nav);
+    Array.prototype.forEach.call(nav.children, function (n) { if (n !== railLight) railWatch.observe(n); });
+  }
+
+  // more areas than the screen's height: the list scrolls by itself and fades where there is more
+  function railEdges() {
+    var nav = document.getElementById('rail-nav');
+    if (!nav) return;
+    nav.classList.toggle('has-above', nav.scrollTop > 2);
+    nav.classList.toggle('has-below', nav.scrollTop + nav.clientHeight < nav.scrollHeight - 2);
+  }
+
+  // the current area stays in sight; only when it changes, so a list scrolled by hand is left alone
+  var railShown = '';
+  function showCurrentLink(nav) {
+    var current = nav.querySelector('.navlink[aria-current="page"]');
+    railEdges();
+    if (!current || railShown === A.area || !nav.clientHeight) return;
+    railShown = A.area;
+    var top = current.offsetTop;
+    var end = top + current.offsetHeight;
+    if (top < nav.scrollTop + 32) nav.scrollTop = top - 32;
+    else if (end > nav.scrollTop + nav.clientHeight - 32) nav.scrollTop = end - nav.clientHeight + 32;
+  }
 
   function railNav(items) {
     // each group together, in the order its areas have
