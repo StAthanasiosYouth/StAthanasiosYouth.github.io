@@ -191,6 +191,10 @@ export async function accountSignin(ctx) {
     if (seen.total > 0 && (!knownDevice || newCountry)) {
       signinStmts.push(memberEmailStmt(db, { kind: 'acct.dev', participantId: account.id, entityType: 'session', entityId: session.id, dedupeKey: 'acct:dev:' + session.id, now }));
     }
+    // an account an admin made: its welcome waits for the first sign-in, when the address is known to be its owner's
+    if (account.created_via === 'admin' && !account.onboarded_at && seen.total === 0) {
+      signinStmts.push(memberEmailStmt(db, { kind: 'acct.welcome', participantId: account.id, dedupeKey: 'acct:welcome:' + account.id, now }));
+    }
     await retry(() => db.batch(signinStmts));
     return { exists: true, session: { token: session.token, kind: session.kind, expiresAt: session.expiresAt }, account: accountViewOf(account, settings, now) };
   });
@@ -323,7 +327,8 @@ export async function accountRegisterVerify(ctx) {
       .bind(id, form.name, normName(form.name), form.email, pending.email_canon, now, form.phone, form.phoneNorm, form.birthDate, await passwordHash(ctx.env, password), await passwordEncrypt(ctx.env, id, 1, password), now, pending.ip_hash, now, now),
     db.prepare('INSERT INTO participant_audit (id, participant_id, at, actor, action) VALUES (?, ?, ?, ?, ?)').bind(randomId('pa-', 8), id, now, 'self', 'register'),
     activityStmt(db, { at: now, actor: 'account', action: 'account.register', entityType: 'participant', entityId: id, summary: 'حساب جديد' }),
-    db.prepare('DELETE FROM pending_registrations WHERE id = ?').bind(pendingId)
+    db.prepare('DELETE FROM pending_registrations WHERE id = ?').bind(pendingId),
+    memberEmailStmt(db, { kind: 'acct.welcome', participantId: id, dedupeKey: 'acct:welcome:' + id, now })
   ];
   try {
     await retry(() => db.batch(stmts));

@@ -1,0 +1,191 @@
+/*
+ * «الأعياد» (docs/GREETINGS.md): the feasts' days across years, the greeting that goes once by itself, what the admin
+ * changes, the message by hand, the bell's route. Real SQLite, real migrations, the real Worker routes.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { harness, fakeGoogle } from './helpers.mjs';
+import { forgetAccessToken } from '../src/push/fcm.js';
+import { pushHash } from '../src/push/devices.js';
+import { wallMs } from '../src/push/schedule.js';
+import { FEASTS, feastById, feastsOn, notKept, nextDay } from '../src/greet/feasts.js';
+import { greetTick, TITLE_MAX, BODY_MAX, OWN_PER_DAY } from '../src/greet/greet.js';
+import { scheduled } from '../src/scheduled.js';
+import { ROUTE_PERMS } from '../src/lib/perms.js';
+
+const KEYS = { PW_PEPPER: 'pepper-test', PW_KEY: Buffer.alloc(32, 7).toString('base64'), OTP_PEPPER: 'otp-test', ACCOUNT_PAD_MS: '0' };
+const P = 'p@example.com', A = 'a@example.com';
+const realNow = Date.now.bind(Date);
+const at = (day, hm) => { const t = wallMs(day + 'T' + hm); Date.now = () => t; return t; };
+test.afterEach(() => { Date.now = realNow; });
+
+const pem = async () => {
+  const pair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign']);
+  return '-----BEGIN PRIVATE KEY-----\n' + Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64') + '\n-----END PRIVATE KEY-----\n';
+};
+async function world({ on = true, environment = 'staging' } = {}) {
+  forgetAccessToken();
+  const ACCOUNT = JSON.stringify({ project_id: 'athanasios-test', client_email: 'push@athanasios-test.iam.gserviceaccount.com', private_key: await pem() });
+  const g = await fakeGoogle();
+  const h = harness({ env: { ENVIRONMENT: environment, ADMIN_EMAILS: '', FCM_SERVICE_ACCOUNT: ACCOUNT, ...KEYS } });
+  await h.db.prepare(`INSERT INTO admins (email, name, role, active, created_at) VALUES ('${P}', 'P', 'primary', 1, 0), ('${A}', 'A', 'admin', 1, 0)`).run();
+  const as = who => async (method, path, body) => h.call('/v1/admin/' + path, { method, body, headers: { authorization: 'Bearer ' + await g.sign(g.claims({ email: who, sub: 's-' + who })) }, fetch: g.fetch });
+  const setting = (key, value) => h.db.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, 0) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value).run();
+  await setting('PUSH_SENDER', 'worker');
+  if (on) await setting('GREET_NOTIFY', '1');
+  const device = async (n, audience = 'public', email = null) => {
+    const token = ('tok_greet_' + n + '_').padEnd(150, 'x');
+    await h.db.prepare("INSERT INTO push_devices (id, token, audience, email, topics, created_ms, last_ms) VALUES (?, ?, ?, ?, '[]', 1, 1)").bind(await pushHash(token), token, audience, email).run();
+  };
+  const sends = async () => (await h.db.prepare('SELECT * FROM push_sends ORDER BY started_ms').all()).results;
+  return { h, env: h.env, admin: as(P), helper: as(A), setting, device, sends, recent: () => h.call('/v1/greet/recent') };
+}
+
+test('the days, several years', () => {
+  const days = id => [2026, 2027, 2028].map(y => feastById(id).day(y));
+  assert.deepEqual(days('nativity'), ['2026-01-07', '2027-01-07', '2028-01-07'], '28 كيهك after a leap year: still 7 January');
+  assert.deepEqual(days('theophany'), ['2026-01-19', '2027-01-19', '2028-01-20']);
+  assert.deepEqual(days('palm'), ['2026-04-05', '2027-04-25', '2028-04-09']);
+  assert.deepEqual(days('easter'), ['2026-04-12', '2027-05-02', '2028-04-16']);
+  assert.deepEqual(days('ascension'), ['2026-05-21', '2027-06-10', '2028-05-25']);
+  assert.deepEqual(days('pentecost'), ['2026-05-31', '2027-06-20', '2028-06-04']);
+  assert.deepEqual(days('nayrouz'), ['2026-09-11', '2027-09-12', '2028-09-11']);
+  assert.deepEqual(days('virgin'), ['2026-08-22', '2027-08-22', '2028-08-22']);
+  // the Annunciation inside Holy Week is not kept
+  assert.ok(notKept(feastById('annunciation'), '2026-04-07'));
+  assert.equal(notKept(feastById('annunciation'), '2027-04-07'), null);
+  for (let y = 2026; y < 2060; y++) for (const f of FEASTS) {
+    const d = f.day(y);
+    assert.equal(d.slice(0, 4), String(y), f.id);
+    assert.ok(feastsOn(d).includes(f));
+  }
+  assert.equal(nextDay(feastById('nativity'), '2027-01-07'), '2027-01-07', 'today counts');
+  assert.equal(nextDay(feastById('nativity'), '2027-01-08'), '2028-01-07');
+});
+
+test('the first words fit a notification', () => {
+  for (const f of FEASTS) {
+    assert.ok(f.title.length <= TITLE_MAX && f.body.length <= BODY_MAX, f.id);
+  }
+});
+
+test('by itself: at its minute, once, to every public phone, and in the bell', async () => {
+  const w = await world();
+  await w.device(1); await w.device(2); await w.device(3, 'admin', P);
+  assert.equal(await greetTick(w.env, at('2027-01-06', '10:00')), null, 'the day before');
+  assert.equal(await greetTick(w.env, at('2027-01-07', '09:59')), null);
+  assert.deepEqual(await greetTick(w.env, at('2027-01-07', '10:00')), [{ id: 'nativity', targets: 2 }]);
+  assert.equal(await greetTick(w.env, at('2027-01-07', '10:00')), null, 'the same minute again');
+  assert.equal(await greetTick(w.env, at('2027-01-07', '10:05')), null);
+  const s = await w.sends();
+  assert.equal(s.length, 1);
+  assert.equal(s[0].audience, 'public');
+  const m = JSON.parse(s[0].message);
+  assert.equal(m.title, feastById('nativity').title);
+  assert.equal(m.url, '/#notifications');
+  const r = await w.recent();
+  assert.deepEqual(r.body.notes.map(n => [n.id, n.title, n.stamp]), [['greet-nativity-2027-01-07', feastById('nativity').title, '2027-01-07T10:00']]);
+  at('2027-01-10', '10:00');
+  assert.deepEqual((await w.recent()).body.notes, [], 'three days only');
+});
+
+test('off, off for one feast, too late, Holy Week: nothing goes', async () => {
+  const w = await world({ on: false });
+  await w.device(1);
+  assert.equal(await greetTick(w.env, at('2027-01-07', '10:00')), null, 'the switch is off after the migration');
+  assert.equal((await w.h.db.prepare("SELECT value FROM settings WHERE key = 'GREET_NOTIFY'").first()).value, '0');
+  await w.setting('GREET_NOTIFY', '1');
+  assert.equal(await greetTick(w.env, at('2027-01-07', '14:00')), null, 'opened hours after its time');
+  assert.equal((await w.admin('POST', 'greet/feast', { feast: 'theophany', on: false })).status, 200);
+  assert.equal(await greetTick(w.env, at('2027-01-19', '10:00')), null);
+  assert.equal(await greetTick(w.env, at('2026-04-07', '10:00')), null, 'the Annunciation in Holy Week');
+  assert.equal(await greetTick(w.env, at('2027-09-28', '10:00')), null, 'the Cross: off until turned on');
+  assert.equal((await w.sends()).length, 0);
+});
+
+test('a claim whose send never finished is taken again, without a second send', async () => {
+  const w = await world();
+  await w.device(1);
+  const t = at('2027-01-07', '10:00');
+  await greetTick(w.env, t);
+  await w.h.db.prepare("UPDATE greet_notes SET status = 'sending', sent_ms = NULL").run();
+  assert.equal(await greetTick(w.env, t + 60000), null, 'maybe still sending');
+  assert.deepEqual(await greetTick(w.env, t + 5 * 60000), [{ id: 'nativity', targets: 1 }]);
+  assert.equal((await w.sends()).length, 1);
+  assert.equal((await w.h.db.prepare('SELECT status FROM greet_notes').first()).status, 'sent');
+});
+
+test('the admin: the list, own words and time, back to the first words; what is refused', async () => {
+  const w = await world();
+  at('2026-12-25', '12:00');
+  const d = (await w.admin('GET', 'greet')).body;
+  assert.deepEqual(d.feasts.slice(0, 3).map(f => [f.id, f.day, f.coptic]), [['newyear', '2027-01-01', '23 كيهك'], ['nativity', '2027-01-07', '29 كيهك'], ['theophany', '2027-01-19', '11 طوبه']]);
+  assert.equal(d.feasts.length, FEASTS.length);
+  let r = await w.admin('POST', 'greet/feast', { feast: 'nativity', title: '  ميلاد   مجيد ', body: 'كلامي أنا', time: '18:30' });
+  let f = r.body.feasts.find(x => x.id === 'nativity');
+  assert.deepEqual([f.title, f.body, f.time, f.changed, f.on], ['ميلاد مجيد', 'كلامي أنا', '18:30', true, true]);
+  assert.equal(await greetTick(w.env, at('2027-01-07', '10:00')), null);
+  await greetTick(w.env, at('2027-01-07', '18:30'));
+  assert.equal((await w.recent()).body.notes[0].body, 'كلامي أنا', 'no phone at all: the bell still has it');
+  f = (await w.admin('GET', 'greet')).body.feasts.find(x => x.id === 'nativity');
+  assert.equal(f.day, '2028-01-07', 'gone today: the next one');
+  r = await w.admin('POST', 'greet/feast', { feast: 'nativity', reset: true });
+  f = r.body.feasts.find(x => x.id === 'nativity');
+  assert.deepEqual([f.title, f.time, f.changed], [feastById('nativity').title, '10:00', false]);
+  for (const b of [{ feast: 'nope', on: true }, { feast: 'easter' }, { feast: 'easter', title: ' ' }, { feast: 'easter', title: 'ا'.repeat(TITLE_MAX + 1) }, { feast: 'easter', body: 'ا'.repeat(BODY_MAX + 1) }, { feast: 'easter', time: '25:00' }, { feast: 'easter', on: 1 }]) {
+    assert.equal((await w.admin('POST', 'greet/feast', b)).status, 400, JSON.stringify(b).slice(0, 60));
+  }
+});
+
+test('a message by hand: everyone, once per form, also while the automatic ones are off; the limits', async () => {
+  const w = await world({ on: false });
+  await w.device(1); await w.device(2);
+  let t = at('2026-12-25', '12:00');
+  const msg = { key: 'abcdef123456', title: 'اجتماعنا النهارده', body: 'مستنيينكم الساعة ٧' };
+  let r = await w.admin('POST', 'greet/send', msg);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.result, { targets: 2, already: false });
+  assert.deepEqual([r.body.sent[0].title, r.body.sent[0].byHand, r.body.sent[0].status], [msg.title, true, 'sent']);
+  r = await w.admin('POST', 'greet/send', msg);
+  assert.equal(r.body.result.already, true, 'the same press again');
+  assert.equal((await w.sends()).length, 1);
+  assert.equal((await w.recent()).body.notes[0].title, msg.title);
+  assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'bbbbbb123456' })).status, 400, 'a minute between two');
+  for (let i = 1; i < OWN_PER_DAY; i++) {
+    t = at('2026-12-25', '12:' + String(i * 2).padStart(2, '0'));
+    assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'cccccc12345' + i })).status, 200);
+  }
+  at('2026-12-25', '13:00');
+  assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'dddddd123456' })).status, 400, 'the day\'s cap');
+  assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'x' })).status, 400);
+  assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'eeeeee123456', body: '' })).status, 400);
+  const log = await w.h.db.prepare("SELECT COUNT(*) AS n FROM activity WHERE action = 'push'").first();
+  assert.equal(log.n, OWN_PER_DAY);
+});
+
+test('the test goes to the admin\'s own phones only', async () => {
+  const w = await world();
+  at('2026-12-25', '12:00');
+  await w.device(1);
+  assert.equal((await w.admin('POST', 'greet/test', { title: 'ت', body: 'ك' })).status, 400, 'no phone of theirs');
+  await w.device(2, 'admin', P); await w.device(3, 'admin', A);
+  assert.deepEqual((await w.admin('POST', 'greet/test', { title: 'ت', body: 'ك' })).body.devices, 1);
+  const s = await w.sends();
+  assert.deepEqual([s.length, s[0].audience, s[0].targets], [1, 'admin', 1]);
+  assert.deepEqual((await w.recent()).body.notes, []);
+});
+
+test('the switch is the Primary Admin\'s in production; every route has its permission', async () => {
+  const w = await world({ on: false, environment: 'production' });
+  assert.equal((await w.helper('POST', 'greet', { on: true })).status, 403);
+  assert.equal((await w.admin('POST', 'greet', { on: true })).body.on, true);
+  assert.equal(ROUTE_PERMS['GET /v1/admin/greet'], 'push.view');
+  for (const p of ['', '/feast', '/test', '/send']) assert.equal(ROUTE_PERMS['POST /v1/admin/greet' + p], 'push.manage');
+});
+
+test('the cron runs it', async () => {
+  const w = await world();
+  await w.device(1);
+  await scheduled({ cron: '* * * * *', scheduledTime: at('2027-01-07', '10:00') }, w.env);
+  assert.equal((await w.sends()).filter(s => s.ref.startsWith('greet:')).length, 1);
+});

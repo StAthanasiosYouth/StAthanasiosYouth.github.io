@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness, kicked } from './helpers.mjs';
 import { setGmailFetch } from '../src/notify/gmail.js';
-import { memberEmailStmt, memberLease, memberSend, memberStatus, KINDS } from '../src/notify/member.js';
-import { securityEmail } from '../src/notify/templates.js';
+import { memberEmailStmt, memberLease, memberSend, memberStatus, leaderOf, KINDS } from '../src/notify/member.js';
+import { securityEmail, welcomeEmail, LEADER, BRAND } from '../src/notify/templates.js';
 import { hourKey, quotaOf } from '../src/notify/email.js';
 import { memberKick, notifyTick } from '../src/notify/tick.js';
 
@@ -385,6 +385,7 @@ test('a preference change stops that email (end to end)', async t => {
   await h.db.prepare("UPDATE participants SET email = 'real@example.com' WHERE email = ?").bind(a.email).run();
   const token = (await signin(h, a, UA.android)).body.session.token;
   const auth = { authorization: 'Bearer ' + token };
+  await h.db.prepare("DELETE FROM member_outbox WHERE kind = 'acct.welcome'").run();
   await h.call('/v1/account/prefs', { method: 'POST', headers: auth, body: { prefs: { security: true } } });
   await signin(h, a, UA.windows);
   assert.equal((await deliver(h)).sent, 1);
@@ -575,4 +576,67 @@ test('results don\'t use up the day\'s ten receipts', async t => {
   await enqueue(h, 'test.receipt', p, { now: now - 500 });
   assert.equal((await deliver(h, now)).sent, 1);
   assert.equal(mails.length, 1);
+});
+
+/* ---------- the welcome (owner, 2026-12-25) ---------- */
+
+const registerForm = { email: 'new.member@staging.invalid', phone: '01055512345', name: 'مارك عادل فؤاد', birthDate: '2004-03-12' };
+const publishContacts = (h, contacts) => h.db.prepare("INSERT INTO published_revisions (id, kind, key, rev, hash, body, withdrawn, live, publish_id, published_at) VALUES ('rev-w', 'content', 'site', 1, 'x', ?, 0, 1, 'pub-w', 1)").bind(JSON.stringify({ contacts })).run();
+
+test('welcome: a new account gets it once, right after the code, never with the password', async t => {
+  const mails = gmail(t);
+  const h = await world();
+  const start = await h.call('/v1/account/register/start', { method: 'POST', body: registerForm });
+  const done = await h.call('/v1/account/register/verify', { method: 'POST', body: { pendingId: start.body.pendingId, code: start.body.testCode } });
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  const of = async () => (await rows(h)).filter(r => r.kind === 'acct.welcome');
+  assert.equal((await of()).length, 1);
+  assert.equal(kicked(h.env).length, 1, 'leased right after the reply, not at the next minute');
+  await h.db.prepare("UPDATE participants SET email = 'mark@example.com'").run();
+  await memberSend(h.env, [(await of())[0].id]);
+  assert.equal(mails.length, 1);
+  assert.match(mails[0], /To: mark@example\.com/);
+  const body = mails[0].split(/\r?\n/).filter(l => /^[A-Za-z0-9+/=]{40,}$/.test(l)).map(l => Buffer.from(l, 'base64').toString('latin1')).join('');
+  assert.ok(!(mails[0] + body).includes(done.body.password));
+  const s = await h.call('/v1/account/signin', { method: 'POST', body: { email: 'mark@example.com', password: done.body.password } });
+  assert.notEqual(s.status, 500);
+  assert.equal((await of()).length, 1, 'signing in writes no second one');
+});
+
+test('welcome: an account an admin made gets it at the first sign-in only', async t => {
+  gmail(t);
+  const h = await world();
+  const start = await h.call('/v1/account/register/start', { method: 'POST', body: registerForm });
+  const done = await h.call('/v1/account/register/verify', { method: 'POST', body: { pendingId: start.body.pendingId, code: start.body.testCode } });
+  await h.db.prepare("UPDATE participants SET created_via = 'admin'").run();
+  await h.db.prepare('DELETE FROM member_outbox').run();
+  const signin = () => h.call('/v1/account/signin', { method: 'POST', body: { email: registerForm.email, password: done.body.password } });
+  assert.equal((await signin()).status, 200);
+  assert.deepEqual((await rows(h)).map(r => r.kind), ['acct.welcome']);
+  await h.db.prepare('DELETE FROM member_outbox').run();
+  assert.equal((await signin()).status, 200);
+  assert.equal((await rows(h)).filter(r => r.kind === 'acct.welcome').length, 0);
+});
+
+test('welcome: who to call comes from the published contacts; hidden there = not in the mail', async () => {
+  const h = await world();
+  assert.deepEqual(await leaderOf(h.db), { ...LEADER }, 'nothing published yet');
+  await publishContacts(h, [{ kind: 'support', name: 'س' }, { kind: 'service', name: 'خادم تاني', role: 'أمين الخدمة', phoneDisplay: '0100 000 0001', action: { type: 'call', href: 'tel:+201000000001' } }]);
+  assert.deepEqual(await leaderOf(h.db), { name: 'خادم تاني', role: 'أمين الخدمة', phone: '01000000001' });
+  await h.db.prepare("UPDATE published_revisions SET body = '{\"contacts\":[]}'").run();
+  assert.equal(await leaderOf(h.db), null);
+  const e = welcomeEmail({ name: 'مارك', leader: null });
+  assert.doesNotMatch(e.text, /أمين الخدمة/);
+});
+
+test('welcome: the words, both contacts, the choice and what always arrives', () => {
+  const e = welcomeEmail({ name: 'مارك', support: { name: 'دعم تاني', phone: '01000000002', whatsapp: 'https://wa.me/201000000002' } });
+  assert.equal(e.subject, 'أهلاً بيك في أسرتنا يا مارك – ' + BRAND);
+  for (const s of ['قريبين من بعض', LEADER.name, LEADER.phone, 'دعم تاني', '01000000002', 'البريد للحاجات المهمة بس', 'بتوصلك دايمًا']) {
+    assert.ok(e.html.includes(s), 'html: ' + s);
+    assert.ok(e.text.includes(s), 'text: ' + s);
+  }
+  assert.match(e.html, /href="tel:\+201220129458"/);
+  assert.match(e.text, /#me\/notifications/);
+  assert.doesNotMatch(e.html + e.text, /\/admin|undefined|null/);
 });

@@ -195,6 +195,12 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/push/schedule': 'push.view',
   'POST /v1/admin/push/send': 'push.manage',
   'POST /v1/admin/push/schedule/cancel': 'push.manage',
+  // «الأعياد» (greet/greet.js)
+  'GET /v1/admin/greet': 'push.view',
+  'POST /v1/admin/greet': 'push.manage',
+  'POST /v1/admin/greet/feast': 'push.manage',
+  'POST /v1/admin/greet/test': 'push.manage',
+  'POST /v1/admin/greet/send': 'push.manage',
   // Step 5: the same permissions Apps Script asked (Grants.gs API_PERMS)
   'POST /v1/admin/tools/github': 'system.view',
   'POST /v1/admin/tools/media': 'media.view',

@@ -50,6 +50,8 @@ async function member(w, { birthDate = '2000-03-12' } = {}) {
   const f = { email: `m${serial}@staging.invalid`, phone: '0100' + String(2000000 + serial), name: 'مينا زكريا فؤاد', birthDate };
   const s = await w.call('/v1/account/register/start', { method: 'POST', body: f, headers: { 'cf-connecting-ip': '10.0.0.' + (serial % 200) } });
   const d = await w.call('/v1/account/register/verify', { method: 'POST', body: { pendingId: s.body.pendingId, code: s.body.testCode } });
+  // the welcome email has its own tests (member-email.test.mjs)
+  await w.db.prepare("DELETE FROM member_outbox WHERE kind = 'acct.welcome'").run();
   const si = await w.call('/v1/account/signin', { method: 'POST', body: { email: f.email, password: d.body.password }, headers: { 'cf-connecting-ip': '10.0.1.' + (serial % 200) } });
   return { ...f, token: si.body.session.token, id: si.body.account.id };
 }

@@ -1,0 +1,252 @@
+<script>
+/*
+ * «الأعياد» (docs/GREETINGS.md, owner 2026-12-25): an area of its own, apart from «خبزنا اليومي». The greeting every
+ * phone gets on a big church feast, and a message the admin writes and sends at once. The panel's own pieces only
+ * (AdminBread's kit, the send window's phone). Permission push.view / push.manage; the main switch is the Primary
+ * Admin's. Saved on the Worker at once (worker/src/greet/greet.js), no «راجع وانشر».
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+  var ar = A.digits;
+  var K = A.bread && A.bread.kit;
+  if (!K) return;
+
+  var KEY = 'greetings';
+  var TITLE = 'الأعياد';
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var WD = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+
+  // draft: the message being written, kept while the screen is drawn again; its key makes a second press harmless
+  var GR = A.greet = { data: null, error: null, asked: false, draft: null };
+
+  function W() { return window.AdminWorker && window.AdminWorker.available() ? window.AdminWorker : null; }
+  function api(method, path, body) { return W().call(method, '/v1/admin/greet' + (path || ''), body, method === 'GET' ? { quiet: true } : undefined); }
+  function may() { return K.hasPerm('push.manage'); }
+  function newKey() {
+    var a = new Uint8Array(12);
+    crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (n) { return ('0' + n.toString(16)).slice(-2); }).join('');
+  }
+  function draft() { return GR.draft || (GR.draft = { key: newKey(), title: '', body: '' }); }
+
+  /* ---------- words ---------- */
+  function clock(t) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || ''));
+    return m ? ar(((+m[1] % 12) || 12) + ':' + m[2]) + ' ' + (+m[1] < 12 ? 'ص' : 'م') : '—';
+  }
+  function dayText(iso, year) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if (!m) return '';
+    return WD[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ' ' + ar(+m[3]) + ' ' + MONTHS[+m[2] - 1] + (year ? ' ' + ar(m[1]) : '');
+  }
+  function daysLeft(iso) {
+    var n = Math.round((Date.parse(iso + 'T00:00:00Z') - Date.parse(GR.data.today + 'T00:00:00Z')) / 86400000);
+    return n === 0 ? 'النهارده' : n === 1 ? 'بكرة' : n === 2 ? 'بعد يومين' : 'بعد ' + ar(n) + (n <= 10 ? ' أيام' : ' يوم');
+  }
+  function phones(n) { return n === 1 ? 'موبايل واحد' : n === 2 ? 'موبايلين' : ar(n) + (n >= 3 && n <= 10 ? ' موبايلات' : ' موبايل'); }
+
+  /* ---------- the area ---------- */
+  function addArea() {
+    if (!W() || A.AREAS.some(function (a) { return a.key === KEY; })) return;
+    var keys = A.AREAS.map(function (a) { return a.key; });
+    var at = keys.indexOf('bread') >= 0 ? keys.indexOf('bread') : keys.indexOf('pages');
+    A.AREAS.splice(at < 0 ? A.AREAS.length - 1 : at + 1, 0, { key: KEY, label: TITLE, title: 'تهاني الأعياد', crumb: TITLE, icon: 'gift', group: 'main', more: true,
+      subs: [{ key: 'greetfeasts', label: 'الأعياد' }, { key: 'greetwrite', label: 'اكتب رسالة' }, { key: 'greetsent', label: 'اللي اتبعت' }] });
+    A.sub[KEY] = A.sub[KEY] || 'greetfeasts';
+    if (A.AREA_NEEDS) A.AREA_NEEDS[KEY] = ['push.view', 'push.manage'];
+    A.renderNav();
+  }
+  var start = A.start;
+  A.start = function () {
+    var drawn = start.apply(this, arguments);
+    Promise.resolve(drawn).then(addArea);
+    return drawn;
+  };
+  var go = A.go;
+  A.go = function (a) {
+    if (a === KEY && A.area !== KEY) GR.asked = false;
+    // the message being written is kept (GR.draft): moving between the tabs asks nothing
+    if (A.area === KEY && !(document.getElementById('sheet') || {}).open) A.dirty = false;
+    return go.apply(this, arguments);
+  };
+  function redraw() { if (A.area === KEY && !(document.getElementById('sheet') || {}).open) A.render(); }
+
+  /* ---------- the data ---------- */
+  function load() {
+    return api('GET').then(function (d) { GR.data = d; GR.error = null; }, function (e) { GR.error = e; }).then(redraw);
+  }
+  function save(path, body, control) {
+    return A.withBusy(control, api('POST', path, body)).then(function (d) { GR.data = d; A.toast('اتحفظ ✓'); A.render(); })
+      .catch(function (e) { A.fail(e); A.render(); });
+  }
+  function test(title, body, button) {
+    return A.withBusy(button, api('POST', '/test', { title: title, body: body })).then(function (r) {
+      A.toast('التجربة اتبعتت لـ' + phones(r.devices) + ' باسمك ✓');
+    }).catch(function (e) { A.fail(e); });
+  }
+
+  /* ---------- the panel's pieces ---------- */
+  function setrow(label, hint, ctl, attrs) {
+    return el('div', Object.assign({ class: 'setrow' }, attrs || {}),
+      el('div', { class: 'setrow__text' }, el('b', { class: 'setrow__label', text: label }), hint ? el('small', { class: 'setrow__hint', text: hint }) : null),
+      el('div', { class: 'setrow__ctl' }, ctl));
+  }
+  /* the notification as a phone shows it, following the two fields */
+  function phone(title, text) {
+    var t = el('b', { class: 'push-phone__title' });
+    var x = el('span', { class: 'push-phone__text' });
+    var now = new Date();
+    function sync() { t.textContent = title.value.trim() || 'العنوان'; x.textContent = text.value.trim() || 'الكلام بيظهر هنا'; }
+    title.addEventListener('input', sync);
+    text.addEventListener('input', sync);
+    sync();
+    return el('div', { class: 'push8-phone', 'aria-label': 'شكل الإشعار على الموبايل' },
+      el('div', { class: 'push8-phone__clock', text: ar(((now.getHours() % 12) || 12) + ':' + ('0' + now.getMinutes()).slice(-2)) }),
+      el('div', { class: 'push-phone' },
+        el('div', { class: 'push-phone__head' }, el('img', { class: 'push-phone__icon', src: '../assets/img/icon-192.png', alt: '' }), el('span', { text: 'أسرة البابا أثناسيوس - سفاجا · دلوقتي' })),
+        t, x));
+  }
+  function words(title, body) {
+    var L = GR.data.limits;
+    return { title: A.counted('العنوان', title, L.title, ''), body: A.counted('الكلام', body, L.body, '', { multiline: true, rows: 4 }) };
+  }
+  function checked(w) {
+    var t = w.title.input.value.trim(), b = w.body.input.value.trim();
+    if (!t || !b) { A.toast(!t ? 'اكتب العنوان الأول' : 'اكتب الكلام الأول', 'error'); (!t ? w.title : w.body).input.focus(); return null; }
+    return { title: t, body: b };
+  }
+
+  /* ---------- the main switch ---------- */
+  function master() {
+    var d = GR.data;
+    var next = d.feasts.filter(function (f) { return f.on && !f.notKept; })[0];
+    var hint = !d.sender ? 'إشعارات الموبايل لسه مش متظبطة'
+      : d.on ? (next ? 'شغالة. الجاية: ' + next.name + '، ' + dayText(next.day) + ' الساعة ' + clock(next.time) : 'شغالة، بس كل الأعياد موقوفة') : 'مقفولة: مفيش تهنئة بتتبعت لوحدها';
+    return el('section', { class: 'card setcard' },
+      el('div', { class: 'setcard__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('bell')),
+        el('div', { class: 'setcard__titles' }, el('h2', { class: 'card__title', text: 'تهاني الأعياد' }),
+          el('p', { class: 'card__hint', text: 'بتوصل لـ' + phones(d.devices) + '، وبتظهر في جرس الموقع ٣ أيام' }))),
+      setrow('ابعت التهنئة لوحدها يوم العيد', hint, K.sw(d.on, 'تهاني الأعياد التلقائية', function (e) { save('', { on: e.target.checked }, e.target); }, !(A.access && A.access.primary)), { 'data-act': 'greet-switch' }),
+      null);
+  }
+
+  /* ---------- «اكتب رسالة وابعتها» ---------- */
+  function compose() {
+    var d = GR.data;
+    var m = draft();
+    var left = Math.max(0, d.limits.perDay - d.limits.today);
+    var w = words(m.title, m.body);
+    var pick = el('select', { class: 'input', 'aria-label': 'ابدأ بكلام عيد' },
+      el('option', { value: '', text: 'من الأول (فاضية)' }), d.feasts.map(function (f) { return el('option', { value: f.id, text: f.name }); }));
+    pick.addEventListener('change', function () {
+      var f = d.feasts.filter(function (x) { return x.id === pick.value; })[0];
+      w.title.input.value = f ? f.title : '';
+      w.body.input.value = f ? f.body : '';
+      [w.title.input, w.body.input].forEach(function (i) { i.dispatchEvent(new Event('input', { bubbles: true })); });
+    });
+    w.title.input.addEventListener('input', function () { m.title = w.title.input.value; });
+    w.body.input.addEventListener('input', function () { m.body = w.body.input.value; });
+
+    var send = K.btn('ابعت للكل', 'send', 'btn--primary', { 'data-act': 'greet-send', disabled: !may() || !d.sender || !left || !d.devices, onclick: function () {
+      var c = checked(w);
+      if (!c) return;
+      A.confirm({ tone: 'info', icon: 'send', title: 'تبعت الرسالة لـ' + phones(d.devices) + '؟', message: 'هتوصل حالًا، ومينفعش ترجع بعد ما تتبعت.',
+        body: el('div', { class: 'ba-push greet-quote' }, el('b', { text: c.title }), el('p', { text: c.body })), confirmLabel: 'ابعت دلوقتي', cancelLabel: 'لأ، استنى' }).then(function (yes) {
+        if (!yes) return;
+        A.withBusy(send, api('POST', '/send', { key: m.key, title: c.title, body: c.body })).then(function (r) {
+          GR.data = r;
+          GR.draft = null;
+          A.toast(r.result.already ? 'الرسالة دي اتبعتت قبل كده، فمتبعتتش تاني' : 'اتبعتت لـ' + phones(r.result.targets) + ' ✓');
+          A.go(KEY, 'greetsent');
+        }).catch(function (e) { A.fail(e); });
+      });
+    } });
+    var tryIt = K.btn('جرّبها على موبايلي', 'bell', '', { 'data-act': 'greet-try', disabled: !may(), onclick: function (e) { var c = checked(w); if (c) test(c.title, c.body, e.currentTarget); } });
+
+    return K.card('edit', 'اكتب رسالة وابعتها', 'بتوصل للناس حالًا، حتى لو التهاني التلقائية مقفولة', null,
+      el('div', { class: 'push8-send' },
+        el('div', { class: 'form push8-send__fields' }, A.field('ابدأ بكلام عيد', pick), w.title.node, w.body.node,
+          el('div', { class: 'greet-acts' }, send, tryIt, el('span', { class: 'push8__left' }, icon('alert'), left ? 'باقي ' + ar(left) + ' من ' + ar(d.limits.perDay) + ' النهارده' : 'خلصت رسايل النهارده'))),
+        el('div', { class: 'push8-send__phone' }, el('span', { class: 'field__label', text: 'شكلها على الموبايل' }), phone(w.title.input, w.body.input))),
+      'greet-compose');
+  }
+
+  /* ---------- the feasts: one line each; the words are in «عدّل» ---------- */
+  function row(f, i) {
+    var today = GR.data.today.slice(0, 4);
+    var tags = [i === 0 ? K.tag(daysLeft(f.day), 'info') : null, f.on ? null : K.tag('موقوف', 'off'), f.on && f.notKept ? K.tag('مش السنة دي', 'warn') : null, f.changed ? K.tag('بكلامك', 'acc') : null].filter(Boolean);
+    return el('li', { class: 'p8-item greet-row' + (f.on ? '' : ' is-off'), 'data-feast': f.id },
+      el('div', { class: 'p8-item__main' },
+        el('b', {}, f.name, tags.length ? el('span', { class: 'greet-row__tags' }, tags) : null),
+        el('small', { text: dayText(f.day, f.day.slice(0, 4) !== today) + ' · ' + clock(f.time) }),
+        f.on && f.notKept ? el('small', { text: f.notKept }) : null,
+        f.missedToday ? el('small', { text: 'ميعاد النهارده فات من غير ما تتبعت. ابعتها بإيدك من «اكتب رسالة».' }) : null),
+      el('div', { class: 'p8-item__acts' },
+        el('button', { class: 'icon-btn', type: 'button', title: 'عدّل', 'data-act': 'greet-edit', disabled: !may(), 'aria-label': 'عدّل تهنئة ' + f.name, onclick: function () { editor(f); } }, icon('edit')),
+        K.sw(f.on, 'تهنئة ' + f.name, function (e) { save('/feast', { feast: f.id, on: e.target.checked }, e.target); }, !may())));
+  }
+  function editor(f) {
+    var box = A.errorBox();
+    var w = words(f.title, f.body);
+    var time = el('input', { class: 'input', type: 'time', value: f.time, 'aria-label': 'الساعة' });
+    var close = function () { A.dirty = false; A.closeSheet(); };
+    var write = function (button, body) {
+      A.withBusy(button, api('POST', '/feast', Object.assign({ feast: f.id }, body))).then(function (d) { GR.data = d; close(); A.toast('اتحفظ ✓'); A.render(); }).catch(function (e) { A.fail(e, box); });
+    };
+    var saveBtn = K.btn('احفظ', 'check', 'btn--primary', { 'data-act': 'greet-save', onclick: function () {
+      var c = checked(w);
+      if (!c) return;
+      if (!/^\d{2}:\d{2}$/.test(time.value)) { A.toast('اختار الساعة', 'error'); time.focus(); return; }
+      write(saveBtn, { title: c.title, body: c.body, time: time.value });
+    } });
+    var tryIt = K.btn('جرّبها على موبايلي', 'bell', '', { onclick: function (e) { var c = checked(w); if (c) test(c.title, c.body, e.currentTarget); } });
+    var back = f.changed ? K.btn('رجّع الكلام الأصلي', 'retry', 'btn--ghost', { 'data-act': 'greet-reset', onclick: function (e) { write(e.currentTarget, { reset: true }); } }) : null;
+    A.openSheet(f.name, [
+      el('div', { class: 'push8-send' },
+        el('div', { class: 'form push8-send__fields' }, box, w.title.node, w.body.node, A.field('الساعة (بتوقيت القاهرة)', time, 'الأحسن بعد ٩:٣٠ الصبح، علشان متجيش ورا «خبزنا اليومي»')),
+        el('div', { class: 'push8-send__phone' }, el('span', { class: 'field__label', text: 'شكلها على الموبايل' }), phone(w.title.input, w.body.input)))
+    ], [saveBtn, tryIt, el('span', { class: 'sp' }), back], { size: 'md', icon: 'gift', sub: dayText(f.day, true) + ' · ' + ar(f.coptic) + ' · بتتحفظ على طول وبتمشي كل سنة', className: 'sheet--push8' });
+  }
+
+  /* ---------- what was sent ---------- */
+  function sentRow(n) {
+    var ok = n.status === 'sent';
+    return el('li', { class: 'p8-item' },
+      el('div', { class: 'p8-item__main' },
+        el('b', { text: n.title }),
+        el('small', { class: 'greet-row__words', text: n.body }),
+        el('small', { text: dayText(n.at.slice(0, 10), true) + ' · ' + clock(n.at.slice(11)) }),
+        el('div', { class: 'p8-item__tags' }, K.tag(n.byHand ? 'رسالة بإيدك' : n.name, n.byHand ? 'acc' : 'info'),
+          K.tag(ok ? (n.targets ? 'اتبعتت لـ' + phones(n.targets) : 'في الجرس بس') : n.status === 'sending' ? 'بتتبعت دلوقتي' : 'فشلت: ' + (n.why || ''), ok ? 'ok' : n.status === 'sending' ? 'info' : 'danger'))));
+  }
+
+  /* a tab: the lock, the loading and the error are the same in the three */
+  function view(build) {
+    return function () {
+      var r = K.root();
+      if (GR.error && GR.error.code === 'denied') { r.append(K.locked(TITLE, 'إشعارات الموبايل')); return [r]; }
+      if (!GR.asked) { GR.asked = true; load(); }
+      if (!GR.data) {
+        r.append(GR.error ? K.failed(A.errorBox(), GR.error, function () { GR.error = null; GR.asked = false; A.render(); }) : K.skeleton());
+        return [r];
+      }
+      build(r, GR.data);
+      return [r];
+    };
+  }
+  A.views.greetfeasts = view(function (r, d) {
+    r.append(master(), K.card('calendar', 'الأعياد الجاية', 'التواريخ بتتحسب لوحدها كل سنة', null, el('ul', { class: 'p8-list greet-list greet-list--slim' }, d.feasts.map(row))));
+  });
+  A.views.greetwrite = view(function (r) { r.append(compose()); });
+  A.views.greetsent = view(function (r, d) {
+    r.append(K.card('history', 'اللي اتبعت', 'آخر ٣٠ تهنئة ورسالة', null, d.sent.length ? el('ul', { class: 'p8-list greet-list' }, d.sent.map(sentRow)) : el('p', { class: 'ba-no', text: 'لسه مفيش حاجة اتبعتت.' })));
+  });
+
+})();
+</script>

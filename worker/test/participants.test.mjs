@@ -404,6 +404,8 @@ async function member(w, birthDate = '2000-03-12') {
   const f = { email: `b${++serial}@staging.invalid`, phone: '0120' + String(1000000 + serial), name: 'مينا زكريا فؤاد', birthDate };
   const s = await w.call('/v1/account/register/start', { method: 'POST', body: f });
   const d = await w.call('/v1/account/register/verify', { method: 'POST', body: { pendingId: s.body.pendingId, code: s.body.testCode } });
+  // the welcome email has its own tests (member-email.test.mjs)
+  await w.db.prepare("DELETE FROM member_outbox WHERE kind = 'acct.welcome'").run();
   const si = await w.call('/v1/account/signin', { method: 'POST', body: { email: f.email, password: d.body.password } });
   return { ...f, password: d.body.password, token: si.body.session.token, id: si.body.account.id };
 }

@@ -202,4 +202,4 @@ read-only and the deployments archived, the iOS / desktop / new-booking device c
 
 `docs/BOOKING-PHASE1-COMPLETION-PLAN.md` (Phase 1.5 contract + status), `docs/PUBLISH-SEPARATION-PLAN.md` (Phase 2), `docs/BACKEND-MIGRATION.md` (roadmap, Phases 2–9),
 `docs/EVENTS.md` (booking product contract), `worker/BOOKING-API.md` (transport), `docs/EMAIL-DEEP-LINKS.md`,
-`docs/MEMBER-NOTIFICATIONS-PLAN.md` and `docs/YOUTH-ACCOUNTS-PLAN.md` (Phase 5A), `docs/ARCHITECTURE.md`, `docs/ADMIN-GUIDE.md`.
+`docs/GREETINGS.md` (feast greetings), `docs/MEMBER-NOTIFICATIONS-PLAN.md` and `docs/YOUTH-ACCOUNTS-PLAN.md` (Phase 5A), `docs/ARCHITECTURE.md`, `docs/ADMIN-GUIDE.md`.

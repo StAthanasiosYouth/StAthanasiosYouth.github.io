@@ -35,6 +35,8 @@ export const SUPPORT_NAME = SUPPORT.split(':')[1].split('–')[0].trim();
 export const SUPPORT_PHONE = '01276162016';
 export const SUPPORT_WHATSAPP = 'https://wa.me/201276162016';
 export const SUPPORT_EMAIL = 'menazakmena@gmail.com';
+// «أمين الخدمة», only while no site was published yet: the welcome reads the published contact (member.js)
+export const LEADER = Object.freeze({ name: 'فادي يوسف', role: 'أمين الخدمة', phone: '01220129458' });
 export const SITE = 'https://stathanasiosyouth.github.io';
 export const PRIVACY = SITE + '/privacy/';
 const ACCOUNT = SITE + '/account/';
@@ -88,6 +90,7 @@ export function fill(template, data) {
 const WHY = {
   admin: 'وصلك الإيميل ده لأنك من خدام لوحة التحكم في الخدمة. تقدر تختار اللي يوصلك من «تنبيهاتي» في لوحة التحكم.',
   code: 'وصلك الإيميل ده لأن حد طلب كود بالإيميل ده على موقع الخدمة. لو مش انت، تجاهله ومش هيحصل حاجة.',
+  welcome: 'وصلك الإيميل ده مرة واحدة لأن حسابك على موقع الخدمة اتعمل بالإيميل ده.',
   security: 'وصلك الإيميل ده علشان تعرف بأي تغيير مهم في حسابك على موقع الخدمة.',
   booking: 'وصلك الإيميل ده لأنك عامل حجز على موقع الخدمة.',
   companion: 'وصلك الإيميل ده لأن حد كتب الإيميل بتاعك وهو بيحجز لك على موقع الخدمة. لو الحجز مش ليك، تجاهل الإيميل ومش هيحصل أي حاجة.'
@@ -161,6 +164,13 @@ const timeline = rows => `<table ${T} width="100%">` + rows.map((r, i) =>
 const sectionTitle = t => `<table ${T}><tr><td width="4" bgcolor="${C.royal}" style="background-color:${C.royal};border-radius:2px;font-size:12px;line-height:16px">&nbsp;</td>` +
   `<td style="padding-right:8px;color:${C.navy};font-size:14.5px;font-weight:800">${esc(t)}</td></tr></table>`;
 
+/* people to call (the welcome): who, what for, and the number as a tel: link */
+const contactRows = rows => `<table ${T} width="100%">` + rows.map((r, i) => {
+  const line = i ? 'border-top:1px solid #E2EEF9;' : '';
+  return `<tr><td style="padding:9px 0;${line}color:${C.ink};font-size:14px;line-height:1.6"><b>${esc(r.name)}</b><br><span class="e-muted" style="color:${C.slate};font-size:12.5px">${esc(r.role)}</span></td>` +
+    `<td align="left" style="padding:9px 0;${line}text-align:left;white-space:nowrap"><a href="tel:+2${esc(r.phone)}" style="text-decoration:none">${chip('#EAF4FE', C.royal, ltr(r.phone))}</a></td></tr>`;
+}).join('') + '</table>';
+
 function kpiRow(kpis) {
   const cells = kpis.map(([n, label], i) => {
     const first = i === 0;
@@ -224,6 +234,7 @@ function plain(o) {
   for (const s of o.sections || []) { out.push('', s.title + ':'); for (const r of s.rows) out.push('• ' + r.text + (r.meta ? ' (' + r.meta + ')' : '')); }
   for (const i of o.items || []) out.push('• ' + i.text + (i.meta ? ' (' + i.meta + ')' : ''));
   if (o.next) out.push('', o.next.title + ': ' + o.next.text);
+  if (o.contacts) { out.push('', o.contacts.title + ':'); for (const r of o.contacts.rows) out.push('• ' + r.role + ': ' + r.name + ' – ' + r.phone); }
   if (o.warn) out.push('', o.warn.title + ' ' + o.warn.text);
   for (const n of o.notes || []) out.push(n);
   if (o.link) out.push('', o.link.label + ': ' + o.link.url);
@@ -240,7 +251,7 @@ function plain(o) {
 /*
  * layout(o) → { html, text }. o: { audience, heading, kicker, priority, label, date, intro, hero, code, minutes,
  *   facts [[k, v]], kpis [[n, label]], sections [{ title, rows }], items [{ text, meta }], ticket, next, warn,
- *   notes, link, social, why }. Values are escaped here; facts' values may carry { ltr } parts.
+ *   contacts { title, rows [{ name, role, phone }] }, notes, link, social, why }. Values are escaped here; facts' values may carry { ltr } parts.
  */
 export function layout(o) {
   const { audience = 'admin', link = null } = o;
@@ -271,6 +282,7 @@ export function layout(o) {
   for (const s of o.sections || []) body += panel(sectionTitle(s.title) + timeline(s.rows), 'padding:10px 16px;background-color:#FFFFFF');
   if (o.items && o.items.length) body += panel(timeline(o.items), 'padding:4px 16px');
   if (o.next) body += panel(`<div style="color:${C.navy};font-weight:800">${esc(o.next.title)}</div><div style="color:#2E4466;font-size:13.5px">${esc(o.next.text)}</div>`, 'padding:12px 16px;background-color:#EEF6FE');
+  if (o.contacts) body += panel(sectionTitle(o.contacts.title) + contactRows(o.contacts.rows), 'padding:10px 16px;background-color:#FFFFFF');
   if (o.warn) body += panel(`<table ${T} width="100%"><tr><td width="26" valign="top" style="padding-top:4px">${img('i-shield.png', 18, 18, '')}</td>` +
     `<td class="e-muted" style="color:#2E4466;font-size:13px"><b style="color:${C.navy}">${esc(o.warn.title)}</b><br>${esc(o.warn.text)}</td></tr></table>`, 'padding:12px 14px');
   for (const n of o.notes || []) body += `<p class="e-muted" style="margin:14px 0 0;color:#5A6F92;font-size:12.5px">${esc(n)}</p>`;
@@ -489,6 +501,39 @@ export function otpEmail({ code, minutes = 10, purpose = 'verify', support = nul
       warn: { title: 'متشاركش الكود مع أي حد.', text: 'محدش من الخدمة هيطلبه منك أبداً، ولا حتى الخدام.' },
       why: WHY.code,
       support
+    })
+  };
+}
+
+/*
+ * The welcome (owner, 2026-12-25): once, to a new account's own confirmed address. leader = the published «أمين الخدمة»
+ * ({ name, role, phone }) or null. It says what the mail is for and where to choose; what can't be muted is said too.
+ * Never the password.
+ */
+export function welcomeEmail({ name = '', leader = LEADER, support = null } = {}) {
+  const tech = supportOf(support);
+  const who = clip(name, 30);
+  return {
+    subject: 'أهلاً بيك في أسرتنا' + (who ? ' يا ' + who : '') + ' – ' + BRAND,
+    ...layout({
+      audience: 'member',
+      kicker: 'أهلاً بيك',
+      heading: 'أهلاً بيك في أسرتنا' + (who ? ' يا ' + who : ''),
+      intro: 'نورت أسرة البابا أثناسيوس الرسولي. الموقع ده اتعمل مخصوص علشان نكون قريبين من بعض، ونفضل على تواصل طول الأسبوع مش يوم الاجتماع بس. حسابك جاهز، وإحنا فرحانين إنك معانا.',
+      sections: [{ title: 'من حسابك تقدر', rows: [
+        { text: 'تحجز في الرحلات والفعاليات وتتابع حجزك' },
+        { text: 'تشارك في المسابقات وتشوف نتيجتك ونقطك' },
+        { text: 'تعرف أخبار الأسرة ومواعيد الاجتماع' }
+      ] }],
+      next: { title: 'الرسايل هتوصلك إزاي؟', text: 'من هنا ورايح هتوصلك رسايل على البريد ده، وبعضها هيوصلك إشعارات من الموقع نفسه. البريد للحاجات المهمة بس. وتقدر تتحكم براحتك في اللي يوصلك من «الإشعارات» في حسابك، ماعدا رسايل أمان الحساب وتأكيد الحجوزات والطلبات: دي بتوصلك دايمًا.' },
+      contacts: { title: 'لو احتجت أي حاجة، كلّمنا', rows: [
+        ...(leader ? [{ name: clip(leader.name, 40), role: clip(leader.role, 40), phone: leader.phone }] : []),
+        { name: clip(tech.name, 40), role: 'الدعم الفني للموقع', phone: tech.phone }
+      ] },
+      link: { label: 'افتح حسابك', url: ACCOUNT },
+      prefs: true,
+      support,
+      why: WHY.welcome
     })
   };
 }

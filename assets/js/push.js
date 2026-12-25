@@ -328,7 +328,7 @@ function cardContent(onDismiss) {
 
   return [
     h('p', { class: 'push-card__title' }, 'خليك عارف الجديد أول بأول 🔔'),
-    h('p', { class: 'push-card__text' }, 'هيوصلك إشعار بالاجتماع والأخبار المهمة بس — من غير إزعاج.'),
+    h('p', { class: 'push-card__text' }, 'هيوصلك إشعار بالاجتماع والأخبار المهمة وتهاني الأعياد بس — من غير إزعاج.'),
     h('div', { class: 'push-card__actions' },
       button('فعّل الإشعارات', enable),
       onDismiss ? button('مش دلوقتي', onDismiss, false) : null

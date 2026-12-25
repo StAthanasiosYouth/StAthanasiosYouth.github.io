@@ -70,10 +70,11 @@ Tier: **0** security, can't be turned off · **1** essential transactional, can'
 | Registration OTP | A, inline | 0 / otp | 6-digit code, 10 min, «لو مش انت تجاهلها»; no link | `otp:reg:<pending>:<n>` |
 | Forgot-password OTP (verified emails only, incl. admin-verified) | A, inline | 0 / otp | code only | `otp:rec:<pid>:<n>` |
 | Account created by an admin (D1) | B | 0 / member_tx | «اتعمل حساب على موقع الخدمة بالإيميل ده»; no name, no password, no link but the site; «لو مش انت كلّم الدعم الفني» | `acct:new:<pid>` |
+| Welcome (owner, 2026-12-25) | A | 1 / member_tx | «أهلاً بيك في أسرتنا»: what the account is for, what the mail is for and where to choose, «أمين الخدمة» (the published contact) and the technical support; never the password. Self-registered: right after the code. Made by an admin: at the first sign-in, not before (the address may be a stranger's) | `acct:welcome:<pid>` |
 | Email changed by an admin/support | B | 0 / member_tx | to the **old** address (when it was verified) **and** a creation-style notice to the new one; never shows the other address | `acct:email:<pid>:<ver>` |
 | Password reset by support/admin | B | 0 / member_tx | «الباسورد اتغير من الدعم الفني وقت …»; never the password | `acct:pw:<pid>:<pw_version>` |
 | First self-recovery on an admin-verified email | A | 0 / member_tx | `recovery_used` notice (+ critical admin alert, §6) | `acct:rec1:<pid>` |
-| Self-service password reset (later ones), welcome, phone/DOB/eligibility corrections, block, Primary views a password | E | — | — | — |
+| Self-service password reset (later ones), phone/DOB/eligibility corrections, block, Primary views a password | E | — | — | — |
 | New-device sign-in | D | 3 / member_tx | time, device type | `acct:dev:<session>` |
 | About to age out (points will freeze) | D, daily cron, once | 2 / member_bulk | the date; «استخدم نقاطك قبلها»; no age | `acct:age:<pid>:<leavesAt>` |
 | Deletion request done | B | 1 / member_tx | confirmation, no data; sent before anonymizing | `acct:del:<pid>` |
@@ -189,6 +190,7 @@ Requirements when wiring the existing templates:
 | Template | Dynamic data | Phase |
 | --- | --- | --- |
 | Code (verify / recovery) — exists (Azure Crest) | code, minutes | 5A-1 |
+| Welcome — `welcomeEmail` | first name, «أمين الخدمة», the support contact | 2026-12-25 |
 | Security notice — exists; add kinds `account_created`, `password_reset_support` | kind, Cairo time, device type | 5A-1 |
 | Booking status — `bookingEmail` exists (confirmed, pending, cancelled); add rejected, event cancelled | ref, event title, date, places, people count, public reason | 5A-4 |
 | Booking money (payment recorded / voided / due changed / fully paid / request received / rejected) | ref, event, amount, paid, remaining, due date, reason | 5A-4 |

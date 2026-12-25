@@ -5148,6 +5148,20 @@ dialog .toasts[popover] {
   color: var(--text-3);
 }
 
+/* «الأعياد» (AdminGreet.html) */
+.greet-compose .field { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+.greet-compose .field > * { grid-column: 1 / -1; }
+.greet-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.greet-row__words { display: block; line-height: 1.7; }
+.greet-row .p8-item__acts { display: flex; align-items: center; gap: 12px; }
+.greet-list { margin: 0; padding: 0; list-style: none; }
+.greet-list--slim { gap: 0; }
+.greet-list--slim .greet-row { padding: 12px 0; border: 0; border-radius: 0; background: none; }
+.greet-list--slim .greet-row + .greet-row { border-top: 1px solid var(--line); }
+.greet-row.is-off .p8-item__main { opacity: .7; }
+.greet-list--slim .p8-item__main b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.greet-row__tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+
 /* the notification as a phone shows it */
 .push-phone {
   display: grid;

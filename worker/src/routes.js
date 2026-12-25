@@ -79,6 +79,7 @@ import {
   adminSaintsList, adminSaintsSave, adminSaintsDelete, adminSaintsRestoreItem, adminSaintsRevert, adminSaintsReview, adminSaintsPublish,
   adminSaintsHistory, adminSaintsRestore, adminSaintsFeasts, SAINTS_ITEM_MAX_BYTES
 } from './bread/saints-admin.js';
+import { greetRecent, adminGreet, adminGreetSave, adminGreetFeast, adminGreetTest, adminGreetSend } from './greet/greet.js';
 import { adminPushState, adminPushSend } from './push/screen.js';
 import { adminToolGithub, adminToolMedia, adminToolMaps, adminToolFetchMedia, adminToolLiveStage, adminToolMigration, adminToolMigrate, adminToolAdmins } from './admin/tools.js';
 import { adminPushAuto, adminPushSchedule, adminPushScheduleCancel } from './push/schedule.js';
@@ -574,6 +575,13 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/admin/bread/talk/clear', auth: 'admin', maxBytes: 256, handler: adminTalkClear },
   { method: 'POST', path: '/v1/admin/bread/talk/lock', auth: 'admin', maxBytes: 256, handler: adminTalkLock },
   { method: 'POST', path: '/v1/admin/bread/talk/stay', auth: 'admin', maxBytes: 256, handler: adminTalkStay },
+  // «الأعياد»: the big feasts' greetings and a message by hand (greet/greet.js, docs/GREETINGS.md)
+  { method: 'GET', path: '/v1/greet/recent', auth: 'public', handler: greetRecent },
+  { method: 'GET', path: '/v1/admin/greet', auth: 'admin', handler: adminGreet },
+  { method: 'POST', path: '/v1/admin/greet', auth: 'admin', maxBytes: 128, handler: adminGreetSave },
+  { method: 'POST', path: '/v1/admin/greet/feast', auth: 'admin', maxBytes: 2048, handler: adminGreetFeast },
+  { method: 'POST', path: '/v1/admin/greet/test', auth: 'admin', maxBytes: 2048, handler: adminGreetTest },
+  { method: 'POST', path: '/v1/admin/greet/send', auth: 'admin', maxBytes: 2048, handler: adminGreetSend },
   // P6: «الإشعارات» (bread/notes.js)
   { method: 'GET', path: '/v1/admin/bread/notify', auth: 'admin', handler: adminNotify },
   { method: 'POST', path: '/v1/admin/bread/notify', auth: 'admin', maxBytes: 1024, handler: adminNotifySave },

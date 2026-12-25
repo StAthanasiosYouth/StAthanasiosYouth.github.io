@@ -35,7 +35,7 @@ export const FAMILIES = {
   add: ['create', 'upload', 'import', 'duplicate', 'booking.create', 'payment.add', 'handover.add', 'accounts.add', 'proof.upload', 'attendance.add'],
   edit: ['update', 'settings', 'reorder', 'enable', 'disable', 'archive', 'unarchive', 'media.update', 'media.restore', 'live.stage',
     'review', 'finalize', 'regrade', 'close', 'code.view', 'code.reset', 'code.export', 'participant.phone', 'participant.role', 'points.adjust', 'redemption.status',
-    'booking.confirm', 'booking.update', 'booking.reopen', 'booking.remind', 'modules.book', 'pay.approve'],
+    'booking.confirm', 'booking.update', 'booking.reopen', 'booking.remind', 'modules.book', 'pay.approve', 'greet.settings', 'greet.feast'],
   remove: ['delete', 'media.delete', 'media.purge', 'booking.cancel', 'booking.reject', 'booking.withdraw', 'payment.void', 'payment.refund',
     'handover.void', 'event.cancelAll', 'proof.delete', 'accounts.remove', 'attendance.remove'],
   publish: ['publish'],

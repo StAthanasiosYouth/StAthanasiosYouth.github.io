@@ -11,6 +11,7 @@ Member emails (site, signed-in member; never `/admin/`):
 | Email | Button opens | Link (hash route, opaque ID only) |
 | --- | --- | --- |
 | Code (verify / recovery) | nothing: code only, no button | — |
+| Welcome | the account's first page | `/account/` |
 | Security notice | the account's security section | `#me/security` |
 | Booking: received / confirmed / rejected / cancelled / reopened | that booking | `#me/bookings/<ref>` |
 | Booking money: payment recorded / voided / due changed / fully paid / reminder | that booking's payments | `#me/bookings/<ref>/payments` |

@@ -22,7 +22,7 @@ import { activityStmt } from '../lib/activity.js';
 import { gmailConfigured, sendMail, GmailError } from './gmail.js';
 import { allowed, budget, quotaOf, hourKey, countStmt } from './email.js';
 import { backoffMs, MAX_ATTEMPTS } from './claim.js';
-import { securityEmail, bookingEmail, pointsEmail, resultEmail, storeEmail, ageOutEmail, companionInviteEmail, dayText, whenText, SITE } from './templates.js';
+import { securityEmail, bookingEmail, pointsEmail, resultEmail, storeEmail, ageOutEmail, companionInviteEmail, welcomeEmail, LEADER, dayText, whenText, SITE } from './templates.js';
 import { isTestInbox } from '../account/mail.js';
 import { isLinkedCompanion } from '../book/companions.js';
 import { companionToken } from '../book/token.js';
@@ -48,6 +48,8 @@ export const ALWAYS_ON = ['رسايل أمان الحساب', 'تأكيد الح
 /* kind → tier, class, how long it may wait, its group, whether it still tells the truth, its email (§4.1, §9) */
 export const KINDS = {
   'acct.new': { tier: 0, cls: 'member_tx', ttl: 72 * HOUR, notice: 'account_created' },
+  // the owner's welcome (2026-12-25): once per account, to an address its owner confirmed (account/routes.js)
+  'acct.welcome': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, welcome: true },
   'acct.pw': { tier: 0, cls: 'member_tx', ttl: 72 * HOUR, notice: 'password_reset_support', fresh: (p, row) => p.pw_version === row.entity_version },
   'acct.rec1': { tier: 0, cls: 'member_tx', ttl: 72 * HOUR, notice: 'recovery_used' },
   'acct.email': { tier: 0, cls: 'member_tx', ttl: 72 * HOUR, notice: 'email_changed' },
@@ -163,6 +165,20 @@ async function bookingOf(db, row) {
   return { b, event: e.results[0] || {}, cfg, total, paid: paidOf(pays.results), payment, notice, openClaim: claims.results[0].n > 0 };
 }
 
+/* «أمين الخدمة» as the site shows it now; hidden or removed there = null, nothing published yet = the default */
+export async function leaderOf(db) {
+  const text = await retry(() => db.prepare("SELECT json_extract(body, '$.contacts') AS v FROM published_revisions WHERE kind = 'content' AND key = 'site' AND live = 1 AND json_valid(body)").first('v'));
+  if (!text) return LEADER;
+  let list = [];
+  try { list = JSON.parse(text); } catch { return LEADER; }
+  for (const c of Array.isArray(list) ? list : []) {
+    if (!c || c.kind !== 'service' || !c.name) continue;
+    const phone = /(01\d{9})$/.exec(String((c.action && c.action.href) || '').split('?')[0]) || /^(01\d{9})$/.exec(String(c.phoneDisplay || '').replace(/\s/g, ''));
+    if (phone) return { name: c.name, role: c.role || LEADER.role, phone: phone[1] };
+  }
+  return null;
+}
+
 /* the email of one row, read at send time (§3) */
 async function render(db, row, p, support, entity) {
   const k = KINDS[row.kind];
@@ -174,6 +190,7 @@ async function render(db, row, p, support, entity) {
     }
     return securityEmail({ kind: k.notice, cairo: cairoText(row.created_ms), device: (s && s.device) || '', place: (s && s.place) || '', ip: (s && s.ip) || '', prefs, support });
   }
+  if (k.welcome) return welcomeEmail({ name: p.name.split(/\s+/)[0], leader: await leaderOf(db), support });
   if (k.points) {
     const l = await retry(() => db.prepare('SELECT * FROM points_ledger WHERE id = ?').bind(row.entity_id).first());
     const balance = await retry(() => db.prepare('SELECT COALESCE(SUM(amount), 0) AS n FROM points_ledger WHERE participant_id = ? AND season_id = ?').bind(p.id, l.season_id).first('n'));

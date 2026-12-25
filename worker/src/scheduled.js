@@ -26,6 +26,7 @@ import { breadTick } from './bread/tick.js';
 import { breadDaily } from './bread/alerts.js';
 import { talkSweep } from './bread/talk.js';
 import { notesTick } from './bread/notes.js';
+import { greetTick } from './greet/greet.js';
 import { freshTick } from './ordis/fresh.js';
 
 const DAY = 24 * 3600 * 1000;
@@ -106,7 +107,7 @@ export async function blankPhones(env, now = Date.now(), { eventId = null } = {}
  * and most steps used to read their own switch only to find it off. A step skipped here would have returned at
  * once anyway: each still checks its switch itself, so a switch turned on between the two reads waits a minute.
  */
-const MINUTE_KEYS = ['NOTIFY_ROUTER', 'NOTIFY_EMAIL', 'PUSH_SENDER', 'PUSH_AUTO_BELL', 'COMP_IMPORT', 'PUSH_IMPORT', 'BREAD_MODULE', 'BREAD_PUSH', 'accounts_mode', 'BREAD_NOTIFY', 'bread_note_planned'];
+const MINUTE_KEYS = ['NOTIFY_ROUTER', 'NOTIFY_EMAIL', 'PUSH_SENDER', 'PUSH_AUTO_BELL', 'COMP_IMPORT', 'PUSH_IMPORT', 'BREAD_MODULE', 'BREAD_PUSH', 'accounts_mode', 'BREAD_NOTIFY', 'bread_note_planned', 'GREET_NOTIFY'];
 export const MINUTE_KEYS_FOR_TEST = MINUTE_KEYS;
 export async function minuteSwitches(db) {
   const rows = (await db.prepare(`SELECT key, value FROM settings WHERE key IN (${MINUTE_KEYS.map(() => '?').join(',')})`).bind(...MINUTE_KEYS).all()).results;
@@ -136,6 +137,8 @@ export async function scheduled(controller, env) {
     if (on(s => sender(s) && s.BREAD_MODULE === '1' && s.BREAD_PUSH === '1')) await breadTick(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'bread.tick', err: String(err && err.message).slice(0, 200) }));
     // P6: «نحب نفكّرك» and «مناسبات كنيستنا» (bread/notes.js), after «خبزنا اليومي»; off = not one D1 call more
     if (on(s => sender(s) && s.BREAD_MODULE === '1' && s.BREAD_NOTIFY === '1')) await notesTick(env, now, sw).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'bread.notes', err: String(err && err.message).slice(0, 200) }));
+    // «الأعياد»: the big feasts' greetings (greet/greet.js); off, or a day with no feast = not one D1 call more
+    if (on(s => sender(s) && s.GREET_NOTIFY === '1')) await greetTick(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'greet', err: String(err && err.message).slice(0, 200) }));
     if (on(s => s.accounts_mode === 'on')) await compReleaseTick(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'comp.release', err: String(err && err.message).slice(0, 200) }));
     // Phase 2: the shadow comparison every 15 minutes (nothing until a publish was posted)
     if (new Date(now).getUTCMinutes() % SHADOW_EVERY_MIN === 0) {

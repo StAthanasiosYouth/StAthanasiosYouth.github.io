@@ -29,6 +29,8 @@ const TYPE = {
   // P6: «خبزنا اليومي»'s automatic notifications, from the Worker (not content.json)
   occasion: { icon: 'church', label: 'مناسبات كنيستنا' },
   feast: { icon: 'sparkle', label: 'نحب نفكّرك' },
+  // «الأعياد» (docs/GREETINGS.md): a big feast's greeting, or a message the servants wrote, from the Worker
+  greeting: { icon: 'gift', label: 'من أسرتنا' },
   competition: { icon: 'trophy', label: 'مسابقة' },
   activity: { icon: 'calendar', label: 'فعالية' }
 };
@@ -49,21 +51,30 @@ function noteItem(n) {
     image: img ? { src: img, thumb: img.replace(/\.webp$/, '-480.webp'), w: 480, h: 600, alt: '' } : null
   };
 }
+/* a greeting is its own words: nothing to open */
+function greetItem(n) {
+  if (!n || !/^greet-[\w-]{1,74}$/.test(n.id || '') || typeof n.title !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(n.stamp || '')) return null;
+  return { id: n.id, type: 'greeting', title: n.title.slice(0, 120), message: String(n.body || '').slice(0, 300), publishAt: n.stamp };
+}
 function askNotes(content, nowStamp) {
   if (notesAsked || document.documentElement.hasAttribute('data-preview')) return;
   notesAsked = true;
   // after the page has loaded (never in the way of the first paint), the Worker's address as the site's other calls
   // have it (page/book-config.js)
   new Promise(resolve => (document.readyState === 'complete' ? setTimeout(resolve, 1500) : addEventListener('load', () => setTimeout(resolve, 1500), { once: true })))
-    // only while «خبزنا اليومي» is open on the site (the home card's own answer, cached for the tab: bread/gate.js)
-    .then(() => import('./bread/gate.js'))
-    .then(({ breadGate }) => breadGate())
-    .then(gate => (gate && gate.on ? import('./page/book-config.js') : null))
-    .then(mod => { const api = mod && mod.bookApiUrl(); return api ? fetch(api + '/v1/bread/notes/recent', { credentials: 'omit' }) : null; })
-    .then(r => (r && r.ok ? r.json() : null))
-    .then(body => {
-      if (!body || !Array.isArray(body.notes)) return;
-      notes = body.notes.map(noteItem).filter(Boolean);
+    .then(() => import('./page/book-config.js'))
+    .then(({ bookApiUrl }) => {
+      const api = bookApiUrl();
+      if (!api) return [];
+      const ask = path => fetch(api + path, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(body => (body && Array.isArray(body.notes) ? body.notes : [])).catch(() => []);
+      return Promise.all([
+        ask('/v1/greet/recent').then(list => list.map(greetItem)),
+        // only while «خبزنا اليومي» is open on the site (the home card's own answer, cached for the tab: bread/gate.js)
+        import('./bread/gate.js').then(({ breadGate }) => breadGate()).then(gate => (gate && gate.on ? ask('/v1/bread/notes/recent') : [])).then(list => list.map(noteItem)).catch(() => [])
+      ]);
+    })
+    .then(lists => {
+      notes = lists.flat().filter(Boolean);
       if (!notes.length) return;
       updateBell(content, nowStamp);
       refreshOpenBell(content, nowStamp);
