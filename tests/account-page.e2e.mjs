@@ -703,3 +703,48 @@ test('what the first page costs: one API call, no competition query, and a light
   assert.ok(sizes.reduce((a, b) => a + b) < 140 * 1024, 'sizes ' + sizes);
   await ctx.close();
 });
+
+test('the Android app signs in with this account: a sign-in on the way, one yes, the newest request only', async () => {
+  const { createHash, randomBytes } = await import('node:crypto');
+  const ask = () => {
+    const verifier = randomBytes(32).toString('base64url');
+    return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') };
+  };
+  const m = await member();
+  const old = ask(), now = ask();
+
+  // a computer: said plainly, nothing to press
+  const desk = await open('/account/#app/' + old.challenge, { width: 1280 });
+  await signIn(desk.page, m);
+  await desk.page.waitForSelector('[data-app-door]', { timeout: 8000 });
+  assert.equal(await desk.page.$('[data-app-yes]'), null);
+  assert.deepEqual(desk.problems, []);
+  await desk.ctx.close();
+
+  // the phone's browser, signed out: the sign-in first, then the question
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36');
+  await page.setViewport({ width: 390, height: 844 });
+  await page.evaluateOnNewDocument(api => localStorage.setItem('athanasios.book.api', api), API);
+  await page.goto(LOCAL + '/account/#app/' + old.challenge, { waitUntil: 'domcontentloaded' });
+  await signIn(page, m);
+  await page.waitForSelector('[data-app-yes]', { timeout: 8000 });
+  assert.match(await text(page, '[data-app-door]'), /مارك سامي فوزي/);
+  assert.ok(!(await text(page, '[data-app-door]')).includes(m.email), 'the address is masked');
+  await fits(page, 'the app asks');
+  await axe(page, 'the app asks');
+  await page.screenshot({ path: SHOTS + 'app-door-mobile.png' });
+
+  // asked again in the same tab: the yes is for this request, never the older one
+  await page.evaluate(v => { location.hash = v; }, '#app/' + now.challenge);
+  await sleep(200);
+  await press(page, '[data-app-yes]');
+  await page.waitForSelector('[data-app-open]', { timeout: 8000 });
+  const link = await page.$eval('[data-app-open]', a => a.getAttribute('href'));
+  const [, code] = /^intent:\/\/signin\/([\w-]{43})#Intent;scheme=athanasius;package=social\.stathanasiosyouthsafaga\.athanasius_app;end$/.exec(link);
+  const got = await h.call('/v1/account/app/redeem', { method: 'POST', body: { code, verifier: now.verifier } });
+  assert.equal(got.status, 200, JSON.stringify(got.body));
+  assert.equal(got.body.account.email, m.email);
+  await ctx.close();
+});

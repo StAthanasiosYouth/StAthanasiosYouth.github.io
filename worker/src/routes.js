@@ -85,6 +85,7 @@ import { adminPushAuto, adminPushSchedule, adminPushScheduleCancel } from './pus
 import { adminComps, adminCompBadges, adminCompSubmissions, adminCompSubmission, adminCompGrade, adminCompVoid, adminCompRegrade } from './comp/admin.js';
 import { shopRedeem, shopCancel, adminStoreItems, adminStoreItemSave, adminStoreItemDelete, adminRedemptions, adminRedemptionStatus, adminStoreSchedule, adminStoreScheduleSave, syncStoreImport } from './store/shop.js';
 import { accountSummary } from './account/summary.js';
+import { appCode, appRedeem } from './account/handoff.js';
 import {
   accountAttendance, attendanceLook, attendanceRecord, attendanceUndo, attendancePeople, attendanceFace,
   adminAttendance, adminAttendanceAdd, adminAttendanceRemove, adminAttendancePoints, adminAttendanceSettings
@@ -429,6 +430,9 @@ export const ROUTES = [
   // Phase 5 — youth accounts (account/routes.js, docs/YOUTH-ACCOUNTS-PLAN.md): off until accounts_mode = 'on'
   { method: 'GET', path: '/v1/account/config', auth: 'public', handler: accountConfig },
   { method: 'POST', path: '/v1/account/signin', auth: 'public', maxBytes: 8 * 1024, handler: accountSignin },
+  // the Android app's sign-in from the site's (account/handoff.js)
+  { method: 'POST', path: '/v1/account/app/code', auth: 'public', maxBytes: 1024, handler: appCode },
+  { method: 'POST', path: '/v1/account/app/redeem', auth: 'public', maxBytes: 1024, handler: appRedeem },
   { method: 'POST', path: '/v1/account/register/start', auth: 'public', maxBytes: 8 * 1024, handler: accountRegisterStart },
   { method: 'POST', path: '/v1/account/register/verify', auth: 'public', maxBytes: 1024, handler: accountRegisterVerify },
   { method: 'GET', path: '/v1/account/me', auth: 'public', handler: accountMe },

@@ -7,7 +7,7 @@
 
 import { h, external } from '../dom.js';
 import { cue } from '../ui-sound.js';
-import { arDigits, dateText, cleanRoute, attention, whenText, relativeText, msDateText, comingFirst } from './model.js';
+import { arDigits, dateText, maskEmail, cleanRoute, attention, whenText, relativeText, msDateText, comingFirst } from './model.js';
 import { ic, arch, fillArch, chip, row, rows, list, section, empty, note, head, skeleton, toast } from './parts.js';
 import { transition, countUp, firstArrival } from './motion.js';
 
@@ -681,13 +681,51 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
       rows(row({ icon: 'desktop', title: 'عن الموقع والدعم الفني', sub: 'مين عمل الموقع، وإمتى تكلّم الدعم', href: '../about-site/' }))), kind);
   }
 
+  /* ---------- the Android app signs in with this account (worker/src/account/handoff.js) ---------- */
+
+  const APP_ID = 'social.stathanasiosyouthsafaga.athanasius_app';
+  function viewApp(challenge) {
+    const A = S.account;
+    const status = h('p', { class: 'ac-lead', role: 'status', 'data-app-status': '' });
+    const go = h('button', { type: 'button', class: 'btn btn--primary', 'data-app-yes': '' }, 'أيوه، ادخل التطبيق');
+    go.addEventListener('click', async () => {
+      go.disabled = true;
+      status.textContent = 'لحظة…';
+      const reply = await authed('POST', '/v1/account/app/code', { challenge });
+      go.disabled = false;
+      if (reply.code === 'session') {
+        sessionOver();
+        return;
+      }
+      if (!reply.ok) {
+        status.textContent = reply.message;
+        cue('nope');
+        return;
+      }
+      cue('success');
+      // named by its package: no other app on the phone is offered the code
+      const link = 'intent://signin/' + reply.code + '#Intent;scheme=athanasius;package=' + APP_ID + ';end';
+      status.replaceChildren('لو التطبيق مفتحش لوحده، ', h('a', { href: link, 'data-app-open': '' }, 'افتحه من هنا'), '.');
+      location.href = link;
+    });
+    const phone = /Android/i.test(navigator.userAgent);
+    put(h('div', { class: 'ac-view', 'data-app-door': '' }, head('ادخل التطبيق بحسابك'),
+      h('div', { class: 'ac-who' }, arch(person(), { size: 's', cls: 'ac-who__arch' }),
+        h('div', {}, h('p', { class: 'ac-who__t' }, A.name), h('p', { class: 'ac-who__s', dir: 'ltr' }, maskEmail(A.email)))),
+      h('p', { class: 'ac-lead' }, phone ? 'تطبيق الأسرة على موبايلك عايز يدخل بالحساب ده. وافق بس لو إنت اللي فتحت الصفحة دي من التطبيق.' : 'افتح الصفحة دي من موبايل الأندرويد اللي عليه تطبيق الأسرة.'),
+      phone ? h('div', { class: 'ac-btns' }, go, h('a', { class: 'btn', href: '#me' }, 'لأ، مش دلوقتي')) : h('div', { class: 'ac-btns' }, h('a', { class: 'btn', href: '#me' }, 'افتح حسابي')),
+      status));   // at once, no transition: an older request's button never stays on the page
+    loadPhoto();
+  }
+
   /* ---------- routes ---------- */
 
   function open(next, kind) {
     route = next;
     S.route = next;
     const part = next.split('/');
-    if (part[1] === 'security') viewSecurity(kind);
+    if (part[0] === '#app') viewApp(part[1]);
+    else if (part[1] === 'security') viewSecurity(kind);
     else if (part[1] === 'notifications') viewPrefs(kind);
     else if (part[1] === 'points') viewPoints(kind);
     else if (part[1] === 'profile') viewProfile(kind);
