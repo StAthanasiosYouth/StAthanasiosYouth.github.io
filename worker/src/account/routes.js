@@ -132,6 +132,26 @@ export async function accountConfig(ctx) {
   };
 }
 
+// a device this account never used (§4.1, opt-in; the sender checks the choice at send time). The browser's own id
+// decides: 'Windows Chrome' alone can't tell a second browser or a private window from the first. Without an id (an
+// old page still cached), or while none of the account's rows has one yet (rows from before), the label decides.
+// A known browser from a country this account never signed in from counts too (like Google's: a VPN, or someone
+// using a copied browser elsewhere); rows from before the country was kept don't count either way.
+export async function newDeviceStmts(db, account, session, now) {
+  const seen = await retry(() => db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(device = ?), 0) AS sameLabel, COALESCE(SUM(device_key = ?), 0) AS sameKey, COUNT(device_key) AS keyed, COUNT(country) AS placed, COALESCE(SUM(country = ?), 0) AS sameCountry FROM account_sessions WHERE participant_id = ?')
+    .bind(session.device, session.deviceKey, session.country, account.id).first());
+  const knownDevice = session.deviceKey && seen.keyed > 0 ? seen.sameKey > 0 : seen.sameLabel > 0;
+  const newCountry = !!session.country && seen.placed > 0 && !seen.sameCountry;
+  if (seen.total > 0 && (!knownDevice || newCountry)) {
+    return [memberEmailStmt(db, { kind: 'acct.dev', participantId: account.id, entityType: 'session', entityId: session.id, dedupeKey: 'acct:dev:' + session.id, now })];
+  }
+  // an account an admin made: its welcome waits for the first sign-in, when the address is known to be its owner's
+  if (seen.total === 0 && account.created_via === 'admin' && !account.onboarded_at) {
+    return [memberEmailStmt(db, { kind: 'acct.welcome', participantId: account.id, dedupeKey: 'acct:welcome:' + account.id, now })];
+  }
+  return [];
+}
+
 /*
  * POST /v1/account/signin { email, password?, turnstile, shared? }
  * Email only → { exists }. Email + password → a session, or { exists: false }, or
@@ -178,24 +198,7 @@ export async function accountSignin(ctx) {
     if (account.status === 'blocked') throw new ApiError('blocked');
     const now = Date.now();
     const session = await newSession(ctx, account, body.shared === true ? 'shared' : 'device', settings, now, await deviceKeyOf(body.device));
-    const signinStmts = [session.stmt];
-    // a device this account never used (§4.1, opt-in; the sender checks the choice at send time). The browser's own id
-    // decides: 'Windows Chrome' alone can't tell a second browser or a private window from the first. Without an id (an
-    // old page still cached), or while none of the account's rows has one yet (rows from before), the label decides.
-    // A known browser from a country this account never signed in from counts too (like Google's: a VPN, or someone
-    // using a copied browser elsewhere); rows from before the country was kept don't count either way.
-    const seen = await retry(() => db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(device = ?), 0) AS sameLabel, COALESCE(SUM(device_key = ?), 0) AS sameKey, COUNT(device_key) AS keyed, COUNT(country) AS placed, COALESCE(SUM(country = ?), 0) AS sameCountry FROM account_sessions WHERE participant_id = ?')
-      .bind(session.device, session.deviceKey, session.country, account.id).first());
-    const knownDevice = session.deviceKey && seen.keyed > 0 ? seen.sameKey > 0 : seen.sameLabel > 0;
-    const newCountry = !!session.country && seen.placed > 0 && !seen.sameCountry;
-    if (seen.total > 0 && (!knownDevice || newCountry)) {
-      signinStmts.push(memberEmailStmt(db, { kind: 'acct.dev', participantId: account.id, entityType: 'session', entityId: session.id, dedupeKey: 'acct:dev:' + session.id, now }));
-    }
-    // an account an admin made: its welcome waits for the first sign-in, when the address is known to be its owner's
-    if (account.created_via === 'admin' && !account.onboarded_at && seen.total === 0) {
-      signinStmts.push(memberEmailStmt(db, { kind: 'acct.welcome', participantId: account.id, dedupeKey: 'acct:welcome:' + account.id, now }));
-    }
-    await retry(() => db.batch(signinStmts));
+    await retry(async () => db.batch([session.stmt, ...await newDeviceStmts(db, account, session, now)]));
     return { exists: true, session: { token: session.token, kind: session.kind, expiresAt: session.expiresAt }, account: accountViewOf(account, settings, now) };
   });
 }

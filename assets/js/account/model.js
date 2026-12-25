@@ -134,6 +134,8 @@ const DEST_MS = 30 * 60000;
 export function cleanRoute(hash) {
   const value = String(hash || '');
   if (/^#me\/(?:security|notifications|points|bookings|results|orders|profile|support|attendance|scanner)$/.test(value)) return value;
+  // the Android app asks to sign in with this account (worker/src/account/handoff.js)
+  if (/^#app\/[\w-]{43}$/.test(value)) return value;
   if (/^#me\/results\/[a-z0-9-]{2,40}$/.test(value)) return value;
   if (/^#me\/orders\/r-[0-9a-f]{10}$/.test(value)) return value;
   if (/^#me\/bookings\/[A-Z0-9-]{3,20}(?:\/payments)?$/.test(value)) return value;

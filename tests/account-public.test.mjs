@@ -73,6 +73,9 @@ test('a link\'s destination: own routes only, this tab, 30 minutes, once', () =>
   assert.equal(M.cleanRoute('#me/points'), '#me/points');
   assert.equal(M.cleanRoute('#me/results/bible-quiz'), '#me/results/bible-quiz');
   assert.equal(M.cleanRoute('#me/orders/r-0123456789'), '#me/orders/r-0123456789');
+  const app = '#app/' + 'aZ0_-'.repeat(8) + 'abc';
+  assert.equal(M.cleanRoute(app), app, 'the Android app asks to sign in');
+  for (const bad of ['#app', '#app/', app + 'x', app.slice(0, -1), app.slice(0, -1) + '/']) assert.equal(M.cleanRoute(bad), '', bad);
   assert.equal(M.cleanRoute('#me/later/x'), '#me', 'a later section: the first page for now');
   assert.equal(M.cleanReturn('/competition/bible-quiz/'), '/competition/bible-quiz/');
   assert.equal(M.cleanReturn('/points/'), '/points/');
