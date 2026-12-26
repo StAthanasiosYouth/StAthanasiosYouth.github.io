@@ -19,7 +19,7 @@
  */
 
 export const GUIDES = {
-  join: { v: 2, news: [], title: 'مميزات الحساب', load: () => import('./guides/join.js') },
+  join: { v: 3, news: [], title: 'مميزات الحساب', load: () => import('./guides/join.js') },
   home: { v: 1, news: [], title: 'الرئيسية', load: () => import('./guides/home.js') },
   meeting: { v: 1, news: [], title: 'الاجتماع', load: () => import('./guides/meeting.js') },
   events: { v: 2, news: [], title: 'الفعاليات والحجز', load: () => import('./guides/events.js') },

@@ -489,6 +489,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       title('راجع بياناتك'),
       h('p', { class: 'acct__lead', 'data-confirm': '' }, 'تاريخ ميلادك ' + dateText(birth) + ' ورقمك ', h('span', { dir: 'ltr' }, F.phone), ' — صح؟'),
       h('p', { class: 'field__hint' }, 'تاريخ الميلاد مش هيتغير بعد كده.'),
+      h('p', { class: 'field__hint', 'data-spam-note': '' }, 'هنبعتلك كود على إيميلك. ممكن الرسالة توصل في Spam (الرسائل غير المرغوب فيها)، فبص هناك كمان.'),
       errorLine(),
       check(),
       h('div', { class: 'actions' }, go, h('button', { class: 'btn', type: 'button', onclick: viewRegister }, 'تعديل')),
@@ -506,7 +507,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
     const submit = h('button', { class: 'btn btn--primary', type: 'submit' }, 'تأكيد');
     const resend = h('button', { type: 'button', class: 'acct__link', 'data-resend': '', disabled: true });
     const form = h('form', { class: 'form', method: 'post', novalidate: true },
-      field('الكود', input, { id: 'code', hint: 'الكود شغال ' + arDigits(O.minutes) + ' دقايق. الرسالة ممكن تتأخر دقيقة؛ بص في Spam كمان.' }),
+      field('الكود', input, { id: 'code', hint: 'الكود شغال ' + arDigits(O.minutes) + ' دقايق.' }),
       errorLine(),
       check(),
       h('div', { class: 'actions' }, submit));
@@ -568,12 +569,13 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       h('p', { class: 'acct__lead' }, O.kind === 'register'
         ? 'بعتنالك كود من ٦ أرقام على '
         : 'لو الإيميل ده متأكد وعليه حساب، هيوصلك كود من ٦ أرقام خلال دقايق على ', h('span', { dir: 'ltr' }, S.email)),
+      h('p', { class: 'acct__notice', 'data-spam-note': '' }, h('b', {}, 'مش لاقي الرسالة؟'), ' ممكن تتأخر دقيقة، وممكن توصل في Spam (الرسائل غير المرغوب فيها). ادخل عليه في إيميلك واتأكد إن الكود وصلك.'),
       h('p', { class: 'acct__notice', 'data-sent': '', role: 'status' }),
       O.testCode ? h('p', { class: 'acct__notice', 'data-test-code': O.testCode }, 'Staging: الكود ', h('span', { dir: 'ltr' }, O.testCode)) : null,
       form,
       resend,
       textBtn(O.kind === 'register' ? 'تعديل الإيميل' : 'ارجع لتسجيل الدخول', () => viewSignin({ prefill: S.email })),
-      support('الكود مش واصلك؟')
+      support('بصيت في Spam والكود لسه ما وصلش؟')
     ), '#acct-code');
     tick();
     timer = setInterval(tick, 1000);

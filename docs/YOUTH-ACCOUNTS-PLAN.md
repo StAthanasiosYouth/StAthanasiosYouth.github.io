@@ -308,7 +308,7 @@ Messages:
 - «الكود انتهى، اطلب كود جديد.»
 - «استنى ٦٠ ثانية قبل ما تطلب كود تاني.»
 - «وصلت للحد اليومي للأكواد، جرّب بكرة أو كلّم الدعم الفني.»
-- «الرسالة ممكن تتأخر دقيقة؛ بص في Spam كمان.»
+- Before the send («راجع بياناتك») and on the code screen: the message may land in Spam, look there; only then the support link («بصيت في Spam والكود لسه ما وصلش؟»). 2026-12-26.
 
 ### 6.7 Pending registrations
 

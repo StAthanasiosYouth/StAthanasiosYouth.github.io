@@ -194,6 +194,38 @@ test('registration name hint is advisory and Arabic and English names still proc
   }
 });
 
+test('the code may be in Spam: said before the send and on the code screen, then the support link', async () => {
+  for (const width of [390, 1280]) {
+    const { page, ctx, problems } = await open('/account/', { width });
+    await page.waitForSelector('[data-create-new]');
+    await page.click('[data-create-new]');
+    await page.waitForSelector('#acct-name');
+    await set(page, '#acct-reg-email', `spam${width}@staging.invalid`);
+    await set(page, '#acct-phone', '0123' + String(5000000 + width));
+    await set(page, '#acct-name', 'مينا سامي فوزي');
+    await page.select('#acct-day', '12');
+    await page.select('#acct-month', '3');
+    await page.select('#acct-year', '2000');
+    await page.$eval('form', f => f.requestSubmit());
+    await page.waitForSelector('[data-send]');
+    assert.match(await text(page, '[data-spam-note]'), /Spam/);
+    await fits(page, 'confirm ' + width);
+    await page.screenshot({ path: SHOTS + `confirm-${width}.png` });
+    await page.click('[data-send]');
+    await page.waitForSelector('#acct-code', { timeout: 8000 });
+    assert.match(await text(page, '[data-spam-note]'), /مش لاقي الرسالة؟.*Spam/);
+    const help = await page.$('[data-support]');
+    if (help) assert.match(await page.$eval('[data-support]', n => n.parentElement.textContent), /بصيت في Spam/);
+    await fits(page, 'code ' + width);
+    await axe(page, 'code ' + width);
+    await page.screenshot({ path: SHOTS + `code-${width}.png` });
+    assert.deepEqual(problems, []);
+    await ctx.close();
+  }
+  // these codes don't count against the later tests' hourly limit (one address for them all)
+  await h.db.prepare("DELETE FROM rate_limits WHERE key LIKE 'acct.%' OR key LIKE 'otp%'").run();
+});
+
 test('a valid session opens the account at once; the question comes only when the session ended', async () => {
   const m = await member();
   const { page, ctx, problems } = await open();
