@@ -200,7 +200,7 @@ test('a new member: the walkthrough first, then the tour, once; never over the w
   assert.ok(keys.includes('start'), 'a new member: «تبدأ منين؟»');
   assert.ok(!keys.includes('band'), 'no summary band without activity');
   for (const k of ['hello', 'photo', 'attendance', 'bookings', 'results', 'points', 'orders', 'profile', 'notifications', 'security', 'support', 'signout', 'doors']) assert.ok(keys.includes(k), 'step ' + k);
-  assert.equal((await state(page)).v, 2);
+  assert.equal((await state(page)).v, 3);
   // the home page's own tour is untouched
   assert.equal(await page.evaluate(() => localStorage.getItem('athanasios.spot.v1')), null);
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -280,7 +280,7 @@ test('a refresh resumes; «الدعم الفني» opens it; the back button end
   // the guest's words
   for (let i = 0; i < 20; i++) {
     const s = await settled(page);
-    if (s.key === 'points') { assert.match(s.text, /ضيف/); break; }
+    if (s.key === 'points') { assert.match(s.text, /لسن الخدمة، فمقفولين عندك/); break; }
     await page.click('dialog.spot .spot__btn--next');
     await wait(250);
   }

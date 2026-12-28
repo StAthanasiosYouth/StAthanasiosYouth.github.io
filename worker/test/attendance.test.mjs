@@ -258,3 +258,135 @@ test('the admin routes need their grants; people by name gives names only', asyn
   assert.equal(r.body.already, false);
   assert.equal((await w.admin('GET', 'attendance')).body.people[0].via, 'name');
 });
+
+/* ---------- the service's age (owner, 2026-12-28) ---------- */
+
+/* a birth date that makes someone this age today, or on a day before or after it */
+const born = (age, on = 0) => {
+  const d = cairoText(Date.now() + on * DAY).slice(0, 10);
+  return (Number(d.slice(0, 4)) - age) + d.slice(4).replace('02-29', '02-28');
+};
+const aged = async (w, birth, servant = false) => {
+  const m = await w.member('يوسف عادل نجيب', servant);
+  await w.h.db.prepare('UPDATE participants SET birth_date = ? WHERE id = ?').bind(birth, m.id).run();
+  return m;
+};
+const giveCode = async (w, m) => {   // a picture of the code saved before the lock
+  const code = 'abcdefgh' + String(serial).replace(/\d/g, d => 'abcdefghij'[d]).padStart(8, 'z');
+  await w.h.db.prepare('UPDATE participants SET att_code = ? WHERE id = ?').bind(code, m.id).run();
+  return code;
+};
+const rowsOf = (w, m) => w.h.db.prepare('SELECT COUNT(*) AS n FROM attendance WHERE participant_id = ?').bind(m.id).first('n');
+const UNDER = 'حسابك جاهز ❤️ كود الحضور والنقط بيبدأوا من سن 18. سيب حسابك زي ما هو، وأول ما تتم 18 الكود هيفتح لوحده. ولحد وقتها احضر معانا، وشارك في المسابقات، وتابع كل جديد.';
+const OVER = 'نعتذر، سنك خارج نطاق الخدمة حاليًا، فكود الحضور والنقط والمتجر مش متاحين. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو فيه رحلة لسنك هنعرّفك.';
+
+test('the service\'s age: 17, the day of 18, 30, the day of 31; the server never sends or accepts a locked code', async () => {
+  const w = await world();
+  const s = await w.member('مريم سمير نبيل', true);
+  for (const [name, birth, why, text] of [
+    ['17, the day before 18', born(18, 1), 'under', UNDER],
+    ['the day of 18', born(18), null],
+    ['30, the day before 31', born(31, 1), null],
+    ['the day of 31', born(31), 'over', OVER]
+  ]) {
+    const m = await aged(w, birth);
+    const code = await giveCode(w, m);
+    const mine = (await m.mine()).body;
+    assert.equal(mine.lock ? mine.lock.why : null, why, name);
+    assert.equal(mine.code, why ? null : code, name);
+    if (why) assert.equal(mine.lock.text, text, name);
+    const me = (await m.call('GET', 'me')).body.account;
+    assert.equal(me.eligible, !why, name);
+    const pts = (await m.call('GET', 'points')).body;
+    assert.equal(pts.lock ? pts.lock.why : null, why, name + ' points');
+    for (const by of [{ code }, { id: m.id }]) {
+      const look = (await s.call('POST', 'attendance/look', by)).body;
+      assert.equal(look.locked, !!why, name);
+      assert.equal(look.meetingDay, !why, name);
+      const r = await s.call('POST', 'attendance/record', by);
+      assert.equal(r.status, why ? 409 : 200, name + JSON.stringify(r.body));
+      if (why) {
+        assert.match(look.closed, /من سن ١٨ لحد ٣٠/);
+        assert.match(r.body.message, /يوسف عادل نجيب.*من سن ١٨ لحد ٣٠/);
+      }
+    }
+    assert.equal(await rowsOf(w, m), why ? 0 : 1, name);
+  }
+});
+
+test('the service\'s age comes from the settings; the phone is told the day the code stops', async () => {
+  const w = await world();
+  const m = await aged(w, born(17, -40));
+  assert.equal((await m.mine()).body.lock.why, 'under');
+  await w.h.db.prepare("UPDATE settings SET value = '17' WHERE key = 'age_min'").run();
+  const open = (await m.mine()).body;
+  assert.equal(open.lock, null);
+  assert.match(open.code, /^[a-z2-7]{16}$/, 'the same account, made now');
+  const last = await aged(w, born(31, 1));
+  assert.deepEqual((await last.mine()).body.closes, { on: cairoText(Date.now() + DAY).slice(0, 10), text: OVER });
+  await w.h.db.prepare("UPDATE settings SET value = '16' WHERE key = 'age_min'").run();
+  const child = await aged(w, born(16, 5));
+  assert.match((await child.mine()).body.lock.text, /من سن 16\. .*تتم 16 /);
+});
+
+test('a scan sent later is judged by the age on the day it was made, and so are its points', async () => {
+  const w = await world();
+  await w.h.db.prepare("INSERT INTO seasons (id, name, status, created_ms) VALUES ('sea-1', 'موسم', 'active', 0)").run().catch(() => {});
+  const s = await w.member('مريم سمير نبيل', true);
+  const at = Date.now() - 7 * DAY + 60000, day = dayAt(at);
+  const now18 = await aged(w, born(18)), now31 = await aged(w, born(31));
+  const code18 = await giveCode(w, now18);
+  const refused = await s.call('POST', 'attendance/record', { code: code18, at });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.message, /السن ١٧/);
+  serial++;
+  const kept = await s.call('POST', 'attendance/record', { code: await giveCode(w, now31), at });
+  assert.equal(kept.status, 200, JSON.stringify(kept.body));
+  assert.equal(kept.body.record.day, day);
+  const sum = id => w.h.db.prepare('SELECT COALESCE(SUM(amount), 0) AS n FROM points_ledger WHERE participant_id = ?').bind(id).first('n');
+  assert.equal((await w.admin('POST', 'attendance/points', { day, items: [{ personId: now31.id, amount: 10 }] })).status, 200);
+  assert.equal(await sum(now31.id), 10, 'was 30 that day');
+});
+
+test('an admin can note that someone outside the age came; it never gives points', async () => {
+  const w = await world();
+  await w.h.db.prepare("INSERT INTO seasons (id, name, status, created_ms) VALUES ('sea-1', 'موسم', 'active', 0)").run().catch(() => {});
+  const young = await aged(w, born(17)), ok = await aged(w, born(25));
+  for (const m of [young, ok]) assert.equal((await w.admin('POST', 'attendance/add', { personId: m.id, day: today() })).status, 200);
+  const people = (await w.admin('GET', 'attendance?day=' + today())).body.people;
+  assert.equal(people.find(p => p.personId === young.id).locked, 'under');
+  assert.equal(people.find(p => p.personId === ok.id).locked, null);
+  const sum = id => w.h.db.prepare('SELECT COALESCE(SUM(amount), 0) AS n FROM points_ledger WHERE participant_id = ?').bind(id).first('n');
+  assert.equal((await w.admin('POST', 'attendance/points', { day: today(), items: [{ personId: young.id, amount: 10 }] })).body.code, 'not_allowed');
+  const both = await w.admin('POST', 'attendance/points', { day: today(), items: [{ personId: young.id, amount: 10 }, { personId: ok.id, amount: 10 }] });
+  assert.equal(both.status, 200, JSON.stringify(both.body));
+  assert.deepEqual([await sum(young.id), await sum(ok.id)], [0, 10]);
+});
+
+test('a servant over 30 keeps their code and scanner; an admin\'s override wins both ways; old points are frozen', async () => {
+  const w = await world();
+  await w.h.db.prepare("INSERT INTO seasons (id, name, status, created_ms) VALUES ('sea-1', 'موسم', 'active', 0)").run().catch(() => {});
+  const s = await aged(w, born(45), true);
+  const own = (await s.mine()).body;
+  assert.equal(own.lock, null);
+  assert.match(own.code, /^[a-z2-7]{16}$/);
+  assert.equal((await s.call('POST', 'attendance/record', { code: own.code })).status, 200);
+
+  const old = await aged(w, born(35));
+  const code = await giveCode(w, old);
+  const set = (m, override) => w.admin('POST', `participants/${m.id}/eligibility`, { override, reason: 'اختبار' });
+  assert.equal((await set(old, 'eligible')).status, 200);
+  assert.equal((await old.mine()).body.code, code);
+  assert.equal((await s.call('POST', 'attendance/record', { code })).status, 200);
+
+  const mid = await aged(w, born(25));
+  assert.equal((await w.admin('POST', `participants/${mid.id}/points`, { amount: 40, note: 'تجربة', key: 'test-key-0002' })).status, 200);
+  serial++;
+  const midCode = await giveCode(w, mid);
+  assert.equal((await set(mid, 'guest')).status, 200);
+  const held = (await mid.mine()).body;
+  assert.deepEqual([held.lock.why, held.code], ['held', null]);
+  assert.equal((await s.call('POST', 'attendance/record', { code: midCode })).status, 409);
+  const pts = (await mid.call('GET', 'points')).body;
+  assert.deepEqual([pts.frozen, pts.balance], [true, 40], 'kept, not deleted');
+});

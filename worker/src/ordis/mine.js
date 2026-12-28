@@ -9,6 +9,7 @@
  */
 
 import { retry } from '../lib/db.js';
+import { ageLock, rulesFrom } from '../account/model.js';
 import { HELD_SQL, activeSeason } from '../points/ledger.js';
 import { accountBookings } from '../book/account.js';
 import { historyOf } from '../comp/runtime.js';
@@ -52,7 +53,8 @@ export async function mineOf(ctx, account, settings) {
   const now = Date.now();
   const wall = wallOf(now);
   const today = wall.slice(0, 10);
-  const out = { servant: !!account.is_servant, points: null, season: '', bookings: [], results: [], orders: [] };
+  // outside the service's age: no attendance code, points or store (public.js attendanceRule says so)
+  const out = { servant: !!account.is_servant, locked: !!ageLock(account, rulesFrom(settings), now), points: null, season: '', bookings: [], results: [], orders: [] };
   const season = await activeSeason(db).catch(() => null);
   const [balance, history, orders, booked] = await Promise.all([
     season ? retry(() => db.prepare(`SELECT COALESCE(SUM(l.amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL}`).bind(account.id, season.id).first('n')).catch(() => null) : null,
@@ -74,7 +76,8 @@ const STATUS = { pending: 'مستني التأكيد', confirmed: 'متأكد', 
 export function mineLines(m) {
   if (!m) return [];
   const out = [m.servant ? 'اللي بيكلمك خادم في الأسرة (بيسجّل حضور المخدومين بسكانر الحضور).' : 'اللي بيكلمك مخدوم، مش خادم.'];
-  if (m.points !== null) out.push('نقطه في موسم «' + m.season + '»: ' + m.points + ' نقطة (التفاصيل في «نقاطي» ⟦/points/⟧).');
+  if (m.locked) out.push(m.points ? 'ليه ' + m.points + ' نقطة قديمة متجمدة: محفوظة، بس مش بيقدر يستخدمها.' : 'مالوش نقط: النقط مقفولة عنده.');
+  else if (m.points !== null) out.push('نقطه في موسم «' + m.season + '»: ' + m.points + ' نقطة (التفاصيل في «نقاطي» ⟦/points/⟧).');
   else out.push('مفيش موسم نقط شغال دلوقتي.');
   if (m.bookings.length) out.push('حجوزاته الجاية: ' + m.bookings.map(b => b.event + (b.startAt ? ' [' + b.startAt.slice(0, 10) + ']' : '') + ' — ' + (STATUS[b.status] || b.status) + (b.left ? '، باقي عليه ' + b.left + ' جنيه' : '')).join(' | ') + ' (في «حسابي» ⟦/account/⟧).');
   else out.push('معندوش حجوزات جاية.');
@@ -107,13 +110,13 @@ export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
   const text = String(reply).replace(/⟦\s*card:(\w+)\s*⟧/g, (_, kind) => {
     if (cards.some(c => c.kind === kind) || cards.length >= 2) return '';
     if (kind === 'bread' && bread) cards.push({ kind, title: bread.title, sub: bread.verseRef, text: bread.verse, href: '/daily-bread/', go: 'اقرا كلمة النهارده' });
-    else if (kind === 'points' && mine && mine.points !== null) cards.push({ kind, title: 'نقاطك', big: String(mine.points), sub: mine.season, href: '/points/', go: 'افتح نقاطي' });
+    else if (kind === 'points' && mine && mine.points !== null && !mine.locked) cards.push({ kind, title: 'نقاطك', big: String(mine.points), sub: mine.season, href: '/points/', go: 'افتح نقاطي' });
     else if (kind === 'booking' && mine && mine.bookings.length) {
       const b = mine.bookings[0];
       cards.push({ kind, title: b.event, sub: (b.startAt ? b.startAt.slice(0, 10) + ' · ' : '') + (STATUS[b.status] || b.status), text: b.left ? 'باقي ' + b.left + ' جنيه' : '', href: '/account/', go: 'افتح حجوزاتي' });
     } else if (kind === 'scanner' && mine && mine.servant) cards.push({ kind, title: 'سكانر الحضور', sub: 'وجّه الكاميرا على كود المخدوم', href: '/account/#me/scanner', go: 'افتح السكانر' });
-    // never the scanner for a member, whatever the brain wrote: their own code instead
-    else if ((kind === 'pass' || kind === 'scanner') && mine && !cards.some(c => c.kind === 'pass')) cards.push({ kind: 'pass', title: 'كود حضوري', sub: 'وريه للخادم وإنت داخل أو وإنت خارج', href: '/account/#me/attendance', go: 'افتح الكود' });
+    // never the scanner for a member, whatever the brain wrote: their own code instead (none while it is locked)
+    else if ((kind === 'pass' || kind === 'scanner') && mine && !mine.locked && !cards.some(c => c.kind === 'pass')) cards.push({ kind: 'pass', title: 'كود حضوري', sub: 'وريه للخادم وإنت داخل أو وإنت خارج', href: '/account/#me/attendance', go: 'افتح الكود' });
     else if (kind === 'meeting' && meeting) cards.push({ kind, title: meeting.title, sub: meeting.when, text: meeting.place, href: '/', spot: 'meeting', go: 'شوفه في الصفحة' });
     return '';
   });

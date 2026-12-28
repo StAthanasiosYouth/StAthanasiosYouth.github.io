@@ -63,7 +63,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
     pendingId: '',
     fieldErrors: {},
     otp: { kind: '', minutes: 10, wait: 0 },
-    issued: null,          // { email, password, firstName, eligible, first }
+    issued: null,          // { email, password, firstName, lock, first }
     account: null,
     photo: { url: '', version: 0 }
   };
@@ -525,7 +525,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
         : await call('POST', '/v1/account/forgot/verify', { email: S.email, code });
       submit.disabled = false;
       if (reply.ok) {
-        S.issued = { email: reply.email, password: reply.password, firstName: reply.firstName, eligible: reply.eligible, first: O.kind === 'register' };
+        S.issued = { email: reply.email, password: reply.password, firstName: reply.firstName, lock: reply.lock || null, first: O.kind === 'register' };
         viewPassword();
         return;
       }
@@ -621,9 +621,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
 
     show(card(
       title(I.first ? 'أهلاً بيك يا ' + I.firstName + ' ❤️' : 'باسورد جديد لحسابك'),
-      I.first && I.eligible === false
-        ? h('p', { class: 'acct__notice', 'data-guest': '' }, 'حسابك اتعمل بنجاح، لكن سنك خارج النطاق العمري للخدمة، لذلك تقدر تشارك في المسابقات كضيف بدون احتساب نقاط.')
-        : null,
+      I.first && I.lock ? h('p', { class: 'acct__notice', 'data-guest': '' }, I.lock.text) : null,
       h('p', { class: 'acct__lead' }, 'ده الباسورد بتاعك.'),
       h('p', { class: 'acct__password', dir: 'ltr', 'data-password': '' }, I.password),
       h('p', { class: 'acct__lead' }, 'احتفظ بيه في مكان آمن لأنه هيكون وسيلة دخولك للمسابقات والنقط والمتجر والخدمات المرتبطة بحسابك.'),

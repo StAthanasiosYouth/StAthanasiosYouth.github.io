@@ -12,6 +12,23 @@ Approved by the owner 2026-12-24. Look: `shots/` (approved mock-ups; `preview/` 
 - Anyone who isn't a servant sees no data about the person, whatever they scan.
 - Points are never automatic: an admin gives them in «الشباب» → «الحضور», once per person per day. A servant earns none; the old ones are frozen, not deleted.
 
+## The service's age (owner, 2026-12-28)
+
+`age_min` to `age_max` in the settings, both included (18 to 30 now). One rule decides it, `ageLock()` in `worker/src/account/model.js`, on top of `eligibility()`, so an admin's manual choice («الأهلية») wins both ways. A servant is never locked.
+
+| Outside it | What happens |
+|---|---|
+| «كود حضوري» | The words instead of the QR. `GET /v1/account/attendance` sends no code. On the birthday the same page shows the code by itself |
+| A picture saved earlier, a page kept offline | The server refuses the scan. The phone also keeps the last day (`closes`), so an offline page stops showing the code by itself |
+| The scanner | Shows the person and why, and records nothing. By name too |
+| A scan sent later | Judged by the age on the day it was scanned. Refused ones stay on the servant's phone with the person's name and the reason |
+| Attendance points | Refused by the server, judged by the age on the day of the attendance |
+| «سجّل حد بالاسم» in the admin | Still works: a note that they came. No points |
+| The store | Locked: no prizes are sent, orders are refused. `/points/` and «نقاطي والمتجر» say why |
+| Points they already had | Frozen, not deleted |
+
+The words are written once, in `ageLock()`: `under`, `over`, and `held` (an admin's choice, or no birth date: no promise of a day).
+
 ## Without a connection
 
 - Member: `assets/js/attendance/keep.js` has the service worker (`sw.js`, cache `site-v1`) keep the home and account pages, only for people who are signed in. The network always comes first; the kept copy opens when it fails, or after 6 seconds.

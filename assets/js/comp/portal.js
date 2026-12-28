@@ -84,7 +84,8 @@ function render({ focus = true } = {}) {
   else if (!changed) window.scrollTo(0, scroll);
   lastScreen = S.screen;
   // USER GUIDES (Stage 02): «نقاطي» explains itself once, on the signed-in page; «شرح نقاطي» at its end
-  if (S.screen === 'dashboard') import('../guide/engine.js').then(m => m.autoGuide('points', { replay: main })).catch(() => {});
+  // locked: it would explain a store that isn't there; it waits for the day it opens
+  if (S.screen === 'dashboard' && !S.me.locked) import('../guide/engine.js').then(m => m.autoGuide('points', { replay: main })).catch(() => {});
 }
 
 
@@ -405,10 +406,11 @@ function storeBanner(store) {
 /*
  * open: order; preview (§19.1): the prizes on show, the order button off
  * with its reason; scheduled and closed: no prizes, only the sentence
- * (the requests below stay); outside the age range (§19.3): no orders.
+ * (the requests below stay); a servant (§19.3): no orders; outside the service's age: no store at all,
+ * lockedStore() says why.
  */
 function shopSection(me) {
-  if (!me.features.shop) return null;
+  if (!me.features.shop || me.locked) return null;
   const store = me.store || { state: 'open' };
   const banner = storeBanner(store);
   if (store.state === 'closed' || store.state === 'scheduled') return section('p-shop', 'الجوايز', banner);
@@ -609,6 +611,10 @@ function stats(me, shown) {
   return items.length ? h('div', { class: 'pstats' }, items) : null;
 }
 
+/* outside the service's age: the store's place says it is locked, and what is still open */
+const lockedStore = me => h('section', { class: 'card portal__locked', 'aria-labelledby': 'p-locked', 'data-locked': '' },
+  icon('lock', 'step__icon'), h('h2', { class: 'portal__locked-t', id: 'p-locked' }, 'المتجر مقفول'), h('p', { 'data-age-notice': '' }, me.notice));
+
 const screens = {
 
   loading: () => h('div', { class: 'step step--center', 'aria-busy': 'true' }, h('p', { class: 'muted' }, 'جاري التحميل…')),
@@ -651,7 +657,7 @@ const screens = {
       S.notice ? h('p', { class: 'portal__notice', role: 'status', tabindex: '-1' }, S.notice) : null,
       S.alert ? h('p', { class: 'portal__alert', role: 'alert', tabindex: '-1' }, S.alert) : null,
       // §19.3: kindly, not as an error
-      me.eligible === false && me.notice && me.notice !== S.alert ? h('p', { class: 'note note--age', 'data-age-notice': '' }, me.notice) : null,
+      me.locked ? lockedStore(me) : me.eligible === false && me.notice && me.notice !== S.alert ? h('p', { class: 'note note--age', 'data-age-notice': '' }, me.notice) : null,
       shown.length > 1 ? tabList(shown, active, me) : null,
       shown.map(t => {
         const panel = all[t.key];

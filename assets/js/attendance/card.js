@@ -167,7 +167,8 @@ export async function openCard(who) {
       if (!pass) refreshPass();
       if (reply.record) { recorded(reply.person, reply.record, true); return; }
       if (!reply.meetingDay) {
-        draw(personOf(reply.person), say(reply.closed || 'التسجيل بيشتغل يوم الاجتماع بس، يوم ' + reply.meetingName + '.'), h('div', { class: 'at-btns at-btns--one' }, button('تمام', true, close)));
+        if (reply.locked) buzz([40, 60, 40]);
+        draw(personOf(reply.person), reply.locked ? h('p', { class: 'at-no', role: 'alert' }, ic('lock'), h('span', {}, reply.closed)) : say(reply.closed || 'التسجيل بيشتغل يوم الاجتماع بس، يوم ' + reply.meetingName + '.'), h('div', { class: 'at-btns at-btns--one' }, button('تمام', true, close)));
         return;
       }
       if (autoOn()) { await record(reply.person); return; }

@@ -1,8 +1,8 @@
 /*
  * «حسابي» — the first-time walkthrough, right after signing in (account/onboard.js opens it; its seen-state is on
  * the server, so it shows once on every device). Six things, in the site's guide: the account home, the attendance
- * code, results and points (a guest: no points), bookings, the photo, and last emails, support and signing out.
- * ctx: { person: { firstName, photo }, guest }. The person's own name and photo are used; the rest is «مثال».
+ * code (locked outside the service's age), results and points (a guest: no points), bookings, the photo, and last emails, support and signing out.
+ * ctx: { person: { firstName, photo }, guest, lock: { why, text } | null (outside the service's age) }. The person's own name and photo are used; the rest is «مثال».
  */
 
 export default {
@@ -10,7 +10,7 @@ export default {
   mark: 'assets/img/logo-128.webp',
   label: 'شرح حسابك',
   doneLabel: 'يلا نبدأ',
-  steps: ({ person = {}, guest = false } = {}) => {
+  steps: ({ person = {}, guest = false, lock = null } = {}) => {
     const name = String(person.firstName || '').trim();
     return [
       {
@@ -27,11 +27,21 @@ export default {
             h('b', { class: 'gd-member__name' }, name || 'اسمك'),
             h('small', {}, 'عضو في أسرة البابا أثناسيوس'),
             seq(h('div', { class: 'gd-member__band' },
-              h('span', {}, h('b', {}, ar(180)), 'نقطة'), h('span', {}, h('b', {}, ar(1)), 'حجز جاي'), h('span', {}, h('b', {}, ar(3)), 'مسابقات'))))),
+              guest ? null : h('span', {}, h('b', {}, ar(180)), 'نقطة'), h('span', {}, h('b', {}, ar(1)), 'حجز جاي'), h('span', {}, h('b', {}, ar(3)), 'مسابقات'))))),
           seq(h('span', { class: 'gd-b gd-b--ghost' }, ic('clock'), 'باقي ' + ar(300) + ' جنيه على رحلة')),
           h('span', { class: 'gd-eg gd-eg--corner' }, 'مثال'))
       },
-      {
+      lock ? {
+        kicker: 'كود حضوري',
+        title: lock.why === 'under' ? 'الكود هيفتح لوحده' : 'الكود مقفول دلوقتي',
+        text: lock.text,
+        look: 'zoom',
+        art: ({ h, ic }) => h('div', { class: 'gd-stack' },
+          h('span', { class: 'gd-pill gd-pill--off' }, ic('clock'), lock.why === 'under' ? 'لسه ما فتحش' : 'مقفول دلوقتي'),
+          h('div', { class: 'gd-rows gd-rows--wide' },
+            h('span', { class: 'gd-row' }, ic('trophy'), 'المسابقات', h('em', { class: 'gd-pill gd-pill--ok gd-row__end' }, 'متاحة')),
+            h('span', { class: 'gd-row' }, ic('bell'), 'الإشعارات', h('em', { class: 'gd-pill gd-pill--ok gd-row__end' }, 'بتوصلك'))))
+      } : {
         kicker: 'كود حضوري',
         title: 'كود حضورك',
         text: 'ده كود QR بتاعك. وريه للخادم وإنت داخل الاجتماع أو وإنت خارج، وحضورك يتسجل. بيفتح من غير نت، وتقدر تنزّله على موبايلك.',
@@ -45,7 +55,7 @@ export default {
         kicker: 'مسابقاتي ونتايجي',
         title: guest ? 'مسابقاتك' : 'نقطك ونتايجك',
         text: guest
-          ? 'كل مسابقة بتشارك فيها نتيجتها بتوصلك هنا. حسابك خارج النطاق العمري للخدمة، فبتشارك كضيف بدون نقاط.'
+          ? 'كل مسابقة بتشارك فيها نتيجتها بتوصلك هنا. ' + (lock ? 'والمشاركة من غير نقط طول ما إنت خارج سن الخدمة.' : 'وحسابك حساب خادم، فبتشارك من غير نقط.')
           : 'كل مسابقة بتشارك فيها نتيجتها بتوصلك هنا، والنقط بتتجمع وتبدّلها بهدايا من المتجر.',
         look: 'rise',
         art: ({ h, ic, ar, seq }) => h('div', { class: 'gd-stack' },

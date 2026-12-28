@@ -17,12 +17,12 @@ export async function openOffline(main, { retry }) {
   watchQueue();
   const pass = readPass();
   const face = readFace(localStorage, sessionStorage) || { firstName: (pass && pass.name || '').split(' ')[0], photo: '' };
-  const bar = h('p', { class: 'at-off', role: 'status' }, ic('wifi'), pass ? 'إنت من غير نت. كود حضورك شغال.' : 'إنت من غير نت.');
+  const bar = h('p', { class: 'at-off', role: 'status' }, ic('wifi'), pass && pass.code ? 'إنت من غير نت. كود حضورك شغال.' : 'إنت من غير نت.');
   const off = (icon, title) => row({ icon, title, sub: 'محتاج نت', attrs: { 'aria-disabled': 'true', 'data-off': '' } });
   const home = () => h('div', { class: 'ac-view', 'data-offline': '' },
     h('section', { class: 'ac-hero' }, arch({ firstName: face.firstName, photo: face.photo || '' }, { size: 'l' }),
       h('h1', { class: 'ac-hero__hi', tabindex: '-1' }, face.firstName ? (new Date().getHours() < 12 ? 'صباح الخير يا ' : 'مساء الخير يا ') + face.firstName : 'أهلاً بيك'), h('p', { class: 'ac-hero__sub' }, 'الباقي هيرجع لما النت يرجع')),
-    rows(pass ? row({ icon: 'check', title: 'كود حضوري', sub: 'شغال من غير نت', href: '#me/attendance' }) : null,
+    rows(pass ? row({ icon: pass.lock ? 'lock' : 'check', title: 'كود حضوري', sub: pass.lock ? 'مقفول دلوقتي' : 'شغال من غير نت', href: '#me/attendance' }) : null,
       pass && pass.servant ? row({ icon: 'camera', title: 'سكانر الحضور', sub: 'بيحفظ على موبايلك لحد ما النت يرجع', href: '#me/scanner' }) : null),
     section('محتاج نت', rows(off('ticket', 'حجوزاتي'), off('trophy', 'مسابقاتي ونتايجي'), off('star', 'نقاطي والمتجر'))));
 

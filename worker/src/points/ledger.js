@@ -11,7 +11,7 @@ import { randomId, sha256 } from '../lib/hash.js';
 import { activityStmt } from '../lib/activity.js';
 import { limit } from '../lib/ratelimit.js';
 import { memberEmailStmt } from '../notify/member.js';
-import { eligibility, rulesFrom } from '../account/model.js';
+import { eligibility, ageLock, rulesFrom } from '../account/model.js';
 import { syncSchedule } from '../push/schedule.js';
 
 export const MAX_ADJUST = 1000000;
@@ -84,7 +84,7 @@ export async function memberPoints(ctx, account, settings) {
       (SELECT r.item_name FROM redemptions r WHERE r.id = substr(l.ref, 5) AND substr(l.ref, 1, 4) IN ('red:', 'ref:')) AS item_name
     FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL} ORDER BY l.created_ms DESC, l.id DESC LIMIT 100`).bind(account.id, p.season ? p.season.id : '').all())).results;
   const balance = p.season ? await retry(() => db.prepare(`SELECT COALESCE(SUM(l.amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL}`).bind(account.id, p.season.id).first('n')) : 0;
-  return { season: p.season, balance, frozen: state === 'guest' && balance > 0, eligible: state === 'eligible', ledger: rows.map(l => ({ ...entryView(l, false), title: l.item_name || compTitle(l.comp_meta) })), seasons: p.seasons.map(s => ({ name: s.name, earned: s.earned, spent: s.spent, final: s.final })) };
+  return { season: p.season, balance, frozen: state === 'guest' && balance > 0, eligible: state === 'eligible', lock: ageLock(account, rulesFrom(settings)), ledger: rows.map(l => ({ ...entryView(l, false), title: l.item_name || compTitle(l.comp_meta) })), seasons: p.seasons.map(s => ({ name: s.name, earned: s.earned, spent: s.spent, final: s.final })) };
 }
 
 function adjustInput(body) {

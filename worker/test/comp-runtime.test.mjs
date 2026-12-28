@@ -331,7 +331,7 @@ test('stock under a race: never more than there is; per person; not enough point
   assert.equal((await buy(poor.w, n, poor.itemId)).body.code, 'shop_closed');
 });
 
-test('a guest browses and sees the balance frozen, is refused on the server; an order made before aging out is honoured', async () => {
+test('a guest finds the store locked and the balance frozen, is refused on the server; an order made before aging out is honoured', async () => {
   const { w, itemId, rich } = await shopWorld();
   const a = await rich();
   const made = await buy(w, a, itemId);
@@ -340,7 +340,8 @@ test('a guest browses and sees the balance frozen, is refused on the server; an 
   assert.equal(seen.body.eligible, false);
   assert.equal(seen.body.frozen, true);
   assert.ok(seen.body.notice);
-  assert.equal(seen.body.shop.length, 1, 'still browses');
+  assert.deepEqual(seen.body.shop, [], 'the store is locked (owner, 2026-12-28)');
+  assert.equal(seen.body.locked, true);
   assert.equal((await buy(w, a, itemId)).body.code, 'not_eligible');
   assert.equal((await as(w, a, '/v1/shop/cancel', { redemptionId: made.body.redemption.id })).body.code, 'not_eligible');
   assert.equal((await w.admin('POST', `store/redemptions/${made.body.redemption.id}/status`, { status: 'fulfilled' })).status, 200, 'honoured');

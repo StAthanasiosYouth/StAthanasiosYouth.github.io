@@ -14,12 +14,13 @@
  *   openAccountTour(o)   «جولة في حسابك» (the end of «حسابي», «الدعم الفني»): all of it, from the start.
  *
  * The rule (docs/USER-GUIDES.md): a new, changed or removed part of «حسابي» updates these steps and ACCOUNT_PLAN in
- * the same change, like the home page's tour. ctx: { guest } (a guest has no points).
+ * the same change, like the home page's tour. ctx: { guest, lock } (a guest has no points;
+ * lock: { why, text }, outside the service's age: no attendance code or store either).
  */
 
 import { shown } from './steps.js';
 
-export const ACCOUNT_PLAN = { v: 2, news: [2] };   // 2: «كود حضوري»
+export const ACCOUNT_PLAN = { v: 3, news: [2] };   // 2: «كود حضوري» · 3: its words, and the points', outside the service's age
 
 const root = () => document.getElementById('acct-main');
 const home = () => root()?.querySelector('[data-home]') || null;
@@ -60,7 +61,8 @@ export const ACCOUNT_STEPS = [
     find: () => on() ? pick('[data-nav="attendance"]') : null,
     kicker: 'الاجتماع',
     title: 'كود حضوري',
-    text: 'كود QR بتاعك إنت. وريه للخادم وإنت داخل الاجتماع أو وإنت خارج، وحضورك يتسجل. بيفتح من غير نت، وتقدر تنزّله على موبايلك.',
+    text: (ctx) => ctx.lock ? ctx.lock.text
+      : 'كود QR بتاعك إنت. وريه للخادم وإنت داخل الاجتماع أو وإنت خارج، وحضورك يتسجل. بيفتح من غير نت، وتقدر تنزّله على موبايلك.',
     go: 'كود حضوري'
   },
   {
@@ -116,8 +118,10 @@ export const ACCOUNT_STEPS = [
     find: () => on() ? pick('[data-nav="points"]') : null,
     kicker: 'نشاطي',
     title: 'نقاطي والمتجر',
-    text: (ctx) => ctx.guest
-      ? 'النقط لأعضاء الأسرة في سن الخدمة. حسابك بيشارك كضيف، فمش بتتجمعلك نقط.'
+    text: (ctx) => ctx.lock
+      ? 'النقط والمتجر لسن الخدمة، فمقفولين عندك دلوقتي. ولو كان ليك نقط قبل كده، محفوظة زي ما هي.'
+      : ctx.guest
+      ? 'النقط والمتجر للمخدومين. حسابك حساب خادم، فبتشارك من غير نقط.'
       : 'رصيد نقطك وكسبتها منين. ومن هنا تفتح المتجر وتبدّل النقط بهدايا.',
     go: 'نقاطي والمتجر'
   },

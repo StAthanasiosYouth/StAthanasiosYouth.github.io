@@ -1,7 +1,7 @@
 /*
  * The store on the Worker (docs/PHASE5-PLAN.md P5-7, docs/COMPETITIONS.md §18, YOUTH-ACCOUNTS-PLAN §9.5).
  * A redemption and its charge are one batch, decided inside the write: stock, per-person and the spendable
- * balance can't race. Guests browse, and are refused on the server whatever the page shows. Every request
+ * balance can't race. Outside the service's age the store is locked: no prizes (comp/runtime.js compMe), no orders. Every request
  * still needs an admin to approve or fulfil it. Items moved here from Apps Script once (POST /v1/sync/store-import).
  */
 
@@ -13,7 +13,7 @@ import { limit, clientIp } from '../lib/ratelimit.js';
 import { verifySync, syncStampStmt } from '../lib/sync.js';
 import { requireAccount } from '../account/session.js';
 import { gate } from '../account/routes.js';
-import { eligibility, rulesFrom } from '../account/model.js';
+import { eligibility, ageLock, rulesFrom } from '../account/model.js';
 import { memberEmailStmt } from '../notify/member.js';
 import { activeSeason, ledgerStmt, HELD_SQL, seasonMaxima } from '../points/ledger.js';
 import { wallOf } from '../comp/model.js';
@@ -142,7 +142,7 @@ export async function shopRedeem(ctx) {
     if (twin.participant_id !== account.id) throw new ApiError('bad', 'key');
     return { redemption: { id: twin.id, status: twin.status, itemName: twin.item_name, cost: twin.cost }, balance: await balanceNow(twin.season_id) };
   }
-  if (eligibility(account, rulesFrom(settings), now).state !== 'eligible') throw refuse('not_eligible', account.is_servant ? 'حسابك حساب خادم، والمتجر للمخدومين.' : 'حسابك خارج النطاق العمري للخدمة، فالطلب مقفول.');
+  if (eligibility(account, rulesFrom(settings), now).state !== 'eligible') throw refuse('not_eligible', account.is_servant ? 'حسابك حساب خادم، والمتجر للمخدومين.' : ageLock(account, rulesFrom(settings), now).text);
   const store = await storeOf(db, wallOf(now));
   if (store.state !== 'open') throw refuse('shop_closed', 'المتجر مقفول دلوقتي.');
   const item = await retry(() => db.prepare('SELECT * FROM store_items WHERE id = ? AND active = 1').bind(body.itemId).first());

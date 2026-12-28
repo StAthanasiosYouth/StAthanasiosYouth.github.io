@@ -44,8 +44,19 @@ export async function passView({ sessionOver, offline = false } = {}) {
     save.disabled = false;
   });
 
+  /* outside the service's age (owner 2026-12-28): the words instead of the code */
+  const drawLock = lock => {
+    if (shownCode === lock.text) return;
+    shownCode = lock.text;
+    shownDone = null;
+    card.classList.add('at-pass--locked');
+    card.replaceChildren(h('span', { class: 'at-pass__lock' }, ic('lock')), h('p', { class: 'at-pass__why', role: 'status', 'data-locked': lock.why }, lock.text));
+    under.replaceChildren();
+  };
   const draw = pass => {
+    if (pass.lock) { drawLock(pass.lock); return; }
     if (pass.code !== shownCode) {
+      card.classList.remove('at-pass--locked');
       shownCode = pass.code;
       card.replaceChildren(h('p', { class: 'at-pass__name' }, pass.name || ''), h('div', { class: 'at-qrframe' }, qrBox(pass.code)),
         h('p', { class: 'at-pass__hint' }, 'وريه للخادم وإنت داخل الاجتماع أو وإنت خارج'));
@@ -78,7 +89,8 @@ export async function passView({ sessionOver, offline = false } = {}) {
     // recorded: it stays until the meeting's day ends, then this page left open goes back to the plain code
     if (shownDone) { const now = readPass(); if (now) draw(now); }
     else if (!document.hidden && navigator.onLine !== false && !(await update())) return;
-    setTimeout(watch, Date.now() - started < 240000 ? 4000 : 20000);
+    // a locked code waits for a birthday, not for a scan
+    setTimeout(watch, card.classList.contains('at-pass--locked') ? 60000 : Date.now() - started < 240000 ? 4000 : 20000);
   };
   if (kept) setTimeout(async () => { if (offline || await update()) setTimeout(watch, 4000); }, 0);
   else {

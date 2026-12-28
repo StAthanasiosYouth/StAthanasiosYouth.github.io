@@ -265,3 +265,19 @@ test('the meeting topic in full, every event and page in a few lines, and only t
   assert.match(page, /كريستين/);
   assert.ok(!page.includes('wa.me'), 'no phone numbers or links');
 });
+
+test('outside the service\'s age: Ordis says the code, points and store are locked, and shows no card of them', async () => {
+  const { cardsOf, mineLines } = await import('../src/ordis/mine.js');
+  const settings = { age_min: '18', age_max: '30' };
+  const p = account => systemPrompt({ site: 'x', page: '/', who: { firstName: 'يوسف', account: { status: 'active', ...account }, settings }, today: '2026-12-28' });
+  const year = new Date().getUTCFullYear();
+  assert.match(p({ birth_date: (year - 15) + '-01-01' }), /مقفولين عنده دلوقتي.*كود الحضور والنقط بيبدأوا من سن 18/);
+  assert.match(p({ birth_date: (year - 40) + '-01-01' }), /مقفولين عنده دلوقتي.*سنك خارج نطاق الخدمة/);
+  assert.doesNotMatch(p({ birth_date: (year - 40) + '-01-01', is_servant: 1 }), /مقفولين عنده دلوقتي/);
+  const ok = p({ birth_date: (year - 24) + '-01-01' });
+  assert.doesNotMatch(ok, /مقفولين عنده دلوقتي/);
+  assert.match(ok, /من 18 لـ 30 سنة/);
+  const mine = { points: 40, season: '', bookings: [], results: [], orders: [], servant: false, locked: true };
+  assert.deepEqual(cardsOf('أهو ⟦card:scanner⟧ ⟦card:pass⟧ ⟦card:points⟧', { bread: null, mine, meeting: null }).cards, []);
+  assert.match(mineLines(mine).join('\n'), /40 نقطة قديمة متجمدة/);
+});

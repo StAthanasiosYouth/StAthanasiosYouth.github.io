@@ -19843,7 +19843,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     if (!Y.attGive || Y.attGive.day !== d.day) Y.attGive = { day: d.day, each: {}, all: ATT_POINTS };
     var give = Y.attGive;
     function amountOf(p) { return give.each[p.personId] === undefined ? give.all : give.each[p.personId]; }
-    var waiting = people.filter(function (p) { return !p.servant && p.points === null; });
+    var waiting = people.filter(function (p) { return !p.servant && !p.locked && p.points === null; });
 
     /* --- the day --- */
     var byWhom = [];
@@ -19932,7 +19932,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         el('dl', { class: 'att-p__facts' }, line('الموبايل', p.phone, 'ltr'), line('الإيميل', p.email, 'ltr'), line('الميلاد', p.birthDate ? dayText(p.birthDate) : '')),
         el('div', { class: 'att-p__foot' },
           el('span', { class: 'att-by' }, p.byId ? 'سجّله الخادم' : 'سجّله الأدمن', el('b', { dir: 'auto', text: p.by })),
-          p.servant ? A.chip('خادم، من غير نقط') : p.points !== null ? A.chip('أخد ' + ar(p.points) + ' نقطة', 'ok') : d.can.points ? stepper(p) : null));
+          p.servant ? A.chip('خادم، من غير نقط') : p.points !== null ? A.chip('أخد ' + ar(p.points) + ' نقطة', 'ok') : p.locked ? A.chip(p.locked === 'held' ? 'النقط موقوفة للحساب' : 'خارج سن الخدمة، من غير نقط') : d.can.points ? stepper(p) : null));
     }
     function line(label, value, dir) { return value ? el('div', {}, el('dt', { text: label }), el('dd', { dir: dir || null, text: value })) : null; }
     function late(text, tone) { var chip = A.chip(text, tone); chip.classList.add('att-late'); return chip; }

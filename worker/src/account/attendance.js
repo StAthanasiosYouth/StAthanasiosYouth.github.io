@@ -6,6 +6,9 @@
  * When it opens (owner 2026-12-24): by itself on the day of the published meeting (its weekday, a session on another
  * date, a cancelled one), until 5 in the morning: a meeting that ends after midnight is still its own day. An admin's
  * switch wins over that until the same 5 o'clock, so nobody has to remember to put it back.
+ *
+ * Outside the service's age (owner 2026-12-28; model.js ageLock) there is no code, no scan and no points. A scan is
+ * judged by the age on the day it was made. An admin can still note by hand that they came: that never gives points.
  */
 
 import { ApiError } from '../lib/http.js';
@@ -17,7 +20,7 @@ import { limit } from '../lib/ratelimit.js';
 import { activeSeason, ledgerStmt } from '../points/ledger.js';
 import { model, serviceAccount } from '../push/fcm.js';
 import { startSend } from '../push/send.js';
-import { normName } from './model.js';
+import { normName, eligibility, ageLock, rulesFrom, OVER_TEXT } from './model.js';
 import { gate } from './routes.js';
 import { requireAccount } from './session.js';
 import { sendAvatar } from './avatar.js';
@@ -65,21 +68,28 @@ const closedText = (when, ms) => (when.switchedAt(ms) ? 'المسؤول قفل �
 
 /* ---------- the member ---------- */
 
-/* GET /v1/account/attendance → { code, name, servant, weekday, meetingDay (open now), today: { at } | null } */
+/*
+ * GET /v1/account/attendance → { code, lock, closes, name, servant, weekday, meetingDay (open now), today: { at } | null }
+ * lock: { why, text }, and then no code. closes: { on, text }: the day the code stops, so a phone with no connection
+ * stops showing it by itself.
+ */
 export async function accountAttendance(ctx) {
   const settings = await gate(ctx);
   const { account } = await requireAccount(ctx, settings);
   await limit(ctx, 'att.mine', account.id, 120, 60);
   const db = ctx.env.DB;
   const now = Date.now();
-  let code = account.att_code;
+  const rules = rulesFrom(settings);
+  const lock = ageLock(account, rules, now);
+  let code = lock ? null : account.att_code;
   // COALESCE: two first openings at once still end with one code
-  if (!code) code = await retry(() => db.prepare('UPDATE participants SET att_code = COALESCE(att_code, ?) WHERE id = ? RETURNING att_code').bind(base32Id('', 16), account.id).first('att_code'));
+  if (!code && !lock) code = await retry(() => db.prepare('UPDATE participants SET att_code = COALESCE(att_code, ?) WHERE id = ? RETURNING att_code').bind(base32Id('', 16), account.id).first('att_code'));
   const [when, row] = await Promise.all([
     hours(db),
     retry(() => db.prepare('SELECT scanned_ms FROM attendance WHERE participant_id = ? AND day = ?').bind(account.id, dayOf(now)).first())
   ]);
-  return { code, name: account.name, servant: !!account.is_servant, weekday: when.weekday, meetingDay: when.openAt(now), today: row ? { at: row.scanned_ms } : null };
+  const { leavesAt } = eligibility(account, rules, now);
+  return { code, lock, closes: leavesAt ? { on: leavesAt, text: OVER_TEXT } : null, name: account.name, servant: !!account.is_servant, weekday: when.weekday, meetingDay: when.openAt(now), today: row ? { at: row.scanned_ms } : null };
 }
 
 /* ---------- the servant ---------- */
@@ -89,7 +99,16 @@ async function requireServant(ctx) {
   const { account } = await requireAccount(ctx, settings);
   if (!account.is_servant) throw new ApiError('denied', 'servant', { message: 'تسجيل الحضور للخدام بس.', hint: '' });
   await limit(ctx, 'att.servant', account.id, 240, 60);
-  return account;
+  return { servant: account, rules: rulesFrom(settings) };
+}
+
+const arabic = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+/* why this person's attendance isn't recorded, in the servant's words; '' when it can be */
+function lockedText(person, rules, at) {
+  const lock = ageLock(person, rules, at);
+  if (!lock) return '';
+  if (lock.why === 'held') return 'الحضور والنقط متوقفين للحساب ده، فالحضور مش بيتسجل. لو في غلطة، كلّم الأدمن.';
+  return `السن ${arabic(eligibility(person, rules, at).age)}، وكود الحضور والنقط من سن ${arabic(rules.min)} لحد ${arabic(rules.max)}، فالحضور مش بيتسجل.`;
 }
 
 async function personBy(db, body) {
@@ -107,15 +126,19 @@ const cardOf = p => ({ id: p.id, name: p.name, phone: p.phone, email: p.email, b
 const rowOf = r => (r ? { id: r.id, at: r.scanned_ms, day: r.day } : null);
 const onDay = (db, pid, day) => retry(() => db.prepare('SELECT * FROM attendance WHERE participant_id = ? AND day = ?').bind(pid, day).first());
 
-/* POST /v1/account/attendance/look { code | id } → the person, and today's row when there is one. Writes nothing */
+/*
+ * POST /v1/account/attendance/look { code | id } → the person, and today's row when there is one. Writes nothing.
+ * meetingDay: false = it can't be recorded now, and closed says why. locked: because of the person's age.
+ */
 export async function attendanceLook(ctx) {
-  await requireServant(ctx);
+  const { rules } = await requireServant(ctx);
   const db = ctx.env.DB;
   const person = await personBy(db, ctx.body || {});
   const now = Date.now();
   const [when, row] = await Promise.all([hours(db), onDay(db, person.id, dayOf(now))]);
   const open = when.openAt(now);
-  return { person: cardOf(person), meetingDay: open, meetingName: DAYS_AR[when.weekday], closed: open ? '' : closedText(when, now), record: rowOf(row) };
+  const locked = lockedText(person, rules, now);
+  return { person: cardOf(person), meetingDay: open && !locked, meetingName: DAYS_AR[when.weekday], locked: !!locked, closed: locked || (open ? '' : closedText(when, now)), record: rowOf(row) };
 }
 
 /*
@@ -123,7 +146,7 @@ export async function attendanceLook(ctx) {
  * at: when it was scanned (ms), for one kept on the phone without a connection.
  */
 export async function attendanceRecord(ctx) {
-  const servant = await requireServant(ctx);
+  const { servant, rules } = await requireServant(ctx);
   const db = ctx.env.DB;
   const body = ctx.body || {};
   const now = Date.now();
@@ -135,6 +158,9 @@ export async function attendanceRecord(ctx) {
   const when = await hours(db);
   if (!when.openAt(at)) throw new ApiError('not_allowed', 'day', { message: closedText(when, at), hint: '' });
   const person = await personBy(db, body);
+  // the age on the day of the scan. The name goes with it: a scan sent later is refused with no card on the screen
+  const locked = lockedText(person, rules, at);
+  if (locked) throw new ApiError('not_allowed', 'age', { message: person.name + ': ' + locked, hint: '' });
   const id = randomId('att-');
   const made = await retry(() => db.prepare(`INSERT INTO attendance (id, day, participant_id, by_id, via, scanned_ms, received_ms) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(day, participant_id) DO NOTHING`).bind(id, day, person.id, servant.id, body.code ? 'scan' : 'name', at, now).run());
@@ -167,7 +193,7 @@ async function removeRow(db, row) {
 
 /* POST /v1/account/attendance/undo { id }: the servant's own row, on the day it was made */
 export async function attendanceUndo(ctx) {
-  const servant = await requireServant(ctx);
+  const { servant } = await requireServant(ctx);
   const db = ctx.env.DB;
   const id = String((ctx.body || {}).id || '');
   const row = ATT.test(id) ? await retry(() => db.prepare('SELECT * FROM attendance WHERE id = ?').bind(id).first()) : null;
@@ -195,20 +221,25 @@ export async function attendanceFace(ctx) {
 
 /* ---------- the admin ---------- */
 
+/* the service's age rules, and whether this attendance can earn: judged on the day it was recorded for */
+const ageRules = async db => rulesFrom(Object.fromEntries((await retry(() => db.prepare("SELECT key, value FROM settings WHERE key IN ('age_min', 'age_max', 'age_warn_days')").all())).results.map(r => [r.key, r.value])));
+const lockOfRow = (r, rules) => ageLock({ ...r, status: 'active' }, rules, r.via === 'admin' ? Date.parse(r.day + 'T12:00:00Z') : r.scanned_ms);
+
 /* GET /v1/admin/attendance?day= → the day's people with who recorded each, the days, and whether it is open now */
 export async function adminAttendance(ctx) {
   const db = ctx.env.DB;
   const asked = String(ctx.url.searchParams.get('day') || '');
   if (asked && !realDay(asked)) throw new ApiError('bad', 'day');
   const now = Date.now();
-  const [when, days] = await Promise.all([
+  const [when, rules, days] = await Promise.all([
     hours(db),
+    ageRules(db),
     retry(() => db.prepare('SELECT day, COUNT(*) AS n FROM attendance GROUP BY day ORDER BY day DESC LIMIT 60').all())
   ]);
   const today = dayOf(now);
   const open = when.openAt(now);
   const day = asked || (open || when.planned(today) || !days.results.length ? today : days.results[0].day);
-  const { results } = await retry(() => db.prepare(`SELECT a.*, p.name, p.phone, p.email, p.birth_date, p.is_servant, p.avatar_key, p.avatar_version, s.name AS servant_name, ad.name AS admin_name, l.amount AS points
+  const { results } = await retry(() => db.prepare(`SELECT a.*, p.name, p.phone, p.email, p.birth_date, p.is_servant, p.status, p.eligibility_override, p.avatar_key, p.avatar_version, s.name AS servant_name, ad.name AS admin_name, l.amount AS points
     FROM attendance a JOIN participants p ON p.id = a.participant_id
     LEFT JOIN participants s ON s.id = a.by_id LEFT JOIN admins ad ON ad.email = a.by_admin
     LEFT JOIN points_ledger l ON l.idem_key = 'att:' || a.day || ':' || a.participant_id
@@ -216,7 +247,7 @@ export async function adminAttendance(ctx) {
   return {
     day, weekday: when.weekday, meeting: when.planned(day), open, today, plannedToday: when.planned(today), switched: !!when.switchedAt(now), days: days.results,
     people: results.map(r => ({
-      id: r.id, personId: r.participant_id, name: r.name, phone: r.phone, email: r.email, birthDate: r.birth_date, servant: !!r.is_servant, avatar: r.avatar_key ? r.avatar_version : null, at: r.scanned_ms, via: r.via,
+      id: r.id, personId: r.participant_id, name: r.name, phone: r.phone, email: r.email, birthDate: r.birth_date, servant: !!r.is_servant, locked: (lockOfRow(r, rules) || { why: null }).why, avatar: r.avatar_key ? r.avatar_version : null, at: r.scanned_ms, via: r.via,
       by: r.by_id ? r.servant_name || 'خادم' : r.admin_name || 'أدمن', byId: r.by_id, late: r.via !== 'admin' && r.received_ms - r.scanned_ms > SYNCED_LATE_MS,
       points: r.points == null ? null : r.points
     })),
@@ -226,7 +257,7 @@ export async function adminAttendance(ctx) {
 
 const act = (ctx, at, action, summary, entityId, changes) => activityStmt(ctx.env.DB, { at, actor: ctx.actor.email, actorName: ctx.actor.name, action, entityType: 'attendance', entityId, summary, changes });
 
-/* POST /v1/admin/attendance/add { personId, day } (participants.edit) */
+/* POST /v1/admin/attendance/add { personId, day } (participants.edit). Anyone who came, whatever their age: a note, never points */
 export async function adminAttendanceAdd(ctx) {
   const db = ctx.env.DB;
   const body = ctx.body || {};
@@ -253,7 +284,8 @@ export async function adminAttendanceRemove(ctx) {
 
 /*
  * POST /v1/admin/attendance/points { day, items: [{ personId, amount }] } (points.edit)
- * Once per person per day, whoever presses and however often. Only people who attended that day; never a servant.
+ * Once per person per day, whoever presses and however often. Only people who attended that day; never a servant, and
+ * never someone who was outside the service's age that day.
  */
 export async function adminAttendancePoints(ctx) {
   const db = ctx.env.DB;
@@ -268,12 +300,17 @@ export async function adminAttendancePoints(ctx) {
   if (new Set(items.map(x => x.personId)).size !== items.length) throw new ApiError('bad', 'twice');
   const season = await activeSeason(db);
   if (!season) throw new ApiError('final', 'no active season', { message: 'مفيش موسم نقط شغال دلوقتي.', hint: 'افتح موسم من «المواسم» وجرّب تاني.' });
+  const rules = await ageRules(db);
+  const came = (await retry(() => db.prepare('SELECT a.day, a.via, a.scanned_ms, p.id, p.birth_date, p.status, p.eligibility_override, p.is_servant FROM attendance a JOIN participants p ON p.id = a.participant_id WHERE a.day = ?').bind(day).all())).results;
+  const outside = new Set(came.filter(r => lockOfRow(r, rules)).map(r => r.id));
+  const giving = items.filter(x => !outside.has(x.personId));
+  if (!giving.length) throw new ApiError('not_allowed', 'age', { message: `النقط لسن الخدمة بس، من ${arabic(rules.min)} لحد ${arabic(rules.max)}.`, hint: '' });
   const now = Date.now();
   const note = 'حضور اجتماع ' + DAYS_AR[weekdayOf(day)] + ' ' + day;
   const guard = 'EXISTS (SELECT 1 FROM attendance a JOIN participants p ON p.id = a.participant_id WHERE a.day = ? AND a.participant_id = ? AND p.is_servant = 0)';
   let given = 0;
-  for (let i = 0; i < items.length; i += 40) {
-    const done = await retry(() => db.batch(items.slice(i, i + 40).map(x => ledgerStmt(db, {
+  for (let i = 0; i < giving.length; i += 40) {
+    const done = await retry(() => db.batch(giving.slice(i, i + 40).map(x => ledgerStmt(db, {
       participantId: x.personId, seasonId: season.id, amount: x.amount, kind: 'manual', note, notePublic: true, ref: 'attendance:' + day,
       idemKey: pointsKey(day, x.personId), actor: ctx.actor.email, now, guard, guardBinds: [day, x.personId]
     }))));

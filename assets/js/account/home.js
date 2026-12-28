@@ -111,18 +111,22 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
 
   const isGuest = () => !!(S.account && S.account.eligibility && S.account.eligibility.state === 'guest');
 
+  /* outside the service's age: { why, text } */
+  const lockOf = () => S.account?.eligibility?.lock || null;
+
   async function openTourNow(mark) {
     const { openTour } = await import('./onboard.js');
     openTour(person(), {
       manual: !mark,
       guest: isGuest(),
+      lock: lockOf(),
       onDone: () => {
         if (!mark) return;
         if (S.account) S.account.onboarded = true;
         forget('/v1/account/summary');
         authed('POST', '/v1/account/onboarded', {});
         // the account's spotlight tour follows the first walkthrough, once (tour/account.js)
-        import('../tour/account.js').then(m => m.accountTour({ guest: isGuest() })).catch(() => {});
+        import('../tour/account.js').then(m => m.accountTour({ guest: isGuest(), lock: lockOf() })).catch(() => {});
       }
     });
   }
@@ -203,7 +207,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
   const guideFor = view => {
     if (view.classList.contains('ac-sk') || view.querySelector('[data-retry]')) return;
     const at = route;
-    import('./guides.js').then(m => { if (at === route && view.isConnected) m.guideFor(view, at, () => openTourNow(false), { guest: isGuest(), onboarded: !!(S.account && S.account.onboarded) }); }).catch(() => {});
+    import('./guides.js').then(m => { if (at === route && view.isConnected) m.guideFor(view, at, () => openTourNow(false), { guest: isGuest(), lock: lockOf(), onboarded: !!(S.account && S.account.onboarded) }); }).catch(() => {});
   };
   const firstSteps = (step, eligible) => {
     const list = rows(step(1, !!S.account.avatar, 'حط صورتك', 'اختياري. تقدر تغيّرها أو تمسحها في أي وقت', { onclick: openPhoto, 'data-quiet': '' }));
@@ -252,7 +256,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     return {
       bookings: coming.length ? coming[0].event + (coming.length === 2 ? ' وحجز تاني' : coming.length > 2 ? ' و' + arDigits(coming.length - 1) + ' حجوزات تانية' : '') : s.bookings.total ? 'مفيش حجوزات جاية' : 'لسه مفيش حجوزات',
       results: !s.results.count ? 'لسه ما شاركتش' : latest.score !== null ? latest.title + '، ' + arDigits(latest.score) + ' من ' + arDigits(latest.maxScore) : latest.title,
-      points: s.points.frozen ? arDigits(s.points.balance) + ' نقطة متجمدة' : s.points.balance ? arDigits(s.points.balance) + ' نقطة' + (s.points.season ? '، ' + s.points.season : '') : 'لسه مفيش نقط',
+      points: s.points.frozen ? arDigits(s.points.balance) + ' نقطة متجمدة' : lockOf() ? 'مقفولة دلوقتي' : s.points.balance ? arDigits(s.points.balance) + ' نقطة' + (s.points.season ? '، ' + s.points.season : '') : 'لسه مفيش نقط',
       orders: ready ? ready.itemName + ' جاهزة للاستلام' : s.orders.count ? arDigits(s.orders.count) + ' طلب' : 'لسه ما طلبتش حاجة'
     };
   };
@@ -292,7 +296,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
   /* first on the page: the code on every meeting day; a servant's scanner before it */
   const codeRows = () => rows(
     S.account.servant ? row({ icon: 'camera', title: 'سكانر الحضور', sub: 'اعمل scan لكود المخدوم', href: '#me/scanner', attrs: { 'data-nav': 'scanner' } }) : null,
-    row({ icon: 'check', title: 'كود حضوري', sub: 'وريه للخادم وإنت داخل أو وإنت خارج', href: '#me/attendance', attrs: { 'data-nav': 'attendance' } }));
+    row({ icon: lockOf() ? 'lock' : 'check', title: 'كود حضوري', sub: lockOf() ? 'مقفول دلوقتي' : 'وريه للخادم وإنت داخل أو وإنت خارج', href: '#me/attendance', attrs: { 'data-nav': 'attendance' } }));
 
   const accountRows = () => rows(
     row({ icon: 'user', title: 'بياناتي', sub: 'اسمك وإيميلك وموبايلك', href: '#me/profile', attrs: { 'data-nav': 'profile' } }),
@@ -492,17 +496,18 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     return pageWith('GET', '/v1/account/points', kind, 'نقاطي والمتجر', '#me', reply => {
       const open = reply.store && (reply.store.state === 'open' || reply.store.state === 'preview');
       const portal = new URL('../points/', location.href).href;
-      const shop = cls => (open && !reply.frozen
+      const shop = cls => (open && !reply.frozen && !reply.lock
         ? h('a', { class: 'btn ' + cls, href: portal, 'data-store': '' }, 'افتح المتجر')
         : h('button', { type: 'button', class: 'btn ' + cls, disabled: true, 'data-store': 'closed' }, reply.frozen ? 'رصيدك متجمد' : 'المتجر مقفول دلوقتي'));
+      const locked = reply.lock ? h('section', { class: 'ac-empty', 'data-locked': reply.lock.why }, h('span', { class: 'ac-empty__ic' }, ic('lock')), h('p', { class: 'ac-empty__s' }, reply.lock.text)) : null;
       if (!reply.balance && !reply.ledger.length && !reply.seasons.length) {
         return h('div', { class: 'ac-view' }, head('نقاطي والمتجر'),
           h('span', { hidden: true, 'data-balance': '0' }),
-          empty('star', 'لسه مفيش نقط في الموسم ده', 'شارك في مسابقة وهتبدأ تجمع نقط تبدّلها بهدايا من المتجر.', shop('')));
+          locked || empty('star', 'لسه مفيش نقط في الموسم ده', 'شارك في مسابقة وهتبدأ تجمع نقط تبدّلها بهدايا من المتجر.', shop('')));
       }
       const number = h('p', { class: 'ac-bal__n' }, arDigits(reply.balance));
       countUp(number, reply.balance, arDigits);
-      return h('div', { class: 'ac-view' }, head('نقاطي والمتجر'),
+      return h('div', { class: 'ac-view' }, head('نقاطي والمتجر'), locked,
         h('section', { class: 'ac-bal' + (reply.frozen ? ' ac-bal--frozen' : ''), 'data-balance': String(reply.balance) },
           number,
           h('p', { class: 'ac-bal__u' }, 'نقطة' + (reply.season ? '، ' + reply.season.name : '')),
@@ -586,7 +591,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
       h('div', { class: 'ac-who' }, arch(person(), { size: 's', onEdit: openPhoto, cls: 'ac-who__arch' }), words2),
       h('section', { class: 'ac-rows ac-rows--pad' }, h('dl', { class: 'ac-facts', 'data-facts': '' },
         fact('الاسم', A.name), fact('الإيميل', A.email, true), fact('الموبايل', A.phone, true), fact('تاريخ الميلاد', dateText(A.birthDate)))),
-      A.eligibility && A.eligibility.state === 'guest' ? note('حسابك خارج النطاق العمري للخدمة، فتقدر تشارك كضيف بدون نقاط.', { attrs: { 'data-guest': '' } }) : null,
+      lockOf() ? note(lockOf().text, { icon: 'lock', attrs: { 'data-guest': '' } }) : null,
       A.eligibility && A.eligibility.soon ? note('سنك قرب يخرج من النطاق العمري للخدمة.') : null,
       h('p', { class: 'ac-note' }, ic('lock'), h('span', {}, 'البيانات دي مقفولة عشان تفضل صحيحة في الحجوزات والمسابقات. لو في حاجة غلط، الدعم الفني بيصلّحها.')),
       correctionLink()), kind);

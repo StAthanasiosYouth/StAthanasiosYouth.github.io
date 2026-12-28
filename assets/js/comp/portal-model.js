@@ -72,6 +72,8 @@ export function sanitizeMe(raw) {
     features: { wallet, shop },
     // §19.3: outside the age range — history stays, no new points, no orders
     ...eligibility(raw),
+    // outside the service's age (owner 2026-12-28): the store is locked, not only its orders
+    locked: raw.locked === true,
     store: shop ? sanitizeStore(raw.store) : null,
     season: wallet ? sanitizeSeason(raw.season) : null,
     seasons: wallet ? list(raw.seasons).slice(0, 100).map(cleanPastSeason).filter(Boolean) : [],

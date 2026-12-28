@@ -91,13 +91,13 @@ export function writeFace(local, session, face) {
   catch { /* full or blocked: the icon just shows less */ }
 }
 
-/* { code, name, servant, weekday, at, today } of the signed-in member, or null */
+/* { code, lock, name, servant, weekday, at, today } of the signed-in member, or null. lock: no code (outside the service's age) */
 export function readPass(local = storage('localStorage'), session = storage('sessionStorage')) {
   const saved = readSession(local, session);
   if (!saved) return null;
   for (const store of [session, local]) {
     const value = store ? read(store, PASS_KEY) : null;
-    if (value && value.email === saved.email && /^[a-z2-7]{16}$/.test(value.code)) return value;
+    if (value && value.email === saved.email && (/^[a-z2-7]{16}$/.test(value.code) || (value.lock && value.lock.text))) return value;
   }
   return null;
 }

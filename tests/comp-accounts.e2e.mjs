@@ -213,15 +213,15 @@ test('signed out at a competition → /account/ → back to it → answers → r
   await context.close();
 });
 
-test('«نقاطي» signed out → /account/; a guest sees the order locked, the server agrees', async () => {
+test('«نقاطي» signed out → /account/; outside the service age the store is locked', async () => {
   const { context, page, problems } = await open('/points/');
   await page.waitForFunction(() => location.pathname === '/account/', { timeout: 10000 });
   await register(page, { birth: ['1', '1', '1980'] });
   await page.waitForFunction(() => location.pathname === '/points/', { timeout: 10000 });
   await page.waitForSelector('[data-balance]', { timeout: 10000 });
   const text = await page.evaluate(() => document.body.innerText);
-  assert.match(text, /خارج النطاق العمري/);
-  assert.match(text, /كتاب هدية/, 'still browses');
+  assert.match(text, /سنك خارج نطاق الخدمة/);
+  assert.doesNotMatch(text, /كتاب هدية/, 'the store is locked');
   assert.equal(await page.$$eval('[data-order]', n => n.length), 0, 'no order button');
   assert.deepEqual(problems, []);
   await context.close();

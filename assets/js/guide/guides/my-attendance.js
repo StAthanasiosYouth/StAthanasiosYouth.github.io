@@ -1,6 +1,7 @@
 /*
  * «حسابي» ← «كود حضوري» (#me/attendance). A member: show the code on the way in or on the way out, keep it on the
- * phone, and know it was recorded. The servants' scanner has its own guide (my-scanner.js).
+ * phone, and know it was recorded. Outside the service's age the screen says why instead, and this guide waits for the
+ * day the code opens (account/guides.js). The servants' scanner has its own guide (my-scanner.js).
  * The code in the pictures is an example that opens nothing.
  */
 
@@ -13,7 +14,7 @@ const member = [
   {
     kicker: 'كود حضوري',
     title: 'وريه للخادم',
-    text: 'افتح الكود ده للخادم وإنت داخل الاجتماع أو وإنت خارج. هيعمله scan بموبايله، وحضورك يتسجل. الكود ثابت، مش بيتغير.',
+    text: 'افتح الكود ده للخادم وإنت داخل الاجتماع أو وإنت خارج. هيعمله scan بموبايله، وحضورك يتسجل. الكود ثابت، مش بيتغير، وشغال طول ما إنت في سن الخدمة.',
     look: 'zoom',
     pre: [QR],
     art: k => k.h('div', { class: 'gd-stack' }, pass(k, 'اسمك'), eg(k.h))

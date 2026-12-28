@@ -465,7 +465,7 @@ test('sign out; forget this device; a new password from the account; a guest and
   const g = await open();
   await signIn(g.page, old);
   await home(g.page);
-  assert.match(await text(g.page, '[data-now]'), /خارج النطاق العمري/);
+  assert.match(await text(g.page, '[data-now]'), /كود الحضور والنقط والمتجر مقفولين/);
   await route(g.page, '#me/points', '[data-frozen]');
   assert.equal(await g.page.$eval('[data-store]', n => n.disabled), true, 'no store while frozen');
   await g.ctx.close();
@@ -680,7 +680,7 @@ test('the walkthrough: skipping counts as seen; swipe follows RTL; a guest reads
   await guest.page.click('[data-tour-next]');
   await sleep(400);
   await guest.page.click('[data-tour-next]');
-  assert.match(await text(guest.page, '[data-tour] .gd__copy'), /كضيف بدون نقاط/);
+  assert.match(await text(guest.page, '[data-tour] .gd__copy'), /من غير نقط طول ما إنت خارج سن الخدمة/);
   await sleep(900);
   await guest.page.screenshot({ path: SHOTS + 'tour-desktop.png' });
   await guest.ctx.close();

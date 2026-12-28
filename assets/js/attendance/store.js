@@ -1,13 +1,15 @@
 /*
  * ATTENDANCE: what this device keeps, and the one way to talk to the server about it.
  *
- *   the pass    the member's own code (it never changes), with today's state: opens with no connection
+ *   the pass    the member's own code (it never changes), with today's state: opens with no connection. Outside the
+ *               service's age there is no code, only the words that say why; the last day is kept with it, so the code
+ *               stops by itself even with no connection (the server refuses it anyway)
  *   the queue   a servant's scans made with no connection, each with the time it was really made. They are sent as
  *               soon as the connection is back while any page of the site is open; the server takes one row a person
  *               a day, so sending twice is harmless. The queue outlives a sign-out: it is a record nobody else has.
  */
 
-import { readSession, readPass, PASS_KEY } from '../account/link.js';
+import { readSession, readPass as keptPass, PASS_KEY } from '../account/link.js';
 import { bookApiUrl } from '../page/book-config.js';
 
 const QUEUE_KEY = 'athanasios.att.queue.v1';
@@ -18,7 +20,6 @@ export const DAYS = ['الأحد', 'الاتنين', 'التلات', 'الأرب
 
 export const codeOf = text => (/#att\/([a-z2-7]{16})$/.exec(String(text || '').trim()) || [])[1] || '';
 export const linkOf = code => location.origin + '/#att/' + code;
-export { readPass };
 
 const store = name => { try { return globalThis[name] || null; } catch { return null; } };
 const local = () => store('localStorage');
@@ -27,6 +28,11 @@ export const session = () => readSession(local(), tab());
 const changed = () => dispatchEvent(new Event(CHANGED));
 // the meeting's day ends at 5 in the morning, as on the server: 1:00 on Monday still belongs to Sunday's meeting
 const cairoDay = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(ms - 5 * 3600000));
+export function readPass() {
+  const pass = keptPass();
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  return pass && pass.code && pass.closes && today >= pass.closes.on ? { ...pass, code: '', lock: { why: 'over', text: pass.closes.text } } : pass;
+}
 export const timeText = ms => new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 export const dayText = ms => new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(ms));
 /* open now, as far as this device knows: what the server said today, else the meeting's weekday */
@@ -66,7 +72,7 @@ export async function refreshPass() {
   const reply = await ask('GET', '');
   const now = session();
   if (!reply.ok || !saved || !now || now.email !== saved.email) return reply;
-  const pass = { email: saved.email, code: reply.code, name: reply.name, servant: reply.servant, weekday: reply.weekday, open: reply.meetingDay, today: reply.today, day: cairoDay(Date.now()), at: Date.now() };
+  const pass = { email: saved.email, code: reply.code || '', lock: reply.lock || null, closes: reply.closes || null, name: reply.name, servant: reply.servant, weekday: reply.weekday, open: reply.meetingDay, today: reply.today, day: cairoDay(Date.now()), at: Date.now() };
   try {
     const shared = tab() && readSession(null, tab());
     (shared ? tab() : local()).setItem(PASS_KEY, JSON.stringify(pass));

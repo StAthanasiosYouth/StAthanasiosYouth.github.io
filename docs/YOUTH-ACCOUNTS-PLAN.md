@@ -491,6 +491,8 @@ The account is created normally, with `eligible: false`, and the screen says:
 
 Then the "here is your password" view as usual.
 
+> **Changed by the owner on 2026-12-28.** Outside the age range the store is locked, not only its orders, and so is the attendance code. This replaces the words of 9.2, the store rows of 9.3 and all of 9.5 for everyone but servants. See `docs/attendance/README.md`, «The service's age».
+
 ### 9.3 Guest capabilities (decided)
 
 | Feature | Guest |

@@ -110,6 +110,22 @@ export function eligibility(account, rules, now = Date.now()) {
   return { state: 'eligible', source: 'auto', age, soon: daysLeft <= rules.warnDays, leavesAt: new Date(leaves).toISOString().slice(0, 10) };
 }
 
+/*
+ * The service's age (owner 2026-12-28): outside it there are no points at all, so the attendance code and the store are
+ * locked; everything else stays. A servant is never locked. → null | { why, text }
+ * why: under (it opens by itself on the birthday) | over | held (an admin's choice, or no birth date: no date to promise)
+ */
+export function ageLock(account, rules, now = Date.now()) {
+  const e = eligibility(account, rules, now);
+  if (e.state !== 'guest' || e.source === 'servant') return null;
+  if (e.age != null && e.age > rules.max) return { why: 'over', text: OVER_TEXT };
+  if (e.source === 'auto' && e.age != null && e.age < rules.min) {
+    return { why: 'under', text: `حسابك جاهز ❤️ كود الحضور والنقط بيبدأوا من سن ${rules.min}. سيب حسابك زي ما هو، وأول ما تتم ${rules.min} الكود هيفتح لوحده. ولحد وقتها احضر معانا، وشارك في المسابقات، وتابع كل جديد.` };
+  }
+  return { why: 'held', text: 'كود الحضور والنقط والمتجر مش متاحين لحسابك دلوقتي. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو شايف إن في حاجة غلط، كلّم الدعم الفني.' };
+}
+export const OVER_TEXT = 'نعتذر، سنك خارج نطاق الخدمة حاليًا، فكود الحضور والنقط والمتجر مش متاحين. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو فيه رحلة لسنك هنعرّفك.';
+
 /* the session's device label: a family only, never the raw user agent */
 export function deviceLabel(userAgent) {
   const ua = String(userAgent || '');

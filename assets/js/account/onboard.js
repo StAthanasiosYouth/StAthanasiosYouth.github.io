@@ -8,7 +8,7 @@
 const HINT = 'الشرح ده هتلاقيه دايمًا في آخر صفحة حسابك، تتفرّج عليه تاني وقت ما تحب.';
 
 /* person: { firstName, photo }. onDone runs once, however it closes */
-export async function openTour(person, { guest = false, onDone = null, manual = false } = {}) {
+export async function openTour(person, { guest = false, lock = null, onDone = null, manual = false } = {}) {
   const { openGuide } = await import('../guide/engine.js');
   // the dialog is tagged for the page's own tests and styles ([data-tour], its buttons)
   const tag = () => {
@@ -23,7 +23,7 @@ export async function openTour(person, { guest = false, onDone = null, manual = 
   let done = false;
   return openGuide('account', {
     manual,
-    ctx: { person: person || {}, guest },
+    ctx: { person: person || {}, guest, lock },
     hint: HINT,
     onStep: tag,
     onDone: () => { if (!done) { done = true; if (onDone) onDone(); } }

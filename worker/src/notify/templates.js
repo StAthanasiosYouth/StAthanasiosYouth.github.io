@@ -659,7 +659,7 @@ export function ageOutEmail({ date, url, prefs = false, support = null }) {
       audience: 'member',
       kicker: 'نقطك',
       heading: 'نقطك هتتجمد قريب',
-      intro: 'من يوم ' + dayText(date, { year: true }) + ' هتفضل تشارك في المسابقات كضيف، ونقطك هتفضل محفوظة بس مش هتقدر تستخدمها. استخدمها قبلها.',
+      intro: 'من يوم ' + dayText(date, { year: true }) + ' هتبقى خارج سن الخدمة، فكود الحضور والمتجر هيتقفلوا، ونقطك هتفضل محفوظة بس مش هتقدر تستخدمها. استخدمها قبلها. وباقي حسابك زي ما هو، والمسابقات مفتوحة ليك من غير نقط.',
       link: { label: 'شوف نقطك', url },
       prefs,
       support,

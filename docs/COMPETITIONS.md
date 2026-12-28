@@ -1413,6 +1413,8 @@ before step 3.
 
 ## 19. Store preview, guests, birth dates and age eligibility (binding contract)
 
+> Since 2026-12-28 (owner), the store is locked for everyone outside the service's age: no prizes are sent and `/points/` says why. They still take part in competitions, without points. See `docs/attendance/README.md`, «The service's age».
+
 ### 19.1 Store preview
 
 - `SHOP_MODE` gains `preview` (manual: prizes visible, ordering off, no date

@@ -294,6 +294,85 @@ test('no connection: the code opens, the scan is kept with its time and goes by 
   finally { cut(false); }
 });
 
+/* a birth date that makes someone this age today, or on a day after it (Cairo) */
+const born = (age, on = 0) => {
+  const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(Date.now() + on * 86400000));
+  return (Number(d.slice(0, 4)) - age) + d.slice(4).replace('02-29', '02-28');
+};
+const birth = (id, date) => h.db.prepare('UPDATE participants SET birth_date = ? WHERE id = ?').bind(date, id).run();
+
+test('outside the service\'s age: the words instead of the code, the store locked, the scan refused; it opens by itself', async () => {
+  const kid = await member('يوسف عادل نجيب'), old = await member('مارك سمير فوزي');
+  await birth(kid.id, born(18, 1));
+  await birth(old.id, born(31));
+  await h.db.prepare("UPDATE participants SET att_code = 'bcdefghij2345672' WHERE id = ?").bind(kid.id).run();
+  for (const [who, why, re] of [[kid, 'under', 'بيبدأوا من سن 18'], [old, 'over', 'سنك خارج نطاق الخدمة']]) {
+    const { page, ctx, problems } = await open('/account/');
+    who.ctx = ctx;
+    await signIn(page, who);
+    await page.waitForSelector('[data-home] [data-nav="attendance"]', { timeout: 9000 });
+    await sleep(700);
+    await shot(page, '8-' + why + '-account');
+    await page.evaluate(() => { location.hash = '#me/attendance'; });
+    await page.waitForSelector('.at-pass--locked [data-locked="' + why + '"]', { timeout: 9000 });
+    assert.match(await text(page, '.at-pass'), new RegExp(re));
+    assert.equal(await page.$('.at-qr'), null, 'no code');
+    assert.equal(await page.$('[data-att-save]'), null, 'nothing to save');
+    await axe(page, why + ' code');
+    await shot(page, '8-' + why + '-code');
+    await page.evaluate(() => { location.hash = '#me/points'; });
+    await page.waitForSelector('section[data-locked="' + why + '"]', { timeout: 9000 });
+    assert.match(await text(page, 'section[data-locked]'), new RegExp(re));
+    await axe(page, why + ' store');
+    await shot(page, '8-' + why + '-store');
+    assert.equal(await page.evaluate(() => /bcdefghij2345672/.test(JSON.stringify(localStorage))), false, 'the phone never gets the code');
+    assert.deepEqual(problems, []);
+    await page.close();
+  }
+
+  // a picture of the code saved earlier: the servant is told why
+  await wipe();
+  const s = await open('/#att/bcdefghij2345672', { ctx: servantCtx });
+  await wordIn(s.page, '.at-card', 'من سن ١٨ لحد ٣٠', 15000);
+  assert.match(await text(s.page, '.at-card'), /يوسف عادل نجيب/);
+  assert.doesNotMatch(await text(s.page, '.at-card'), /سجّل الحضور/, 'no recording button');
+  await axe(s.page, 'locked card');
+  await shot(s.page, '8-under-card');
+  assert.equal(await h.db.prepare('SELECT COUNT(*) AS n FROM attendance').first('n'), 0);
+  await s.page.close();
+
+  // the birthday: the same account, the page open, no press
+  const { page } = await open('/account/#me/attendance', { ctx: kid.ctx });
+  await page.waitForSelector('.at-pass--locked', { timeout: 9000 });
+  await birth(kid.id, born(18));
+  await page.waitForSelector('.at-qr svg', { timeout: 75000 });
+  await page.close();
+});
+
+test('no connection on the day someone passes the age: the kept page stops showing the code by itself', async () => {
+  const last = await member('بيشوي رأفت لبيب');
+  await birth(last.id, born(31, 1));
+  const { page, ctx } = await open('/account/');
+  await signIn(page, last);
+  await page.waitForSelector('[data-home] [data-nav="attendance"]', { timeout: 9000 });
+  await page.evaluate(() => { location.hash = '#me/attendance'; });
+  await page.waitForSelector('.at-qr svg', { timeout: 9000 });
+  await kept(page);
+  // tomorrow
+  await page.evaluate(() => { const k = 'athanasios.att.pass.v1', v = JSON.parse(localStorage[k]); localStorage[k] = JSON.stringify({ ...v, closes: { ...v.closes, on: '2026-01-01' } }); });
+  await page.close();
+  cut(true);
+  try {
+    const off = await open('/account/', { ctx });
+    await off.page.waitForSelector('[data-offline]', { timeout: 25000 });
+    await off.page.evaluate(() => { location.hash = '#me/attendance'; });
+    await off.page.waitForSelector('.at-pass--locked [data-locked="over"]', { timeout: 9000 });
+    assert.equal(await off.page.$('.at-qr'), null);
+    await off.page.close();
+  }
+  finally { cut(false); }
+});
+
 test('signing out forgets the code on this device', async () => {
   const { page } = await open('/account/', { ctx: youthCtx });
   await page.waitForSelector('[data-home]', { timeout: 9000 });

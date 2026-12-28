@@ -61,7 +61,8 @@ export function keepForOffline() {
   kept = true;
   if (queued().length) watchQueue();
   const pass = readPass();
-  if (!pass || Date.now() - pass.at > PASS_FRESH) refreshPass();
+  // closes: kept by a version that didn't know the service's age yet
+  if (!pass || pass.closes === undefined || Date.now() - pass.at > PASS_FRESH) refreshPass();
   const saver = navigator.connection && navigator.connection.saveData;
   if ('serviceWorker' in navigator && !saver) {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(() => keepSite()).catch(error => console.warn(error));

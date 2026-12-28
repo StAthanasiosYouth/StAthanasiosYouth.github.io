@@ -10,10 +10,12 @@
 
 const GUIDE_OF = { attendance: 'my-attendance', scanner: 'my-scanner', bookings: 'my-bookings', results: 'my-results', points: 'my-points', orders: 'my-orders', profile: 'my-profile', notifications: 'my-notify', security: 'my-security', support: 'my-support' };
 
-export function guideFor(view, route, replayTour, { guest = false, onboarded = true } = {}) {
+export function guideFor(view, route, replayTour, { guest = false, lock = null, onboarded = true } = {}) {
   const parts = route.split('/');
   const part = parts[1] || 'home';
   if (parts.length > 2 && part !== 'bookings') return;   // one result or order: its list has the guide
+  // locked (outside the service's age): the screen itself says why, and its guide waits for the day it opens
+  if (lock && (part === 'attendance' || part === 'points')) return;
   import('../guide/engine.js').then(m => {
     if (!view.isConnected) return;   // the member already moved on: this screen's guide is not theirs any more
     if (part === 'home') {
@@ -21,8 +23,8 @@ export function guideFor(view, route, replayTour, { guest = false, onboarded = t
       // the account's spotlight tour (tour/account.js): its door beside the guide's, and once by itself
       // (after the picture walkthrough when that is still due: it asks again when the walkthrough ends)
       import('../tour/account.js').then(t => {
-        t.spotDoor(box || view.querySelector('[data-gd-again]'), { guest });
-        if (onboarded) t.accountTour({ guest });
+        t.spotDoor(box || view.querySelector('[data-gd-again]'), { guest, lock });
+        if (onboarded) t.accountTour({ guest, lock });
       }).catch(() => {});
     }
     // the first visit: the guide comes before the section is read (owner, 2026-12-09), and only on its own screen

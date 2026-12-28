@@ -16,7 +16,7 @@ import { hit, limit, clientIp } from '../lib/ratelimit.js';
 import { checkTurnstile, turnstileSiteKey } from '../book/turnstile.js';
 import { SUPPORT_NAME, SUPPORT_PHONE, SUPPORT_WHATSAPP, SUPPORT_EMAIL } from '../notify/templates.js';
 import {
-  cleanEmail, validEmail, disposableEmail, canonEmail, phoneParts, checkName, normName, firstName, checkBirthDate, rulesFrom, eligibility
+  cleanEmail, validEmail, disposableEmail, canonEmail, phoneParts, checkName, normName, firstName, checkBirthDate, rulesFrom, eligibility, ageLock
 } from './model.js';
 import {
   generatePassword, passwordHash, passwordEncrypt, generateCode, cleanCode, codeHash, sameHex
@@ -110,7 +110,9 @@ export function accountViewOf(account, settings, now = Date.now()) {
     tint: tintOf(account),
     servant: !!account.is_servant,
     eligible: e.state === 'eligible',
-    eligibility: { state: e.state, soon: e.soon, leavesAt: e.soon ? e.leavesAt : null }
+    eligibility: { state: e.state, soon: e.soon, leavesAt: e.soon ? e.leavesAt : null,
+      // outside the service's age: no attendance code, points or store, and the words that say so (model.js ageLock)
+      lock: ageLock(account, rulesFrom(settings), now) }
   };
 }
 
@@ -295,7 +297,7 @@ const uniqueField = err => {
 };
 
 /*
- * POST /v1/account/register/verify { pendingId, code } → { email, password, firstName, eligible }
+ * POST /v1/account/register/verify { pendingId, code } → { email, password, firstName, eligible, lock }
  * A right code creates the account, verified, with its generated password, in one
  * batch (the UNIQUE indexes are the final guard). This reply is the only time the
  * password leaves without a Primary Admin; the page shows it as a real sign-in form.
@@ -342,7 +344,7 @@ export async function accountRegisterVerify(ctx) {
     throw new ApiError(field === 'email' ? 'dup_email' : 'dup_phone');
   }
   const view = accountViewOf(account, settings, now);
-  return { email: form.email, password, firstName: view.firstName, eligible: view.eligible };
+  return { email: form.email, password, firstName: view.firstName, eligible: view.eligible, lock: view.eligibility.lock };
 }
 
 /* GET /v1/account/me */

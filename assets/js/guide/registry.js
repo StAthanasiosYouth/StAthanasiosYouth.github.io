@@ -19,7 +19,7 @@
  */
 
 export const GUIDES = {
-  join: { v: 3, news: [], title: 'مميزات الحساب', load: () => import('./guides/join.js') },
+  join: { v: 4, news: [], title: 'مميزات الحساب', load: () => import('./guides/join.js') },
   home: { v: 1, news: [], title: 'الرئيسية', load: () => import('./guides/home.js') },
   meeting: { v: 1, news: [], title: 'الاجتماع', load: () => import('./guides/meeting.js') },
   events: { v: 2, news: [], title: 'الفعاليات والحجز', load: () => import('./guides/events.js') },
@@ -34,8 +34,8 @@ export const GUIDES = {
   voice: { v: 1, news: [], title: 'صوتك يهمنا', load: () => import('./guides/voice.js') },
   games: { v: 1, news: [], title: 'التحديات والألعاب', load: () => import('./guides/games.js') },
   news: { v: 1, news: [], title: 'جديد الأسرة', load: () => import('./guides/news.js') },
-  account: { v: 2, news: [], title: 'حسابك', load: () => import('./guides/account.js') },
-  'my-attendance': { v: 1, news: [], title: 'كود حضوري', load: () => import('./guides/my-attendance.js') },
+  account: { v: 3, news: [], title: 'حسابك', load: () => import('./guides/account.js') },
+  'my-attendance': { v: 2, news: [], title: 'كود حضوري', load: () => import('./guides/my-attendance.js') },
   'my-scanner': { v: 1, news: [], title: 'سكانر الحضور', load: () => import('./guides/my-scanner.js') },
   'my-bookings': { v: 1, news: [], title: 'حجوزاتي', load: () => import('./guides/my-bookings.js') },
   'my-results': { v: 1, news: [], title: 'مسابقاتي ونتايجي', load: () => import('./guides/my-results.js') },
