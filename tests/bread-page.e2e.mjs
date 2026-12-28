@@ -185,12 +185,12 @@ test('no account → «ادخل بحسابك وابعت»: the draft is kept, ba
   await ctx.close();
 });
 
-test('delete within the 20 minutes; guest: the welcome says «ضيف»', async () => {
+test('delete within the 20 minutes; outside the service\'s age: the same welcome as any member', async () => {
   const g = await w.member({ guest: true });
   const { page, ctx, errors } = await open('/daily-bread/?intro=0#reflect', { member: g });
   await ready(page);
-  await page.waitForSelector('.br-tag--guest', { timeout: 10000 });
-  assert.match(await text(page, '.br-hello'), /أهلاً بيك يا مارك 🤍 ضيف/);
+  await page.waitForFunction(() => /مارك/.test(document.querySelector('.br-hello')?.textContent || ''), { timeout: 10000 });
+  assert.doesNotMatch(await text(page, '.br-hello'), /ضيف/);
   await write(page, 'تأمل ضيف');
   await page.click('[data-act="send"]');
   await page.waitForSelector('[data-act="delete"]', { timeout: 10000 });

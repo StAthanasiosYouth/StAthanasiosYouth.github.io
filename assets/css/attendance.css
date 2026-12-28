@@ -27,10 +27,12 @@
 .at-qr { display: block; width: min(72vw, 288px); aspect-ratio: 1; padding: 6px; border-radius: 23px; background: linear-gradient(150deg, #fff 45%, rgb(var(--gold-f2e4c4-rgb))); }
 .at-qr svg { display: block; width: 100%; height: 100%; }
 .at-pass__hint { color: var(--text-2); }
-.at-pass--locked { gap: 18px; padding: 34px 20px 30px; }
-.at-pass__lock { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; color: var(--gold-hi); border: 1px solid var(--gold-line-strong); background: rgba(var(--gold-rgb), .1); }
-.at-pass__lock .ac-ic { width: 38px; height: 38px; }
-.at-pass__why { max-width: 34ch; font-size: 1.08rem; line-height: 1.95; text-wrap: pretty; }
+.at-lock { position: relative; cursor: pointer; color: inherit; font: inherit; }
+.at-lock .at-qr svg { filter: blur(5px); opacity: .5; }
+.at-lock__ic { position: absolute; inset: 0; display: grid; place-items: center; }
+.at-lock__ic .ac-ic { width: 92px; height: 92px; padding: 24px; border-radius: 50%; color: var(--gold-hi); background: var(--navy-900); box-shadow: 0 0 0 1px var(--gold-line-strong), 0 10px 30px rgba(2, 9, 20, .5); }
+.at-lock:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 4px; }
+.at-lock__why { font-size: 1.05rem; line-height: 1.9; text-align: center; text-wrap: pretty; }
 .at-under { display: grid; gap: 14px; }
 .at-done { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid rgba(166, 239, 200, .3); border-radius: var(--radius-md); background: var(--att-ok-wash); }
 .at-done .ac-ic { width: 28px; height: 28px; color: var(--att-ok); }

@@ -288,16 +288,14 @@ export async function compMe(ctx) {
     db.prepare(`SELECT l.* FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ?
       AND NOT EXISTS (SELECT 1 FROM submissions s WHERE 'sub:' || s.id = l.ref AND s.released_ms IS NULL) ORDER BY l.created_ms DESC, l.id DESC LIMIT 500`).bind(account.id, seasonId),
     db.prepare('SELECT t.season_id, s.name, s.start_at, s.end_at, t.earned, t.spent, t.final FROM season_totals t JOIN seasons s ON s.id = t.season_id WHERE t.participant_id = ? ORDER BY t.closed_ms DESC').bind(account.id)
-  ])), historyOf(db, account.id, wall), redemptionsOf(db, account.id, season, settings, wall), storeOf(db, wall), lock ? [] : shopForMember(db, account.id)]);
+  ])), historyOf(db, account.id, wall), redemptionsOf(db, account.id, season, settings, wall), storeOf(db, wall), shopForMember(db, account.id)]);
   const titles = new Map(history.map(h => [h.compId, h.title]));
   const balance = visibleBalance(ledger.results);
   return {
     participant: { name: account.name, group: account.grp || '' },
     features: { wallet: true, shop: true },
     eligible: state === 'eligible',
-    ...(state === 'eligible' ? {} : { notice: lock ? lock.text : SERVANT_NOTICE }),
-    // outside the service's age the store is locked, prizes and all (owner 2026-12-28)
-    locked: !!lock,
+    ...(state === 'eligible' ? {} : { notice: lock ? lock.shop : SERVANT_NOTICE }),
     frozen: state !== 'eligible' && balance > 0,
     store,
     season: season ? { id: season.id, name: season.name, startAt: season.start_at || '', endAt: season.end_at || '', earned: ledger.results.filter(l => l.kind === 'competition' || l.kind === 'correction').reduce((n, l) => n + l.amount, 0), maxTheoretical: null } : null,

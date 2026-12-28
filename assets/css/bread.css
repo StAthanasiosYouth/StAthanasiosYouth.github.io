@@ -377,7 +377,6 @@ body.br-page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .br-hello small { display: block; font-size: .82rem; color: var(--text-2); line-height: 1.5; }
 .br-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; font-size: .72rem; font-weight: 800; vertical-align: 2px; }
 .br-tag--ok { color: #5ad7a0; background: rgba(90, 215, 160, .12); }
-.br-tag--guest { color: var(--gold-hi); background: rgba(var(--gold-rgb), .14); }
 
 .br-field {
   position: relative;

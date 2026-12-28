@@ -301,7 +301,7 @@ const born = (age, on = 0) => {
 };
 const birth = (id, date) => h.db.prepare('UPDATE participants SET birth_date = ? WHERE id = ?').bind(date, id).run();
 
-test('outside the service\'s age: the words instead of the code, the store locked, the scan refused; it opens by itself', async () => {
+test('outside the service\'s age: a lock on the code that says why, the store to look at, the scan refused; it opens by itself', async () => {
   const kid = await member('يوسف عادل نجيب'), old = await member('مارك سمير فوزي');
   await birth(kid.id, born(18, 1));
   await birth(old.id, born(31));
@@ -315,14 +315,21 @@ test('outside the service\'s age: the words instead of the code, the store locke
     await shot(page, '8-' + why + '-account');
     await page.evaluate(() => { location.hash = '#me/attendance'; });
     await page.waitForSelector('.at-pass--locked [data-locked="' + why + '"]', { timeout: 9000 });
-    assert.match(await text(page, '.at-pass'), new RegExp(re));
-    assert.equal(await page.$('.at-qr'), null, 'no code');
+    // what is drawn under the lock can't be read, and isn't their code
+    const pic = await sharp(Buffer.from(await (await page.$('.at-lock')).screenshot())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.equal(jsQR(new Uint8ClampedArray(pic.data), pic.info.width, pic.info.height), null, 'no code');
     assert.equal(await page.$('[data-att-save]'), null, 'nothing to save');
     await axe(page, why + ' code');
     await shot(page, '8-' + why + '-code');
+    await page.click('.at-lock');
+    await page.waitForSelector('.at-dialog[open] [data-why="' + why + '"]');
+    assert.match(await text(page, '.at-dialog'), new RegExp(re));
+    await axe(page, why + ' message');
+    await shot(page, '8-' + why + '-message');
+    await press(page, 'تمام');
+    await page.waitForFunction(() => !document.querySelector('.at-dialog'));
     await page.evaluate(() => { location.hash = '#me/points'; });
-    await page.waitForSelector('section[data-locked="' + why + '"]', { timeout: 9000 });
-    assert.match(await text(page, 'section[data-locked]'), new RegExp(re));
+    await wordIn(page, '.ac-empty', 'اتفرج على الجوايز براحتك');
     await axe(page, why + ' store');
     await shot(page, '8-' + why + '-store');
     assert.equal(await page.evaluate(() => /bcdefghij2345672/.test(JSON.stringify(localStorage))), false, 'the phone never gets the code');
@@ -367,7 +374,6 @@ test('no connection on the day someone passes the age: the kept page stops showi
     await off.page.waitForSelector('[data-offline]', { timeout: 25000 });
     await off.page.evaluate(() => { location.hash = '#me/attendance'; });
     await off.page.waitForSelector('.at-pass--locked [data-locked="over"]', { timeout: 9000 });
-    assert.equal(await off.page.$('.at-qr'), null);
     await off.page.close();
   }
   finally { cut(false); }

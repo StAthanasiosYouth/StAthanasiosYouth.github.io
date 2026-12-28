@@ -114,7 +114,7 @@ export function attention(summary, { money = n => arDigits(n) + ' جنيه' } = 
   const out = [];
   const A = summary.account || {};
   const state = A.eligibility || {};
-  if (state.lock) out.push({ icon: 'lock', title: state.lock.why === 'under' ? 'كود الحضور والنقط لسه ما بدأوش' : 'كود الحضور والنقط والمتجر مقفولين', sub: state.lock.why === 'under' ? 'هيفتحوا لوحدهم أول ما توصل لسن الخدمة' : 'اعرف السبب، وإيه المتاح ليك', route: '#me/attendance' });
+  if (state.lock) out.push({ icon: 'lock', title: state.lock.why === 'under' ? 'كود الحضور والنقط لسه ما بدأوش' : 'كود الحضور والنقط مقفولين', sub: state.lock.why === 'under' ? 'هيفتحوا لوحدهم أول ما توصل لسن الخدمة' : 'اعرف السبب، وإيه المتاح ليك', route: '#me/attendance' });
   if (state.soon) out.push({ icon: 'clock', title: 'سنك قرب يخرج من النطاق العمري', sub: 'استخدم نقطك قبل كده، وكود الحضور هيتقفل', route: '#me/points' });
   for (const b of comingFirst(summary.bookings.coming)) {
     if (b.status === 'confirmed' && b.left > 0) out.push({ icon: 'clock', title: 'باقي ' + money(b.left) + ' على ' + b.event, sub: b.dueAt ? 'آخر ميعاد ' + whenText(b.dueAt) : '', route: '#me/bookings/' + encodeURIComponent(b.ref) });

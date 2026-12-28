@@ -15,7 +15,7 @@
  *
  * The rule (docs/USER-GUIDES.md): a new, changed or removed part of «حسابي» updates these steps and ACCOUNT_PLAN in
  * the same change, like the home page's tour. ctx: { guest, lock } (a guest has no points;
- * lock: { why, text }, outside the service's age: no attendance code or store either).
+ * lock: { why, text }, outside the service's age: no attendance code either, and the store only to look at).
  */
 
 import { shown } from './steps.js';
@@ -119,7 +119,7 @@ export const ACCOUNT_STEPS = [
     kicker: 'نشاطي',
     title: 'نقاطي والمتجر',
     text: (ctx) => ctx.lock
-      ? 'النقط والمتجر لسن الخدمة، فمقفولين عندك دلوقتي. ولو كان ليك نقط قبل كده، محفوظة زي ما هي.'
+      ? 'النقط لسن الخدمة، فمش بتتجمعلك دلوقتي. وتقدر تتفرج على جوايز المتجر براحتك. ولو كان ليك نقط قبل كده، محفوظة زي ما هي.'
       : ctx.guest
       ? 'النقط والمتجر للمخدومين. حسابك حساب خادم، فبتشارك من غير نقط.'
       : 'رصيد نقطك وكسبتها منين. ومن هنا تفتح المتجر وتبدّل النقط بهدايا.',

@@ -24,7 +24,7 @@ The home page has a second, separate way to learn it: the spotlight tour «خد 
 - **Ordis** (live 2026-12-10, chat opened 2026-12-11, `docs/ordis/ORDIS.md`): the tour's `ordis` step (`since: 3`, tour v3) says you can talk to him, that he can be wrong, and to keep personal data out. The privacy page has his section (#ordis). The picture guide (`home`) does not show him. A change to what he knows or keeps updates the tour step and the privacy section in the same change.
 - A feature is not done if the guides or the tour become out of date because of it. Nobody has to ask for this.
 - **Attendance** (2026-12-24, `docs/attendance/README.md`): members get `my-attendance`, servants get `my-scanner` (a guide of its own, so having seen one never hides the other). Tour v4 adds the `scanner` step (`since: 4`), shown only where the servant's button exists.
-- **The service's age** (2026-12-28, `docs/attendance/README.md`): outside it the attendance code, the points and the store are locked. The account's walkthrough and tour get `ctx.lock` and say so. The guides of «كود حضوري» and «نقاطي والمتجر» don't open while locked: the screen says why, and the guide shows the first time it opens.
+- **The service's age** (2026-12-28, `docs/attendance/README.md`): outside it the attendance code and the points are locked, and the store is only to look at. The account's walkthrough and tour get `ctx.lock` and say so. The guides of «كود حضوري» and «نقاطي والمتجر» don't open while locked: the screen itself says why, and the guide shows the first time it opens.
 - Every change to the steps raises `TOUR.v` in `tour/plan.js`. A new step worth showing to people who already took the tour gets `since: <new v>`, and `<new v>` goes into `TOUR.news`.
 
 ### The account has its own spotlight tour, under the same rule
@@ -193,6 +193,6 @@ The picture guide `home` shows the site in posters and logos. The tour shows the
 4. Every section: حجوزاتي، مسابقاتي ونتايجي، نقاطي والمتجر، طلباتي، بياناتي، الإشعارات، لون الموقع، أمان الحساب، الدعم الفني.
 5. «خروج», and last the two doors.
 
-On a phone it lights the rows of «نشاطي» and «حسابي»; on a computer, the same sections in the side rail. A servant is told that points are not for servants; someone outside the service's age is told that the code, the points and the store are locked. There are no stand-ins, because everything here belongs to the person.
+On a phone it lights the rows of «نشاطي» and «حسابي»; on a computer, the same sections in the side rail. A servant is told that points are not for servants; someone outside the service's age is told that the code and the points are locked and the store is to look at. There are no stand-ins, because everything here belongs to the person.
 
 **Opening it again.** The end of «حسابي» has two doors side by side: «شرح «حسابي»» (the picture walkthrough) and «جولة في حسابك» (the tour). «الدعم الفني» has both as rows too; its «جولة في حسابك» goes to «حسابي» first and opens the tour there.

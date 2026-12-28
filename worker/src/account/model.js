@@ -111,20 +111,22 @@ export function eligibility(account, rules, now = Date.now()) {
 }
 
 /*
- * The service's age (owner 2026-12-28): outside it there are no points at all, so the attendance code and the store are
- * locked; everything else stays. A servant is never locked. → null | { why, text }
+ * The service's age (owner 2026-12-28): outside it there are no points at all, so the attendance code is locked
+ * and the store is only to look at; everything else is as for any member. A servant is never locked.
+ * → null | { why, text, shop }   shop: why they can't order
  * why: under (it opens by itself on the birthday) | over | held (an admin's choice, or no birth date: no date to promise)
  */
 export function ageLock(account, rules, now = Date.now()) {
   const e = eligibility(account, rules, now);
   if (e.state !== 'guest' || e.source === 'servant') return null;
-  if (e.age != null && e.age > rules.max) return { why: 'over', text: OVER_TEXT };
+  if (e.age != null && e.age > rules.max) return { why: 'over', text: OVER_TEXT, shop: SHOP_TEXT };
   if (e.source === 'auto' && e.age != null && e.age < rules.min) {
-    return { why: 'under', text: `حسابك جاهز ❤️ كود الحضور والنقط بيبدأوا من سن ${rules.min}. سيب حسابك زي ما هو، وأول ما تتم ${rules.min} الكود هيفتح لوحده. ولحد وقتها احضر معانا، وشارك في المسابقات، وتابع كل جديد.` };
+    return { why: 'under', text: `حسابك جاهز ❤️ كود الحضور والنقط بيبدأوا من سن ${rules.min}. سيب حسابك زي ما هو، وأول ما تتم ${rules.min} الكود هيفتح لوحده. ولحد وقتها احضر معانا، وشارك في المسابقات، وتابع كل جديد.`, shop: `اتفرج على الجوايز براحتك ❤️ الطلب بالنقط، والنقط بتبدأ معاك من سن ${rules.min}.` };
   }
-  return { why: 'held', text: 'كود الحضور والنقط والمتجر مش متاحين لحسابك دلوقتي. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو شايف إن في حاجة غلط، كلّم الدعم الفني.' };
+  return { why: 'held', text: 'كود الحضور والنقط مش متاحين لحسابك دلوقتي. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو شايف إن في حاجة غلط، كلّم الدعم الفني.', shop: SHOP_TEXT };
 }
-export const OVER_TEXT = 'نعتذر، سنك خارج نطاق الخدمة حاليًا، فكود الحضور والنقط والمتجر مش متاحين. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو فيه رحلة لسنك هنعرّفك.';
+const SHOP_TEXT = 'اتفرج على الجوايز براحتك ❤️ الطلب بالنقط، والنقط مقفولة على حسابك دلوقتي، فالطلب مش متاح.';
+export const OVER_TEXT = 'نعتذر، سنك خارج نطاق الخدمة حاليًا، فكود الحضور والنقط مش متاحين. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو فيه رحلة لسنك هنعرّفك.';
 
 /* the session's device label: a family only, never the raw user agent */
 export function deviceLabel(userAgent) {

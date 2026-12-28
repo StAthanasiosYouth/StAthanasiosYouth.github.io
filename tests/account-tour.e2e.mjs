@@ -280,7 +280,7 @@ test('a refresh resumes; «الدعم الفني» opens it; the back button end
   // the guest's words
   for (let i = 0; i < 20; i++) {
     const s = await settled(page);
-    if (s.key === 'points') { assert.match(s.text, /لسن الخدمة، فمقفولين عندك/); break; }
+    if (s.key === 'points') { assert.match(s.text, /لسن الخدمة، فمش بتتجمعلك/); break; }
     await page.click('dialog.spot .spot__btn--next');
     await wait(250);
   }

@@ -19,6 +19,18 @@ function qrBox(code) {
   return box;
 }
 
+/* what the lock says, by the person's own case (worker model.js ageLock) */
+function whyLocked(lock) {
+  const dialog = h('dialog', { class: 'at-dialog', 'aria-label': 'كود حضوري' }, h('section', { class: 'at-card', tabindex: '-1', 'data-why': lock.why },
+    h('div', { class: 'at-card__who' }, h('span', { class: 'at-card__ic' }, ic('lock')),
+      h('h1', { class: 'at-card__name' }, lock.why === 'under' ? 'الكود لسه ما فتحش' : 'الكود مقفول'), h('p', { class: 'at-lock__why' }, lock.text)),
+    h('div', { class: 'at-btns at-btns--one' }, h('button', { type: 'button', class: 'btn btn--primary', onclick: () => dialog.close() }, 'تمام'))));
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 /* ---------- the member's code ---------- */
 
 /* back: where the arrow goes. Resolves to the view, drawn from what the phone keeps; the server's answer follows */
@@ -44,17 +56,23 @@ export async function passView({ sessionOver, offline = false } = {}) {
     save.disabled = false;
   });
 
-  /* outside the service's age (owner 2026-12-28): the words instead of the code */
-  const drawLock = lock => {
+  /* outside the service's age (owner 2026-12-28): the code's own place with a lock on it; a tap says why. What is drawn
+     under the lock is not their code: the phone was never given one */
+  const drawLock = ({ lock, name }) => {
     if (shownCode === lock.text) return;
     shownCode = lock.text;
     shownDone = null;
     card.classList.add('at-pass--locked');
-    card.replaceChildren(h('span', { class: 'at-pass__lock' }, ic('lock')), h('p', { class: 'at-pass__why', role: 'status', 'data-locked': lock.why }, lock.text));
+    const fake = h('span', { class: 'at-qr', 'aria-hidden': 'true' });
+    fake.innerHTML = qrSvg(new URL('../../../', import.meta.url).href);
+    card.replaceChildren(h('p', { class: 'at-pass__name' }, name || ''),
+      h('button', { type: 'button', class: 'at-qrframe at-lock', 'data-locked': lock.why, 'aria-label': 'كود حضورك مقفول. دوس علشان تعرف السبب', onclick: () => whyLocked(lock) },
+        fake, h('span', { class: 'at-lock__ic' }, ic('lock'))),
+      h('p', { class: 'at-pass__hint' }, 'دوس على القفل علشان تعرف السبب'));
     under.replaceChildren();
   };
   const draw = pass => {
-    if (pass.lock) { drawLock(pass.lock); return; }
+    if (pass.lock) { drawLock(pass); return; }
     if (pass.code !== shownCode) {
       card.classList.remove('at-pass--locked');
       shownCode = pass.code;

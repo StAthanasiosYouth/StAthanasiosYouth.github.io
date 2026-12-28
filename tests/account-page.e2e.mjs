@@ -465,9 +465,9 @@ test('sign out; forget this device; a new password from the account; a guest and
   const g = await open();
   await signIn(g.page, old);
   await home(g.page);
-  assert.match(await text(g.page, '[data-now]'), /كود الحضور والنقط والمتجر مقفولين/);
+  assert.match(await text(g.page, '[data-now]'), /كود الحضور والنقط مقفولين/);
   await route(g.page, '#me/points', '[data-frozen]');
-  assert.equal(await g.page.$eval('[data-store]', n => n.disabled), true, 'no store while frozen');
+  assert.equal(await g.page.$eval('[data-store]', n => n.disabled || n.textContent), 'اتفرج على المتجر', 'to look at');
   await g.ctx.close();
 });
 

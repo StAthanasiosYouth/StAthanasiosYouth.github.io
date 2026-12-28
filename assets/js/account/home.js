@@ -256,7 +256,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     return {
       bookings: coming.length ? coming[0].event + (coming.length === 2 ? ' وحجز تاني' : coming.length > 2 ? ' و' + arDigits(coming.length - 1) + ' حجوزات تانية' : '') : s.bookings.total ? 'مفيش حجوزات جاية' : 'لسه مفيش حجوزات',
       results: !s.results.count ? 'لسه ما شاركتش' : latest.score !== null ? latest.title + '، ' + arDigits(latest.score) + ' من ' + arDigits(latest.maxScore) : latest.title,
-      points: s.points.frozen ? arDigits(s.points.balance) + ' نقطة متجمدة' : lockOf() ? 'مقفولة دلوقتي' : s.points.balance ? arDigits(s.points.balance) + ' نقطة' + (s.points.season ? '، ' + s.points.season : '') : 'لسه مفيش نقط',
+      points: s.points.frozen ? arDigits(s.points.balance) + ' نقطة متجمدة' : lockOf() ? 'اتفرج على الجوايز' : s.points.balance ? arDigits(s.points.balance) + ' نقطة' + (s.points.season ? '، ' + s.points.season : '') : 'لسه مفيش نقط',
       orders: ready ? ready.itemName + ' جاهزة للاستلام' : s.orders.count ? arDigits(s.orders.count) + ' طلب' : 'لسه ما طلبتش حاجة'
     };
   };
@@ -353,7 +353,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
         h('span', { class: 'ac-row__body' }, h('span', { class: 'ac-row__t' }, title), h('span', { class: 'ac-row__s' }, sub)),
         ic('go', 'ac-row__go'));
       return h('div', { class: 'ac-view', 'data-home': '' },
-        hero('أهلاً بيك يا ' + A.firstName, eligible ? 'حسابك جاهز. ده مكانك في الأسرة.' : 'بتشارك معانا كضيف.', staged),
+        hero('أهلاً بيك يا ' + A.firstName, 'حسابك جاهز. ده مكانك في الأسرة.', staged),
         codeRows(),
         section('تبدأ منين؟', firstSteps(step, eligible)),
         h('div', { class: 'ac-groups ac-groups--m' }, section('نشاطي', activityRows(w)), section('حسابي', accountRows())),
@@ -361,7 +361,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     }
 
     return h('div', { class: 'ac-view' + (staged ? ' ac-in ac-in--slow' : ''), 'data-home': '' },
-      hero(greet() + ' يا ' + A.firstName, eligible ? s.points.season || 'أسرة البابا أثناسيوس' : 'بتشارك معانا كضيف', staged),
+      hero(greet() + ' يا ' + A.firstName, s.points.season || 'أسرة البابا أثناسيوس', staged),
       nowList(s),
       codeRows(),
       h('nav', { class: 'ac-band', 'aria-label': 'ملخص' },
@@ -496,18 +496,17 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     return pageWith('GET', '/v1/account/points', kind, 'نقاطي والمتجر', '#me', reply => {
       const open = reply.store && (reply.store.state === 'open' || reply.store.state === 'preview');
       const portal = new URL('../points/', location.href).href;
-      const shop = cls => (open && !reply.frozen && !reply.lock
-        ? h('a', { class: 'btn ' + cls, href: portal, 'data-store': '' }, 'افتح المتجر')
+      const shop = cls => (open && (reply.lock || !reply.frozen)
+        ? h('a', { class: 'btn ' + cls, href: portal, 'data-store': '' }, reply.lock ? 'اتفرج على المتجر' : 'افتح المتجر')
         : h('button', { type: 'button', class: 'btn ' + cls, disabled: true, 'data-store': 'closed' }, reply.frozen ? 'رصيدك متجمد' : 'المتجر مقفول دلوقتي'));
-      const locked = reply.lock ? h('section', { class: 'ac-empty', 'data-locked': reply.lock.why }, h('span', { class: 'ac-empty__ic' }, ic('lock')), h('p', { class: 'ac-empty__s' }, reply.lock.text)) : null;
       if (!reply.balance && !reply.ledger.length && !reply.seasons.length) {
         return h('div', { class: 'ac-view' }, head('نقاطي والمتجر'),
           h('span', { hidden: true, 'data-balance': '0' }),
-          locked || empty('star', 'لسه مفيش نقط في الموسم ده', 'شارك في مسابقة وهتبدأ تجمع نقط تبدّلها بهدايا من المتجر.', shop('')));
+          reply.lock ? empty('star', 'مفيش نقط دلوقتي', reply.lock.shop, shop('')) : empty('star', 'لسه مفيش نقط في الموسم ده', 'شارك في مسابقة وهتبدأ تجمع نقط تبدّلها بهدايا من المتجر.', shop('')));
       }
       const number = h('p', { class: 'ac-bal__n' }, arDigits(reply.balance));
       countUp(number, reply.balance, arDigits);
-      return h('div', { class: 'ac-view' }, head('نقاطي والمتجر'), locked,
+      return h('div', { class: 'ac-view' }, head('نقاطي والمتجر'),
         h('section', { class: 'ac-bal' + (reply.frozen ? ' ac-bal--frozen' : ''), 'data-balance': String(reply.balance) },
           number,
           h('p', { class: 'ac-bal__u' }, 'نقطة' + (reply.season ? '، ' + reply.season.name : '')),

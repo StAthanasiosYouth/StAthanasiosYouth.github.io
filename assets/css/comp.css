@@ -1823,10 +1823,6 @@ dialog.order[open] {
 
 /* ---------- §19.2 guests, §19.3 the age notice ---------- */
 
-.portal__locked { display: grid; justify-items: center; gap: 12px; padding-block: 28px; text-align: center; }
-.portal__locked p { max-width: 46ch; line-height: 1.9; text-wrap: pretty; }
-.portal__locked-t { font-size: 1.25rem; }
-
 .note--age {
   font-weight: 700;
   line-height: 1.7;

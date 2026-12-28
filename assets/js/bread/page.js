@@ -253,7 +253,6 @@ function hello(small) {
   const hasPhoto = photo && /^data:image\/(?:webp|jpeg);base64,/.test(photo);
   const portrait = hasPhoto ? `<img src="${esc(photo)}" alt="" width="42" height="48">` : initial;
   const arch = `<span class="br-arch${hasPhoto ? ' br-arch--photo' : ''}">${portrait}</span>`;
-  if (S.acct === 'guest') return `<div class="br-hello">${arch}<div><b>أهلاً بيك${name ? ' يا ' + esc(name) : ''} 🤍 <span class="br-tag br-tag--guest">ضيف</span></b><small>${small || 'مبسوطين إنك معانا. تأملك بيوصل لخدام الأسرة بس.'}</small></div></div>`;
   return `<div class="br-hello">${arch}<div><b>أهلاً${name ? ' يا ' + esc(name) : ''} 👋</b><small>${small || 'اكتب اللي جه في بالك، ولو سطر واحد.'}</small></div></div>`;
 }
 const now = () => Date.now() + S.clockSkew;

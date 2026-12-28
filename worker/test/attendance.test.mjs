@@ -278,7 +278,7 @@ const giveCode = async (w, m) => {   // a picture of the code saved before the l
 };
 const rowsOf = (w, m) => w.h.db.prepare('SELECT COUNT(*) AS n FROM attendance WHERE participant_id = ?').bind(m.id).first('n');
 const UNDER = 'حسابك جاهز ❤️ كود الحضور والنقط بيبدأوا من سن 18. سيب حسابك زي ما هو، وأول ما تتم 18 الكود هيفتح لوحده. ولحد وقتها احضر معانا، وشارك في المسابقات، وتابع كل جديد.';
-const OVER = 'نعتذر، سنك خارج نطاق الخدمة حاليًا، فكود الحضور والنقط والمتجر مش متاحين. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو فيه رحلة لسنك هنعرّفك.';
+const OVER = 'نعتذر، سنك خارج نطاق الخدمة حاليًا، فكود الحضور والنقط مش متاحين. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو فيه رحلة لسنك هنعرّفك.';
 
 test('the service\'s age: 17, the day of 18, 30, the day of 31; the server never sends or accepts a locked code', async () => {
   const w = await world();

@@ -18,14 +18,15 @@ Approved by the owner 2026-12-24. Look: `shots/` (approved mock-ups; `preview/` 
 
 | Outside it | What happens |
 |---|---|
-| «كود حضوري» | The words instead of the QR. `GET /v1/account/attendance` sends no code. On the birthday the same page shows the code by itself |
+| «كود حضوري» | The code's place is there with a lock on it; a tap opens the message for their case (under, over). What is drawn under the lock is not their code: `GET /v1/account/attendance` sends none. On the birthday the same page shows the code by itself |
 | A picture saved earlier, a page kept offline | The server refuses the scan. The phone also keeps the last day (`closes`), so an offline page stops showing the code by itself |
 | The scanner | Shows the person and why, and records nothing. By name too |
 | A scan sent later | Judged by the age on the day it was scanned. Refused ones stay on the servant's phone with the person's name and the reason |
 | Attendance points | Refused by the server, judged by the age on the day of the attendance |
 | «سجّل حد بالاسم» in the admin | Still works: a note that they came. No points |
-| The store | Locked: no prizes are sent, orders are refused. `/points/` and «نقاطي والمتجر» say why |
+| The store | Open to look at. An order is refused, by the page and the server, because they have no points |
 | Points they already had | Frozen, not deleted |
+| Everything else | As for any member: every notification, competitions and results, plays, daily bread. A trip goes by its own ages. No page calls them a guest |
 
 The words are written once, in `ageLock()`: `under`, `over`, and `held` (an admin's choice, or no birth date: no promise of a day).
 

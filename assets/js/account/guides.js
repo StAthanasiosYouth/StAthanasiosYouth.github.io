@@ -41,6 +41,6 @@ export async function openNow(list, step, eligible) {
   const comp = (c.competitions || []).find(x => x.startAt && x.startAt <= now && (!x.endAt || now < x.endAt));
   const ev = (c.events || []).find(e => e.booking && (!e.booking.opensAt || e.booking.opensAt <= now) && now < (e.booking.closesAt || e.startAt));
   let n = 1;
-  if (comp) list.append(step(++n, false, 'شارك في «' + (comp.shortTitle || comp.title) + '»', eligible ? 'مفتوحة دلوقتي، وبتكسب منها نقط تبدّلها بهدايا' : 'مفتوحة دلوقتي، وتقدر تشارك كضيف', { href: new URL('../competition/' + comp.slug + '/', location.href).href, 'data-suggest': 'competition' }));
+  if (comp) list.append(step(++n, false, 'شارك في «' + (comp.shortTitle || comp.title) + '»', eligible ? 'مفتوحة دلوقتي، وبتكسب منها نقط تبدّلها بهدايا' : 'مفتوحة دلوقتي، ونتيجتك بتوصلك هنا', { href: new URL('../competition/' + comp.slug + '/', location.href).href, 'data-suggest': 'competition' }));
   if (ev) list.append(step(++n, false, 'احجز «' + (ev.shortTitle || ev.title) + '»', 'الحجز مفتوح دلوقتي', { href: new URL('../events/' + ev.slug + '/', location.href).href, 'data-suggest': 'event' }));
 }
