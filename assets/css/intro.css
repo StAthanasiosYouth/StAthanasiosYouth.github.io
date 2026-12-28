@@ -169,6 +169,63 @@
 @media (max-height: 520px) { .ic__seal { --d: min(calc(var(--vh) * 52), 300px); } .ic__hello { font-size: clamp(30px, calc(var(--vh) * 9), 52px); } .ic__hello small { display: none; } .ic__hall { gap: 10px; } }
 /* wide screens: the greeting beside the logo would be far; keep it stacked, the logo a touch smaller */
 @media (min-aspect-ratio: 16/10) { .ic__seal { --d: clamp(200px, calc(var(--vh) * 38), 380px); } }
+/* the two fathers (owner, 2026-12-28): at the logo's two sides on a wide screen, the greeting and the logo exactly where
+   they were; side by side over the greeting on a standing one. Gone at the press (intro-card.js, welcome). */
+.ic__fathers { position: absolute; inset: 0; pointer-events: none; --side: calc((100vw - clamp(200px, var(--vh) * 38, 380px)) / 2);
+  /* a phone lying down: clear of the notch, whichever side it is on */
+  --cut: max(env(safe-area-inset-left), env(safe-area-inset-right)); }
+.ic__father { position: absolute; top: 47%; width: min(calc(var(--side) - var(--cut) - 56px), 440px); margin: 0; transform: translateY(-50%); opacity: 0; animation: ic-father-in .9s .3s ease-out forwards; }
+.ic__father--pope { left: calc((var(--side) + var(--cut)) / 2); translate: -50% 0; }   /* the Pope on the left, the bishop on the right (owner) */
+.ic__father--bishop { right: calc((var(--side) + var(--cut)) / 2); translate: 50% 0; }
+@keyframes ic-father-in { to { opacity: 1; } }
+.ic__portrait { position: relative; display: block; height: min(calc(var(--vh) * 40), 400px); }
+/* the light behind them: the bishop's black robe reads on the night */
+.ic__portrait::before { content: ""; position: absolute; inset: -8% 0 0; background: radial-gradient(closest-side, rgba(var(--gold-f0d28c-rgb), .5), rgba(var(--gold-f0d28c-rgb), .2) 55%, transparent); }
+.ic__portrait img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; -webkit-mask: linear-gradient(#000 92%, transparent); mask: linear-gradient(#000 92%, transparent); }
+/* the words follow their own column (cqi: a hundredth of its width): a name is always one whole line, a title breaks
+   only between its two parts, on any screen */
+.ic__father figcaption { container-type: inline-size; position: relative; margin-top: calc(var(--vh) * .8); font: 700 16px / 1.6 Cairo, system-ui, sans-serif; color: var(--ink); text-shadow: 0 1px 10px #01050d, 0 0 3px #01050d; }
+.ic__father figcaption > * { display: block; font-style: normal; }
+.ic__father i { font-size: clamp(11px, min(8cqi, calc(var(--vh) * 1.8)), 17px); color: var(--champagne-2); }
+.ic__father b { white-space: nowrap; font: 700 4.4vw / 1.45 "Aref Ruqaa", serif; font-size: min(11.8cqi, calc(var(--vh) * 4), 38px); color: var(--champagne); }
+.ic__father small { font-size: clamp(10px, min(6.6cqi, calc(var(--vh) * 1.8)), 17px); color: var(--ink-2); }
+.ic__father small span { display: inline-block; white-space: nowrap; }
+@media (max-aspect-ratio: 1/1), (max-width: 480px) {
+  /* the space under the hint belongs to «للتخطي اضغط مرتين» */
+  .ic__hall { gap: clamp(6px, calc(var(--vh) * 2), 30px); padding-bottom: calc(env(safe-area-inset-bottom) + var(--below, 0px) + 60px); }
+  .ic__fathers { position: static; flex: none; display: flex; flex-direction: row-reverse; justify-content: center; align-items: flex-start; gap: 10px; width: 100%; }
+  .ic__father, .ic__father--pope, .ic__father--bishop { position: static; flex: 1 1 0; min-width: 0; max-width: 340px; translate: none; transform: none; }
+  .ic__portrait { height: calc(var(--vh) * 23); }
+  .ic__hello { font-size: clamp(30px, min(10vw, calc(var(--vh) * 5.4)), 72px); }
+  .ic__seal { --d: clamp(120px, min(50vw, calc(var(--vh) * 25)), 320px); }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 600px), (max-width: 480px) and (max-height: 600px) {
+  .ic__hall { padding-top: calc(env(safe-area-inset-top) + 8px); }
+  .ic__portrait { height: calc(var(--vh) * 19); }
+  .ic__hello small { display: none; }
+  .ic__seal { --d: clamp(100px, calc(var(--vh) * 23), 140px); }
+  .ic__hint { padding-block: 6px; }
+}
+/* a folded phone: the hint takes two lines, never cut */
+@media (max-width: 310px) { .ic__hint { white-space: normal; text-wrap: balance; padding-block: 6px; border-radius: 22px; } }
+/* the smallest phones once the browser's bars (Brave has one below too) took their share */
+@media (max-width: 340px) and (max-height: 440px) {
+  .ic__hall { gap: 4px; padding-top: calc(env(safe-area-inset-top) + 4px); padding-bottom: calc(env(safe-area-inset-bottom) + var(--below, 0px) + 46px); }
+  .ic__hello { font-size: 22px; line-height: 1.15; }
+  .ic__portrait { height: calc(var(--vh) * 17); }
+  .ic__father figcaption { line-height: 1.4; margin-top: 0; }
+  .ic__father i, .ic__father small { font-size: 10px; }
+  .ic__father b { line-height: 1.3; }
+  .ic__seal { --d: calc(var(--vh) * 21); }
+  .ic__hint { padding-block: 4px; }
+  .ic__gate ~ .ic__skiphint { bottom: calc(var(--below, 0px) + 6px); padding-block: 4px; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .ic__father { width: calc(var(--side) - var(--cut) - 24px); }
+  .ic__father figcaption { line-height: 1.45; margin-top: 2px; }
+  .ic__father i, .ic__father small { font-size: clamp(9.5px, calc(var(--vh) * 3.3), 14px); }
+  .ic__father b { font-size: min(11.8cqi, calc(var(--vh) * 6.4), 26px); line-height: 1.35; }
+}
 /* a weak device: no sliding wall (the still picture stays), no twinkle */
 .ic.is-light .ic__dust { animation: none; }
 
@@ -228,7 +285,7 @@
 html[data-intro="card"] { touch-action: manipulation; }
 .ic img { -webkit-user-drag: none; }
 .ic__cut { position: absolute; inset: 0; z-index: 40; background: #01050d; pointer-events: none; }
-.ic__skiphint { position: absolute; z-index: 30; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); margin: 0; padding: 7px 14px; border-radius: 999px; background: rgb(1 5 13 / .5); border: 1px solid rgb(255 255 255 / .2); color: rgb(255 255 255 / .8); font: 700 .8rem Cairo, sans-serif; pointer-events: none; opacity: 0; animation: ic-skip-in .8s ease 1.4s forwards; }
+.ic__skiphint { position: absolute; z-index: 30; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--below, 0px)); margin: 0; padding: 7px 14px; border-radius: 999px; background: rgb(1 5 13 / .5); border: 1px solid rgb(255 255 255 / .2); color: rgb(255 255 255 / .8); font: 700 .8rem Cairo, sans-serif; pointer-events: none; opacity: 0; animation: ic-skip-in .8s ease 1.4s forwards; }
 @keyframes ic-skip-in { to { opacity: 1; } }
 .ic.is-chosen .ic__skiphint { animation: none; opacity: 0; transition: opacity .3s; }
 .ic__skipbtn { position: absolute; z-index: 31; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); padding: 8px 14px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .4); background: rgb(1 5 13 / .8); color: #fff; font: 700 .85rem Cairo, sans-serif; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }

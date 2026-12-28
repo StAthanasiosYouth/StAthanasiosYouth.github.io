@@ -6,6 +6,8 @@
  *  - The gate (new look, 2026-11-13): «أهلاً بيك», the family's logo big in the middle, and behind it, through the
  *    dark, the site itself sliding slowly by (its services, activities, videos, the meeting's games and plays). The
  *    press on the logo is the touch the browser needs before it allows sound.
+ *    With them (owner, 2026-12-28): His Holiness Pope Tawadros II and His Grace Bishop Ilarion, with the words
+ *    of blessing the owner chose. They are the gate's only: the press sends them away and the opening goes on as it was.
  *  - Then S1 exactly: the card slams in and flips, the iPhone rises and scans its code, the camera dives into the
  *    code, the church and the two saints, the logo with its shockwave, the name, the slogan, the welcome, and
  *    «اعمل حسابك في دقيقة». A tap never cuts it short (owner, 2026-11-11). «ادخل الموقع» opens the home page under
@@ -96,6 +98,10 @@ function markup() {
   <video class="ic__film" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1"></video>
   <div class="ic__veil"></div><div class="ic__dust"></div>
   <div class="ic__hall">
+    <div class="ic__fathers">
+      <figure class="ic__father ic__father--pope"><span class="ic__portrait"><img src="${img('father-tawadros')}" width="651" height="760" alt=""></span><figcaption><i>بصلوات</i><b>قداسة البابا تواضروس الثاني</b><small><span>بابا الإسكندرية</span> <span>وبطريرك الكرازة المرقسية</span></small></figcaption></figure>
+      <figure class="ic__father ic__father--bishop"><span class="ic__portrait"><img src="${img('father-ilarion')}" width="398" height="526" alt=""></span><figcaption><i>وأبينا المحبوب</i><b>نيافة الأنبا إيلاريون</b><small><span>أسقف إيبارشية</span> <span>البحر الأحمر</span></small></figcaption></figure>
+    </div>
     <p class="ic__hello">أهلاً بيك<small>في أسرة البابا أثناسيوس</small></p>
     <button class="ic__seal" type="button" aria-label="ادخل — أسرة البابا أثناسيوس"><img src="${logo}" alt=""></button>
     <p class="ic__hint">دوس على اللوجو علشان تبدأ الرحلة في الموقع</p>
@@ -640,7 +646,8 @@ export function playCardIntro({ onEnd } = {}) {
       // the welcome's sounds louder than S1's (owner): every level here × 1.8
       const loud = x => ({ ...x, osc: (t, f1, f2, at, d, v, o) => x.osc(t, f1, f2, at, d, v * 1.8, o), noise: (at, d, t, f1, f2, v, o) => x.noise(at, d, t, f1, f2, v * 1.8, o), bell: (f, at, d, v) => x.bell(f, at, d, v * 1.8) });
 
-      // 0.0 — the words leave
+      // 0.0 — the two fathers leave at the press, then the words
+      for (const f of root.querySelectorAll('.ic__father')) G(f, [{ opacity: getComputedStyle(f).opacity }, { opacity: 0 }], { duration: 900, easing: 'ease-in-out', fill: 'forwards' });
       G('.ic__hello', [{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'translateY(-10px)', filter: 'blur(6px)' }], { duration: 1100, delay: WORDS_AT * 1000, easing: 'ease-in', fill: 'forwards' });
       G('.ic__hint', [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 900, delay: WORDS_AT * 1000, easing: 'ease-in', fill: 'forwards' });
       sfx(x => { x.noise(0, 1.4, 'highpass', 4000, 9000, 0.03, { wet: true }); x.bell(1046.5, 0.05, 1.6, 0.03); x.osc('sine', 130, 65, 0, 1.2, 0.12, { glide: 0.8, wet: true }); });
