@@ -175,8 +175,8 @@
   /* a phone lying down: clear of the notch, whichever side it is on */
   --cut: max(env(safe-area-inset-left), env(safe-area-inset-right)); }
 .ic__father { position: absolute; top: 47%; width: min(calc(var(--side) - var(--cut) - 56px), 440px); margin: 0; transform: translateY(-50%); opacity: 0; animation: ic-father-in .9s .3s ease-out forwards; }
-.ic__father--pope { left: calc((var(--side) + var(--cut)) / 2); translate: -50% 0; }   /* the Pope on the left, the bishop on the right (owner) */
-.ic__father--bishop { right: calc((var(--side) + var(--cut)) / 2); translate: 50% 0; }
+.ic__father--pope { right: calc((var(--side) + var(--cut)) / 2); translate: 50% 0; }   /* the Pope on the right, read first; the bishop on the left (owner) */
+.ic__father--bishop { left: calc((var(--side) + var(--cut)) / 2); translate: -50% 0; }
 @keyframes ic-father-in { to { opacity: 1; } }
 .ic__portrait { position: relative; display: block; height: min(calc(var(--vh) * 40), 400px); }
 /* the light behind them: the bishop's black robe reads on the night */
@@ -193,7 +193,7 @@
 @media (max-aspect-ratio: 1/1), (max-width: 480px) {
   /* the space under the hint belongs to «للتخطي اضغط مرتين» */
   .ic__hall { gap: clamp(6px, calc(var(--vh) * 2), 30px); padding-bottom: calc(env(safe-area-inset-bottom) + var(--below, 0px) + 60px); }
-  .ic__fathers { position: static; flex: none; display: flex; flex-direction: row-reverse; justify-content: center; align-items: flex-start; gap: 10px; width: 100%; }
+  .ic__fathers { position: static; flex: none; display: flex; justify-content: center; align-items: flex-start; gap: 10px; width: 100%; }
   .ic__father, .ic__father--pope, .ic__father--bishop { position: static; flex: 1 1 0; min-width: 0; max-width: 340px; translate: none; transform: none; }
   .ic__portrait { height: calc(var(--vh) * 23); }
   .ic__hello { font-size: clamp(30px, min(10vw, calc(var(--vh) * 5.4)), 72px); }
