@@ -14,7 +14,7 @@ Approved by the owner 2026-12-24. Look: `shots/` (approved mock-ups; `preview/` 
 
 ## The service's age (owner, 2026-12-28)
 
-`age_min` to `age_max` in the settings, both included (18 to 30 now). One rule decides it, `ageLock()` in `worker/src/account/model.js`, on top of `eligibility()`, so an admin's manual choice («الأهلية») wins both ways. A servant is never locked.
+`age_min` to `age_max` in the settings, both included (18 to 30 now). One rule decides it, `ageLock()` in `worker/src/account/model.js`, on top of `eligibility()`, so a Primary Admin's choice for the account («النقط والمتجر») wins both ways. A servant is never locked.
 
 | Outside it | What happens |
 |---|---|
@@ -26,7 +26,7 @@ Approved by the owner 2026-12-24. Look: `shots/` (approved mock-ups; `preview/` 
 | «سجّل حد بالاسم» in the admin | Still works: a note that they came. No points |
 | The store | Open to look at. An order is refused, by the page and the server, because they have no points |
 | Points they already had | Frozen, not deleted |
-| Points a Primary Admin gives by hand («تعديل نقاط»; owner, 2026-12-29) | Usable: the store takes orders up to them, everything else stays frozen. Any Primary Admin, no other admin. `points_ledger.always_open`, `worker/src/points/wallet.js`. Not for servants |
+| «النقط والمتجر» on the account (owner, 2026-12-29) | A Primary Admin only, two separate switches. **Points** (`eligibility_override`): by age, open, or frozen; frozen covers every point whoever gave it, and the attendance code with them. **Store** (`store_state`, `storeAccess()`): by age, allowed, or blocked; open points alone don't allow an order outside the age, and frozen points never do. Not for servants. `points_ledger.always_open` (0055) is no longer used |
 | Everything else | As for any member: every notification, competitions and results, plays, daily bread. A trip goes by its own ages. No page calls them a guest |
 
 The words are written once, in `ageLock()`: `under`, `over`, and `held` (an admin's choice, or no birth date: no promise of a day).

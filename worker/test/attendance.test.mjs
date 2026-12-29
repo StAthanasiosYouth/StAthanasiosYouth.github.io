@@ -381,7 +381,6 @@ test('a servant over 30 keeps their code and scanner; an admin\'s override wins 
 
   const mid = await aged(w, born(25));
   assert.equal((await w.admin('POST', `participants/${mid.id}/points`, { amount: 40, note: 'تجربة', key: 'test-key-0002' })).status, 200);
-  await w.h.db.prepare('UPDATE points_ledger SET always_open = 0').run();   // as if an ordinary admin gave them (a Primary Admin's stay open: participants.test.mjs)
   serial++;
   const midCode = await giveCode(w, mid);
   assert.equal((await set(mid, 'guest')).status, 200);

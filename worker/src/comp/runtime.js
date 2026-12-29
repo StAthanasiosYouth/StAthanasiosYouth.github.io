@@ -294,7 +294,7 @@ export async function compMe(ctx) {
     participant: { name: account.name, group: account.grp || '' },
     features: { wallet: true, shop: true },
     eligible: wallet.allowed,
-    ...(wallet.allowed ? {} : { notice: wallet.lock ? wallet.lock.shop : SERVANT_NOTICE }),
+    ...(wallet.allowed ? {} : { notice: account.is_servant ? SERVANT_NOTICE : wallet.refusal }),
     frozen: wallet.frozen,
     store,
     season: season ? { id: season.id, name: season.name, startAt: season.start_at || '', endAt: season.end_at || '', earned: ledger.results.filter(l => l.kind === 'competition' || l.kind === 'correction').reduce((n, l) => n + l.amount, 0), maxTheoretical: null } : null,

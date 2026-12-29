@@ -467,6 +467,8 @@ effective =
        otherwise       → 'guest'     (too young or too old)
 ```
 
+Ordering from the store is a separate question since 2026-12-29 (`participants.store_state`, `storeAccess()` in `worker/src/account/model.js`): never while the points are frozen; outside the age only when a Primary Admin allowed it.
+
 - **Only two classes exist**, and both are real accounts with the same login:
 
   | Class | Rule (with today's Admin range 18–30 as the example) | Competitions | Points | Store |

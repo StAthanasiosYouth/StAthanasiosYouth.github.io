@@ -33,7 +33,7 @@ export async function accountSummary(ctx) {
   const today = wall.slice(0, 10);
   return {
     account: accountViewOf(account, settings, now),
-    points: { balance: wallet.balance, season: season ? season.name : '', frozen: wallet.frozen, opened: wallet.opened },
+    points: { balance: wallet.balance, season: season ? season.name : '', frozen: wallet.frozen },
     bookings: {
       total: bookings.length,
       coming: bookings.filter(b => ['pending', 'confirmed'].includes(b.status) && (!b.startAt || b.startAt.slice(0, 10) >= today)),

@@ -1,8 +1,7 @@
 /*
  * The store on the Worker (docs/PHASE5-PLAN.md P5-7, docs/COMPETITIONS.md §18, YOUTH-ACCOUNTS-PLAN §9.5).
  * A redemption and its charge are one batch, decided inside the write: stock, per-person and the spendable
- * balance can't race. Outside the service's age they browse, and an order is refused on the server whatever the page shows,
- * except from points a Primary Admin gave them (points/wallet.js), up to those points. Every request
+ * balance can't race. Who may not order (model.js storeAccess) browses, and an order is refused on the server whatever the page shows. Every request
  * still needs an admin to approve or fulfil it. Items moved here from Apps Script once (POST /v1/sync/store-import).
  */
 
@@ -14,10 +13,9 @@ import { limit, clientIp } from '../lib/ratelimit.js';
 import { verifySync, syncStampStmt } from '../lib/sync.js';
 import { requireAccount } from '../account/session.js';
 import { gate } from '../account/routes.js';
-import { eligibility, rulesFrom } from '../account/model.js';
+import { storeAccess, rulesFrom } from '../account/model.js';
 import { memberEmailStmt } from '../notify/member.js';
 import { activeSeason, ledgerStmt, HELD_SQL, seasonMaxima } from '../points/ledger.js';
-import { walletOf } from '../points/wallet.js';
 import { wallOf } from '../comp/model.js';
 import { syncSchedule, shopNotify, NOTIFY_KEYS } from '../push/schedule.js';
 
@@ -129,9 +127,6 @@ export async function redemptionsOf(db, participantId, season, settings, wall) {
   }));
 }
 
-/* was this order paid from points a Primary Admin gave, outside the service's age? its refund goes back there */
-const openOrder = async (db, id) => !!(await retry(() => db.prepare('SELECT always_open FROM points_ledger WHERE idem_key = ?').bind('red:' + id).first('always_open')));
-
 /* POST /v1/shop/redeem { itemId, requestKey } → { redemption, balance }; the same key = the same request */
 export async function shopRedeem(ctx) {
   const settings = await gate(ctx);
@@ -141,24 +136,20 @@ export async function shopRedeem(ctx) {
   await limit(ctx, 'shop.redeem', account.id, 30, 60);
   const db = ctx.env.DB;
   const now = Date.now();
-  // what is left to spend: all of it in the service's age, only the open points outside it
-  const balanceNow = async seasonId => (await walletOf(db, account, settings, seasonId, now)).usable;
+  const balanceNow = async seasonId => retry(() => db.prepare(`SELECT COALESCE(SUM(amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL}`).bind(account.id, seasonId).first('n'));
   const twin = await retry(() => db.prepare('SELECT * FROM redemptions WHERE request_key = ?').bind(body.requestKey).first());
   if (twin) {
     if (twin.participant_id !== account.id) throw new ApiError('bad', 'key');
     return { redemption: { id: twin.id, status: twin.status, itemName: twin.item_name, cost: twin.cost }, balance: await balanceNow(twin.season_id) };
   }
-  const season = await activeSeason(db);
-  // counted before the wallet is read: the write below goes through only if no row was added since
-  const rowsBefore = season ? await retry(() => db.prepare('SELECT COUNT(*) AS n FROM points_ledger WHERE participant_id = ? AND season_id = ?').bind(account.id, season.id).first('n')) : 0;
-  const wallet = await walletOf(db, account, settings, season ? season.id : '', now);
-  if (!wallet.allowed) throw refuse('not_eligible', wallet.lock ? wallet.lock.shop : 'حسابك حساب خادم، والمتجر للمخدومين.');
+  const access = storeAccess(account, rulesFrom(settings), now);
+  if (!access.allowed) throw refuse('not_eligible', access.text);
   const store = await storeOf(db, wallOf(now));
   if (store.state !== 'open') throw refuse('shop_closed', 'المتجر مقفول دلوقتي.');
   const item = await retry(() => db.prepare('SELECT * FROM store_items WHERE id = ? AND active = 1').bind(body.itemId).first());
   if (!item) throw refuse('not_found', 'الجايزة دي مش متاحة دلوقتي.');
+  const season = await activeSeason(db);
   if (!season) throw refuse('shop_closed', 'المتجر مقفول دلوقتي.');
-  if (wallet.opened && item.cost > wallet.usable) throw refuse('insufficient', 'رصيدك مش كفاية.', { balance: wallet.usable });
   const id = randomId('r-', 5);
   const ledgerId = randomId('led-', 8);
   const made = 'EXISTS (SELECT 1 FROM redemptions WHERE id = ?)';
@@ -168,12 +159,10 @@ export async function shopRedeem(ctx) {
       WHERE (? IS NULL OR (SELECT COUNT(*) FROM redemptions WHERE item_id = ? AND status <> 'cancelled') < ?)
         AND (? IS NULL OR (SELECT COUNT(*) FROM redemptions WHERE item_id = ? AND participant_id = ? AND status <> 'cancelled') < ?)
         AND (SELECT COALESCE(SUM(amount), 0) FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL}) >= ?
-        AND (? = 0 OR (SELECT COUNT(*) FROM points_ledger WHERE participant_id = ? AND season_id = ?) = ?)
       ON CONFLICT(request_key) DO NOTHING`).bind(
       id, item.id, item.name, account.id, season.id, item.cost, body.requestKey, now, now,
-      item.stock, item.id, item.stock, item.per_person, item.id, account.id, item.per_person, account.id, season.id, item.cost,
-      wallet.opened ? 1 : 0, account.id, season.id, rowsBefore),
-    ledgerStmt(db, { id: ledgerId, participantId: account.id, seasonId: season.id, amount: -item.cost, kind: 'spend', ref: 'red:' + id, idemKey: 'red:' + id, actor: 'account', now, force: true, alwaysOpen: wallet.opened, guard: made, guardBinds: [id] }),
+      item.stock, item.id, item.stock, item.per_person, item.id, account.id, item.per_person, account.id, season.id, item.cost),
+    ledgerStmt(db, { id: ledgerId, participantId: account.id, seasonId: season.id, amount: -item.cost, kind: 'spend', ref: 'red:' + id, idemKey: 'red:' + id, actor: 'account', now, force: true, guard: made, guardBinds: [id] }),
     memberEmailStmt(db, { kind: 'store.requested', participantId: account.id, entityType: 'redemption', entityId: id, dedupeKey: 'store:req:' + id, now, guard: made, guardBinds: [id] }),
     db.prepare(`INSERT INTO activity (id, at, cairo, actor, action, entity_type, entity_id, entity_title, summary)
       SELECT ?, ?, ?, 'account', 'redemption.status', 'redemption', ?, ?, 'طلب جديد من المتجر' WHERE ${made}`).bind(randomId('act-'), now, wallOf(now).replace('T', ' '), id, item.name, id)
@@ -189,9 +178,7 @@ export async function shopRedeem(ctx) {
   ]));
   if (item.stock !== null && taken.results[0].n >= item.stock) throw refuse('stock', 'الجايزة دي خلصت.');
   if (item.per_person !== null && mine.results[0].n >= item.per_person) throw refuse('per_person', 'وصلت للحد المسموح من الجايزة دي.');
-  const left = await balanceNow(season.id);
-  if (wallet.opened && left >= item.cost) throw refuse('busy', 'رصيدك اتغير وإنت بتطلب. جرّب تاني.');
-  throw refuse('insufficient', 'رصيدك مش كفاية.', { balance: left });
+  throw refuse('insufficient', 'رصيدك مش كفاية.', { balance: await balanceNow(season.id) });
 }
 
 /* POST /v1/shop/cancel { redemptionId }: own, pending, store open, allowed, the active season; a refund once */
@@ -204,8 +191,8 @@ export async function shopCancel(ctx) {
   const now = Date.now();
   const row = await retry(() => db.prepare('SELECT * FROM redemptions WHERE id = ? AND participant_id = ?').bind(id, account.id).first());
   if (!row) throw refuse('not_found', 'الطلب ده مش موجود.');
-  const paidOpen = await openOrder(db, id);
-  if (eligibility(account, rulesFrom(settings), now).state !== 'eligible' && (account.is_servant || !paidOpen)) throw refuse('not_eligible', account.is_servant ? 'حسابك حساب خادم، والمتجر للمخدومين.' : 'حسابك خارج النطاق العمري للخدمة، فالطلب مقفول.');
+  const access = storeAccess(account, rulesFrom(settings), now);
+  if (!access.allowed) throw refuse('not_eligible', access.text);
   const store = await storeOf(db, wallOf(now));
   if (store.state !== 'open') throw refuse('shop_closed', 'المتجر مقفول دلوقتي.');
   const season = await activeSeason(db);
@@ -213,10 +200,10 @@ export async function shopCancel(ctx) {
   const done = "EXISTS (SELECT 1 FROM redemptions WHERE id = ? AND status = 'cancelled')";
   const r = await retry(() => db.batch([
     db.prepare("UPDATE redemptions SET status = 'cancelled', note = 'لغاه المشترك', updated_ms = ? WHERE id = ? AND status = 'pending'").bind(now, id),
-    ledgerStmt(db, { participantId: account.id, seasonId: row.season_id, amount: row.cost, kind: 'refund', ref: 'ref:' + id, idemKey: 'ref:' + id, actor: 'account', now, alwaysOpen: paidOpen, guard: done, guardBinds: [id] })
+    ledgerStmt(db, { participantId: account.id, seasonId: row.season_id, amount: row.cost, kind: 'refund', ref: 'ref:' + id, idemKey: 'ref:' + id, actor: 'account', now, guard: done, guardBinds: [id] })
   ]));
   if (r[0].meta.changes !== 1) throw refuse('not_allowed', 'الطلب ده مينفعش يتلغي دلوقتي.');
-  const { balance } = await walletOf(db, account, settings, row.season_id, now);
+  const balance = await retry(() => db.prepare(`SELECT COALESCE(SUM(amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL}`).bind(account.id, row.season_id).first('n'));
   return { redemption: { id, status: 'cancelled', itemName: row.item_name, cost: row.cost }, balance };
 }
 
@@ -331,12 +318,11 @@ export async function adminRedemptionStatus(ctx) {
   const season = await activeSeason(db);
   if (status === 'cancelled' && (!season || season.id !== row.season_id)) throw new ApiError('final', 'closed season');
   const now = Date.now();
-  const alwaysOpen = status === 'cancelled' && await openOrder(db, id);
   const moved = 'EXISTS (SELECT 1 FROM redemptions WHERE id = ? AND status = ? AND updated_ms = ?)';
   const r = await retry(() => db.batch([
     db.prepare('UPDATE redemptions SET status = ?, note = COALESCE(?, note), decided_by = ?, updated_ms = ? WHERE id = ? AND status = ?').bind(status, note, ctx.actor.email, now, id, row.status),
     ...(status === 'cancelled' ? [
-      ledgerStmt(db, { participantId: row.participant_id, seasonId: row.season_id, amount: row.cost, kind: 'refund', ref: 'ref:' + id, idemKey: 'ref:' + id, actor: ctx.actor.email, now, alwaysOpen, guard: moved, guardBinds: [id, status, now] }),
+      ledgerStmt(db, { participantId: row.participant_id, seasonId: row.season_id, amount: row.cost, kind: 'refund', ref: 'ref:' + id, idemKey: 'ref:' + id, actor: ctx.actor.email, now, guard: moved, guardBinds: [id, status, now] }),
       memberEmailStmt(db, { kind: 'store.cancelled', participantId: row.participant_id, entityType: 'redemption', entityId: id, dedupeKey: 'store:cancel:' + id, now, guard: moved, guardBinds: [id, status, now] })
     ] : []),
     ...(status === 'approved' ? [memberEmailStmt(db, { kind: 'store.approved', participantId: row.participant_id, entityType: 'redemption', entityId: id, dedupeKey: 'store:ok:' + id, now, guard: moved, guardBinds: [id, status, now] })] : []),

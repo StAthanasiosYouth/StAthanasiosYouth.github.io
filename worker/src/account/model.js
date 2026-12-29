@@ -125,6 +125,23 @@ export function ageLock(account, rules, now = Date.now()) {
   }
   return { why: 'held', text: 'كود الحضور والنقط مش متاحين لحسابك دلوقتي. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو شايف إن في حاجة غلط، كلّم الدعم الفني.', shop: SHOP_TEXT };
 }
+
+/*
+ * May they order from the store? (owner 2026-12-29) Apart from the points: open points don't allow it by themselves.
+ * Frozen points or a servant: no. Otherwise as a Primary Admin set it for the account (store_state), else only inside
+ * the service's age. → { allowed, why, text }   why: servant | frozen | blocked | outside
+ */
+export const SERVANT_SHOP = 'حسابك حساب خادم، والمتجر للمخدومين.';
+export const inAge = (e, rules) => e.age != null && e.age >= rules.min && e.age <= rules.max;
+export function storeAccess(account, rules, now = Date.now()) {
+  const e = eligibility(account, rules, now);
+  if (account.is_servant) return { allowed: false, why: 'servant', text: SERVANT_SHOP };
+  if (e.state !== 'eligible') return { allowed: false, why: 'frozen', text: (ageLock(account, rules, now) || { shop: SHOP_TEXT }).shop };
+  if (account.store_state === 'blocked') return { allowed: false, why: 'blocked', text: ORDER_TEXT };
+  if (account.store_state === 'allowed' || inAge(e, rules)) return { allowed: true, why: '', text: '' };
+  return { allowed: false, why: 'outside', text: ORDER_TEXT };
+}
+const ORDER_TEXT = 'نقطك محفوظة ليك، واتفرج على الجوايز براحتك ❤️ بس الطلب من المتجر مش متاح لحسابك دلوقتي.';
 const SHOP_TEXT = 'اتفرج على الجوايز براحتك ❤️ الطلب بالنقط، والنقط مقفولة على حسابك دلوقتي، فالطلب مش متاح.';
 export const OVER_TEXT = 'نعتذر، سنك خارج نطاق الخدمة حاليًا، فكود الحضور والنقط مش متاحين. بس مكانك معانا محفوظ: شارك في المسابقات، واتفرج على المسرحيات، والإشعارات هتوصلك عادي. ولو فيه رحلة لسنك هنعرّفك.';
 

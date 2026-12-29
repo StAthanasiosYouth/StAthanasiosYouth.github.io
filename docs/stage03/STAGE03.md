@@ -67,7 +67,7 @@ Each film shows the real flow end to end with demo data, including the site befo
 
 Publish history/versions, booking review and money, the media library, youth accounts, daily bread, links/place/contacts, mobile push.
 «الحضور» and «نوع الحساب» (2026-12-24): built for the 27 December opening; the written guide (`attendance`) went in with them, the film follows once the owner has used the screen and its look has settled. The service-age chip on that screen (2026-12-28) waits for the same film; the written guide has it.
-«تعديل نقاط» (2026-12-29: add or take off, the email switch, a Primary Admin's open points): part of the youth accounts film that isn't made yet; the written guide (`youth`) has it.
+«تعديل نقاط» (2026-12-29: add or take off, the email switch) and «النقط والمتجر» (the two switches: points open or frozen, orders allowed or not): part of the youth accounts film that isn't made yet; the written guide (`youth`) has it.
 «أورديس ← الدردشات» (2026-12-29): no film: the Primary Admin's screen only, and it shows people's private talks.
 «الأعياد» (2026-12-25, `docs/GREETINGS.md`): no film yet; it follows once the owner has used the screen and its look has settled.
 «الحضور» and «نوع الحساب» (2026-12-24): built for the 27 December opening; the written guide (`attendance`) went in with them, the film follows once the owner has used the screen and its look has settled.

@@ -14,10 +14,10 @@ import { heldScope } from '../lib/perms.js';
 import { limit } from '../lib/ratelimit.js';
 import { memberEmailStmt, KINDS } from '../notify/member.js';
 import { lacksReason } from '../lib/auth.js';
-import { pointsOf, activeSeason } from '../points/ledger.js';
-import { openPoints, frozenPart } from '../points/wallet.js';
+import { pointsOf } from '../points/ledger.js';
+import { frozenPart } from '../points/wallet.js';
 import {
-  cleanEmail, validEmail, disposableEmail, canonEmail, phoneParts, checkName, normName, checkBirthDate, rulesFrom, eligibility, firstName
+  cleanEmail, validEmail, disposableEmail, canonEmail, phoneParts, checkName, normName, checkBirthDate, rulesFrom, eligibility, inAge, storeAccess, firstName
 } from './model.js';
 import { generatePassword, passwordHash, passwordEncrypt, passwordDecrypt } from './secret.js';
 import { revokeAllStmt } from './session.js';
@@ -80,6 +80,13 @@ const rowView = (p, rules, now) => {
   };
 };
 
+/* the two switches of the points card: what is set (auto | …), what auto means for them now, and what holds */
+const accessOf = (p, rules, now) => {
+  const e = eligibility(p, rules, now);
+  const store = storeAccess(p, rules, now);
+  return { points: p.eligibility_override || 'auto', store: p.store_state || 'auto', inAge: inAge(e, rules), pointsOpen: e.state === 'eligible', canOrder: store.allowed };
+};
+
 /* GET /v1/admin/participants?q=&status=&state=&offset=&limit= */
 export async function adminParticipants(ctx) {
   const db = ctx.env.DB;
@@ -110,8 +117,7 @@ export async function adminParticipants(ctx) {
   const now = Date.now();
   const counts = { all: 0, eligible: 0, guest: 0, blocked: 0, servant: 0 };
   for (const p of all.results) { counts.all++; counts[eligibility(p, rules, now).state]++; if (p.is_servant) counts.servant++; }
-  const open = await openPoints(db, season.results[0] ? season.results[0].id : '');
-  let people = rows.results.map(p => ({ ...rowView(p, rules, now), balance: p.balance, frozen: frozenPart(p, eligibility(p, rules, now), open) }));
+  let people = rows.results.map(p => ({ ...rowView(p, rules, now), balance: p.balance, frozen: frozenPart(p.balance, eligibility(p, rules, now)) }));
   const state = u.get('state');
   if (state === 'guest' || state === 'eligible') people = people.filter(p => p.eligibility.state === state);
   return {
@@ -157,15 +163,13 @@ export async function adminParticipantsExport(ctx) {
   const rows = (await retry(() => db.prepare(`SELECT id, name, email, email_verified_at, phone, birth_date, status, eligibility_override, is_servant, grp, church, servant, notes,
       (SELECT COALESCE(SUM(l.amount), 0) FROM points_ledger l WHERE l.participant_id = participants.id AND l.season_id = (SELECT id FROM seasons WHERE status = 'active')) AS balance
     FROM participants WHERE status <> 'deleted' ORDER BY created_at`).all())).results;
-  const season = await activeSeason(db);
-  const open = await openPoints(db, season ? season.id : '');
   await retry(() => activityStmt(db, { at: now, actor: ctx.actor.email, actorName: ctx.actor.name, action: 'export', entityType: 'participant', summary: 'تصدير الحسابات: ' + rows.length }).run());
   return {
     rows: rows.map(p => {
       const e = eligibility(p, rules, now);
       return {
         id: p.id, name: p.name, email: p.email, emailVerified: !!p.email_verified_at, phone: p.phone, birthDate: p.birth_date, age: e.age,
-        eligibility: e.state, eligibilitySource: e.source, frozen: frozenPart(p, e, open), status: p.status,
+        eligibility: e.state, eligibilitySource: e.source, frozen: frozenPart(p.balance, e), status: p.status,
         group: p.grp || '', church: p.church || '', servant: p.servant || '', isServant: !!p.is_servant, notes: p.notes || ''
       };
     })
@@ -229,12 +233,12 @@ export async function adminParticipant(ctx) {
       ...view, notes: p.notes || '', blockedAt: p.blocked_at, blockedReason: p.blocked_reason || '', pwIssuedAt: p.pw_issued_at, pwIssuedBy: p.pw_issued_by,
       emailChangedRecently: !!(lastEmail.results[0] && now - lastEmail.results[0].at < 7 * DAY)
     },
-    points: await pointsOf(db, p.id, view.eligibility),
+    points: { ...await pointsOf(db, p.id, view.eligibility), access: accessOf(p, rules, now) },
     sessions: sessions.results.map(s => ({ device: s.device || 'جهاز', kind: s.kind, lastSeen: s.last_seen })),
     audit: audit.results.map(a => ({ at: a.at, actor: a.actor, action: a.action, field: a.field, oldValue: a.old_value, newValue: a.new_value, reason: a.reason, check: a.check_method })),
     bookings: bookings.results.map(b => ({ id: b.id, ref: b.ref, status: b.status, event: b.title || '', age: b.booker_age, ageSource: b.age_source, mismatch: !!b.dob_mismatch })),
     mail: mail.results.map(m => ({ id: m.id, kind: m.kind, tier: m.tier, status: m.status, at: m.created_ms, sentAt: m.sent_ms })),
-    can: { edit: (await heldScope(ctx, 'participants.edit')) === 'all', manage: (await heldScope(ctx, 'participants.manage')) === 'all', viewPassword: ctx.actor.role === 'primary', points: (await heldScope(ctx, 'points.edit')) === 'all', openPoints: ctx.actor.role === 'primary', transfer: (await heldScope(ctx, 'points.approve')) === 'all' }
+    can: { edit: (await heldScope(ctx, 'participants.edit')) === 'all', manage: (await heldScope(ctx, 'participants.manage')) === 'all', viewPassword: ctx.actor.role === 'primary', points: (await heldScope(ctx, 'points.edit')) === 'all', access: ctx.actor.role === 'primary', transfer: (await heldScope(ctx, 'points.approve')) === 'all' }
   };
 }
 
@@ -335,19 +339,28 @@ export async function adminParticipantDob(ctx) {
   return adminParticipant(ctx);
 }
 
-/* POST /:id/eligibility { override: 'guest'|'eligible'|'auto', reason } (participants.manage) */
+/*
+ * POST /:id/eligibility { override: 'guest'|'eligible'|'auto', store?: 'allowed'|'blocked'|'auto', reason }: a Primary Admin only
+ * (owner 2026-12-29). override: the points (and the attendance code) frozen, open, or by the service's age. store: may
+ * they order, a separate question (model.js storeAccess); left out = unchanged.
+ */
 export async function adminParticipantEligibility(ctx) {
   const db = ctx.env.DB;
   const body = ctx.body || {};
+  if (ctx.actor.role !== 'primary') throw new ApiError('denied', 'primary only', { perm: 'primary' });
   const p = await personOr404(db, ctx.params.id);
-  if (!['guest', 'eligible', 'auto'].includes(body.override)) throw invalid('override', 'اختار الأهلية.');
+  if (!['guest', 'eligible', 'auto'].includes(body.override)) throw invalid('override', 'اختار النقط: تلقائي أو مفتوحة أو متجمدة.');
+  if (body.store !== undefined && !['allowed', 'blocked', 'auto'].includes(body.store)) throw invalid('store', 'اختار الطلب من المتجر: تلقائي أو مسموح أو ممنوع.');
   const value = body.override === 'auto' ? null : body.override;
+  const was = p.store_state || null;
+  const store = body.store === undefined ? was : body.store === 'auto' ? null : body.store;
   const reason = reasonOf(ctx, body);
   const now = Date.now();
   await retry(() => db.batch([
-    db.prepare('UPDATE participants SET eligibility_override = ?, updated_at = ?, version = version + 1 WHERE id = ?').bind(value, now, p.id),
-    auditStmt(db, { id: p.id, at: now, actor: ctx.actor.email, action: 'eligibility', field: 'eligibility_override', oldValue: p.eligibility_override, newValue: value, reason }),
-    act(ctx, now, 'participant.eligibility', p.id, 'غيّر أهلية مشترك')
+    db.prepare('UPDATE participants SET eligibility_override = ?, store_state = ?, updated_at = ?, version = version + 1 WHERE id = ?').bind(value, store, now, p.id),
+    ...(value !== (p.eligibility_override || null) || store === was ? [auditStmt(db, { id: p.id, at: now, actor: ctx.actor.email, action: 'eligibility', field: 'eligibility_override', oldValue: p.eligibility_override, newValue: value, reason })] : []),
+    ...(store !== was ? [auditStmt(db, { id: p.id, at: now, actor: ctx.actor.email, action: 'store', field: 'store_state', oldValue: was, newValue: store, reason })] : []),
+    act(ctx, now, 'participant.eligibility', p.id, 'غيّر النقط والمتجر لمشترك')
   ]));
   return adminParticipant(ctx);
 }
