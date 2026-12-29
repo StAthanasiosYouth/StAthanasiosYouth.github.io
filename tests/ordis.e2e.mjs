@@ -88,6 +88,27 @@ test('«إزاي أحمّل التطبيق؟»: the first question; the browser\
   assert.equal(await p.evaluate(() => window.__prompted), true);
   assert.equal((await s.env.DB.prepare('SELECT COUNT(*) AS n FROM ordis_talk').first()).n, 0);
   await p.close();
+  // no install dialog (a private window, or not ready yet): the button is there all the same; a tap waits, then the way
+  const n = await site('d', '/?ordis=1');
+  await ready(n);
+  await n.evaluate(() => { addEventListener('beforeinstallprompt', e => { if (e.isTrusted) e.stopImmediatePropagation(); }, true); OrdisChat.open(); });
+  await sleep(700);
+  await n.click('.ochat-chips button');
+  await n.waitForSelector('.ochat-app button.ochat-go');
+  if (!await n.evaluate(async () => (await import('/assets/js/install.js')).canPrompt())) {
+    await n.click('.ochat-app button.ochat-go');
+    await n.waitForSelector('.ochat-app .ochat-steps', { timeout: 5000 });
+    assert.match(await n.$eval('.ochat-app', x => x.textContent), /Incognito.*انسخ لينك الموقع/s);
+    assert.ok(await n.$eval('.ochat-log', x => x.scrollHeight - x.scrollTop - x.clientHeight < 80), 'the talk follows the steps');
+    await sleep(600);
+    await shot(n, 'app-card-manual');
+    // the browser becomes ready: the install button comes back by itself
+    await n.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; e.userChoice = Promise.resolve({ outcome: 'accepted' }); dispatchEvent(e); });
+    await n.waitForFunction(() => !document.querySelector('.ochat-app .ochat-steps'));
+    await n.click('.ochat-app button.ochat-go');
+    await n.waitForFunction(() => /اتثبت/.test(document.querySelector('.ochat-app').textContent));
+  } else assert.fail('the dialog should not be ready here');
+  await n.close();
   // from another page, the home opens the chat on the download by itself
   const q = await site('m', '/index.html?ordis=1#app');
   await q.waitForSelector('.ochat.open .ochat-app', { timeout: 15000 });

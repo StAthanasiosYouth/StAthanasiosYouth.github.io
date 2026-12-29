@@ -116,8 +116,9 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   the person drags him then, he stays where they put him until it closes (`widget.js` `placed`); otherwise he still
   steps off its text. Not in the guides and tours. Esc closes the chat alone. V=35.
 - **«إزاي أحمّل التطبيق؟» (2026-12-29):** the first ready question. It is answered on the device, with no brain: the
-  site's own app (`assets/js/install.js`), by the browser's install dialog on the home page, else the steps for this
-  device; another page links to `/?app=1`, which opens the chat on it. Typed in other words, the brain sends
+  site's own app (`assets/js/install.js`), always with a button: a tap opens the browser's install dialog, waiting
+  2.5 s for it (Chrome is ready some 3 s after the page opens, and never in Incognito), else the steps for this device
+  and «انسخ لينك الموقع» (V=38); another page links to `/?app=1`, which opens the chat on it. Typed in other words, the brain sends
   ⟦card:app⟧. When the Android app is released, this card (`chat.js` `appCard`) is the place to change.
 - **The talks are kept for safety (2026-12-29):** `worker/src/ordis/talk.js`, table `ordis_talk` (migration 0054), the
   admin's «أورديس ← الدردشات» and «كلامه مع أورديس» on a person's page, the Primary Admin only. Kept a week unless

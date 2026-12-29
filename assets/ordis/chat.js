@@ -230,6 +230,25 @@
      (the home page only: the app's manifest covers it alone); else how to install it on this device */
   var onHome = function () { return /^\/(index\.html)?$/.test(location.pathname); };
   var mod = function (file) { return import('/assets/js/' + file); };
+  /* Chrome's install event comes some 3 s after the page opens, and never in a private window: a short wait for it
+     (short enough for the tap to still count as the person's own) */
+  function dialogReady(app) {
+    if (app.canPrompt()) return Promise.resolve(true);
+    return new Promise(function (done) {
+      var stop = app.onInstallChange(function () { if (app.canPrompt()) end(true); });
+      var t = setTimeout(function () { end(false); }, 2500);
+      function end(yes) { clearTimeout(t); stop(); done(yes); }
+    });
+  }
+  function copyLink() {
+    var b = el('button', 'ochat-go', 'انسخ لينك الموقع'); b.type = 'button';
+    b.addEventListener('click', function () {
+      var url = location.origin + '/';
+      Promise.resolve().then(function () { return navigator.clipboard.writeText(url); })
+        .then(function () { b.textContent = 'اتنسخ ✓'; }, function () { b.textContent = url; });
+    });
+    return b;
+  }
   function appCard() {
     var d = el('div', 'ochat-card ochat-card--app');
     var top = el('div', 'ochat-card__top');
@@ -242,10 +261,18 @@
     var body = el('div', 'ochat-app');
     body.setAttribute('aria-live', 'polite');
     d.appendChild(body);
-    function fill() { body.textContent = ''; for (var i = 0; i < arguments.length; i++) body.appendChild(arguments[i]); down(); }
+    function fill() { var stick = nearEnd(); body.textContent = ''; for (var i = 0; i < arguments.length; i++) body.appendChild(arguments[i]); down(stick); }
     function steps(list) { var o = el('ol', 'ochat-steps'); list.forEach(function (x) { o.appendChild(el('li', null, x)); }); return o; }
     Promise.all([mod('install.js'), mod('push-env.js')]).then(function (m) {
-      var app = m[0], env = m[1], off = null, asked = false, turn = 0, asking = false;
+      var app = m[0], env = m[1], off = null, asked = false, turn = 0, asking = false, told = false;
+      /* no install dialog here: the steps, and the site's link to open where it can be installed */
+      function how(on, inapp) {
+        if (inapp) return fill(el('p', null, 'إنت فاتح الموقع من جوه تطبيق تاني. افتحه في ' + (on === 'ios' ? 'Safari' : 'Chrome') + '، وبعدها دوس على السؤال ده تاني.'), copyLink());
+        if (on === 'ios') return fill(steps(['افتح الموقع في Safari.', 'دوس زرار المشاركة (المربع اللي طالع منه سهم).', 'اختار «إضافة إلى الشاشة الرئيسية» ← «إضافة».']));
+        fill(el('p', null, 'المتصفح مش سامح بالتثبيت من النافذة دي. لو فاتح نافذة متخفية (Incognito)، افتح الموقع في نافذة عادية ودوس الزرار تاني.'),
+          steps(on === 'android' ? ['افتح الموقع في Chrome، نافذة عادية.', 'افتح القايمة (التلات نقط ⋮ فوق).', 'اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» ← «تثبيت».']
+            : ['افتح الموقع في Chrome أو Edge، نافذة عادية.', 'دوس على علامة التثبيت في آخر خانة العنوان، أو من قايمة المتصفح اختار «تثبيت».']), copyLink());
+      }
       function paint() {
         if (asked && !d.isConnected) { if (off) off(); return; }      // the talk was wiped
         asked = true;
@@ -255,20 +282,20 @@
           if (mine !== turn || asking) return;                       // an older look at it
           if (state === 'running') return fill(el('p', null, 'إنت فاتح التطبيق دلوقتي ✓'));
           if (state === 'installed') return fill(el('p', null, 'التطبيق متثبت على جهازك ✓ افتحه من أيقونته «أسرة البابا أثناسيوس - سفاجا».'));
-          var on = env.platformOf();
-          if (env.pushSupport() === 'inapp') return fill(el('p', null, 'إنت فاتح الموقع من جوه تطبيق تاني. افتحه في ' + (on === 'ios' ? 'Safari' : 'Chrome') + '، وبعدها دوس على السؤال ده تاني.'));
-          if (on === 'ios') return fill(steps(['افتح الموقع في Safari.', 'دوس زرار المشاركة (المربع اللي طالع منه سهم).', 'اختار «إضافة إلى الشاشة الرئيسية» ← «إضافة».']));
-          if (state === 'prompt') {
-            var b = el('button', 'ochat-go', 'حمّل التطبيق'); b.type = 'button';
-            b.addEventListener('click', function () {
-              b.disabled = asking = true;
-              app.promptInstall().then(function (yes) { asking = false; turn++; if (yes) { fill(el('p', null, 'اتثبت ✓ هتلاقيه على شاشة جهازك.')); burst(); } else paint(); });
+          if (told && state !== 'prompt') return;                    // the steps are open: they stay
+          told = false;
+          var on = env.platformOf(), inapp = env.pushSupport() === 'inapp';
+          if (state !== 'prompt' && !inapp && on !== 'ios' && !onHome()) { var a = el('a', 'ochat-go', 'حمّل التطبيق ←'); a.href = '/?app=1'; return fill(a); }
+          // always a button (owner 2026-12-29): the browser's dialog when it has one, else the way for this device
+          var b = el('button', 'ochat-go', 'حمّل التطبيق'); b.type = 'button';
+          b.addEventListener('click', function () {
+            b.disabled = asking = true;
+            (inapp || on === 'ios' ? Promise.resolve(false) : dialogReady(app)).then(function (ready) {
+              if (!ready) { asking = false; turn++; told = true; return how(on, inapp); }
+              return app.promptInstall().then(function (yes) { asking = false; turn++; if (yes) { fill(el('p', null, 'اتثبت ✓ هتلاقيه على شاشة جهازك.')); burst(); } else paint(); });
             });
-            return fill(b);
-          }
-          if (!onHome()) { var a = el('a', 'ochat-go', 'حمّل التطبيق ←'); a.href = '/?app=1'; return fill(a); }
-          fill(steps(on === 'android' ? ['افتح قايمة Chrome (التلات نقط ⋮ فوق).', 'اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» ← «تثبيت».']
-            : ['افتح الموقع في Chrome أو Edge.', 'دوس على علامة التثبيت في آخر خانة العنوان، أو من قايمة المتصفح اختار «تثبيت».']));
+          });
+          fill(b);
         });
       }
       off = app.onInstallChange(paint);
@@ -279,7 +306,7 @@
   /* answered here, with no brain: it never costs the day's free share */
   function askApp() {
     if (busy) return;
-    var text = 'دوس على الزرار اللي تحت والتطبيق يتثبت على جهازك على طول 📲';
+    var text = 'دوس على الزرار اللي تحت وهنحمّل التطبيق على جهازك 📲';
     userLine(APP_Q);
     turns.push({ role: 'user', text: APP_Q });
     ordisLine(text, [APP_CARD]);
