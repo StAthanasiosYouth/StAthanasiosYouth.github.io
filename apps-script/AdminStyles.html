@@ -15351,6 +15351,12 @@ html[data-mode="light"] .y8-qa__b { background: var(--p-surface-2); }
 .y8-way .seg__opt { flex: 1; justify-content: center; }
 .y8-after { margin: -4px 0 0; color: var(--text-2); font-size: 13.5px; font-weight: 700; }
 .y8-after.is-bad { color: var(--danger); }
+.y8-access { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 14px; }
+.y8-access__row { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 14px; border: 1px solid var(--p-line-3); border-radius: 14px; }
+.y8-access__row svg { flex: none; width: 18px; height: 18px; margin-top: 3px; color: rgb(var(--acc-rgb)); }
+.y8-access__row b, .y8-access__row small { display: block; }
+.y8-access__row small { color: var(--text-3); }
+.y8-access__row[data-access-points="frozen"] svg, .y8-access__row[data-access-store="closed"] svg { color: var(--text-3); }
 .y8-points__acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .y8-points .p8-card__head > .chip, .y8-devices .p8-card__head > .chip { border: 1px solid var(--p-line-3); background: none; }
 .y8-dev { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--p-line-2); border-radius: 16px; background: var(--p-surface-2); }

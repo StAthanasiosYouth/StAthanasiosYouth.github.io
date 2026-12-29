@@ -20,7 +20,7 @@
 
 import { shown } from './steps.js';
 
-export const ACCOUNT_PLAN = { v: 4, news: [2] };   // 2: «كود حضوري» · 3: its words, and the points', outside the service's age · 4: what an admin gives there is usable
+export const ACCOUNT_PLAN = { v: 5, news: [2] };   // 2: «كود حضوري» · 3: its words, and the points', outside the service's age · 5: those words again
 
 const root = () => document.getElementById('acct-main');
 const home = () => root()?.querySelector('[data-home]') || null;
@@ -119,7 +119,7 @@ export const ACCOUNT_STEPS = [
     kicker: 'نشاطي',
     title: 'نقاطي والمتجر',
     text: (ctx) => ctx.lock
-      ? 'النقط لسن الخدمة، فمش بتتجمعلك دلوقتي. وتقدر تتفرج على جوايز المتجر براحتك. ولو كان ليك نقط قبل كده، محفوظة زي ما هي. ولو الأدمن ضافلك نقط بنفسه، دي تقدر تطلب بيها عادي.'
+      ? 'النقط لسن الخدمة، فمش بتتجمعلك دلوقتي. وتقدر تتفرج على جوايز المتجر براحتك. ولو كان ليك نقط قبل كده، محفوظة زي ما هي.'
       : ctx.guest
       ? 'النقط والمتجر للمخدومين. حسابك حساب خادم، فبتشارك من غير نقط.'
       : 'رصيد نقطك وكسبتها منين. ومن هنا تفتح المتجر وتبدّل النقط بهدايا.',

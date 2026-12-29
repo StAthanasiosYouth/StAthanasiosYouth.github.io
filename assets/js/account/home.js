@@ -256,7 +256,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
     return {
       bookings: coming.length ? coming[0].event + (coming.length === 2 ? ' وحجز تاني' : coming.length > 2 ? ' و' + arDigits(coming.length - 1) + ' حجوزات تانية' : '') : s.bookings.total ? 'مفيش حجوزات جاية' : 'لسه مفيش حجوزات',
       results: !s.results.count ? 'لسه ما شاركتش' : latest.score !== null ? latest.title + '، ' + arDigits(latest.score) + ' من ' + arDigits(latest.maxScore) : latest.title,
-      points: s.points.frozen ? arDigits(s.points.balance) + ' نقطة متجمدة' : lockOf() && !s.points.opened ? 'اتفرج على الجوايز' : s.points.balance ? arDigits(s.points.balance) + ' نقطة' + (s.points.season ? '، ' + s.points.season : '') : 'لسه مفيش نقط',
+      points: s.points.frozen ? arDigits(s.points.balance) + ' نقطة متجمدة' : lockOf() ? 'اتفرج على الجوايز' : s.points.balance ? arDigits(s.points.balance) + ' نقطة' + (s.points.season ? '، ' + s.points.season : '') : 'لسه مفيش نقط',
       orders: ready ? ready.itemName + ' جاهزة للاستلام' : s.orders.count ? arDigits(s.orders.count) + ' طلب' : 'لسه ما طلبتش حاجة'
     };
   };
@@ -511,7 +511,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
           number,
           h('p', { class: 'ac-bal__u' }, 'نقطة' + (reply.season ? '، ' + reply.season.name : '')),
           shop('btn--primary ac-bal__cta')),
-        reply.frozen ? note('رصيدك متجمد: النقط اللي جمعتها محفوظة، بس مش هتقدر تستخدمها طول ما سنك خارج النطاق العمري للخدمة. لو بياناتك غلط، كلّم الخدمة.', { alert: true, attrs: { 'data-frozen': '' } }) : null,
+        reply.frozen ? note('رصيدك متجمد: النقط اللي جمعتها محفوظة، بس مش هتقدر تستخدمها دلوقتي. لو شايف إن في حاجة غلط، كلّم الخدمة.', { alert: true, attrs: { 'data-frozen': '' } }) : null,
         reply.frozenNote ? note(reply.frozenNote) : null,
         reply.ledger.length
           ? section('حركة النقط', list('data-ledger', reply.ledger.map(l => h('li', {}, h('div', { class: 'ac-row ac-row--static' },

@@ -25,7 +25,7 @@
   var EMAIL_CHECKS = [['in_person_readback', 'قريته على الشخص قدامي'], ['member_typed', 'الشخص كتبه بنفسه'], ['confirmed_by_whatsapp', 'أكده على واتساب']];
   var SUPPORT_CHECKS = [['in_person', 'أعرفه شخصيًا / قدامي'], ['details_match', 'الاسم والميلاد والمجموعة مطابقين'], ['support_call', 'كلمته على الرقم اللي في الحساب']];
   var AUDIT = {
-    register: 'اتعمل بنفسه', 'register.admin': 'اتعمل من الأدمن', 'email.change': 'تغيير الإيميل', 'phone.change': 'تغيير الموبايل', 'dob.correct': 'تصحيح تاريخ الميلاد', eligibility: 'تغيير الأهلية',
+    register: 'اتعمل بنفسه', 'register.admin': 'اتعمل من الأدمن', 'email.change': 'تغيير الإيميل', 'phone.change': 'تغيير الموبايل', 'dob.correct': 'تصحيح تاريخ الميلاد', eligibility: 'النقط: مفتوحة ولا متجمدة', store: 'الطلب من المتجر',
     block: 'إيقاف', unblock: 'رجوع', 'password.reset': 'باسورد جديد', 'password.reset.self': 'باسورد جديد بكود', 'password.reset.support': 'باسورد جديد من الدعم', 'password.view': 'عرض الباسورد',
     'profile.edit': 'تعديل البيانات', 'session.revoke': 'خروج من كل الأجهزة', transfer: 'نقل نقاط',
     'avatar.set': 'حط صورة', 'avatar.delete': 'مسح صورته', 'avatar.remove': 'الأدمن مسح صورته', role: 'نوع الحساب: مخدوم أو خادم'
@@ -516,8 +516,37 @@
     function dobForm() {
       formSheet({ title: 'تصحيح تاريخ الميلاد', path: path + 'dob', intro: 'بيأثر على الجاي بس: النقط والحجوزات اللي فاتت بتفضل زي ما هي.', fields: [{ key: 'birthDate', label: 'التاريخ الصح', input: el('input', { class: 'input', type: 'date', value: p.birthDate, 'aria-label': 'تاريخ الميلاد' }) }] });
     }
-    function eligibilityForm() {
-      formSheet({ title: 'الأهلية', path: path + 'eligibility', fields: [{ key: 'override', label: 'الأهلية', input: select([['auto', 'تلقائي من السن'], ['eligible', 'مؤهل (يدوي)'], ['guest', 'ضيف (يدوي)']], p.eligibility.override || 'auto', 'الأهلية') }] });
+    /* owner 2026-12-29: two separate switches, a Primary Admin's only. The points (and the attendance code with them), and
+       whether they may order from the store: open points don't allow it by themselves. */
+    function accessForm() {
+      var a = d.points.access;
+      var pointsWay = A.segmented([{ value: 'auto', label: 'تلقائي حسب السن' }, { value: 'eligible', label: 'مفتوحة' }, { value: 'guest', label: 'متجمدة' }], a.points, 'النقط', say);
+      var storeWay = A.segmented([{ value: 'auto', label: 'تلقائي حسب السن' }, { value: 'allowed', label: 'مسموح' }, { value: 'blocked', label: 'ممنوع' }], a.store, 'الطلب من المتجر', say);
+      pointsWay.classList.add('y8-way');
+      storeWay.classList.add('y8-way');
+      var result = el('div', { class: 'y8-access', 'data-youth-result': '', 'aria-live': 'polite' });
+      function say() {
+        var open = pointsWay.value === 'eligible' || (pointsWay.value === 'auto' && a.inAge);
+        result.textContent = '';
+        accessRows(result, open, open && (storeWay.value === 'allowed' || (storeWay.value === 'auto' && a.inAge)), pointsWay.value, storeWay.value);
+      }
+      say();
+      formSheet({ title: 'النقط والمتجر', path: path + 'eligibility', fields: [
+        { key: 'override', label: 'النقط', input: pointsWay, hint: 'التلقائي: مفتوحة جوه سن الخدمة، ومتجمدة براه، مهما كان مين اللي ضاف النقط.' },
+        { key: 'store', label: 'الطلب من المتجر', input: storeWay, hint: 'لوحده، مش تبع النقط: اللي بره السن مش بيطلب غير لو اخترت «مسموح».' },
+        { key: 'result', node: result, get: function () { return undefined; } }
+      ] });
+    }
+    /* what holds now, in two rows: the points, the store */
+    function accessRows(into, open, order, pointsSet, storeSet) {
+      function how(set) { return set === 'auto' ? 'تلقائي حسب السن' : 'بأمر الأدمن الأساسي'; }
+      into.appendChild(el('div', { class: 'y8-access__row', 'data-access-points': open ? 'open' : 'frozen' }, icon(open ? 'check' : 'lock'),
+        el('div', {}, el('b', { text: open ? 'النقط مفتوحة' : 'النقط متجمدة' }),
+          el('small', { text: (open ? 'كود حضوره شغال وبيتحسب له حضور' : 'محفوظة، ومش بيتحسب له حضور') + ' · ' + (p.isServant ? 'حساب خادم' : how(pointsSet)) }))));
+      into.appendChild(el('div', { class: 'y8-access__row', 'data-access-store': order ? 'open' : 'closed' }, icon(order ? 'check' : 'lock'),
+        el('div', {}, el('b', { text: order ? 'يقدر يطلب من المتجر' : 'مش مسموح له يطلب من المتجر' }),
+          el('small', { text: order || open ? how(storeSet) : 'عشان نقطه متجمدة' }))));
+      return into;
     }
     function resetForm() {
       var check = select([['', 'مش من الدعم الفني']].concat(SUPPORT_CHECKS), '', 'التحقق');
@@ -591,7 +620,7 @@
       can.manage ? qa('mail', 'تصحيح الإيميل', 'youth-email', function () { emailForm(p, can); }) : null,
       can.manage ? qa('phone', 'تصحيح الموبايل', 'youth-phone', phoneForm) : null,
       can.manage ? qa('cake', 'تصحيح الميلاد', 'youth-dob', dobForm) : null,
-      can.manage ? qa('shield', 'الأهلية', 'youth-eligibility', eligibilityForm) : null,
+      can.access && !p.isServant && d.points.access ? qa('shield', 'النقط والمتجر', 'youth-eligibility', accessForm) : null,
       can.manage ? qa('key', 'باسورد جديد', 'youth-reset', resetForm, 'warn') : null,
       A.ordis && A.ordis.canRead && A.ordis.canRead() ? qa('sparkle', 'كلامه مع أورديس', 'youth-ordis', function (event) {
         A.withBusy(event.currentTarget, A.ordis.openTalk({ who: 'a:' + p.id, accountId: p.id, name: p.name }, true)).catch(function (error) { A.fail(error); });
@@ -619,8 +648,8 @@
     /* --- points --- */
     var points = d.points;
     // what they have now is always said, frozen or not (owner 2026-12-29)
-    var held = !points.locked || !(points.balance > 0) ? '' : !points.open ? 'كلها متجمدة: محفوظة له، بس مش هيقدر يطلب بيها'
-      : points.open < points.balance ? ar(points.open) + ' منها مفتوحة له يطلب بيها، و' + ar(points.balance - points.open) + ' متجمدة' : 'مفتوحة له يطلب بيها من المتجر';
+    var access = points.access;
+    var held = !(points.balance > 0) ? '' : points.locked ? 'متجمدة: محفوظة له، بس مش هيقدر يستخدمها' : access && !access.canOrder ? 'مفتوحة، بس مش مسموح له يطلب من المتجر' : '';
     var adjust = can.points ? el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'youth-points', onclick: function () {
       /* owner 2026-12-29: add or take off (a plain number, never a signed one), what the balance becomes, and a
          separate choice to tell the member by email */
@@ -650,10 +679,9 @@
       }
       amount.addEventListener('input', preview);
       preview();
-      // outside the service's age points are frozen, except what a Primary Admin gives (owner 2026-12-29)
+      // whoever gives them, points are open or frozen as the account is (owner 2026-12-29)
       var outside = !points.locked ? '' : p.isServant ? 'ده حساب خادم: النقط بتتسجل بس متجمدة.'
-        : can.openPoints ? 'هو خارج سن الخدمة، بس النقط اللي بتزوّدها إنت كأدمن أساسي بتبقى مفتوحة له ويطلب بيها من المتجر.'
-          : 'هو خارج سن الخدمة، فالنقط اللي هتزوّدها هتبقى متجمدة. اللي بيزوّد نقط مفتوحة له هو الأدمن الأساسي بس.';
+        : 'نقطه متجمدة، فاللي هتزوّده هيتسجل ويفضل متجمد. ' + (can.access ? 'تقدر تفتحها من «النقط والمتجر».' : 'اللي يقدر يفتحها هو الأدمن الأساسي بس.');
       formSheet({
         title: 'تعديل نقاط', reason: false, path: path + 'points', intro: outside,
         extra: function () { return { key: key, notePublic: show.input.checked, email: mail.input.checked }; },
@@ -696,9 +724,12 @@
       el('div', { class: 'y8-points__row', 'data-youth-balance': '' },
         el('span', { class: 'y8-points__big', text: ar(points.balance) }),
         el('div', {}, el('b', {}, 'نقطة معاه دلوقتي', points.frozen ? ' ' : null, points.frozen ? A.chip('متجمد', 'off') : null),
-          held ? el('small', { 'data-youth-open': '', text: held }) : null,
+          held && !access ? el('small', { 'data-youth-open': '', text: held }) : null,
           el('small', { text: lastMove ? (LEDGER[lastMove.kind] || lastMove.kind) + ' ' + (lastMove.amount > 0 ? '+' : '') + ar(lastMove.amount) + ' · ' + shortWhen(lastMove.at) : 'مفيش حركات في الموسم ده' }))),
-      el('div', { class: 'y8-points__acts' }, adjust, transfer,
+      access ? accessRows(el('div', { class: 'y8-access', 'data-youth-access': '' }), access.pointsOpen, access.canOrder, access.points, access.store) : null,
+      el('div', { class: 'y8-points__acts' },
+        can.access && access && !p.isServant ? el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'youth-access', onclick: accessForm }, icon('shield'), 'النقط والمتجر') : null,
+        adjust, transfer,
         el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'youth-points-log', onclick: function (event) { pointsLog(event.currentTarget, p, points); } }, icon('clock'), 'سجل النقط')));
 
     /* --- devices --- */
