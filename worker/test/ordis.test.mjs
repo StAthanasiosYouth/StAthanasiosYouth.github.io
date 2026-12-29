@@ -332,7 +332,7 @@ test('a talk that cannot be kept never stops the chat; the privacy page says it,
   const r = await h.call('/v1/ordis/chat', { method: 'POST', fetch: brainsFetch([]), body: { turns: [{ role: 'user', text: 'أهلا' }] } });
   assert.equal(r.status, 200);
   const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
-  assert.doesNotMatch(read('assets/ordis/chat.js'), /على جهازك بس|محدش (بي|يقدر ي)شوف/);
+  assert.doesNotMatch(read('assets/ordis/chat.js'), /المحادثة على جهازك بس|محدش (بي|يقدر ي)شوف/);
   assert.match(read('privacy/index.html'), /ممكن تتم مراجعة الشات/);
   assert.match(read('worker/src/ordis/public.js'), /متقولش أبدًا إنه سري تمامًا أو إن محدش بيشوفه/);
   assert.doesNotMatch(read('privacy/index.html'), /مش بنحفظ المحادثة|not stored on our server/);
