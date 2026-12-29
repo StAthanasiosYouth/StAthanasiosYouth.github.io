@@ -69,6 +69,8 @@ Publish history/versions, booking review and money, the media library, youth acc
 «الحضور» and «نوع الحساب» (2026-12-24): built for the 27 December opening; the written guide (`attendance`) went in with them, the film follows once the owner has used the screen and its look has settled. The service-age chip on that screen (2026-12-28) waits for the same film; the written guide has it.
 «أورديس ← الدردشات» (2026-12-29): no film: the Primary Admin's screen only, and it shows people's private talks.
 «الأعياد» (2026-12-25, `docs/GREETINGS.md`): no film yet; it follows once the owner has used the screen and its look has settled.
+«الحضور» and «نوع الحساب» (2026-12-24): built for the 27 December opening; the written guide (`attendance`) went in with them, the film follows once the owner has used the screen and its look has settled.
+«التطبيق» in the preview (2026-12-25): the preview has no film of its own and the app is not released yet; the written guide (`preview`) went in with it, the film follows with the app's release.
 Each gets a film under the DoD rule when it is next touched, or earlier on the owner's order.
 
 ## Release

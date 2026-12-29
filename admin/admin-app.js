@@ -23091,6 +23091,377 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
 })();
 
+/* ---------- AdminPreviewApp.html ---------- */
+/*
+ * «التطبيق» inside the preview: the draft as the phone app draws it. A look
+ * only: nothing is edited here and the app has no content of its own; it reads
+ * the very same published content as the site (mobile/lib/site.dart), so this
+ * draws the same draft in the app's own look (mobile/lib/ui/theme.dart,
+ * screens/home.dart, screens/news.dart). A change of the app's home, news or
+ * meeting page belongs here too.
+ *
+ * A.appPreview.draw(root, { content, images, at, base }, { screen, light })
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+
+  var DAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var STONES = ['خميس', 'جمعة', 'سبت', 'الأحد', 'اتنين', 'تلات', 'أربع'];
+  var ORDER = ['featured', 'voice', 'news', 'games', 'competitions', 'activities', 'bread', 'services', 'church', 'location', 'social', 'contacts', 'support', 'share'];
+  var DAY = 1440;
+
+  var d = null;       // what is drawn: { c, images, base, now, light, screen, go }
+
+
+  /* ---------- the app's own words ---------- */
+
+  function ar(value) { return String(value).replace(/\d/g, function (x) { return String.fromCharCode(0x660 + +x); }); }
+  function line(value) { return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : ''; }
+  function list(key) { return Array.isArray(d.c[key]) ? d.c[key].filter(function (x) { return x && typeof x === 'object'; }) : []; }
+  function mins(value) { return value ? A.wallMinutes(value) : null; }
+  function date(m) { return new Date(m * 60000); }
+  function between(from, to) { return (mins(from) === null || d.now >= mins(from)) && (mins(to) === null || d.now < mins(to)); }
+
+  function clock(m) {
+    var h = date(m).getUTCHours(), min = date(m).getUTCMinutes();
+    return ar(h % 12 || 12) + (min ? ':' + ar((min < 10 ? '0' : '') + min) : '') + ' ' +
+      (h >= 5 && h < 12 ? 'الصبح' : h >= 12 && h < 15 ? 'الضهر' : h >= 15 && h < 18 ? 'العصر' : 'بالليل');
+  }
+  function dayText(m) { return DAYS[date(m).getUTCDay()] + ' ' + ar(date(m).getUTCDate()) + ' ' + MONTHS[date(m).getUTCMonth()]; }
+  function stamp(m) { return dayText(m) + ' الساعة ' + clock(m); }
+  function count(n, one, two, few) { return n === 1 ? one : n === 2 ? two : ar(n) + ' ' + (n <= 10 ? few : one); }
+
+  function since(m) {
+    var ago = d.now - m, days = Math.floor(d.now / DAY) - Math.floor(m / DAY);
+    if (ago < 1) return 'دلوقتي';
+    if (ago < 60) return 'من ' + count(ago, 'دقيقة', 'دقيقتين', 'دقايق');
+    if (days === 0) return 'من ' + count(Math.floor(ago / 60), 'ساعة', 'ساعتين', 'ساعات');
+    return days === 1 ? 'امبارح ' + clock(m) : dayText(m);
+  }
+  function wait(n) {
+    return n < 1 ? 'لحظات' : n < 60 ? count(n, 'دقيقة', 'دقيقتين', 'دقايق')
+      : n < DAY ? count(Math.floor(n / 60), 'ساعة', 'ساعتين', 'ساعات') : count(Math.round(n / DAY), 'يوم', 'يومين', 'أيام');
+  }
+
+
+  /* ---------- the app's own rules on the content (mobile/lib/site.dart) ---------- */
+
+  function news() {
+    return list('news').filter(function (n) { return line(n.title) && between(n.publishAt, n.expireAt); });
+  }
+  function pinned() { return news().filter(function (n) { return n.pinned === true; })[0] || null; }
+  function newest() { return news().sort(function (a, b) { return (mins(b.publishAt) || 0) - (mins(a.publishAt) || 0); }); }
+  function fresh(n) { return mins(n.publishAt) !== null && Math.floor(mins(n.publishAt) / DAY) === Math.floor(d.now / DAY); }
+
+  function sessions() { return list('sessions').filter(function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s.date) && between(s.visibleFrom, ''); }); }
+
+  /* the next meeting: the week's rule, the days without one, and the days with an hour of their own */
+  function meeting() {
+    var m = d.c.meeting || {}, at = /^(\d{2}):(\d{2})$/.exec(m.time || ''), own = {}, off = {}, today = Math.floor(d.now / DAY);
+    var usual = at ? +at[1] * 60 + +at[2] : 1200, length = +m.durationMinutes || 120;
+    (m.skipDates || []).forEach(function (x) { off[x] = true; });
+    sessions().forEach(function (s) { if (s.status === 'cancelled') off[s.date] = true; else own[s.date] = s; });
+    for (var i = 0; i < 372; i++) {
+      var day = date((today + i) * DAY), key = day.toISOString().slice(0, 10), mine = own[key], t = mine && /^(\d{2}):(\d{2})$/.exec(mine.time || '');
+      if (off[key] || (!mine && day.getUTCDay() !== m.day)) continue;
+      var start = (today + i) * DAY + (t ? +t[1] * 60 + +t[2] : usual);
+      if (d.now <= start + ((mine && +mine.durationMinutes) || length)) return { start: start, days: i, live: d.now >= start, session: mine || null };
+    }
+    return null;
+  }
+
+  function games() {
+    return list('games').map(function (g) {
+      var a = mins(g.startAt), b = mins(g.endAt), until = g.afterEnd === 'hide' ? null : mins(g.endedUntil);
+      if (!line(g.title) || a === null || b === null || !between(g.visibleFrom, '')) return null;
+      if (d.now < a) return { g: g, on: false, label: 'قريبًا', when: 'تبدأ ' + stamp(a) + '، بعد ' + wait(a - d.now) };
+      if (d.now < b) return { g: g, on: true, label: 'اللعبة جاهزة دلوقتي', when: 'شغالة لحد ' + clock(b) + '، فاضل ' + wait(b - d.now) };
+      return until !== null && d.now < until ? { g: g, on: false, label: 'انتهت', when: 'انتهت ' + stamp(b) } : null;
+    }).filter(Boolean);
+  }
+
+  function layout() {
+    var all = list('layout'), out = {};
+    if (!all.length) return null;
+    all.forEach(function (s) { if (between(s.visibleFrom, s.visibleUntil)) out[s.key] = line(s.title); });
+    return { on: out, known: all.map(function (s) { return s.key; }) };
+  }
+  function name(key, otherwise) { var l = layout(); return (l && l.on[key]) || otherwise; }
+  function order() {
+    var l = layout();
+    if (!l) return ORDER.slice();
+    var shown = l.known.filter(function (k) { return k in l.on && ORDER.indexOf(k) >= 0; }), i = 0;
+    return ORDER.map(function (k) { return k in l.on ? shown[i++] : k; })
+      .filter(function (k) { return k in l.on || l.known.indexOf(k) < 0; });
+  }
+
+
+  /* ---------- the app's own pieces (mobile/lib/ui/parts.dart) ---------- */
+
+  function shot(image) { return image && line(image.src) && image.w && image.h ? image : null; }
+  function address(path) { return d.images[path] || (/^https?:|^blob:/.test(path) ? path : d.base + path); }
+  function picture(src, ratio, cls, alt) {
+    var img = el('img', { class: 'appv-pic' + (cls ? ' ' + cls : ''), src: src, alt: alt || '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+    if (ratio) img.style.aspectRatio = String(ratio);
+    return img;
+  }
+  function pic(image, cls) { return picture(address(image.thumb && d.images[image.thumb] ? image.thumb : image.src), image.w / image.h, cls, image.alt); }
+  /* whole, in its own shape: a tall poster stands in the middle */
+  function whole(image, most) {
+    var node = pic(image, 'appv-whole');
+    node.style.width = 'min(100%, ' + Math.round(most * image.w / image.h) + 'px)';
+    return node;
+  }
+  function own(path, ratio, cls) { return picture(d.base + path, ratio, cls); }
+  function tile(sign) { return el('span', { class: 'appv-tile' }, icon(sign)); }
+  function title(text, action, onclick) {
+    return el('div', { class: 'appv-title' }, el('h3', { text: text }), action ? el('button', { type: 'button', class: 'appv-link', text: action, onclick: onclick || null, disabled: !onclick }) : null);
+  }
+  function gold(text, sign, quiet) { return el('span', { class: 'appv-btn' + (quiet ? ' appv-btn--quiet' : '') }, sign ? icon(sign) : null, text); }
+  function badge(text) { return el('span', { class: 'appv-badge', text: text }); }
+  function sign(n) { return A.ICONS[n.icon] ? n.icon : 'megaphone'; }
+  function arrow() { return el('span', { class: 'appv-go' }, icon('chevron')); }
+  function go(screen, item) { return function () { d.go(screen, item); }; }
+
+
+  /* ---------- the arch of the week ---------- */
+
+  function svg(tag, attrs, children) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    (children || []).forEach(function (c) { node.appendChild(c); });
+    return node;
+  }
+
+  function arch(today) {
+    var w = 346, h = 366, lift = 12, stone = 34, rad = w / 2 - 1, inner = rad - stone, cx = w / 2, cy = lift + rad, parts = [];
+    function at(r, a) { return (cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy + r * Math.sin(a)).toFixed(1); }
+
+    parts.push(svg('path', { class: 'appv-door', d: 'M' + (cx - inner) + ' ' + h + 'V' + cy + 'A' + inner + ' ' + inner + ' 0 0 1 ' + (cx + inner) + ' ' + cy + 'V' + h + 'Z' }));
+    [1, w - 1 - stone].forEach(function (x) {
+      parts.push(svg('rect', { class: 'appv-leg', x: x, y: cy + 4, width: stone, height: h - cy - 4, rx: 7 }));
+      for (var y = cy + 26; y < h - 12; y += 30) parts.push(svg('path', { class: 'appv-cross', d: 'M' + (x + stone / 2) + ' ' + (y - 7) + 'v14m-7 -7h14' }));
+    });
+    STONES.forEach(function (text, i) {
+      var key = i === 3, a0 = -i * Math.PI / 7 - .034, a1 = -(i + 1) * Math.PI / 7 + .034, mid = (a0 + a1) / 2;
+      var out = key ? rad + 7 : rad - 3, inn = key ? inner - 2 : inner + 3;
+      parts.push(svg('path', {
+        class: 'appv-stone' + (key ? ' appv-stone--key' : i === today ? ' appv-stone--now' : ''),
+        d: 'M' + at(out, a0) + 'A' + out + ' ' + out + ' 0 0 0 ' + at(out, a1) + 'L' + at(inn, a1) + 'A' + inn + ' ' + inn + ' 0 0 1 ' + at(inn, a0) + 'Z'
+      }));
+      var word = svg('text', { class: 'appv-day' + (key ? ' appv-day--key' : ''), transform: 'translate(' + at((out + inn) / 2, mid) + ') rotate(' + (mid * 180 / Math.PI + 90).toFixed(1) + ')', 'text-anchor': 'middle', dy: 4 });
+      word.textContent = i === today && !key ? 'النهارده' : text;
+      parts.push(word);
+    });
+    return svg('svg', { viewBox: '0 0 ' + w + ' ' + h, class: 'appv-arch', 'aria-hidden': 'true' }, parts);
+  }
+
+  function door() {
+    var m = meeting(), note = line((d.c.meeting || {}).note);
+    if (!m) return el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-quiet', text: 'مفيش ميعاد اجتماع في المسودة.' }));
+    return el('div', { class: 'appv-meeting' },
+      arch((date(d.now).getUTCDay() + 3) % 7),
+      el('div', { class: 'appv-meeting__words' },
+        own('assets/img/logo-256.webp', 1, 'appv-logo'),
+        el('p', { class: 'appv-soft', text: 'اجتماع الشباب' }),
+        el('strong', { class: 'appv-ruqaa' + (m.live ? ' appv-ruqaa--small' : ''), text: m.live ? 'الاجتماع شغال دلوقتي' : m.days === 0 ? 'النهارده' : m.days === 1 ? 'بكره' : m.days === 2 ? 'فاضل يومين' : 'فاضل ' + ar(m.days) + ' أيام' }),
+        el('p', { text: dayText(m.start) + '، الساعة ' + clock(m.start) }),
+        note ? el('p', { class: 'appv-soft', text: note }) : null,
+        gold(m.live ? 'وريني كود الحضور' : 'فكّرني قبلها', m.live ? 'qr' : 'bell')));
+  }
+
+
+  /* ---------- the news ---------- */
+
+  function band(n) {
+    var look = n.tone === 'alert' ? ['تنبيه', 'info'] : n.tone === 'celebrate' ? ['مناسبة', 'sparkle'] : ['إعلان', 'megaphone'];
+    return el('button', { type: 'button', class: 'appv-band' + (n.tone === 'alert' ? ' appv-band--alert' : ''), onclick: go('one', n) },
+      tile(look[1]),
+      el('span', { class: 'appv-grow' }, el('small', { text: look[0] }), el('b', { text: line(n.title) }), line(n.summary) ? el('span', { class: 'appv-soft', text: line(n.summary) }) : null),
+      arrow());
+  }
+
+  function lead(n) {
+    var p = shot(n.image), when = mins(n.publishAt);
+    return el('button', { type: 'button', class: 'appv-panel appv-lead', onclick: go('one', n) },
+      p ? (p.w >= p.h ? pic(p, 'appv-wide') : el('span', { class: 'appv-stand' }, whole(p, 300))) : null,
+      el('span', { class: 'appv-lead__words' },
+        p ? null : tile(sign(n)),
+        el('span', { class: 'appv-grow' },
+          el('span', { class: 'appv-meta' }, line(n.badge) ? badge(line(n.badge)) : null, when !== null ? el('small', { text: since(when) }) : null),
+          el('b', { text: line(n.title) }),
+          line(n.summary) ? el('span', { class: 'appv-soft', text: line(n.summary) }) : null,
+          el('span', { class: 'appv-more', text: 'اقرأ أكتر' }))));
+  }
+
+  function row(n) {
+    var p = shot(n.image), small = p ? pic(p, 'appv-small') : tile(sign(n)), when = mins(n.publishAt);
+    if (p) small.style.width = (p.w >= p.h ? 76 : Math.round(76 * p.w / p.h)) + 'px';
+    return el('button', { type: 'button', class: 'appv-row', onclick: go('one', n) },
+      small,
+      el('span', { class: 'appv-grow' }, el('b', { text: line(n.title) }), el('small', { text: when === null ? line(n.summary) : since(when) })),
+      fresh(n) ? badge('جديد') : null, arrow());
+  }
+  function rows(all) { return all.length ? el('div', { class: 'appv-panel appv-rows' }, all.map(row)) : null; }
+
+  function newsPanel() {
+    var top = pinned(), all = news().filter(function (n) { return n !== top; }), first = all.filter(function (n) { return n.featured === true; })[0];
+    if (!all.length) return null;
+    return [title(name('news', 'جديد الأسرة'), 'الكل', go('news')),
+      el('div', { class: 'appv-side' }, first ? lead(first) : null, rows(all.filter(function (n) { return n !== first; }).slice(0, 3)))];
+  }
+
+
+  /* ---------- the other sections ---------- */
+
+  function gameCard(x) {
+    var p = shot(x.g.image);
+    return el('div', { class: 'appv-panel appv-game' + (x.on ? ' appv-game--on' : '') },
+      p ? (p.w >= p.h ? pic(p, 'appv-wide') : el('span', { class: 'appv-stand' }, whole(p, 260))) : null,
+      el('div', { class: 'appv-pad' }, el('small', { text: x.label }), el('b', { text: line(x.g.title) }),
+        line(x.g.description) ? el('p', { class: 'appv-soft', text: line(x.g.description) }) : null, el('p', { class: 'appv-soft', text: x.when }),
+        x.on ? gold(line(x.g.buttonLabel) || 'ابدأ اللعب') : null));
+  }
+
+  function service(a) {
+    var p = shot(a.image);
+    return el('div', { class: 'appv-panel appv-card' }, p ? pic(p, 'appv-wide') : null,
+      el('div', { class: 'appv-pad' }, el('b', { text: line(a.title) }), line(a.subtitle) ? el('p', { class: 'appv-soft', text: line(a.subtitle) }) : null,
+        el('span', { class: 'appv-more', text: line(a.ctaLabel) || 'التفاصيل' })));
+  }
+  function cards(section) {
+    return list('activities').filter(function (a) { return a.section === section && line(a.title) && between(a.visibleFrom, a.visibleUntil); });
+  }
+
+  function eventCard(e) {
+    var p = shot(e.cover), at = mins(e.startAt), end = mins(e.endAt), b = e.booking, one = end === null || Math.floor(end / DAY) === Math.floor(at / DAY), s = date(at), f = one ? s : date(end);
+    var brief = one ? DAYS[s.getUTCDay()] + (at % DAY ? '، الساعة ' + clock(at) : '')
+      : 'من ' + ar(s.getUTCDate()) + (s.getUTCMonth() === f.getUTCMonth() ? '' : ' ' + MONTHS[s.getUTCMonth()]) + ' لـ ' + ar(f.getUTCDate()) + ' ' + MONTHS[f.getUTCMonth()];
+    var closes = b && (mins(b.closesAt) === null ? at : mins(b.closesAt));
+    var tag = !b ? line(e.kindLabel) : mins(b.opensAt) !== null && d.now < mins(b.opensAt) ? 'الحجز لسه ما فتحش' : d.now <= closes ? 'الحجز مفتوح' : line(e.kindLabel);
+    return el('div', { class: 'appv-panel appv-event' + (p && p.w < p.h ? ' appv-event--tall' : '') }, p ? pic(p, 'appv-event__pic') : null,
+      el('div', { class: 'appv-pad' }, el('span', { class: 'appv-date' }, el('b', { text: ar(s.getUTCDate()) }), MONTHS[s.getUTCMonth()]),
+        el('b', { text: line(e.title) }), el('p', { class: 'appv-soft', text: brief }), tag ? el('span', { class: 'appv-chip', text: tag }) : null));
+  }
+  function events() {
+    return list('events').filter(function (e) { return line(e.title) && mins(e.startAt) !== null && e.withdrawn !== true && d.now <= (mins(e.endAt) || mins(e.startAt)); })
+      .sort(function (a, b) { return mins(a.startAt) - mins(b.startAt); });
+  }
+
+  function cover(src, ratio, text, cta) {
+    return el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel' }, src ? own(src, ratio, 'appv-wide') : null, el('div', { class: 'appv-pad' }, el('p', { text: text }), gold(cta))));
+  }
+  function person(kind) {
+    var c = list('contacts').filter(function (x) { return x.kind === kind && line(x.name); })[0], p = c && shot(c.image);
+    return c ? el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-person' }, p ? pic(p, 'appv-face') : tile('user'),
+      el('span', { class: 'appv-grow' }, el('b', { text: line(c.name) }), el('small', { text: line(c.role) })), gold(kind === 'support' ? 'واتساب' : 'اتصل'))) : null;
+  }
+  function strip(nodes) { return el('div', { class: 'appv-strip' }, nodes); }
+
+  /* what lives beside the content (its own part of the panel): the app's place for it, in its place */
+  function beside(key, otherwise, sign, text) {
+    return [title(name(key, otherwise)), el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-person' }, tile(sign), el('span', { class: 'appv-grow' }, el('small', { text: text }))))];
+  }
+
+  var SECTIONS = {
+    featured: function () {
+      var show = cards('services')[0], all = events().filter(function (e) { var p = shot(e.cover); return p && p.w / p.h > 1.2; }).slice(0, 2);
+      return [title(name('featured', 'مقترح ليك')), strip(all.map(eventCard).concat(show ? [service(show)] : [],
+        [el('div', { class: 'appv-panel appv-card' }, own('assets/img/bread/home-slide-1280.webp', null, 'appv-wide'), el('div', { class: 'appv-pad' }, el('b', { text: 'خبزنا اليومي' }), el('span', { class: 'appv-more', text: 'اقرا دلوقتي' })))]))];
+    },
+    voice: function () { return [title('صوتك يهمنا'), cover('assets/img/voice/banner-1600.webp', 1600 / 584, 'قول رأيك، اطلب حد يكلمك، أو اطلب صلاة', 'ابعت دلوقتي')]; },
+    news: newsPanel,
+    games: function () {
+      var all = games();
+      return [title(name('games', 'تحديات وألعاب')), el('div', { class: 'appv-side' }, all.length ? all.map(gameCard)
+        : el('div', { class: 'appv-panel appv-quiet' }, own('assets/img/games-logo-480.webp', null, 'appv-games'), 'أول ما لعبة تفتح هتنوّر هنا، وتدخلها بدوسة.'))];
+    },
+    competitions: function () { return beside('competitions', 'المسابقات', 'trophy', 'المسابقات المفتوحة بتظهر هنا من قسم «المسابقات».'); },
+    activities: function () {
+      var all = events().slice(0, 6).map(eventCard).concat(cards('activities').map(service));
+      return all.length ? [title(name('activities', 'الفعاليات'), 'الكل'), strip(all)] : null;
+    },
+    bread: function () { return [title(name('bread', 'خبزنا اليومي'), 'اقرا'), cover('assets/img/bread/home-slide-1280.webp', null, 'كلمة النهارده بتتغيّر لكل واحد حسب يومه.', 'اقرا دلوقتي')]; },
+    services: function () { var all = cards('services'); return all.length ? [title(name('services', 'خدماتنا'), 'الكل'), strip(all.map(service))] : null; },
+    church: function () { return beside('church', 'حول كنيستنا', 'church', 'بوابة «حول كنيستنا» وفيلم «حكاية أب»، ومفتاحهم من قسم «حول كنيستنا».'); },
+    location: function () {
+      var l = d.c.location || {};
+      return [title(name('location', 'مكان الاجتماع')), el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-pad' }, el('b', { text: line(l.name) || 'كنيسة أبي سيفين – سفاجا' }), el('p', { class: 'appv-soft', text: line(l.address) || 'سفاجا، البحر الأحمر' }),
+        el('div', { class: 'appv-two' }, gold('الخريطة', 'map'), gold('الاتجاهات', null, true))))];
+    },
+    social: function () { return [title(name('social', 'تابعنا')), el('div', { class: 'appv-side appv-brands' }, ['youtube', 'facebook', 'instagram', 'tiktok', 'whatsapp'].map(function (k) { return el('span', { class: 'appv-tile appv-tile--big' }, icon(k)); }))]; },
+    contacts: function () { var p = person('service'); return p ? [title(name('contacts', 'تواصل معانا')), p] : null; },
+    support: function () { return person('support'); },
+    share: function () { return el('div', { class: 'appv-side' }, gold('ابعت التطبيق لصاحبك', 'share')); }
+  };
+
+
+  /* ---------- the screens ---------- */
+
+  function home() {
+    var top = pinned(), m = meeting(), s = m && m.session, p = s && shot(s.image), hour = date(d.now).getUTCHours(), hidden = layout();
+    return [
+      el('header', { class: 'appv-hello' }, el('span', { class: 'appv-face appv-face--me', text: '؟' }),
+        el('span', { class: 'appv-grow' }, el('small', { text: hour >= 4 && hour < 12 ? 'صباح الخير' : 'مساء الخير' }), el('b', { class: 'appv-ruqaa appv-ruqaa--name', text: 'أهلاً بيك' })),
+        icon('star'), icon('bell')),
+      top ? el('div', { class: 'appv-side' }, band(top)) : null,
+      door(),
+      s && line(s.topic) ? el('div', { class: 'appv-side' }, el('button', { type: 'button', class: 'appv-panel appv-topic', onclick: go('meeting') },
+        p ? pic(p, 'appv-topic__pic' + (p.w < p.h ? ' appv-topic__pic--tall' : '')) : tile('book'),
+        el('span', { class: 'appv-grow' }, el('small', { text: 'موضوع الاجتماع' }), el('b', { class: 'appv-ruqaa appv-ruqaa--name', text: line(s.topic) }), line(s.speaker) ? el('span', { class: 'appv-soft', text: 'مع ' + line(s.speaker) }) : null),
+        arrow())) : null,
+      el('div', { class: 'appv-quick' }, [['qr', 'كود حضوري'], ['ticket', 'احجز مكانك'], ['trophy', 'المسابقات'], ['voice', 'صوتك يهمنا']].map(function (x) { return el('span', {}, el('span', { class: 'appv-tile appv-tile--big' }, icon(x[0])), x[1]); })),
+      order().map(function (k) { return el('section', { 'data-section': k }, SECTIONS[k]()); })
+    ];
+  }
+
+  function back(text) { return el('header', { class: 'appv-bar' }, el('button', { type: 'button', class: 'appv-back', 'aria-label': 'رجوع', onclick: go('home') }, icon('chevron')), el('b', { class: 'appv-ruqaa appv-ruqaa--name', text: text })); }
+
+  function newsPage() {
+    var all = newest(), week = all.slice(1).filter(function (n) { return mins(n.publishAt) === null || d.now - mins(n.publishAt) < 7 * DAY; }), old = all.slice(1).filter(function (n) { return week.indexOf(n) < 0; });
+    return [back('جديد الأسرة'), el('p', { class: 'appv-intro appv-soft', text: 'الإعلانات والأخبار بالترتيب، الأحدث الأول.' }),
+      el('div', { class: 'appv-side' }, all.length ? lead(all[0]) : el('div', { class: 'appv-panel appv-quiet' }, icon('megaphone'), el('b', { class: 'appv-ruqaa appv-ruqaa--name', text: 'مفيش أخبار دلوقتي' }), 'أول ما ننزّل خبر أو إعلان هتلاقيه هنا.')),
+      week.length ? [title('الأسبوع ده'), el('div', { class: 'appv-side' }, rows(week))] : null,
+      old.length ? [title('أقدم'), el('div', { class: 'appv-side' }, rows(old))] : null];
+  }
+
+  function onePage(n) {
+    var p = shot(n.image), when = mins(n.publishAt);
+    return [back('جديد الأسرة'), el('div', { class: 'appv-side appv-page' }, p ? whole(p, 520) : el('span', { class: 'appv-sign' }, icon(sign(n))),
+      el('span', { class: 'appv-meta' }, line(n.badge) ? badge(line(n.badge)) : null, when !== null ? el('small', { text: stamp(when) }) : null),
+      el('b', { class: 'appv-ruqaa', text: line(n.title) }), line(n.summary) ? el('p', { class: 'appv-strong', text: line(n.summary) }) : null,
+      typeof n.body === 'string' && n.body.trim() ? el('p', { class: 'appv-soft appv-body', text: n.body.trim() }) : null,
+      n.link && n.link.url ? gold(line(n.link.label) || 'التفاصيل') : null, gold('شارك الخبر', 'share', true))];
+  }
+
+  function meetingPage() {
+    var m = meeting(), s = m && m.session, p = s && shot(s.image), next = m ? sessions().filter(function (x) { return mins(x.date) > Math.floor(m.start / DAY) * DAY; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 5) : [];
+    return [back('اجتماع الشباب'), el('div', { class: 'appv-side appv-page' }, p ? whole(p, 520) : null, m ? el('small', { text: stamp(m.start) }) : null,
+      el('b', { class: 'appv-ruqaa', text: (s && line(s.topic)) || 'اجتماع الشباب' }), s && line(s.speaker) ? el('p', { class: 'appv-strong', text: 'مع ' + line(s.speaker) }) : null,
+      s && typeof s.description === 'string' ? el('p', { class: 'appv-soft appv-body', text: s.description.trim() }) : null,
+      s && (s.program || []).length ? el('div', { class: 'appv-panel appv-rows' }, s.program.map(function (x) { return el('div', { class: 'appv-row' }, el('b', { class: 'appv-grow', text: line(x.title) }), el('small', { text: clock(mins(x.start)) })); })) : null),
+      next.length ? [title('الاجتماعات الجاية'), el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-rows' }, next.map(function (x) { return el('div', { class: 'appv-row' }, el('span', { class: 'appv-grow' }, el('b', { text: x.status === 'cancelled' ? 'مفيش اجتماع' : line(x.topic) || 'الموضوع قريب' }), el('small', { text: dayText(mins(x.date)) }))); })))] : null];
+  }
+
+  function draw(root, data, look) {
+    var item = look.item || null;
+    d = { c: data.content || {}, images: data.images || {}, base: data.base, now: A.wallMinutes(String(data.at || A.cairoNow()).replace('T', ' ')), go: look.go };
+    var screen = look.screen, page = screen === 'news' ? newsPage() : screen === 'meeting' ? meetingPage() : screen === 'one' && item ? onePage(item) : home();
+    root.className = 'appv' + (look.light ? ' appv--light' : '');
+    A.fill(root, el('div', { class: 'appv-scroll', tabindex: '0', 'aria-label': 'شاشة التطبيق' }, page),
+      el('div', { class: 'appv-dock', 'aria-hidden': 'true' }, [['home', 'الرئيسية'], ['book', 'الخبز'], ['calendar', 'الأحداث'], ['user', 'حسابي'], ['layers', 'المزيد']].map(function (x, i) { return el('span', { class: i ? '' : 'is-on' }, icon(x[0]), x[1]); })));
+  }
+
+  A.appPreview = { draw: draw };
+
+})();
+
 /* ---------- AdminPreview.html ---------- */
 /*
  * PREVIEW (معاينة): the draft on the real page, before publishing.
@@ -23105,7 +23476,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
  *    (admin/preview-guard.js) swaps the page's storage for memory first;
  *  - the public site keeps refusing to be framed by anyone (unchanged);
  *  - images not on the site yet are shown from Drive previews (blob: URLs).
- * Phone / computer widths, and time travel (Cairo time).
+ * Phone / computer widths, and time travel (Cairo time). «التطبيق» shows the same
+ * draft in the phone app's look (AdminPreviewApp.html): a look only, one content.
  */
 (function () {
 
@@ -23117,7 +23489,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
   var DEVICES = {
     phone: { width: 390, height: 844, label: 'موبايل' },
-    desktop: { width: 1280, height: 860, label: 'كمبيوتر' }
+    desktop: { width: 1280, height: 860, label: 'كمبيوتر' },
+    app: { width: 390, height: 844, label: 'التطبيق' }
   };
 
   var view = null;      // the open preview: { frame, stage, status, ... }
@@ -23228,12 +23601,39 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var room = view.stage.clientWidth;
     var scale = Math.min(1, room / device.width);
     var height = Math.max(420, Math.min(device.height, (window.innerHeight - 260) / scale));
-    view.frame.style.width = device.width + 'px';
-    view.frame.style.height = height + 'px';
-    view.frame.style.transform = 'scale(' + scale + ')';
+    [view.frame, view.app].forEach(function (screen) {
+      screen.style.width = device.width + 'px';
+      screen.style.height = height + 'px';
+      screen.style.transform = 'scale(' + scale + ')';
+    });
+    view.frame.hidden = view.device === 'app';
+    view.app.hidden = view.appTools.hidden = view.device !== 'app';
     view.holder.style.width = Math.round(device.width * scale) + 'px';
     view.holder.style.height = Math.round(height * scale) + 'px';
     view.stage.dataset.device = view.device;
+
+  }
+
+  /* the same draft, drawn as the app draws it */
+  function drawApp() {
+
+    if (!view || !view.data || view.device !== 'app') return;
+    A.appPreview.draw(view.app, view.data, {
+      screen: view.screen,
+      light: view.light,
+      item: view.item,
+      go: function (screen, item) { view.screen = screen; view.item = item; drawApp(); }
+    });
+    told();
+
+  }
+
+  function told() {
+
+    var r = view.lastResult || {};
+    var when = view.at ? 'زي ما هيبان ' + A.formatWall(r.at.replace('T', ' ')) : 'زي ما هيبان دلوقتي بعد النشر';
+    var issues = (r.errors || []).length ? ' — في ' + r.errors.length + ' خطأ لازم يتصلح قبل النشر' : '';
+    setStatus(when + issues, issues ? 'warn' : 'ok');
 
   }
 
@@ -23255,6 +23655,9 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         // "now" keeps the visitor's real clock; a chosen moment moves it there
         view.pendingMessage = { type: 'athanasios:preview', content: data.content, images: data.images, at: view.at ? data.result.at : null };
         view.lastResult = data.result;
+        view.data = { content: data.content, images: data.images, at: data.result.at, base: siteBase() };
+        if (view.screen === 'one') view.screen = 'home';
+        drawApp();
         send();
       })
       .catch(function (error) {
@@ -23283,10 +23686,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       send();
     }
     else if (data.type === 'athanasios:preview-shown') {
-      var r = view.lastResult || {};
-      var when = view.at ? 'زي ما هيبان ' + A.formatWall(r.at.replace('T', ' ')) : 'زي ما هيبان دلوقتي بعد النشر';
-      var issues = (r.errors || []).length ? ' — في ' + r.errors.length + ' خطأ لازم يتصلح قبل النشر' : '';
-      setStatus(when + issues, issues ? 'warn' : 'ok');
+      view.shown = true;
+      if (view.device !== 'app') told();
     }
     else if (data.type === 'athanasios:preview-error') {
       setStatus('المعاينة مقدرتش تعرض المسودة: ' + data.message, 'error');
@@ -23346,18 +23747,23 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     }
 
     var frame = el('iframe', { class: 'preview-frame', title: 'معاينة الموقع', loading: 'eager', referrerpolicy: 'no-referrer' });
-    var holder = el('div', { class: 'preview-holder' }, frame);
+    var app = el('div', { class: 'appv', role: 'group', 'aria-label': 'معاينة التطبيق', hidden: true });
+    var holder = el('div', { class: 'preview-holder' }, frame, app);
     var stage = el('div', { class: 'preview-stage' }, holder);
     var status = el('p', { class: 'preview-status', role: 'status' });
 
     var custom = el('input', { class: 'input preview-when', type: 'datetime-local', 'aria-label': 'تاريخ ووقت المعاينة (بتوقيت مصر)' });
 
-    view = { frame: frame, holder: holder, stage: stage, status: status, device: matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone', at: '', ready: false };
+    view = { frame: frame, app: app, screen: 'home', light: false, item: null, data: null, holder: holder, stage: stage, status: status, device: matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone', at: '', ready: false };
 
     var devices = segmented('حجم الشاشة', [
       { value: 'phone', label: DEVICES.phone.label, icon: 'phone' },
-      { value: 'desktop', label: DEVICES.desktop.label, icon: 'globe' }
-    ], view.device, function (value) { view.device = value; fit(); });
+      { value: 'desktop', label: DEVICES.desktop.label, icon: 'globe' },
+      { value: 'app', label: DEVICES.app.label, icon: 'home' }
+    ], view.device, function (value) { view.device = value; fit(); if (value === 'app') drawApp(); else if (view.shown) told(); });
+
+    view.appTools = el('div', { class: 'preview-tools__app', hidden: true },
+      segmented('شكل التطبيق', [{ value: '', label: 'غامق' }, { value: 'light', label: 'فاتح' }], '', function (value) { view.light = value === 'light'; drawApp(); }));
 
     var times = segmented('وقت المعاينة', timeOptions(), '', function (value) {
       view.at = value;
@@ -23373,9 +23779,9 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     });
 
     A.openSheet('معاينة قبل النشر', [
-      el('p', { class: 'note', text: 'دي المسودة على صفحة الموقع نفسها. محدش شايفها غيرك — الزوار مش هيشوفوا التغييرات غير بعد النشر.' }),
+      el('p', { class: 'note', text: 'دي المسودة على صفحة الموقع نفسها، وفي شكل التطبيق من «التطبيق». محدش شايفها غيرك — الزوار مش هيشوفوا التغييرات غير بعد النشر.' }),
       el('div', { class: 'preview-tools' },
-        devices,
+        el('div', { class: 'preview-tools__time' }, devices, view.appTools),
         el('div', { class: 'preview-tools__time' }, times, custom)
       ),
       status,
