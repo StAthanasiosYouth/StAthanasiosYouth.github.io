@@ -43,7 +43,7 @@ function praiseTeaser(p) {
   const body = pr.verses.length
     ? pr.verses.map(v => `<p class="oc__praise-st">${v.map(esc).join('<br>')}${pr.refrain ? `<br><span class="oc__praise-ref">${esc(pr.refrain)}</span>` : ''}</p>`).join('')
     : `<p class="oc__praise-text">${pr.text.split('\n').map(esc).join('<br>')}</p>`;
-  return `<blockquote class="oc__praise oc__praise--full"><p class="oc__praise-title">${esc(pr.title || 'التمجيد')}</p>${body}${host ? `<p class="br-med__by">المصدر: <a href="${esc(pr.source)}" target="_blank" rel="noopener">${esc(host)}</a></p>` : ''}</blockquote>`;
+  return `<blockquote class="oc__praise oc__praise--full"><p class="oc__praise-title">${esc(pr.title || 'التمجيد')}</p><div class="br-scroll" tabindex="0" role="region" aria-label="${esc(pr.title || 'التمجيد')}">${body}</div>${host ? `<p class="br-med__by">المصدر: <a href="${esc(pr.source)}" target="_blank" rel="noopener">${esc(host)}</a></p>` : ''}</blockquote>`;
 }
 
 /*

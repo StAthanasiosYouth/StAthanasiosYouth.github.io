@@ -386,7 +386,7 @@ function feastPraise(f) {
   if (q && q !== 'none') {
     const kind = [PRAISE_TYPE[q.type] || 'تمجيد', q.context].filter(Boolean).join(' · ');
     const host = new URL(q.source).hostname.replace(/^www\./, '');
-    return `<blockquote class="br-feast__praise br-feast__praise--full"><p class="br-feast__praise-title">${esc(q.title)}<small>${esc(kind)}</small></p>${q.verses.map(v => `<p class="br-feast__st">${v.map(esc).join('<br>')}${q.refrain ? `<br><span class="br-feast__ref">${esc(q.refrain)}</span>` : ''}</p>`).join('')}<p class="br-med__by">المصدر: <a href="${esc(q.source)}" target="_blank" rel="noopener">${esc(host)}</a></p></blockquote>`;
+    return `<blockquote class="br-feast__praise br-feast__praise--full"><p class="br-feast__praise-title">${esc(q.title)}<small>${esc(kind)}</small></p><div class="br-scroll" tabindex="0" role="region" aria-label="${esc(q.title)}">${q.verses.map(v => `<p class="br-feast__st">${v.map(esc).join('<br>')}${q.refrain ? `<br><span class="br-feast__ref">${esc(q.refrain)}</span>` : ''}</p>`).join('')}</div><p class="br-med__by">المصدر: <a href="${esc(q.source)}" target="_blank" rel="noopener">${esc(host)}</a></p></blockquote>`;
   }
   const lines = f.praiseText ? f.praiseText.split('\n').map(l => l.trim()).filter(Boolean) : [];
   if (!lines.length) return '';
@@ -403,7 +403,7 @@ function seasonCard() {
   const q = z.praise;
   const kind = [PRAISE_TYPE[q.type] || 'تمجيد', z.name].filter(Boolean).join(' · ');
   const host = new URL(q.source).hostname.replace(/^www\./, '');
-  return `<section class="widget br-card br-feast br-feast--season" data-d="0"><h2 class="br-kicker">${bi('sun')}نحب نفكّرك</h2><p class="br-feast__name">إحنا في ${esc(SEASON_NAME[z.season])}</p><blockquote class="br-feast__praise br-feast__praise--full"><p class="br-feast__praise-title">${esc(q.title)}<small>${esc(kind)}</small></p>${q.verses.map(v => `<p class="br-feast__st">${v.map(esc).join('<br>')}${q.refrain ? `<br><span class="br-feast__ref">${esc(q.refrain)}</span>` : ''}</p>`).join('')}<p class="br-med__by">المصدر: <a href="${esc(q.source)}" target="_blank" rel="noopener">${esc(host)}</a></p></blockquote></section>`;
+  return `<section class="widget br-card br-feast br-feast--season" data-d="0"><h2 class="br-kicker">${bi('sun')}نحب نفكّرك</h2><p class="br-feast__name">إحنا في ${esc(SEASON_NAME[z.season])}</p><blockquote class="br-feast__praise br-feast__praise--full"><p class="br-feast__praise-title">${esc(q.title)}<small>${esc(kind)}</small></p><div class="br-scroll" tabindex="0" role="region" aria-label="${esc(q.title)}">${q.verses.map(v => `<p class="br-feast__st">${v.map(esc).join('<br>')}${q.refrain ? `<br><span class="br-feast__ref">${esc(q.refrain)}</span>` : ''}</p>`).join('')}</div><p class="br-med__by">المصدر: <a href="${esc(q.source)}" target="_blank" rel="noopener">${esc(host)}</a></p></blockquote></section>`;
 }
 async function fillSeason() {
   if (S.feast || S.season || !S.topic) return;
@@ -548,8 +548,11 @@ function view() {
 function render() {
   document.body.className = 'br-page';
   const focus = document.activeElement && document.activeElement.matches('.br-field textarea') ? { sel: document.activeElement.selectionStart } : null;
+  // a redraw keeps the place in the praise being read
+  const read = [...app.querySelectorAll('.br-scroll')].map(n => n.scrollTop);
   const was = app.querySelector('.tabbar__lens'), from = was && was.style.transform ? { width: was.style.width, height: was.style.height, transform: was.style.transform, opacity: 1 } : null;
   app.innerHTML = `<div class="backdrop" aria-hidden="true"><div class="backdrop__glow"></div><div class="backdrop__lattice"></div></div>${view()}${S.sheet === 'share' ? shareSheet() : ''}${S.sheet === 'signin' ? signinSheet() : ''}<p class="br-toast" id="toast" role="status"></p>`;
+  if (read.some(Boolean)) { const now = app.querySelectorAll('.br-scroll'); if (now.length === read.length) now.forEach((n, i) => { n.scrollTop = read[i]; }); }
   paintRings();
   paintFrames(app);
   // P5b: the reactions and comments bar on each card shown today (nothing while BREAD_TALK is off)

@@ -214,6 +214,45 @@ test('«نحب نفكّرك» on a wide screen: under the reading, two stanzas a
   await ctx.close();
 });
 
+test('a long praise scrolls in its own box: the mouse over it moves it alone, elsewhere the page; a swipe beside it moves the page', async () => {
+  const at = page => page.evaluate(() => ({ box: Math.round(document.querySelector('.br-feast .br-scroll').scrollTop), page: Math.round(scrollY) }));
+  const mid = page => page.$eval('.br-feast .br-scroll', n => { n.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, top: r.top, full: n.scrollHeight }; });
+  let { page, ctx, errors } = await open('2026-12-20', { width: 1440, height: 900 });
+  await page.waitForSelector('.br-feast .br-feast__st', { timeout: 10000 });
+  let m = await mid(page);
+  assert.ok(m.h <= 520 && m.full > m.h * 3, JSON.stringify(m));
+  let a = await at(page);
+  await page.mouse.move(m.x, m.y); await page.mouse.wheel({ deltaY: 300 }); await sleep(600);
+  let b = await at(page);
+  assert.ok(b.box > a.box && b.page === a.page, 'over it: it alone ' + JSON.stringify({ a, b }));
+  await page.$eval('.br-feast .br-scroll', n => { n.scrollTop = n.scrollHeight; }); await sleep(300);
+  a = await at(page); await page.mouse.wheel({ deltaY: 300 }); await sleep(600); b = await at(page);
+  assert.equal(b.page, a.page, 'at its end the page still waits');
+  await page.evaluate(() => scrollTo(0, 0)); await page.mouse.move(20, 500); await sleep(300);
+  a = await at(page); await page.mouse.wheel({ deltaY: 300 }); await sleep(600); b = await at(page);
+  assert.ok(b.page > a.page && b.box === a.box, 'elsewhere: the page');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  ({ page, ctx, errors } = await open('2026-12-20'));
+  await page.waitForSelector('.br-feast .br-feast__st', { timeout: 10000 });
+  m = await mid(page);
+  assert.ok(m.h <= 844 / 2, 'half a phone at most');
+  const swipe = async (x, y) => {
+    await page.touchscreen.touchStart(x, y);
+    for (let i = 1; i <= 10; i++) { await page.touchscreen.touchMove(x, y - i * 15); await sleep(16); }
+    await sleep(120); await page.touchscreen.touchEnd(); await sleep(500);
+  };
+  a = await at(page); await swipe(m.x, m.y); b = await at(page);
+  assert.ok(b.box > a.box && b.page === a.page, 'a swipe on it: it alone ' + JSON.stringify({ a, b, m, on: await page.evaluate((x, y) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 80), m.x, m.y) }));
+  a = b; await swipe(m.x, m.top - 60); b = await at(page);
+  assert.ok(b.page > a.page && b.box === a.box, 'a swipe beside it: the page ' + JSON.stringify({ a, b }));
+  await mid(page); await page.$eval('.br-feast .br-scroll', n => { n.scrollTop = n.scrollHeight; }); await sleep(400);
+  a = await at(page); await swipe(m.x, m.y); b = await at(page);
+  assert.ok(b.page > a.page, 'at its end a swipe goes on with the page');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('P5b seasons: a Kiahk day with no saint\'s card → «نحب نفكّرك» carries «يا م ر ي م» whole; a day in no season → nothing', async () => {
   let { page, ctx, errors } = await open('2026-12-20');
   await page.waitForSelector('.br-feast--season .br-feast__st', { timeout: 10000 });
