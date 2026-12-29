@@ -7,7 +7,7 @@
 import { fetchContent, readCached } from './content.js';
 import { renderPage, renderError, tickPage, visibilityKey, meetingSnapshot } from './render.js';
 import { zonedNow, stamp, meetingStatus } from './schedule.js';
-import { shareLink, openQr, shareRow } from './share.js';
+import { shareLink, openQr, shareRow, getApp, shareApp } from './share.js';
 import { startRouter, resolveRoute, go, leave, parseHash, followPageHash } from './router.js';
 import { openSheet, closeSheet, sheetStyles } from './sheet.js';
 import { openBell, refreshOpenBell } from './bell.js';
@@ -30,7 +30,9 @@ let sheetCards = [];
 
 const actions = {
   share: () => shareLink(current.site),
-  qr: () => openQr(current.site)
+  qr: () => openQr(current.site),
+  app: () => getApp(),
+  shareApp: () => shareApp(current.site)
 };
 
 

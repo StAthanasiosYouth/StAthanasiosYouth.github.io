@@ -287,6 +287,13 @@ export const STEPS = [
     go: 'مكالمة أو واتساب على طول'
   },
   {
+    key: 'app', group: 'page', icon: 'download',
+    find: () => pick('#main .share__actions'),
+    kicker: 'تطبيق الأسرة',
+    title: 'حمّل التطبيق وابعته لصحابك',
+    text: '«حمّل التطبيق» يثبّت الموقع على جهازك زي أي تطبيق، أو يقولك الطريقة. و«شارك لينك التحميل» يبعت لصحابك لينك بيفتح على زرار التحميل.'
+  },
+  {
     key: 'tabbar', group: 'end', fixed: true, icon: 'directions',
     find: () => pick('nav.tabbar'),
     kicker: 'التنقل',

@@ -760,11 +760,13 @@ function shareWidget(actions) {
   return h('section', { class: 'widget share', 'data-area': 'share', 'aria-labelledby': 'share-title' },
     h('div', {},
       h('h2', { class: 'share__title', id: 'share-title' }, 'شارك الصفحة'),
-      h('p', { class: 'share__text' }, 'ابعت اللينك لصحابك، أو خلّيهم يصوّروا الكود.')
+      h('p', { class: 'share__text' }, 'ابعت اللينك لصحابك، أو خلّيهم يصوّروا الكود. وحمّل التطبيق، وابعت لينك تحميله عشان صحابك يحمّلوه زيك.')
     ),
     h('div', { class: 'share__actions' },
       h('button', { class: 'btn btn--primary', type: 'button', onclick: actions.share }, iconNode('share'), 'شارك اللينك'),
-      h('button', { class: 'btn', type: 'button', onclick: actions.qr }, iconNode('qr'), 'اعرض QR')
+      h('button', { class: 'btn', type: 'button', onclick: actions.qr }, iconNode('qr'), 'اعرض QR'),
+      h('button', { class: 'btn', type: 'button', 'data-app': 'get', onclick: actions.app }, iconNode('download'), 'حمّل التطبيق'),
+      h('button', { class: 'btn', type: 'button', 'data-app': 'share', onclick: actions.shareApp }, iconNode('share'), 'شارك لينك التحميل')
       // the home's two guides (the picture guide, the spotlight tour) have their own place at the end (home.js guideDoors)
     )
   );

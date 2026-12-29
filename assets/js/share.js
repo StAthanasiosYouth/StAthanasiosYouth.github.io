@@ -10,6 +10,7 @@ import { h } from './dom.js';
 import { iconNode } from './icons.js';
 import { play } from './sound.js';
 import { sheetStyles } from './sheet.js';
+import { canPrompt, promptInstall, installState } from './install.js';
 
 const QR_CARD = { width: 1200, height: 1500 };
 
@@ -107,6 +108,42 @@ export async function shareLink(site, { url = pageUrl(), title = site.name, text
   }
 
   await copyLink(url);
+
+}
+
+
+/*
+ * THE SITE'S APP, at the end of the home page (owner 2026-12-29).
+ * getApp: the browser's install dialog when it is ready; else Ordis's download card (assets/ordis/chat.js), which
+ * waits for the dialog or says how on this device.
+ * shareApp: /?app=1, the link that opens the site on that card. Installing always takes the person's own yes.
+ */
+export async function getApp() {
+
+  if (canPrompt()) {
+    if (await promptInstall()) toast('اتثبت ✓ هتلاقيه على شاشة جهازك');
+    return;
+  }
+
+  const state = await installState();
+
+  if (state === 'running') return toast('إنت فاتح التطبيق دلوقتي ✓');
+  if (state === 'installed') return toast('التطبيق متثبت على جهازك ✓ افتحه من أيقونته');
+
+  if (window.OrdisChat && window.OrdisChat.app) return window.OrdisChat.app();
+
+  toast('من قايمة المتصفح اختار «تثبيت» أو «إضافة إلى الشاشة الرئيسية»');
+
+}
+
+
+export function shareApp(site) {
+
+  return shareLink(site, {
+    url: `${pageUrl()}?app=1`,
+    title: `تطبيق ${site.name}`,
+    text: 'حمّل تطبيق الأسرة على جهازك 📲 افتح اللينك في Chrome (أو Safari لو آيفون) ودوس «حمّل التطبيق»'
+  });
 
 }
 

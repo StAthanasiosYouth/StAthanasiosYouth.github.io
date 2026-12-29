@@ -722,6 +722,8 @@
     if (!(r.status === 200 && r.data && r.data.on)) { try { sessionStorage.setItem(OFF_KEY, String(Date.now())); } catch (e) { /* fine */ } return; }
     widget.enableChat(open);
     openForApp();
+    // the home's «حمّل التطبيق» (assets/js/share.js getApp): there only while he can be talked to
+    window.OrdisChat.app = function () { widget.open(); setTimeout(function () { if (chat) askApp(); }, 900); };
     freshLines();
     if (token()) {
       call('GET', '/v1/ordis/hello').then(function (h) {

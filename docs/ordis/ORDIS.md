@@ -118,7 +118,8 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
 - **«إزاي أحمّل التطبيق؟» (2026-12-29):** the first ready question. It is answered on the device, with no brain: the
   site's own app (`assets/js/install.js`), always with a button: a tap opens the browser's install dialog, waiting
   2.5 s for it (Chrome is ready some 3 s after the page opens, and never in Incognito), else why (already installed,
-  a private window, another browser) and «انسخ لينك التحميل», which copies `/?app=1` (V=39); another page links to `/?app=1`, which opens the chat on it. Typed in other words, the brain sends
+  a private window, another browser) and «انسخ لينك التحميل», which copies `/?app=1` (V=39);
+  the home's «حمّل التطبيق» opens this card when the browser has no dialog ready (`OrdisChat.app`, V=40); another page links to `/?app=1`, which opens the chat on it. Typed in other words, the brain sends
   ⟦card:app⟧. When the Android app is released, this card (`chat.js` `appCard`) is the place to change.
 - **The talks are kept for safety (2026-12-29):** `worker/src/ordis/talk.js`, table `ordis_talk` (migration 0054), the
   admin's «أورديس ← الدردشات» and «كلامه مع أورديس» on a person's page, the Primary Admin only. Kept a week unless

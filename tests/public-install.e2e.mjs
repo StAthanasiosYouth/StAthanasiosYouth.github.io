@@ -133,3 +133,32 @@ test('bell: the SITE app installed → «متثبت»; only the ADMIN app instal
   assert.equal(await openBell(v.page), '', 'the notifications card already explains «إضافة إلى الشاشة الرئيسية»');
   await v.ctx.close();
 });
+
+test('the end of the home page: «حمّل التطبيق» opens Chrome\'s dialog, else Ordis\'s card, else says how; «شارك لينك التحميل» sends /?app=1', async () => {
+  let v = await visit({ prompt: true });
+  assert.deepEqual(await v.page.$$eval('.share__actions .btn', bs => bs.map(b => b.textContent.trim())), ['شارك اللينك', 'اعرض QR', 'حمّل التطبيق', 'شارك لينك التحميل']);
+  const tap = (page, what) => page.$eval(`[data-app="${what}"]`, b => b.click());
+  await tap(v.page, 'get');
+  await v.page.waitForFunction(() => window.__prompted === 1 && /اتثبت/.test(document.getElementById('toast').textContent));
+  await v.page.evaluate(() => { navigator.share = async d => { window.__shared = d; }; });
+  await tap(v.page, 'share');
+  await v.page.waitForFunction(() => window.__shared);
+  assert.match(await v.page.evaluate(() => window.__shared.url), /^https:\/\/[^/]+\/\?app=1$/);
+  assert.deepEqual(v.errors, []);
+  await v.ctx.close();
+
+  v = await visit();
+  await v.page.evaluate(() => { window.OrdisChat = { app: () => { window.__card = true; } }; });
+  await tap(v.page, 'get');
+  await v.page.waitForFunction(() => window.__card);
+  await v.page.evaluate(() => { delete window.OrdisChat; });
+  await tap(v.page, 'get');
+  await v.page.waitForFunction(() => /قايمة المتصفح/.test(document.getElementById('toast').textContent));
+  assert.ok(await v.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await v.ctx.close();
+
+  v = await visit({ related: [{ platform: 'webapp', url: SITE_MANIFEST }] });
+  await tap(v.page, 'get');
+  await v.page.waitForFunction(() => /متثبت على جهازك/.test(document.getElementById('toast').textContent));
+  await v.ctx.close();
+});
