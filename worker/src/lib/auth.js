@@ -115,6 +115,13 @@ function bootstrapList(env) {
 }
 
 /*
+ * The project's owner: the original Primary Admin (no one raised them, migration 0050). Owner 2026-12-29: they alone may
+ * leave a reason empty, everywhere one is asked for; a raised Primary Admin writes it like anyone else.
+ */
+export const isFounder = row => row.role === 'primary' && !row.promoted_by;
+export const lacksReason = (ctx, reason) => String(reason || '').length < 2 && !ctx.actor.founder;
+
+/*
  * The signed-in admin, or throws auth / denied.
  * An admins row with a different bound `sub` is refused (recycled address).
  */
@@ -132,12 +139,12 @@ export async function requireAdmin(ctx) {
   });
   const email = String(claims.email).toLowerCase();
 
-  const row = await retry(() => ctx.env.DB.prepare('SELECT email, google_sub, name, role, active FROM admins WHERE email = ?').bind(email).first());
+  const row = await retry(() => ctx.env.DB.prepare('SELECT email, google_sub, name, role, active, promoted_by FROM admins WHERE email = ?').bind(email).first());
   let admin = null;
   if (row) {
     if (!row.active) throw new ApiError('denied', 'inactive');
     if (row.google_sub && row.google_sub !== claims.sub) throw new ApiError('denied', 'sub mismatch');
-    admin = { email, name: row.name || claims.name || '', role: row.role, via: 'google-id' };
+    admin = { email, name: row.name || claims.name || '', role: row.role, founder: isFounder(row), via: 'google-id' };
     if (!row.google_sub) {
       ctx.defer(ctx.env.DB.prepare('UPDATE admins SET google_sub = ?, last_seen = ? WHERE email = ? AND google_sub IS NULL').bind(claims.sub, Date.now(), email).run());
     }
@@ -222,14 +229,14 @@ async function requireAdminSession(ctx, token) {
   const claims = await verifyWorkerToken(ctx.env, token);
   const db = ctx.env.DB;
   const row = await retry(() => db.prepare(
-    'SELECT a.email, a.name, a.role, a.active, s.sid, s.via AS s_via, s.parked_ms, s.seen_ms, ' +
+    'SELECT a.email, a.name, a.role, a.active, a.promoted_by, s.sid, s.via AS s_via, s.parked_ms, s.seen_ms, ' +
     '(SELECT COUNT(*) FROM admin_devices d WHERE d.id = ? AND d.email = a.email AND d.until_ms > ?) AS device_ok ' +
     'FROM admins a LEFT JOIN admin_sessions s ON s.email = a.email WHERE a.email = ?'
   ).bind(claims.deviceId, Date.now(), claims.email).first());
   if (!row || !row.active) throw new ApiError('denied', 'not on allowlist');
   // a token from a trusted device: only while that device is still trusted (forgotten / removed / ended → at once)
   if (claims.deviceId && !row.device_ok) throw new ApiError('auth', 'device gone');
-  ctx.actor = { email: claims.email, name: row.name || '', role: row.role, via: claims.via };
+  ctx.actor = { email: claims.email, name: row.name || '', role: row.role, founder: isFounder(row), via: claims.via };
   ctx.deviceId = claims.deviceId || null;
   ctx.tokenExp = claims.exp;
   if (claims.sid) {

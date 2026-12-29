@@ -13,7 +13,9 @@ import { activityStmt } from '../lib/activity.js';
 import { heldScope } from '../lib/perms.js';
 import { limit } from '../lib/ratelimit.js';
 import { memberEmailStmt, KINDS } from '../notify/member.js';
-import { pointsOf } from '../points/ledger.js';
+import { lacksReason } from '../lib/auth.js';
+import { pointsOf, activeSeason } from '../points/ledger.js';
+import { openPoints, frozenPart } from '../points/wallet.js';
 import {
   cleanEmail, validEmail, disposableEmail, canonEmail, phoneParts, checkName, normName, checkBirthDate, rulesFrom, eligibility, firstName
 } from './model.js';
@@ -32,9 +34,9 @@ const FIELD_MAX = 120;
 const invalid = (field, message) => new ApiError('invalid', field, { field, message });
 const clip = (v, n = FIELD_MAX) => String(v == null ? '' : v).trim().slice(0, n);
 
-function reasonOf(body, required = true) {
+function reasonOf(ctx, body, required = true) {
   const reason = clip(body.reason, REASON_MAX);
-  if (required && reason.length < 2) throw invalid('reason', 'اكتب السبب.');
+  if (required && lacksReason(ctx, reason)) throw invalid('reason', 'اكتب السبب.');
   return reason || null;
 }
 
@@ -108,7 +110,8 @@ export async function adminParticipants(ctx) {
   const now = Date.now();
   const counts = { all: 0, eligible: 0, guest: 0, blocked: 0, servant: 0 };
   for (const p of all.results) { counts.all++; counts[eligibility(p, rules, now).state]++; if (p.is_servant) counts.servant++; }
-  let people = rows.results.map(p => ({ ...rowView(p, rules, now), balance: p.balance }));
+  const open = await openPoints(db, season.results[0] ? season.results[0].id : '');
+  let people = rows.results.map(p => ({ ...rowView(p, rules, now), balance: p.balance, frozen: frozenPart(p, eligibility(p, rules, now), open) }));
   const state = u.get('state');
   if (state === 'guest' || state === 'eligible') people = people.filter(p => p.eligibility.state === state);
   return {
@@ -154,13 +157,15 @@ export async function adminParticipantsExport(ctx) {
   const rows = (await retry(() => db.prepare(`SELECT id, name, email, email_verified_at, phone, birth_date, status, eligibility_override, is_servant, grp, church, servant, notes,
       (SELECT COALESCE(SUM(l.amount), 0) FROM points_ledger l WHERE l.participant_id = participants.id AND l.season_id = (SELECT id FROM seasons WHERE status = 'active')) AS balance
     FROM participants WHERE status <> 'deleted' ORDER BY created_at`).all())).results;
+  const season = await activeSeason(db);
+  const open = await openPoints(db, season ? season.id : '');
   await retry(() => activityStmt(db, { at: now, actor: ctx.actor.email, actorName: ctx.actor.name, action: 'export', entityType: 'participant', summary: 'تصدير الحسابات: ' + rows.length }).run());
   return {
     rows: rows.map(p => {
       const e = eligibility(p, rules, now);
       return {
         id: p.id, name: p.name, email: p.email, emailVerified: !!p.email_verified_at, phone: p.phone, birthDate: p.birth_date, age: e.age,
-        eligibility: e.state, eligibilitySource: e.source, frozen: e.state === 'guest' && p.balance > 0 ? p.balance : 0, status: p.status,
+        eligibility: e.state, eligibilitySource: e.source, frozen: frozenPart(p, e, open), status: p.status,
         group: p.grp || '', church: p.church || '', servant: p.servant || '', isServant: !!p.is_servant, notes: p.notes || ''
       };
     })
@@ -224,12 +229,12 @@ export async function adminParticipant(ctx) {
       ...view, notes: p.notes || '', blockedAt: p.blocked_at, blockedReason: p.blocked_reason || '', pwIssuedAt: p.pw_issued_at, pwIssuedBy: p.pw_issued_by,
       emailChangedRecently: !!(lastEmail.results[0] && now - lastEmail.results[0].at < 7 * DAY)
     },
-    points: await pointsOf(db, p.id, view.eligibility.state),
+    points: await pointsOf(db, p.id, view.eligibility),
     sessions: sessions.results.map(s => ({ device: s.device || 'جهاز', kind: s.kind, lastSeen: s.last_seen })),
     audit: audit.results.map(a => ({ at: a.at, actor: a.actor, action: a.action, field: a.field, oldValue: a.old_value, newValue: a.new_value, reason: a.reason, check: a.check_method })),
     bookings: bookings.results.map(b => ({ id: b.id, ref: b.ref, status: b.status, event: b.title || '', age: b.booker_age, ageSource: b.age_source, mismatch: !!b.dob_mismatch })),
     mail: mail.results.map(m => ({ id: m.id, kind: m.kind, tier: m.tier, status: m.status, at: m.created_ms, sentAt: m.sent_ms })),
-    can: { edit: (await heldScope(ctx, 'participants.edit')) === 'all', manage: (await heldScope(ctx, 'participants.manage')) === 'all', viewPassword: ctx.actor.role === 'primary', points: (await heldScope(ctx, 'points.edit')) === 'all', transfer: (await heldScope(ctx, 'points.approve')) === 'all' }
+    can: { edit: (await heldScope(ctx, 'participants.edit')) === 'all', manage: (await heldScope(ctx, 'participants.manage')) === 'all', viewPassword: ctx.actor.role === 'primary', points: (await heldScope(ctx, 'points.edit')) === 'all', openPoints: ctx.actor.role === 'primary', transfer: (await heldScope(ctx, 'points.approve')) === 'all' }
   };
 }
 
@@ -241,7 +246,7 @@ export async function adminParticipantProfile(ctx) {
   const name = body.name === undefined ? { name: p.name } : checkName(body.name);
   if (!name.name) throw invalid('name', name.message);
   const nameChanged = name.name !== p.name;
-  const reason = reasonOf(body, nameChanged);
+  const reason = reasonOf(ctx, body, nameChanged);
   const next = { grp: body.group === undefined ? p.grp : clip(body.group) || null, church: body.church === undefined ? p.church : clip(body.church) || null, servant: body.servant === undefined ? p.servant : clip(body.servant) || null, notes: body.notes === undefined ? p.notes : clip(body.notes, 500) || null };
   const changed = ['grp', 'church', 'servant', 'notes'].filter(k => (next[k] || null) !== (p[k] || null));
   if (!nameChanged && !changed.length) return adminParticipant(ctx);
@@ -265,7 +270,7 @@ export async function adminParticipantEmail(ctx) {
   const body = ctx.body || {};
   const p = await personOr404(db, ctx.params.id);
   const email = emailInput(body);
-  const reason = reasonOf(body);
+  const reason = reasonOf(ctx, body);
   const now = Date.now();
   const canon = canonEmail(email);
   if (canon === p.email_canon) throw invalid('email', 'ده نفس الإيميل الحالي.');
@@ -295,7 +300,7 @@ export async function adminParticipantPhone(ctx) {
   const p = await personOr404(db, ctx.params.id);
   const phone = phoneParts(body.phone);
   if (!phone) throw invalid('phone', 'اكتب رقم موبايل مصري صح.');
-  const reason = reasonOf(body);
+  const reason = reasonOf(ctx, body);
   if (phone.phoneNorm === p.phone_norm) throw invalid('phone', 'ده نفس الرقم الحالي.');
   const now = Date.now();
   try {
@@ -319,7 +324,7 @@ export async function adminParticipantDob(ctx) {
   const p = await personOr404(db, ctx.params.id);
   const birth = checkBirthDate(body.birthDate);
   if (!birth.birthDate) throw invalid('birthDate', birth.message);
-  const reason = reasonOf(body);
+  const reason = reasonOf(ctx, body);
   if (birth.birthDate === p.birth_date) throw invalid('birthDate', 'ده نفس التاريخ الحالي.');
   const now = Date.now();
   await retry(() => db.batch([
@@ -337,7 +342,7 @@ export async function adminParticipantEligibility(ctx) {
   const p = await personOr404(db, ctx.params.id);
   if (!['guest', 'eligible', 'auto'].includes(body.override)) throw invalid('override', 'اختار الأهلية.');
   const value = body.override === 'auto' ? null : body.override;
-  const reason = reasonOf(body);
+  const reason = reasonOf(ctx, body);
   const now = Date.now();
   await retry(() => db.batch([
     db.prepare('UPDATE participants SET eligibility_override = ?, updated_at = ?, version = version + 1 WHERE id = ?').bind(value, now, p.id),
@@ -374,7 +379,7 @@ export async function adminParticipantViewPassword(ctx) {
   const password = await passwordDecrypt(ctx.env, p.id, p.pw_version, p.pw_enc);
   const now = Date.now();
   await retry(() => db.batch([
-    auditStmt(db, { id: p.id, at: now, actor: ctx.actor.email, action: 'password.view', reason: reasonOf(ctx.body || {}, false) }),
+    auditStmt(db, { id: p.id, at: now, actor: ctx.actor.email, action: 'password.view', reason: reasonOf(ctx, ctx.body || {}, false) }),
     act(ctx, now, 'password.view', p.id, 'شاف باسورد مشترك')
   ]));
   return { password };
@@ -388,7 +393,7 @@ export async function adminParticipantResetPassword(ctx) {
   const db = ctx.env.DB;
   const body = ctx.body || {};
   const p = await personOr404(db, ctx.params.id);
-  const reason = reasonOf(body);
+  const reason = reasonOf(ctx, body);
   if (body.support === true && !SUPPORT_CHECKS.includes(body.checkMethod)) throw invalid('checkMethod', 'اختار اتأكدت من الشخص إزاي.');
   const password = generatePassword();
   const version = p.pw_version + 1;
@@ -408,7 +413,7 @@ export async function adminParticipantResetPassword(ctx) {
 export async function adminParticipantBlock(ctx) {
   const db = ctx.env.DB;
   const p = await personOr404(db, ctx.params.id);
-  const reason = reasonOf(ctx.body || {});
+  const reason = reasonOf(ctx, ctx.body || {});
   if (p.status === 'blocked') return adminParticipant(ctx);
   const now = Date.now();
   await retry(() => db.batch([
@@ -424,7 +429,7 @@ export async function adminParticipantBlock(ctx) {
 export async function adminParticipantUnblock(ctx) {
   const db = ctx.env.DB;
   const p = await personOr404(db, ctx.params.id);
-  const reason = reasonOf(ctx.body || {});
+  const reason = reasonOf(ctx, ctx.body || {});
   if (p.status !== 'blocked') return adminParticipant(ctx);
   const now = Date.now();
   await retry(() => db.batch([
@@ -438,7 +443,7 @@ export async function adminParticipantUnblock(ctx) {
 /* POST /:id/avatar/delete { reason } (participants.edit): a photo that shouldn't be there; the member can add another */
 export async function adminParticipantAvatarDelete(ctx) {
   const p = await personOr404(ctx.env.DB, ctx.params.id);
-  await removeAvatarByAdmin(ctx, p, reasonOf(ctx.body || {}));
+  await removeAvatarByAdmin(ctx, p, reasonOf(ctx, ctx.body || {}));
   return adminParticipant(ctx);
 }
 

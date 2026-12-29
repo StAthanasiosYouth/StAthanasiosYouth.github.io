@@ -16,9 +16,10 @@ import { verifySync, syncStampStmt } from '../lib/sync.js';
 import { logLine } from '../lib/log.js';
 import { requireAccount } from '../account/session.js';
 import { gate } from '../account/routes.js';
-import { eligibility, ageLock, rulesFrom } from '../account/model.js';
+import { eligibility, rulesFrom } from '../account/model.js';
 import { memberEmailStmt } from '../notify/member.js';
-import { activeSeason, ledgerStmt, visibleBalance } from '../points/ledger.js';
+import { activeSeason, ledgerStmt } from '../points/ledger.js';
+import { walletOf } from '../points/wallet.js';
 import { storeOf, shopForMember, redemptionsOf } from '../store/shop.js';
 import { compValidateAnswers_, compGrade_, compEmpty_ } from './score.gen.js';
 import {
@@ -279,10 +280,9 @@ export async function compMe(ctx) {
   const db = ctx.env.DB;
   const now = Date.now();
   const wall = wallOf(now);
-  const state = eligibility(account, rulesFrom(settings), now).state;
-  const lock = ageLock(account, rulesFrom(settings), now);
   const season = await activeSeason(db);
   const seasonId = season ? season.id : '';
+  const wallet = await walletOf(db, account, settings, seasonId, now);
   // independent reads, together: this page is the one a member opens most
   const [[ledger, totals], history, redemptions, store, shop] = await Promise.all([retry(() => db.batch([
     db.prepare(`SELECT l.* FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ?
@@ -290,17 +290,16 @@ export async function compMe(ctx) {
     db.prepare('SELECT t.season_id, s.name, s.start_at, s.end_at, t.earned, t.spent, t.final FROM season_totals t JOIN seasons s ON s.id = t.season_id WHERE t.participant_id = ? ORDER BY t.closed_ms DESC').bind(account.id)
   ])), historyOf(db, account.id, wall), redemptionsOf(db, account.id, season, settings, wall), storeOf(db, wall), shopForMember(db, account.id)]);
   const titles = new Map(history.map(h => [h.compId, h.title]));
-  const balance = visibleBalance(ledger.results);
   return {
     participant: { name: account.name, group: account.grp || '' },
     features: { wallet: true, shop: true },
-    eligible: state === 'eligible',
-    ...(state === 'eligible' ? {} : { notice: lock ? lock.shop : SERVANT_NOTICE }),
-    frozen: state !== 'eligible' && balance > 0,
+    eligible: wallet.allowed,
+    ...(wallet.allowed ? {} : { notice: wallet.lock ? wallet.lock.shop : SERVANT_NOTICE }),
+    frozen: wallet.frozen,
     store,
     season: season ? { id: season.id, name: season.name, startAt: season.start_at || '', endAt: season.end_at || '', earned: ledger.results.filter(l => l.kind === 'competition' || l.kind === 'correction').reduce((n, l) => n + l.amount, 0), maxTheoretical: null } : null,
     seasons: totals.results.map(t => ({ id: t.season_id, name: t.name, startAt: t.start_at || '', endAt: t.end_at || '', final: t.final, earned: t.earned, spent: t.spent })),
-    balance,
+    balance: wallet.balance,
     ledger: ledger.results.map(l => ({ amount: l.amount, kind: l.kind, note: l.note_public ? l.note || '' : '', compTitle: l.comp_id ? titles.get(l.comp_id) || '' : '', createdAt: wallOf(l.created_ms) })),
     history,
     redemptions,

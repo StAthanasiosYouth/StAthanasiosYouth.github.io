@@ -12,6 +12,7 @@ import { bookingReminders } from '../src/book/account.js';
 import { typeOf } from '../src/notify/catalog.js';
 import { bookingEmail, pointsEmail } from '../src/notify/templates.js';
 import { passwordDecrypt } from '../src/account/secret.js';
+import { openOf } from '../src/points/wallet.js';
 
 const KEYS = { PW_PEPPER: 'pepper-test', PW_KEY: Buffer.alloc(32, 7).toString('base64'), OTP_PEPPER: 'otp-test', ACCOUNT_PAD_MS: '0' };
 const P = 'p@example.com', A = 'a@example.com';
@@ -39,6 +40,8 @@ async function created(w, over) {
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return { ...f, id: r.body.id, password: r.body.password };
 }
+// a Primary Admin someone raised: a reason is asked of them (the owner alone may leave it empty)
+const raised = w => w.h.db.prepare('UPDATE admins SET promoted_by = ? WHERE email = ?').bind(A, P).run();
 const sheet = (w, id) => w.call(P, 'GET', '/v1/admin/participants/' + id);
 const post = (w, id, what, body, who = P) => w.call(who, 'POST', `/v1/admin/participants/${id}/${what}`, body);
 const signin = (h, a, password = a.password) => h.call('/v1/account/signin', { method: 'POST', body: { email: a.email, password } });
@@ -136,6 +139,7 @@ test('reset: a new password, sessions gone, a notice and never the password; sup
   const w = await world();
   const a = await created(w);
   const token = (await signin(w.h, a)).body.session.token;
+  await raised(w);
   assert.equal((await post(w, a.id, 'reset-password', {})).body.field, 'reason');
   assert.equal((await post(w, a.id, 'reset-password', { reason: 'نسي', support: true })).body.field, 'checkMethod');
   const r = await post(w, a.id, 'reset-password', { reason: 'نسي الباسورد', support: true, checkMethod: 'details_match' });
@@ -188,6 +192,7 @@ test('phone, DOB, eligibility: reason, audit old → new, the next request sees 
   const b = await created(w);
   assert.equal((await post(w, a.id, 'phone', { phone: b.phone, reason: 'رقم جديد' })).body.code, 'dup_phone');
   assert.equal((await post(w, a.id, 'phone', { phone: '01099990000', reason: 'رقم جديد' })).body.person.phone, '01099990000');
+  await raised(w);
   assert.equal((await post(w, a.id, 'dob', { birthDate: '1980-01-01' })).body.field, 'reason');
   const dob = await post(w, a.id, 'dob', { birthDate: '1980-01-01', reason: 'اتكتب غلط' });
   assert.equal(dob.body.person.eligibility.state, 'guest');
@@ -204,6 +209,7 @@ test('block ends sessions and sign-in; unblock restores it', async () => {
   const w = await world();
   const a = await created(w);
   const token = (await signin(w.h, a)).body.session.token;
+  await raised(w);
   assert.equal((await post(w, a.id, 'block', {})).body.field, 'reason');
   await post(w, a.id, 'block', { reason: 'حساب مكرر' });
   assert.equal((await w.h.call('/v1/account/me', { headers: { authorization: 'Bearer ' + token } })).status, 401);
@@ -215,6 +221,7 @@ test('block ends sessions and sign-in; unblock restores it', async () => {
 test('a name change needs a reason; other profile fields do not; notes are never public', async () => {
   const w = await world();
   const a = await created(w);
+  await raised(w);
   assert.equal((await post(w, a.id, 'profile', { name: 'مينا زكريا جرجس' })).body.field, 'reason');
   assert.equal((await post(w, a.id, 'profile', { name: 'مينا زكريا جرجس', reason: 'تصحيح' })).body.person.name, 'مينا زكريا جرجس');
   assert.equal((await post(w, a.id, 'profile', { group: 'أولى جامعة', notes: 'خاص' })).body.person.notes, 'خاص');
@@ -324,7 +331,108 @@ test('ledger: append-only, never below zero, same key = same row; a deduction is
   assert.equal((await post(w, a.id, 'points', { ...again, amount: -41 })).status, 409, 'the key means one thing');
   assert.equal((await outbox(w.h)).filter(x => x.kind === 'pts.deduct').length, 1);
   for (const amount of [0, 1.5, 2000000, 'x']) assert.equal((await adjust(w, a.id, amount)).status, 400, String(amount));
+  await raised(w);
   assert.equal((await adjust(w, a.id, 5, { note: '' })).body.field, 'note');
+});
+
+test('email is the admin\'s choice, both ways; a member who muted results gets no good news', async () => {
+  const w = await world();
+  const a = await created(w);
+  const kinds = async () => (await outbox(w.h)).map(x => x.kind).filter(k => k.startsWith('pts.'));
+  assert.equal((await adjust(w, a.id, 50, { email: true })).body.emailed, true);
+  assert.equal((await adjust(w, a.id, 50, { email: false })).body.emailed, false);
+  assert.deepEqual(await kinds(), ['pts.add']);
+  assert.equal((await adjust(w, a.id, -10, { email: false })).body.emailed, false);
+  assert.deepEqual(await kinds(), ['pts.add'], 'a silent deduction');
+  await adjust(w, a.id, -10, { email: true });
+  assert.deepEqual((await kinds()).sort(), ['pts.add', 'pts.deduct']);
+  await w.h.db.prepare("INSERT INTO member_prefs (participant_id, grp, mode, updated_at) VALUES (?, 'results', 'off', 0)").bind(a.id).run();
+  const muted = (await adjust(w, a.id, 5, { email: true })).body;
+  assert.deepEqual([muted.emailed, muted.muted], [false, true]);
+  assert.equal((await adjust(w, a.id, -5, { email: true })).body.emailed, true, 'a deduction is always told when asked');
+});
+
+test('the points log: the source, who and why of every move; it adds up to the balance', async () => {
+  const w = await world();
+  await w.grant('participants.view', 'points.edit');
+  const a = await created(w);
+  const b = await created(w, { name: 'سارة عادل نبيل' });
+  await post(w, a.id, 'points', { amount: 40, note: 'حضور الرحلة', key: 'by-admin-1' }, A);
+  await post(w, a.id, 'points', { amount: 30, note: '', key: 'by-owner-1' });
+  await post(w, a.id, 'transfer', { to: b.id, amount: 10, note: 'حساب مكرر', key: 'to-other-1' });
+  await w.h.db.prepare("INSERT INTO points_ledger (id, participant_id, season_id, amount, kind, note, note_public, ref, idem_key, actor, created_ms) VALUES ('led-att', ?, 'sea-first', 5, 'manual', 'حضور اجتماع الأحد 2026-12-27', 1, 'attendance:2026-12-27', 'att-1', ?, 1), ('led-cmp', ?, 'sea-first', 8, 'competition', NULL, 0, 'sub:s-1', 'cmp-1', 'system', 2)").bind(a.id, A, a.id).run();
+  const r = await w.call(A, 'GET', '/v1/admin/participants/' + a.id + '/points');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.balance, 73);
+  assert.deepEqual(r.body.sums, { comp: 8, attendance: 5, admin: 70, transfer: -10, store: 0 });
+  const by = Object.fromEntries(r.body.entries.map(l => [l.amount, l]));
+  assert.deepEqual([by[40].from, by[40].note, by[40].by.email, by[40].by.role], ['admin', 'حضور الرحلة', A, 'admin']);
+  assert.deepEqual([by[30].from, by[30].note, by[30].by.role], ['admin', '', 'founder']);
+  assert.deepEqual([by[-10].from, by[-10].title], ['transfer', 'سارة عادل نبيل']);
+  assert.deepEqual([by[5].from, by[8].from, by[8].by.role], ['attendance', 'comp', 'system']);
+  assert.equal(Math.max(...r.body.entries.map(l => l.after)), 83);
+  assert.equal((await w.call(P, 'GET', '/v1/admin/participants/p-zzzzzzzz/points')).status, 404);
+});
+
+test('a reason may be left empty by the project\'s owner only: not by an admin, nor by a Primary Admin they raised', async () => {
+  const w = await world();
+  await w.grant('participants.view', 'participants.edit', 'participants.manage', 'points.edit', 'points.approve');
+  const a = await created(w);
+  const tries = who => Promise.all([
+    post(w, a.id, 'points', { amount: 5, note: '', key: 'free-reason-1' }, who),
+    post(w, a.id, 'phone', { phone: who === P ? '01055550001' : '01055550002', reason: '' }, who)
+  ]);
+  assert.deepEqual((await tries(A)).map(r => r.body.field), ['note', 'reason']);
+  await w.h.db.prepare("UPDATE admins SET role = 'primary', promoted_by = ? WHERE email = ?").bind(P, A).run();
+  assert.deepEqual((await tries(A)).map(r => r.body.field), ['note', 'reason'], 'raised: still asked');
+  assert.equal((await w.call(A, 'GET', '/v1/admin/me')).body.founder, false);
+  assert.deepEqual((await tries(P)).map(r => r.status), [200, 200]);
+  assert.equal((await w.call(P, 'GET', '/v1/admin/me')).body.founder, true);
+});
+
+test('outside the service\'s age: a Primary Admin\'s points are open, any other admin\'s are frozen; a servant\'s always', async () => {
+  const w = await world();
+  await w.grant('participants.view', 'points.edit');
+  const a = await created(w, { birthDate: '1990-03-12' });
+  const token = (await signin(w.h, a)).body.session.token;
+  const see = async () => (await w.h.call('/v1/account/points', { headers: { authorization: 'Bearer ' + token } })).body;
+  assert.equal((await post(w, a.id, 'points', { amount: 40, note: 'سبب', key: 'by-admin-1' }, A)).status, 200);
+  let r = await see();
+  assert.deepEqual([r.frozen, r.eligible, r.balance, !!r.lock], [true, false, 40, true]);
+  await adjust(w, a.id, 70);
+  r = await see();
+  assert.deepEqual([r.frozen, r.eligible, r.balance, r.frozenPoints, r.lock], [false, true, 70, 40, null]);
+  assert.match(r.frozenNote, /٤٠ نقطة متجمدة/);
+  // another Primary Admin: the same rule
+  await w.h.db.prepare("UPDATE admins SET role = 'primary', promoted_by = ? WHERE email = ?").bind(P, A).run();
+  await post(w, a.id, 'points', { amount: 5, note: 'سبب', key: 'by-second-1' }, A);
+  assert.equal((await see()).balance, 75);
+  const s = (await sheet(w, a.id)).body;
+  assert.deepEqual([s.points.balance, s.points.open, s.points.frozen, s.points.locked, s.can.openPoints], [115, 75, false, true, true]);
+  assert.equal((await w.call(P, 'GET', '/v1/admin/participants')).body.people.find(p => p.id === a.id).frozen, 40);
+  assert.deepEqual((await w.call(P, 'GET', '/v1/admin/points/seasons/sea-first/preview')).body.frozen, { participants: 1, total: 40 });
+  // the attendance code stays locked: only the points opened
+  assert.equal((await w.h.call('/v1/account/attendance', { headers: { authorization: 'Bearer ' + token } })).body.code, null);
+  await post(w, a.id, 'role', { servant: true });
+  assert.deepEqual([(await see()).frozen, (await see()).eligible], [true, false]);
+});
+
+test('open points replayed: ordinary ones go first in the age, open ones first outside it; never above the balance', () => {
+  const rows = (...list) => list.map(([amount, always_open = 0]) => ({ amount, always_open }));
+  assert.deepEqual(openOf(rows([40], [50, 1], [-60])), { total: 30, open: 30 });
+  assert.deepEqual(openOf(rows([40], [50, 1], [-60, 1])), { total: 30, open: 0 });
+  assert.deepEqual(openOf(rows([40], [50, 1], [-30, 1], [30, 1])), { total: 90, open: 50 });
+  assert.deepEqual(openOf(rows([10], [50, 1], [-80])), { total: -20, open: 0 });
+  assert.deepEqual(openOf([]), { total: 0, open: 0 });
+});
+
+test('a trip above the service\'s age: its own range decides, for an account outside it too', async () => {
+  const w = await bookingWorld({ event: eventJson({}, { bookerAge: { min: 31, max: null }, ageCompanionsFree: true }) });
+  const old = await member(w, '1985-01-01');
+  const young = await member(w, '2000-01-01');
+  const yes = await bookAs(w, old.token);
+  assert.equal(yes.status, 200, JSON.stringify(yes.body));
+  assert.equal((await bookAs(w, young.token)).body.code, 'age');
 });
 
 test('member view: balance, public notes only; frozen when out of range, spendable again when back', async () => {
@@ -332,6 +440,7 @@ test('member view: balance, public notes only; frozen when out of range, spendab
   const a = await created(w);
   await adjust(w, a.id, 50, { note: 'ملاحظة خاصة' });
   await adjust(w, a.id, 20, { note: 'جايزة حفظ', notePublic: true });
+  await w.h.db.prepare('UPDATE points_ledger SET always_open = 0').run();   // points from an ordinary admin
   const token = (await signin(w.h, a)).body.session.token;
   const see = () => w.h.call('/v1/account/points', { headers: { authorization: 'Bearer ' + token } });
   const r = await see();
@@ -371,6 +480,7 @@ test('season close: totals frozen, the next starts at 0; a moved number refuses;
   const g = await created(w, { birthDate: '1980-01-01' });
   await adjust(w, a.id, 70);
   await adjust(w, g.id, 40);
+  await w.h.db.prepare('UPDATE points_ledger SET always_open = 0').run();   // points from an ordinary admin
   const seasons = (await w.call(P, 'GET', '/v1/admin/points/seasons')).body.seasons;
   assert.equal(seasons[0].id, 'sea-first');
   const preview = await w.call(P, 'GET', '/v1/admin/points/seasons/sea-first/preview');
@@ -648,6 +758,9 @@ test('templates: the new notices hold what they should and nothing else', () => 
   assert.doesNotMatch(closed.text, /الباقي/, 'a closed booking owes nothing');
   const p = pointsEmail({ amount: 20, balance: 5, note: '', url: 'https://stathanasiosyouth.github.io/account/#me/points' });
   assert.match(p.text, /٢٠ نقطة/);
+  const plus = pointsEmail({ amount: 20, added: true, balance: 25, url: 'https://stathanasiosyouth.github.io/account/#me/points' });
+  assert.match(plus.subject, /اتضاف لنقطك/);
+  assert.doesNotMatch(plus.text, /اتخصم/);
   const custom = pointsEmail({ amount: 1, balance: 1, url: 'https://stathanasiosyouth.github.io/account/#me/points', support: { name: 'جرجس', phone: '01011112222', whatsapp: 'https://wa.me/201011112222' } });
   assert.match(custom.text, /جرجس/);
   assert.match(custom.html, /wa\.me\/201011112222/);

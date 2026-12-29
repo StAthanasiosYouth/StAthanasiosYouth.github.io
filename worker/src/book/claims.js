@@ -14,6 +14,7 @@
 import { ApiError } from '../lib/http.js';
 import { retry, cairoText } from '../lib/db.js';
 import { limit, clientIp } from '../lib/ratelimit.js';
+import { lacksReason } from '../lib/auth.js';
 import { randomId } from '../lib/hash.js';
 import { readStatusToken, checkProofClaim } from './token.js';
 import { bookMailStmts } from './account.js';
@@ -171,7 +172,7 @@ export async function adminClaimReject(ctx) {
   const id = String(ctx.params.id || '');
   if (!/^pcl-[a-z0-9]{6,}$/.test(id)) throw new ApiError('not_found', 'id');
   const reason = cleanText((ctx.body || {}).reason, LIMITS.reason);
-  if (reason.length < 2) throw invalid('reason');
+  if (lacksReason(ctx, reason)) throw invalid('reason');
   const db = ctx.env.DB;
   const c = await retry(() => db.prepare('SELECT c.*, b.ref, b.participant_id FROM payment_claims c JOIN bookings b ON b.id = c.booking_id WHERE c.id = ?').bind(id).first());
   if (!c) throw new ApiError('not_found', 'claim');
@@ -182,7 +183,7 @@ export async function adminClaimReject(ctx) {
       .bind(reason, cairoText(now), now, ctx.actor.email, id),
     db.prepare(`INSERT INTO activity (id, at, cairo, actor, actor_name, action, entity_type, entity_id, entity_title, summary)
       SELECT ?, ?, ?, ?, ?, 'payment.requestReject', 'booking', ?, ?, ? WHERE changes() = 1`).bind(
-      randomId('act-'), now, cairoText(now), ctx.actor.email, ctx.actor.name || null, c.booking_id, c.ref, ('رفض طلب الدفع: ' + reason).slice(0, 200)),
+      randomId('act-'), now, cairoText(now), ctx.actor.email, ctx.actor.name || null, c.booking_id, c.ref, ('رفض طلب الدفع' + (reason ? ': ' + reason : '')).slice(0, 200)),
     ...bookMailStmts(db, c, 'pay.requestRejected', { guard: "EXISTS (SELECT 1 FROM payment_claims WHERE id = ? AND status = 'rejected')", guardBinds: [id], dedupe: 'pay:reqrej:' + id, now, entityType: 'claim', entityId: id })
   ]));
   if (r[0].meta.changes !== 1) throw new ApiError('final', 'moved');

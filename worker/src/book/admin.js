@@ -17,6 +17,7 @@ import { retry, cairoText } from '../lib/db.js';
 import { activityStmt } from '../lib/activity.js';
 import { randomId } from '../lib/hash.js';
 import { requirePerm, heldScope } from '../lib/perms.js';
+import { lacksReason } from '../lib/auth.js';
 import { limit } from '../lib/ratelimit.js';
 import { begin, finishStmt, abandon, idempotencyKey } from '../lib/idempotency.js';
 import { loadEvent, eventById, seatsTaken, rowToEvent } from './event.js';
@@ -396,7 +397,7 @@ async function ageGate(ctx, b, event, body, counts, now, { withBooker = true } =
   }
   await requirePerm(ctx, 'bookings.manage', { scope: 'all' });
   const reason = cleanText(body.ageReason, LIMITS.reason);
-  if (reason.length < 2) throw invalid('ageReason');
+  if (lacksReason(ctx, reason)) throw invalid('ageReason');
   // the booker's DOB, when given, is still stored (a wrong one is refused above as 'dob', never stored)
   if (booker.problem && booker.problem.message === AGE_MSG.dob) booker = {};
   else if (booker.problem) booker = { dob: booker.dob, age: booker.age };
@@ -531,7 +532,7 @@ export async function adminConfirm(ctx) {
   const amountDue = body.amountDue === undefined || body.amountDue === null || body.amountDue === '' ? q : Number(body.amountDue);
   if (!Number.isInteger(amountDue) || amountDue < 0 || amountDue > LIMITS.amount) throw invalid('amountDue');
   const dueReason = cleanText(body.dueReason, LIMITS.reason);
-  if (amountDue !== q && dueReason.length < 2) throw invalid('dueReason');
+  if (amountDue !== q && lacksReason(ctx, dueReason)) throw invalid('dueReason');
   const reason = cleanText(body.reason, LIMITS.reason);
 
   const paidBefore = paidOf(pays);
@@ -546,7 +547,7 @@ export async function adminConfirm(ctx) {
     blocks.push({ code: 'payment', message: bk.payment.mode === 'installments' ? 'أول دفعة أقل من المطلوب للتأكيد.' : 'المدفوع أقل من المطلوب.' });
   }
   if (blocks.length) throw new ApiError('needs_override', 'confirm', { warnings: blocks, left: left == null ? undefined : Math.max(0, left) });
-  if ((body.overrideCap === true || body.overridePay === true) && reason.length < 2) throw invalid('reason');
+  if ((body.overrideCap === true || body.overridePay === true) && lacksReason(ctx, reason)) throw invalid('reason');
 
   const at = cairoText(now);
   const history = JSON.parse(b.due_history || '[]');
@@ -599,7 +600,7 @@ export async function adminReject(ctx) {
   if (b.status !== 'pending') throw new ApiError('final', b.status);
   if (ended(event, now)) throw new ApiError('final', 'event ended');
   const reason = cleanText(body.reason, LIMITS.reason);
-  if (reason.length < 2) throw invalid('reason');
+  if (lacksReason(ctx, reason)) throw invalid('reason');
   const checkedPays = await checkPays(ctx, body.payments, { event, booking: b, paid: paidOf(pays), due: 0, existing: pays, now });
   const real = checkedPays.warnings.filter(w => w.code !== 'overpaid');      // money in on a rejection is a refund owed, by design
   if (real.length) throw new ApiError('warn', 'payments', { warnings: real });
@@ -627,7 +628,7 @@ export async function adminCancel(ctx) {
   if (b.version !== version) throw new ApiError('conflict', 'version', { version: b.version });
   if (b.status !== 'confirmed') throw new ApiError('final', b.status);
   const reason = cleanText(body.reason, LIMITS.reason);
-  if (reason.length < 2) throw invalid('reason');
+  if (lacksReason(ctx, reason)) throw invalid('reason');
   const paid = paidOf(await paymentsOf(env, b.id));
   const retain = body.retain === undefined || body.retain === '' ? 0 : Number(body.retain);
   if (!Number.isInteger(retain) || retain < 0 || retain > Math.max(0, paid)) throw invalid('retain');
@@ -702,7 +703,7 @@ export async function adminUpdate(ctx) {
     const due = Number(body.amountDue);
     if (!Number.isInteger(due) || due < 0 || due > LIMITS.amount) throw invalid('amountDue');
     if (due !== b.amount_due) {
-      if (reason.length < 2) throw invalid('reason');
+      if (lacksReason(ctx, reason)) throw invalid('reason');
       history.push({ at, by: ctx.actor.email, from: b.amount_due, to: due, reason });
       amountDue = due;
       changed.push('amountDue');
@@ -719,7 +720,7 @@ export async function adminUpdate(ctx) {
     const left = bk.capacity - await seatsTaken(env, event.id);
     if (seatCount - b.seats_actual > left) throw new ApiError('needs_override', 'capacity', { warnings: [{ code: 'capacity', message: left > 0 ? `فاضل ${left} مكان بس.` : 'العدد اكتمل.', left: Math.max(0, left) }], left: Math.max(0, left) });
   }
-  if (grow && body.overrideCap === true && reason.length < 2) throw invalid('reason');
+  if (grow && body.overrideCap === true && lacksReason(ctx, reason)) throw invalid('reason');
   const capOverride = grow && body.overrideCap === true ? JSON.stringify({ by: ctx.actor.email, at, reason }) : b.cap_override;
 
   const r = await retry(() => env.DB.batch([
@@ -793,7 +794,7 @@ export async function adminPaymentVoid(ctx) {
   if (target.kind === 'void' || target.voided_by) throw new ApiError('final', 'already voided');
   await assertUnlocked(ctx, target.booking_id);
   const reason = cleanText(body.reason, LIMITS.reason);
-  if (reason.length < 2) throw invalid('reason');
+  if (lacksReason(ctx, reason)) throw invalid('reason');
   const now = Date.now();
   const at = cairoText(now);
   const voidId = randomId('pay-', 6);
@@ -820,7 +821,7 @@ export async function adminCancelAll(ctx) {
   const env = ctx.env;
   const event = await eventById(ctx, ctx.params.id);
   const reason = cleanText(ctx.body.reason, LIMITS.reason);
-  if (reason.length < 2) throw invalid('reason');
+  if (lacksReason(ctx, reason)) throw invalid('reason');
   const key = String(ctx.body.idemKey || '');
   if (!KEY.test(key)) throw invalid('idemKey');
   const started = await begin(env.DB, 'book.cancelAll:' + event.id, key, { reason });
@@ -926,7 +927,7 @@ export async function adminHandoverVoid(ctx) {
   const target = await env.DB.prepare("SELECT * FROM handovers WHERE id = ? AND kind = 'handover'").bind(String(ctx.params.id || '')).first();
   if (!target) throw new ApiError('not_found', 'handover');
   const reason = cleanText(body.reason, LIMITS.reason);
-  if (reason.length < 2) throw invalid('reason');
+  if (lacksReason(ctx, reason)) throw invalid('reason');
   if (!KEY.test(String(body.idemKey || ''))) throw invalid('idemKey');
   ctx.params = { id: target.event_id };
   if (target.voided_by) return adminHandovers(ctx);

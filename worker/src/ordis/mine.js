@@ -10,7 +10,8 @@
 
 import { retry } from '../lib/db.js';
 import { ageLock, rulesFrom } from '../account/model.js';
-import { HELD_SQL, activeSeason } from '../points/ledger.js';
+import { activeSeason } from '../points/ledger.js';
+import { walletOf } from '../points/wallet.js';
 import { accountBookings } from '../book/account.js';
 import { historyOf } from '../comp/runtime.js';
 import { wallOf } from '../comp/model.js';
@@ -54,15 +55,15 @@ export async function mineOf(ctx, account, settings) {
   const wall = wallOf(now);
   const today = wall.slice(0, 10);
   // outside the service's age: no attendance code, points or store (public.js attendanceRule says so)
-  const out = { servant: !!account.is_servant, locked: !!ageLock(account, rulesFrom(settings), now), points: null, season: '', bookings: [], results: [], orders: [] };
+  const out = { servant: !!account.is_servant, locked: !!ageLock(account, rulesFrom(settings), now), opened: false, points: null, season: '', bookings: [], results: [], orders: [] };
   const season = await activeSeason(db).catch(() => null);
-  const [balance, history, orders, booked] = await Promise.all([
-    season ? retry(() => db.prepare(`SELECT COALESCE(SUM(l.amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL}`).bind(account.id, season.id).first('n')).catch(() => null) : null,
+  const [wallet, history, orders, booked] = await Promise.all([
+    season ? walletOf(db, account, settings, season.id, now).catch(() => null) : null,
     historyOf(db, account.id, wall, 3).catch(() => []),
     redemptionsOf(db, account.id, season, settings, wall).catch(() => []),
     accountBookings(ctx, account).then(x => x.bookings).catch(() => [])
   ]);
-  if (season) { out.points = Number(balance) || 0; out.season = t(season.name, 60); }
+  if (season) { out.points = wallet ? wallet.balance : 0; out.opened = !!(wallet && wallet.opened); out.season = t(season.name, 60); }
   out.bookings = booked.filter(b => ['pending', 'confirmed'].includes(b.status) && (!b.startAt || b.startAt.slice(0, 10) >= today)).slice(0, 3)
     .map(b => ({ event: t(b.event, 60), startAt: t(b.startAt, 16), status: b.status, left: Number(b.left) || 0 }));
   out.results = history.slice(0, 3).map(h => ({ title: t(h.title, 60), score: h.score, maxScore: h.maxScore, points: h.pointsAwarded }));
@@ -76,7 +77,8 @@ const STATUS = { pending: 'مستني التأكيد', confirmed: 'متأكد', 
 export function mineLines(m) {
   if (!m) return [];
   const out = [m.servant ? 'اللي بيكلمك خادم في الأسرة (بيسجّل حضور المخدومين بسكانر الحضور).' : 'اللي بيكلمك مخدوم، مش خادم.'];
-  if (m.locked) out.push(m.points ? 'ليه ' + m.points + ' نقطة قديمة متجمدة: محفوظة، بس مش بيقدر يستخدمها.' : 'مالوش نقط: النقط مقفولة عنده.');
+  if (m.locked && m.opened) out.push('عنده ' + m.points + ' نقطة من الأدمن يقدر يطلب بيها من المتجر عادي (التفاصيل في «نقاطي» ⟦/points/⟧). لو سأل عن نقطه جاوبه بيها، حتى لو كود الحضور مقفول عنده.');
+  else if (m.locked) out.push(m.points ? 'ليه ' + m.points + ' نقطة قديمة متجمدة: محفوظة، بس مش بيقدر يستخدمها.' : 'مالوش نقط: النقط مقفولة عنده.');
   else if (m.points !== null) out.push('نقطه في موسم «' + m.season + '»: ' + m.points + ' نقطة (التفاصيل في «نقاطي» ⟦/points/⟧).');
   else out.push('مفيش موسم نقط شغال دلوقتي.');
   if (m.bookings.length) out.push('حجوزاته الجاية: ' + m.bookings.map(b => b.event + (b.startAt ? ' [' + b.startAt.slice(0, 10) + ']' : '') + ' — ' + (STATUS[b.status] || b.status) + (b.left ? '، باقي عليه ' + b.left + ' جنيه' : '')).join(' | ') + ' (في «حسابي» ⟦/account/⟧).');

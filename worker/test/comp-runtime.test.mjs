@@ -335,6 +335,7 @@ test('a guest browses and sees the balance frozen, is refused on the server; an 
   const { w, itemId, rich } = await shopWorld();
   const a = await rich();
   const made = await buy(w, a, itemId);
+  await w.db.prepare('UPDATE points_ledger SET always_open = 0').run();   // points from an ordinary admin
   await w.admin('POST', `participants/${a.id}/eligibility`, { override: 'guest', reason: 'اختبار' });
   const seen = await me(w, a);
   assert.equal(seen.body.eligible, false);
@@ -344,6 +345,39 @@ test('a guest browses and sees the balance frozen, is refused on the server; an 
   assert.equal((await buy(w, a, itemId)).body.code, 'not_eligible');
   assert.equal((await as(w, a, '/v1/shop/cancel', { redemptionId: made.body.redemption.id })).body.code, 'not_eligible');
   assert.equal((await w.admin('POST', `store/redemptions/${made.body.redemption.id}/status`, { status: 'fulfilled' })).status, 200, 'honoured');
+});
+
+test('outside the age: a Primary Admin\'s points buy, up to them; the rest stays frozen; a refund goes back to them', async () => {
+  const { w, itemId } = await shopWorld();
+  const a = await member(w, { birthDate: '1990-03-12' });
+  const give = (amount, k) => w.admin('POST', `participants/${a.id}/points`, { amount, note: 'هدية', key: 'open-' + k + '-xxxx' });
+  await give(80, 'one');
+  await w.db.prepare('UPDATE points_ledger SET always_open = 0').run();   // 80 ordinary points: frozen
+  let seen = (await me(w, a)).body;
+  assert.deepEqual([seen.eligible, seen.frozen, seen.balance], [false, true, 80]);
+  assert.equal((await buy(w, a, itemId)).body.code, 'not_eligible');
+
+  await give(50, 'two');
+  seen = (await me(w, a)).body;
+  assert.deepEqual([seen.eligible, seen.frozen, seen.balance, seen.notice], [true, false, 50, undefined]);
+  const first = await buy(w, a, itemId);
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(first.body.balance, 20);
+  const more = await buy(w, a, itemId);
+  assert.deepEqual([more.body.code, more.body.balance], ['insufficient', 20], 'the frozen 80 never pay');
+  assert.equal((await as(w, a, '/v1/shop/cancel', { redemptionId: first.body.redemption.id })).body.balance, 50, 'cancelled by the member');
+  const second = await buy(w, a, itemId);
+  assert.equal((await w.admin('POST', `store/redemptions/${second.body.redemption.id}/status`, { status: 'cancelled' })).status, 200);
+  assert.equal((await me(w, a)).body.balance, 50, 'cancelled by an admin');
+
+  // two orders at once can't both spend the same open points
+  const both = await Promise.all([buy(w, a, itemId), buy(w, a, itemId)]);
+  assert.equal(both.filter(r => r.status === 200).length, 1);
+  assert.equal((await me(w, a)).body.balance, 20);
+  // a deduction by a Primary Admin takes the open ones first; then everything left is frozen
+  await give(-20, 'cut');
+  seen = (await me(w, a)).body;
+  assert.deepEqual([seen.eligible, seen.frozen, seen.balance], [false, true, 80]);
 });
 
 test('member cancel: own, pending, allowed, open; a refund once; a season with open requests can\'t close', async () => {

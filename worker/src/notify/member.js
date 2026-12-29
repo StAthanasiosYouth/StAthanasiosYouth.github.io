@@ -24,6 +24,7 @@ import { allowed, budget, quotaOf, hourKey, countStmt } from './email.js';
 import { backoffMs, MAX_ATTEMPTS } from './claim.js';
 import { securityEmail, bookingEmail, pointsEmail, resultEmail, storeEmail, ageOutEmail, companionInviteEmail, welcomeEmail, LEADER, dayText, whenText, SITE } from './templates.js';
 import { isTestInbox } from '../account/mail.js';
+import { walletOf, ageSettings } from '../points/wallet.js';
 import { isLinkedCompanion } from '../book/companions.js';
 import { companionToken } from '../book/token.js';
 
@@ -71,7 +72,9 @@ export const KINDS = {
   'pay.request': { tier: 2, cls: 'member_tx', ttl: 72 * HOUR, group: 'bookings', book: 'request_received' },
   'pay.requestRejected': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, book: 'request_rejected' },
 
+  // a manual change by an admin who chose to tell the member (points/ledger.js); good news may be muted
   'pts.deduct': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, points: true },
+  'pts.add': { tier: 2, cls: 'member_tx', ttl: 72 * HOUR, group: 'results', points: true },
 
   // results and points (§4.3, COMPETITIONS §20.3): only after the release moment. Transactional: as bulk they got
   // what the reservations leave, 30 a day. They still can't take the codes' or the critical alerts' room (allowed())
@@ -96,6 +99,14 @@ export function memberEmailStmt(db, { kind, participantId, entityType = null, en
   return db.prepare(`INSERT OR IGNORE INTO member_outbox (id, participant_id, kind, entity_type, entity_id, entity_version, tier, class, dedupe_key, status, next_ms, expires_ms, created_ms, to_email)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?${guard ? ' WHERE ' + guard : ''}`)
     .bind(randomId('mo-', 8), participantId, kind, entityType, entityId, entityVersion, k.tier, k.cls, dedupeKey, now, expires || now + k.ttl, now, toEmail, ...guardBinds);
+}
+
+/* has this member turned off the group this kind belongs to? (§8) */
+export async function memberMuted(db, participantId, kind) {
+  const k = KINDS[kind];
+  if (!k.group) return false;
+  const mode = await retry(() => db.prepare('SELECT mode FROM member_prefs WHERE participant_id = ? AND grp = ?').bind(participantId, k.group).first('mode'));
+  return mode ? mode !== 'on' : k.tier !== 2;
 }
 
 async function memberSettings(db) {
@@ -193,8 +204,8 @@ async function render(db, row, p, support, entity) {
   if (k.welcome) return welcomeEmail({ name: p.name.split(/\s+/)[0], leader: await leaderOf(db), support });
   if (k.points) {
     const l = await retry(() => db.prepare('SELECT * FROM points_ledger WHERE id = ?').bind(row.entity_id).first());
-    const balance = await retry(() => db.prepare('SELECT COALESCE(SUM(amount), 0) AS n FROM points_ledger WHERE participant_id = ? AND season_id = ?').bind(p.id, l.season_id).first('n'));
-    return pointsEmail({ amount: Math.abs(l.amount), balance, note: l.note_public ? l.note : '', url: account('points'), support });
+    const { balance } = await walletOf(db, p, await ageSettings(db), l.season_id);
+    return pointsEmail({ amount: Math.abs(l.amount), added: l.amount > 0, balance, note: l.note_public ? l.note : '', url: account('points'), prefs, support });
   }
   if (k.res) {
     const s = entity;
@@ -212,7 +223,7 @@ async function render(db, row, p, support, entity) {
   if (k.store) {
     const r = entity;
     const season = r.season_id;
-    const balance = await retry(() => db.prepare("SELECT COALESCE(SUM(l.amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND NOT EXISTS (SELECT 1 FROM submissions x WHERE 'sub:' || x.id = l.ref AND x.released_ms IS NULL)").bind(p.id, season).first('n'));
+    const { balance } = await walletOf(db, p, await ageSettings(db), season);
     return storeEmail({ kind: k.store, item: r.item_name, cost: r.cost, balance, note: k.store === 'cancelled' ? r.note : '', url: account('orders/' + r.id), prefs, support });
   }
   if (k.companion) {
@@ -311,18 +322,14 @@ export async function memberSend(env, ids, now = Date.now()) {
         out.superseded++;
         continue;
       }
-      if (k.group) {
-        const mode = await retry(() => db.prepare('SELECT mode FROM member_prefs WHERE participant_id = ? AND grp = ?').bind(p.id, k.group).first('mode'));
-        const on = mode ? mode === 'on' : k.tier === 2;
-        if (!on) {
-          await setStatus(db, row.id, 'suppressed', 'prefs');
-          out.suppressed++;
-          continue;
-        }
+      if (await memberMuted(db, p.id, row.kind)) {
+        await setStatus(db, row.id, 'suppressed', 'prefs');
+        out.suppressed++;
+        continue;
       }
       // receipts a member can trigger themselves stay bounded (§9)
-      if (k.tier === 2 && k.cls === 'member_tx' && !k.res) {
-        const n = await retry(() => db.prepare("SELECT COUNT(*) AS n FROM member_outbox WHERE participant_id = ? AND tier = 2 AND class = 'member_tx' AND kind NOT LIKE 'res.%' AND status = 'sent' AND sent_ms >= ?").bind(p.id, now - DAY).first('n'));
+      if (k.tier === 2 && k.cls === 'member_tx' && !k.res && !k.points) {
+        const n = await retry(() => db.prepare("SELECT COUNT(*) AS n FROM member_outbox WHERE participant_id = ? AND tier = 2 AND class = 'member_tx' AND kind NOT LIKE 'res.%' AND kind NOT LIKE 'pts.%' AND status = 'sent' AND sent_ms >= ?").bind(p.id, now - DAY).first('n'));
         if (n >= MAX_RECEIPTS_PER_DAY) {
           await setStatus(db, row.id, 'suppressed', 'receipts');
           out.suppressed++;

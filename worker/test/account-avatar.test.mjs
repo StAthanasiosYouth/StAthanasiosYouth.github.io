@@ -137,6 +137,8 @@ test('admin: participants.view sees the photo, participants.edit removes it with
   assert.equal(shown.headers.get('content-type'), 'image/webp');
   assert.match(shown.headers.get('cache-control'), /no-store/);
 
+  // the project's owner may leave it empty; a Primary Admin someone raised may not
+  await h.db.prepare("UPDATE admins SET promoted_by = 'x@example.com' WHERE email = ?").bind(P).run();
   const noReason = await h.admin(P, 'POST', `/v1/admin/participants/${m.id}/avatar/delete`, {});
   assert.equal(noReason.status, 400);
   assert.equal(noReason.body.field, 'reason');

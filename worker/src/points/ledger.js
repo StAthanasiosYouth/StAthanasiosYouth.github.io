@@ -1,6 +1,6 @@
 /*
  * Points (docs/PHASE5-PLAN.md P5-6, YOUTH-ACCOUNTS-PLAN §9.4): the append-only ledger and seasons.
- * The balance is the active season's sum; nothing stores it. «متجمد» is derived: guest AND balance > 0,
+ * The balance is the active season's sum; nothing stores it. «متجمد» is derived (wallet.js): guest AND balance > 0,
  * so no row is written when someone ages out and nothing needs undoing if they come back in range.
  * Earning from competitions and spending in the store arrive with P5-7, P5-8, on these same functions.
  */
@@ -10,8 +10,10 @@ import { retry, cairoText } from '../lib/db.js';
 import { randomId, sha256 } from '../lib/hash.js';
 import { activityStmt } from '../lib/activity.js';
 import { limit } from '../lib/ratelimit.js';
-import { memberEmailStmt } from '../notify/member.js';
-import { eligibility, ageLock, rulesFrom } from '../account/model.js';
+import { isFounder } from '../lib/auth.js';
+import { memberEmailStmt, memberMuted } from '../notify/member.js';
+import { eligibility, rulesFrom } from '../account/model.js';
+import { HELD_SQL, walletOf, openOf, openPoints, frozenPart, ageSettings } from './wallet.js';
 import { syncSchedule } from '../push/schedule.js';
 
 export const MAX_ADJUST = 1000000;
@@ -27,20 +29,20 @@ export async function balanceOf(db, participantId, seasonId) {
   return retry(() => db.prepare('SELECT COALESCE(SUM(amount), 0) AS n FROM points_ledger WHERE participant_id = ? AND season_id = ?').bind(participantId, seasonId).first('n'));
 }
 
-/* COMPETITIONS §20.2: a row a member may count: not a credit still held back. Alias the ledger as l. */
-export const HELD_SQL = "NOT EXISTS (SELECT 1 FROM submissions s WHERE 'sub:' || s.id = l.ref AND s.released_ms IS NULL)";
+export { HELD_SQL };
 export const visibleBalance = rows => rows.reduce((n, l) => n + l.amount, 0);
 
 /*
  * One ledger row, written only when the balance stays at or above zero (decided inside the write).
  * force: a correction may go below zero (points already spent: the balance tells the truth).
  * guard: an extra condition, for a row that depends on the rest of its batch.
+ * alwaysOpen: given or taken by a Primary Admin, or an order (and its refund) from such points (wallet.js).
  */
-export function ledgerStmt(db, { id = randomId('led-', 8), participantId, seasonId, amount, kind, note = null, notePublic = false, ref = null, compId = null, idemKey, actor, now = Date.now(), force = false, guard = '', guardBinds = [] }) {
-  return db.prepare(`INSERT INTO points_ledger (id, participant_id, season_id, amount, kind, note, note_public, ref, comp_id, idem_key, actor, created_ms)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+export function ledgerStmt(db, { id = randomId('led-', 8), participantId, seasonId, amount, kind, note = null, notePublic = false, ref = null, compId = null, idemKey, actor, now = Date.now(), force = false, alwaysOpen = false, guard = '', guardBinds = [] }) {
+  return db.prepare(`INSERT INTO points_ledger (id, participant_id, season_id, amount, kind, note, note_public, ref, comp_id, idem_key, actor, created_ms, always_open)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     WHERE (? >= 0 OR (SELECT COALESCE(SUM(amount), 0) FROM points_ledger WHERE participant_id = ? AND season_id = ?) + ? >= 0)${guard ? ' AND ' + guard : ''}
-    ON CONFLICT(idem_key) DO NOTHING`).bind(id, participantId, seasonId, amount, kind, note, notePublic ? 1 : 0, ref, compId, idemKey, actor, now, force ? 0 : amount, participantId, seasonId, amount, ...guardBinds);
+    ON CONFLICT(idem_key) DO NOTHING`).bind(id, participantId, seasonId, amount, kind, note, notePublic ? 1 : 0, ref, compId, idemKey, actor, now, alwaysOpen ? 1 : 0, force ? 0 : amount, participantId, seasonId, amount, ...guardBinds);
 }
 
 const entryView = (l, admin) => ({
@@ -49,17 +51,20 @@ const entryView = (l, admin) => ({
   ...(admin ? { notePublic: !!l.note_public, actor: l.actor, ref: l.ref } : {})
 });
 
-/* the person sheet's part (account/admin.js) */
-export async function pointsOf(db, participantId, frozenFrom) {
+/* the person sheet's part (account/admin.js); e: their eligibility. open: what stays usable outside the service's age */
+export async function pointsOf(db, participantId, e) {
   const season = await activeSeason(db);
   const [rows, totals] = await retry(() => db.batch([
     db.prepare('SELECT * FROM points_ledger WHERE participant_id = ? AND season_id = ? ORDER BY created_ms DESC, id DESC LIMIT 200').bind(participantId, season ? season.id : ''),
     db.prepare('SELECT t.season_id, s.name, t.earned, t.spent, t.adjusted, t.final, t.closed_ms FROM season_totals t JOIN seasons s ON s.id = t.season_id WHERE t.participant_id = ? ORDER BY t.closed_ms DESC').bind(participantId)
   ]));
   const balance = season ? await balanceOf(db, participantId, season.id) : 0;
+  const locked = e.state === 'guest';
+  const open = locked && e.source !== 'servant' && season
+    ? openOf((await retry(() => db.prepare('SELECT amount, always_open FROM points_ledger WHERE participant_id = ? AND season_id = ? ORDER BY created_ms, id').bind(participantId, season.id).all())).results).open : 0;
   return {
     season: season ? { id: season.id, name: season.name } : null,
-    balance, frozen: frozenFrom === 'guest' && balance > 0,
+    balance, locked, open, frozen: locked && balance > 0 && !open,
     ledger: rows.results.map(l => entryView(l, true)),
     seasons: totals.results.map(t => ({ id: t.season_id, name: t.name, earned: t.earned, spent: t.spent, adjusted: t.adjusted, final: t.final, closedAt: t.closed_ms }))
   };
@@ -75,32 +80,86 @@ const compTitle = meta => {
   }
 };
 
+/* someone outside the service's age with open points and frozen ones: the page shows the open ones and says this */
+const frozenNote = n => 'الرصيد اللي فوق تقدر تطلب بيه من المتجر عادي. وليك كمان ' + String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) + ' نقطة متجمدة ومحفوظة، مش هتقدر تستخدمها طول ما سنك خارج النطاق العمري للخدمة.';
+
 export async function memberPoints(ctx, account, settings) {
   const db = ctx.env.DB;
-  const state = eligibility(account, rulesFrom(settings)).state;
-  const p = await pointsOf(db, account.id, state);
+  const p = await pointsOf(db, account.id, eligibility(account, rulesFrom(settings)));
   const rows = (await retry(() => db.prepare(`SELECT l.*,
       (SELECT v.meta FROM comp_versions v WHERE v.comp_id = l.comp_id ORDER BY v.version DESC LIMIT 1) AS comp_meta,
       (SELECT r.item_name FROM redemptions r WHERE r.id = substr(l.ref, 5) AND substr(l.ref, 1, 4) IN ('red:', 'ref:')) AS item_name
     FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL} ORDER BY l.created_ms DESC, l.id DESC LIMIT 100`).bind(account.id, p.season ? p.season.id : '').all())).results;
-  const balance = p.season ? await retry(() => db.prepare(`SELECT COALESCE(SUM(l.amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND ${HELD_SQL}`).bind(account.id, p.season.id).first('n')) : 0;
-  return { season: p.season, balance, frozen: state === 'guest' && balance > 0, eligible: state === 'eligible', lock: ageLock(account, rulesFrom(settings)), ledger: rows.map(l => ({ ...entryView(l, false), title: l.item_name || compTitle(l.comp_meta) })), seasons: p.seasons.map(s => ({ name: s.name, earned: s.earned, spent: s.spent, final: s.final })) };
-}
-
-function adjustInput(body) {
-  const amount = Number(body.amount);
-  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > MAX_ADJUST) throw invalid('amount', 'عدد النقاط لازم يكون رقم صحيح مش صفر (لحد مليون).');
-  const note = String(body.note == null ? '' : body.note).trim();
-  if (!note) throw invalid('note', 'اكتب سبب التعديل.');
-  if (note.length > NOTE_MAX) throw invalid('note', 'السبب أطول من ٢٠٠ حرف.');
-  const key = String(body.key || '');
-  if (!KEY.test(key)) throw new ApiError('bad', 'key');
-  return { amount, note, key };
+  const w = await walletOf(db, account, settings, p.season ? p.season.id : '');
+  return { season: p.season, balance: w.balance, frozen: w.frozen, frozenPoints: w.frozenPoints, frozenNote: w.opened && w.frozenPoints ? frozenNote(w.frozenPoints) : '', eligible: w.allowed, lock: w.lock, ledger: rows.map(l => ({ ...entryView(l, false), title: l.item_name || compTitle(l.comp_meta) })), seasons: p.seasons.map(s => ({ name: s.name, earned: s.earned, spent: s.spent, final: s.final })) };
 }
 
 /*
- * POST /v1/admin/participants/:id/points { amount, note, notePublic, key } (points.edit)
- * A manual row. Refused when it would take the balance below zero; the same key = the same row.
+ * GET /v1/admin/participants/:id/points: «سجل النقط» (owner 2026-12-29): every move of this person's points, all seasons,
+ * newest first: where it came from, who did it, the reason, and the balance after it.
+ * from: comp | attendance | admin | transfer | store. sums: the active season by the same words (they add up to the balance).
+ */
+const LOG_MAX = 1000;
+const fromOf = l => l.kind === 'spend' || l.kind === 'refund' ? 'store' : l.kind === 'transfer' ? 'transfer'
+  : l.kind !== 'manual' ? 'comp' : String(l.ref || '').startsWith('attendance:') ? 'attendance' : 'admin';
+
+export async function adminPointsLog(ctx) {
+  const db = ctx.env.DB;
+  const id = String(ctx.params.id);
+  if (!PID.test(id)) throw new ApiError('not_found', 'id');
+  const [person, rows, sums, admins] = await retry(() => db.batch([
+    db.prepare('SELECT id, name FROM participants WHERE id = ?').bind(id),
+    db.prepare(`SELECT l.*, s.name AS season_name, s.status AS season_status,
+        SUM(l.amount) OVER (PARTITION BY l.season_id ORDER BY l.created_ms, l.id) AS after_n,
+        (SELECT v.meta FROM comp_versions v WHERE v.comp_id = l.comp_id ORDER BY v.version DESC LIMIT 1) AS comp_meta,
+        (SELECT r.item_name FROM redemptions r WHERE r.id = substr(l.ref, 5) AND substr(l.ref, 1, 4) IN ('red:', 'ref:')) AS item_name,
+        CASE WHEN l.kind = 'transfer' THEN (SELECT p.name FROM participants p WHERE p.id = l.ref) END AS other_name
+      FROM points_ledger l LEFT JOIN seasons s ON s.id = l.season_id
+      WHERE l.participant_id = ? ORDER BY l.created_ms DESC, l.id DESC LIMIT ${LOG_MAX + 1}`).bind(id),
+    db.prepare("SELECT l.kind, substr(l.ref, 1, 11) AS ref, SUM(l.amount) AS n FROM points_ledger l JOIN seasons s ON s.id = l.season_id AND s.status = 'active' WHERE l.participant_id = ? GROUP BY l.kind, substr(l.ref, 1, 11)").bind(id),
+    db.prepare('SELECT email, name, role, active, promoted_by FROM admins')
+  ]));
+  if (!person.results.length) throw new ApiError('not_found', 'participant');
+  const by = new Map(admins.results.map(a => [a.email, a]));
+  const who = actor => {
+    const a = by.get(actor);
+    if (a) return { name: a.name || a.email.split('@')[0], email: a.email, role: !a.active ? 'gone' : isFounder(a) ? 'founder' : a.role === 'primary' ? 'primary' : 'admin' };
+    return String(actor || '').includes('@') ? { name: actor.split('@')[0], email: actor, role: 'gone' } : { name: '', email: '', role: actor === 'account' ? 'self' : 'system' };
+  };
+  const totals = { comp: 0, attendance: 0, admin: 0, transfer: 0, store: 0 };
+  for (const s of sums.results) totals[fromOf(s)] += s.n;
+  return {
+    person: { id, name: person.results[0].name },
+    balance: Object.values(totals).reduce((n, v) => n + v, 0),
+    sums: totals,
+    more: rows.results.length > LOG_MAX,
+    entries: rows.results.slice(0, LOG_MAX).map(l => ({
+      id: l.id, at: l.created_ms, amount: l.amount, after: l.after_n, kind: l.kind, from: fromOf(l),
+      title: l.item_name || (l.kind === 'transfer' ? l.other_name || l.ref || '' : compTitle(l.comp_meta)),
+      note: l.note || '', notePublic: !!l.note_public, open: !!l.always_open, by: who(l.actor),
+      season: { name: l.season_name || '', active: l.season_status === 'active' }
+    }))
+  };
+}
+
+function adjustInput(ctx, body) {
+  const amount = Number(body.amount);
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > MAX_ADJUST) throw invalid('amount', 'عدد النقاط لازم يكون رقم صحيح مش صفر (لحد مليون).');
+  const note = String(body.note == null ? '' : body.note).trim();
+  if (!note && !ctx.actor.founder) throw invalid('note', 'اكتب سبب التعديل.');
+  if (note.length > NOTE_MAX) throw invalid('note', 'السبب أطول من ٢٠٠ حرف.');
+  const key = String(body.key || '');
+  if (!KEY.test(key)) throw new ApiError('bad', 'key');
+  return { amount, note: note || null, key };
+}
+
+/*
+ * POST /v1/admin/participants/:id/points { amount, note, notePublic, email, key } (points.edit)
+ * By a Primary Admin the points are open: usable outside the service's age too (owner 2026-12-29, wallet.js).
+ * A manual row: amount is what is added (+) or taken off (-), never a new balance. Refused when it would take the
+ * balance below zero; the same key = the same row.
+ * email: tell the member by email, or not (the admin's choice, both ways). Left out (a panel opened before this
+ * existed): a deduction is told, an addition is not. → emailed; muted: the member turned these emails off.
  */
 export async function adminPointsAdjust(ctx) {
   const db = ctx.env.DB;
@@ -108,19 +167,21 @@ export async function adminPointsAdjust(ctx) {
   if (!PID.test(id)) throw new ApiError('not_found', 'id');
   const p = await retry(() => db.prepare('SELECT id FROM participants WHERE id = ?').bind(id).first());
   if (!p) throw new ApiError('not_found', 'participant');
-  const { amount, note, key } = adjustInput(ctx.body || {});
+  const { amount, note, key } = adjustInput(ctx, ctx.body || {});
   const season = await activeSeason(db);
   if (!season) throw new ApiError('final', 'no active season');
   const idemKey = 'adj:' + id + ':' + key;
+  const mail = typeof ctx.body.email === 'boolean' ? ctx.body.email : amount < 0;
+  const mailKind = amount < 0 ? 'pts.deduct' : 'pts.add';
+  const muted = mail && await memberMuted(db, id, mailKind);
   const entry = randomId('led-', 8);
   const now = Date.now();
   const made = 'EXISTS (SELECT 1 FROM points_ledger WHERE id = ?)';
   const r = await retry(() => db.batch([
-    ledgerStmt(db, { id: entry, participantId: id, seasonId: season.id, amount, kind: 'manual', note, notePublic: ctx.body.notePublic === true, idemKey, actor: ctx.actor.email, now }),
+    ledgerStmt(db, { id: entry, participantId: id, seasonId: season.id, amount, kind: 'manual', note, notePublic: ctx.body.notePublic === true, idemKey, actor: ctx.actor.email, now, alwaysOpen: ctx.actor.role === 'primary' }),
     db.prepare(`INSERT INTO activity (id, at, cairo, actor, actor_name, action, entity_type, entity_id, summary, changes)
       SELECT ?, ?, ?, ?, ?, 'points.adjust', 'points', ?, 'عدّل نقاط مشترك', ? WHERE ${made}`).bind(randomId('act-'), now, cairoText(now), ctx.actor.email, ctx.actor.name || null, id, JSON.stringify({ amount }), entry),
-    // a deduction is told to the member (§4.4); additions are not
-    ...(amount < 0 ? [memberEmailStmt(db, { kind: 'pts.deduct', participantId: id, entityType: 'ledger', entityId: entry, dedupeKey: 'pts:deduct:' + entry, now, guard: made, guardBinds: [entry] })] : [])
+    ...(mail && !muted ? [memberEmailStmt(db, { kind: mailKind, participantId: id, entityType: 'ledger', entityId: entry, dedupeKey: mailKind.replace('.', ':') + ':' + entry, now, guard: made, guardBinds: [entry] })] : [])
   ]));
   const balance = await balanceOf(db, id, season.id);
   if (r[0].meta.changes !== 1) {
@@ -131,7 +192,7 @@ export async function adminPointsAdjust(ctx) {
     }
     throw invalid('amount', 'مينفعش الرصيد يبقى بالسالب: رصيده دلوقتي ' + balance + ' نقطة.');
   }
-  return { entry, balance, replay: false };
+  return { entry, balance, replay: false, emailed: mail && !muted, muted };
 }
 
 /*
@@ -145,7 +206,7 @@ export async function adminPointsTransfer(ctx) {
   if (!PID.test(from) || !PID.test(to) || from === to) throw invalid('to', 'اختار حساب تاني صح.');
   const found = await retry(() => db.prepare('SELECT id FROM participants WHERE id IN (?, ?)').bind(from, to).all());
   if (found.results.length !== 2) throw new ApiError('not_found', 'participant');
-  const { amount, note, key } = adjustInput(ctx.body);
+  const { amount, note, key } = adjustInput(ctx, ctx.body);
   if (amount <= 0) throw invalid('amount', 'اكتب عدد النقاط اللي هتتنقل.');
   const season = await activeSeason(db);
   if (!season) throw new ApiError('final', 'no active season');
@@ -266,12 +327,12 @@ export async function adminSeasonPreview(ctx) {
   const season = SEASON_ID.test(id) ? await retry(() => db.prepare('SELECT * FROM seasons WHERE id = ?').bind(id).first()) : null;
   if (!season) throw new ApiError('not_found', 'season');
   const { rows, key } = await totalsOf(db, id);
-  const settings = Object.fromEntries((await retry(() => db.prepare("SELECT key, value FROM settings WHERE key IN ('age_min', 'age_max', 'age_warn_days')").all())).results.map(r => [r.key, r.value]));
-  const rules = rulesFrom(settings);
+  const rules = rulesFrom(await ageSettings(db));
   const people = rows.length ? (await retry(() => db.prepare('SELECT DISTINCT p.id, p.birth_date, p.status, p.eligibility_override, p.is_servant FROM participants p JOIN points_ledger l ON l.participant_id = p.id WHERE l.season_id = ?').bind(id).all())).results : [];
-  const guests = new Set(people.filter(p => eligibility(p, rules).state === 'guest').map(p => p.id));
-  const frozen = rows.filter(r => guests.has(r.participant_id) && r.final > 0);
-  return { season: seasonView(season), participants: rows.length, total: rows.reduce((n, r) => n + r.final, 0), frozen: { participants: frozen.length, total: frozen.reduce((n, r) => n + r.final, 0) }, key };
+  const open = await openPoints(db, id);
+  const by = new Map(people.map(p => [p.id, eligibility(p, rules)]));
+  const frozen = rows.map(r => (by.has(r.participant_id) ? frozenPart({ id: r.participant_id, balance: r.final }, by.get(r.participant_id), open) : 0)).filter(Boolean);
+  return { season: seasonView(season), participants: rows.length, total: rows.reduce((n, r) => n + r.final, 0), frozen: { participants: frozen.length, total: frozen.reduce((n, x) => n + x, 0) }, key };
 }
 
 /*

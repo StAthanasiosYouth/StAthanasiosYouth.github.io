@@ -32,7 +32,7 @@ export function nameKey(v) {
 }
 
 /*
- * GET /v1/admin/me → { email, name, primary, servantId, enforce, platform, perms: { perm: 'all' | 'own' }, prefs }
+ * GET /v1/admin/me → { email, name, primary, founder, servantId, enforce, platform, perms: { perm: 'all' | 'own' }, prefs }
  * `perms` holds only what the admin may do (the same rule every route checks: lib/perms.js heldScope).
  */
 export async function adminMe(ctx) {
@@ -48,6 +48,7 @@ export async function adminMe(ctx) {
     email: ctx.actor.email,
     name: (row && row.name) || ctx.actor.email.split('@')[0],
     primary: ctx.actor.role === 'primary',
+    founder: !!ctx.actor.founder,
     servantId: (row && row.servant_id) || null,
     enforce: !!row && row.enforce === '1',
     platform: await platformOn(ctx.env),

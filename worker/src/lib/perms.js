@@ -175,6 +175,7 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/participants/:id/sessions/revoke': 'participants.manage',
   // participants.manage or bookings.manage, checked inside
   'POST /v1/admin/participants/:id/resend': 'participants.view',
+  'GET /v1/admin/participants/:id/points': 'participants.view',
   'POST /v1/admin/participants/:id/points': 'points.edit',
   'POST /v1/admin/participants/:id/transfer': 'points.approve',
   'GET /v1/admin/points/seasons': 'points.view',

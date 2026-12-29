@@ -207,3 +207,14 @@ test('admin proofs for a booking: upload (purpose payment) → attach to a payme
   await w.db.prepare("INSERT INTO admins (email, role, active, created_at) VALUES ('admin@example.com', 'primary', 1, 0) ON CONFLICT(email) DO UPDATE SET role = 'primary'").run();
   assert.equal((await w.admin('POST', '/v1/admin/book/module', { on: false })).body.on, false);
 });
+
+test('a reason in the bookings: the project\'s owner may leave it empty, a Primary Admin someone raised may not', async () => {
+  const w = await bookWorld();
+  const b = await pending(w);
+  await w.db.prepare("INSERT INTO admins (email, role, active, created_at, promoted_by) VALUES ('admin@example.com', 'primary', 1, 0, 'x@example.com') ON CONFLICT(email) DO UPDATE SET role = 'primary', promoted_by = 'x@example.com'").run();
+  assert.equal((await w.admin('POST', B(b.id, 'reject'), { version: 1, reason: '' })).body.field, 'reason');
+  await w.db.prepare("UPDATE admins SET promoted_by = NULL WHERE email = 'admin@example.com'").run();
+  const r = await w.admin('POST', B(b.id, 'reject'), { version: 1, reason: '' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.booking.status, 'rejected');
+});

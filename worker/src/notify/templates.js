@@ -687,17 +687,19 @@ export function companionInviteEmail({ name = '', booker = '', as = '', event = 
   };
 }
 
-/* a deduction from the member's wallet (§4.4): the note only when the admin marked it for them */
-export function pointsEmail({ amount, balance, note = '', url, support = null }) {
+/* a manual change in the member's wallet (§4.4), taken off or added: the note only when the admin marked it for them */
+export function pointsEmail({ amount, added = false, balance, note = '', url, prefs = false, support = null }) {
+  const title = added ? 'اتضاف لنقطك' : 'اتخصم من نقطك';
   return {
-    subject: 'اتخصم من نقطك – ' + BRAND,
+    subject: title + ' – ' + BRAND,
     ...layout({
       audience: 'member',
       kicker: 'نقطك',
-      heading: 'اتخصم من نقطك',
-      intro: 'اتخصم من رصيد نقطك في الموسم الحالي.',
-      facts: [['اتخصم', digits(amount) + ' نقطة'], ['رصيدك دلوقتي (وقت الإرسال)', digits(balance) + ' نقطة']].concat(note ? [['السبب', clip(note, 200)]] : []),
+      heading: title,
+      intro: added ? 'خدام الخدمة ضافوا نقط لرصيدك في الموسم الحالي.' : 'اتخصم من رصيد نقطك في الموسم الحالي.',
+      facts: [[added ? 'اتضاف' : 'اتخصم', digits(amount) + ' نقطة'], ['رصيدك دلوقتي (وقت الإرسال)', digits(balance) + ' نقطة']].concat(note ? [['السبب', clip(note, 200)]] : []),
       link: { label: 'شوف نقطك', url },
+      prefs,
       support,
       why: WHY.security
     })
