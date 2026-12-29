@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "social.stathanasiosyouthsafaga.athanasius_app",
+      "sha256_cert_fingerprints": ["68:8E:AC:AB:64:63:47:82:29:85:A6:43:40:7C:61:4D:F2:30:C2:71:42:D7:3D:F8:67:A0:02:97:98:36:45:0E"]
+    }
+  }
+]

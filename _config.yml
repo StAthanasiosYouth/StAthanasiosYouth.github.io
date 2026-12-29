@@ -12,6 +12,13 @@ exclude:
   - CLAUDE.md
   - node_modules
   - worker
+  # the Android app (Flutter source); the public download page is separate
+  - mobile
   # «خبزنا اليومي» P3: P2's registry (the D1 seed) has the owner's file names and research notes; the site reads
   # daily-bread/data/saints.json (published from the admin) instead
   - daily-bread/saints
+
+# Jekyll leaves out names that begin with a dot. This one tells Android that the site's links belong to our app
+# (mobile/android/app/src/main/AndroidManifest.xml, LinkActivity).
+include:
+  - .well-known
