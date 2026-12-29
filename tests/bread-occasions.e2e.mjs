@@ -191,6 +191,29 @@ test('P5b: a saint\'s day praise shows whole in «نحب نفكّرك» (owner: 
   await ctx.close();
 });
 
+test('«نحب نفكّرك» on a wide screen: under the reading, two stanzas a row; on a phone: between «قريت» and the reminder', async () => {
+  const box = page => page.evaluate(() => Object.fromEntries(Object.entries({ paper: '.br-paper', med: '.br-med', done: '.br-done', feast: '.br-feast', remind: '.br-card:has(.br-remind)', st1: '.br-feast__st', st2: '.br-feast__st + .br-feast__st' })
+    .map(([k, q]) => { const r = document.querySelector(q).getBoundingClientRect(); return [k, { x: Math.round(r.left), y: Math.round(r.top), b: Math.round(r.bottom) }]; })));
+  let { page, ctx, errors } = await open('2027-05-01', { width: 1440, height: 900 });
+  await page.waitForSelector('.br-feast__praise--full .br-feast__st', { timeout: 10000 });
+  let b = await box(page);
+  assert.equal(b.feast.x, b.paper.x, 'the reading\'s own column');
+  assert.ok(b.feast.y >= b.paper.b && b.feast.y - b.paper.b < 40, 'right under the reading');
+  assert.equal(b.med.y, b.paper.y);
+  assert.equal(b.st1.y, b.st2.y, 'two stanzas a row');
+  assert.ok(b.st1.x > b.st2.x, 'the first on the right');
+  assert.ok(await noScroll(page) <= 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  ({ page, ctx, errors } = await open('2027-05-01'));
+  await page.waitForSelector('.br-feast__praise--full .br-feast__st', { timeout: 10000 });
+  b = await box(page);
+  assert.ok(b.done.b < b.feast.y && b.feast.b < b.remind.y, 'the phone order');
+  assert.equal(b.st1.x, b.st2.x, 'one stanza a row');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('P5b seasons: a Kiahk day with no saint\'s card → «نحب نفكّرك» carries «يا م ر ي م» whole; a day in no season → nothing', async () => {
   let { page, ctx, errors } = await open('2026-12-20');
   await page.waitForSelector('.br-feast--season .br-feast__st', { timeout: 10000 });

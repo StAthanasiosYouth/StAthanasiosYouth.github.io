@@ -1598,6 +1598,33 @@ html.ot-open { overflow: hidden; }
 @media (min-width: 980px) {
   .br-main { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 }
+
+/* «نحب نفكّرك» (owner 2026-12-29). Phones: one column, the card between «قريت قراءة النهارده» and the reminder. */
+@media (max-width: 979.98px) {
+  .br-side--day { display: contents; }
+  .br-side--feast { order: 1; }
+  .br-side--day > :last-child { order: 2; }
+}
+/* Wide screens: the card under the reading, in the wide column, its praise two stanzas a row (read right, then left). */
+@media (min-width: 980px) {
+  .br-main:has(> .br-side--feast) { grid-template-rows: auto 1fr; }
+  .br-main:has(> .br-side--feast) > .br-side--read { position: static; }
+  .br-side--feast { grid-column: 1; grid-row: 2; position: static; }
+  /* the day's column goes with the praise: it scrolls to its own end, then stays (it may be taller than the screen) */
+  .br-main:has(> .br-side--feast) > .br-side--day {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: end;
+    top: auto;
+    bottom: 24px;
+    min-height: calc(100vh - 100px);
+  }
+  .br-side--feast .br-feast__praise--full { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .br-side--feast .br-feast__praise--full > :not(.br-feast__st) { grid-column: 1 / -1; }
+  .br-side--feast .br-feast__st:nth-child(3) { border-top: 0; }
+  /* an odd last stanza stands alone in the middle */
+  .br-side--feast .br-feast__st:nth-child(even):nth-last-child(2) { grid-column: 1 / -1; }
+}
 .oc-more__w small { color: var(--text-2); font-size: .8rem; line-height: 1.6; }
 .oc-more__w small:first-child { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-hi); font-weight: 800; }
 .oc-more__w small .icon { width: 15px; height: 15px; }

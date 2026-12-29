@@ -321,10 +321,15 @@ function signature() {
   return `<footer class="br-sig"><img src="${IMG.logo}" width="92" height="92" alt="خبزنا اليومي"><p><b>إعداد وإشراف أسرة البابا أثناسيوس الرسولي للشباب</b><br>كنيسة أبي سيفين بسفاجا</p></footer>`;
 }
 
+/*
+ * Wide screens (owner 2026-12-29): «نحب نفكّرك» and its long praise sit under the reading, in the wide column, not at
+ * the end of the narrow one. Phones keep the one column and its order (bread.css, .br-side--day / .br-side--feast).
+ */
 function renderToday() {
   const i = S.info;
+  const card = feast();
   const late = i.late && i.firstDay ? `<p class="br-note" data-d="0"><span class="br-note__ic">${bi('sun')}</span><span><b>أهلاً بيك في «${esc(bareName(S.program.name))}» 🤍</b><br>البرنامج بدأ من ${AR(i.lateBy)} يوم، فهتشارك في الـ${AR(i.ofDays)} يوم الباقيين. كل يوم كلمة جديدة ليك إنت.</span></p>` : '';
-  return `${topbar()}<main id="main">${dawn()}<div class="br-main"><div class="br-side br-side--read">${late}${paper()}</div><div class="br-side">${meditation()}${question()}${done()}${feast()}${remindTeaser()}</div></div>${signature()}</main>${tabbar('today')}`;
+  return `${topbar()}<main id="main">${dawn()}<div class="br-main"><div class="br-side br-side--read">${late}${paper()}</div><div class="br-side br-side--day">${meditation()}${question()}${done()}${remindTeaser()}</div>${card ? `<div class="br-side br-side--feast">${card}</div>` : ''}</div>${signature()}</main>${tabbar('today')}`;
 }
 
 /* ---------------- P5: the «كنيستنا» tab, the pictures, the full praise ---------------- */
