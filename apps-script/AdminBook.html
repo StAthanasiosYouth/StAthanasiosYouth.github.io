@@ -1142,9 +1142,9 @@
         fact('ملاحظة الأدمن', b.adminNote || null),
         fact('سبب الرفض', b.rejectReason || null),
         fact('سبب الإلغاء', b.cancelReason || null),
-        fact('اتأكد فوق العدد', b.capOverride ? String(b.capOverride.reason || b.capOverride) : null),
+        fact('اتأكد فوق العدد', b.capOverride ? String(b.capOverride.reason || (b.capOverride.by ? 'من غير سبب — ' + b.capOverride.by : b.capOverride)) : null),
         b.age && b.age.booker != null ? fact('سن الحاجز يوم الفعالية', ar(b.age.booker) + (b.age.source === 'admin' ? ' (من الأدمن)' : '')) : null,
-        b.age && b.age.override ? fact('تجاوز شرط السن', String(b.age.override.reason || '') + (b.age.override.by ? ' — ' + b.age.override.by : '')) : null,
+        b.age && b.age.override ? fact('تجاوز شرط السن', String(b.age.override.reason || 'من غير سبب') + (b.age.override.by ? ' — ' + b.age.override.by : '')) : null,
         b.age && b.age.ruleChanged ? fact('شروط السن', 'شروط السن اتغيرت بعد الحجز ده') : null,
         b.age && b.age.dobChanged ? fact('تنبيه السن', 'السن اتغير بعد الحجز ده: تاريخ ميلاد الحساب اتصحح. راجعه قبل التأكيد.') : null,
         b.age && b.age.mismatch ? fact('تنبيه السن', 'تاريخ الميلاد في الحجز مختلف عن الحساب المربوط.') : null,
@@ -1207,6 +1207,7 @@
       A.clearFieldErrors(scope);
       sticky = Object.assign({}, sticky, extra || {});
       var plan = options.prepare(sticky);
+      if (plan.errors && A.reasonFree()) plan.errors = plan.errors.filter(function (e) { return e.field !== 'reason' && e.field !== 'dueReason'; });
       if (plan.errors && plan.errors.length) {
         showErrors(plan.errors, box);
         return;
@@ -1256,7 +1257,7 @@
         var why = A.textInput('', { max: 200, placeholder: 'مثلاً: الباقي هيدفعه في الرحلة' });
         var force = el('button', { class: 'btn btn--primary', type: 'button', 'data-act': 'override' }, 'أكّد برضه');
         force.addEventListener('click', function () {
-          if (!why.value.trim()) {
+          if (!why.value.trim() && !A.reasonFree()) {
             A.fail(new Error(JSON.stringify({ appError: 1, message: 'سبب التأكيد برضه: اكتب السبب' })), box);
             return;
           }
@@ -1266,7 +1267,7 @@
           el('p', { class: 'book-warn__title', text: error.parsed.message || 'الحجز مينفعش يتأكد كده.' }),
           warningList(reply.warnings),
           reply.left !== undefined && reply.left !== null ? el('p', { class: 'field__hint', text: 'فاضل ' + ar(Math.max(0, reply.left)) + ' مكان بس.' }) : null,
-          A.field(age && !pay && !cap ? 'سبب تجاوز شرط السن' : 'سبب التأكيد برضه', why, age && !pay && !cap ? 'محتاج صلاحية «يدير · الحجوزات». السبب بيتسجل في سجل الحجز ويوصل كإشعار.' : pay ? 'زي «تأكيد من غير ما الدفع يكمل»: السبب بيتسجل مع التأكيد.' : 'السبب بيتسجل مع التأكيد فوق العدد.'),
+          A.field(A.reasonLabel(age && !pay && !cap ? 'سبب تجاوز شرط السن' : 'سبب التأكيد برضه'), why, age && !pay && !cap ? 'محتاج صلاحية «يدير · الحجوزات». السبب بيتسجل في سجل الحجز ويوصل كإشعار.' : pay ? 'زي «تأكيد من غير ما الدفع يكمل»: السبب بيتسجل مع التأكيد.' : 'السبب بيتسجل مع التأكيد فوق العدد.'),
           el('div', { class: 'actions' }, force));
         extraBox.hidden = false;
         extraBox.scrollIntoView({ block: 'center', behavior: A.reducedMotion() ? 'auto' : 'smooth' });
@@ -1527,7 +1528,7 @@
     var touched = false;
     var due = numberInput(K.quote(pricing, b.requested), '');
     var dueReason = A.textInput('', { max: 200, placeholder: 'مثلاً: خصم إخوات' });
-    var reasonField = A.field('سبب تغيير المطلوب', dueReason, 'المطلوب مختلف عن السعر: السبب بيتسجل');
+    var reasonField = A.field(A.reasonLabel('سبب تغيير المطلوب'), dueReason, 'المطلوب مختلف عن السعر: السبب بيتسجل');
     var counts = countsBlock(pricing, b.requested || {}, sync);
     var quoteLine = el('p', { class: 'field__hint' });
     var capLine = el('p', { class: 'field__hint' });
@@ -1618,7 +1619,7 @@
       intro: 'الطلب بيترفض ومش بياخد مكان. لو استلمنا فلوس، بتتسجل الأول والحجز بيروح «مرتجعات مطلوبة».',
       label: 'رفض الطلب',
       kind: 'danger',
-      nodes: [A.field('السبب', el('div', {}, picks, reason)), A.field('استلمنا فلوس؟', got.node), money_.node],
+      nodes: [A.field(A.reasonLabel('السبب'), el('div', {}, picks, reason)), A.field('استلمنا فلوس؟', got.node), money_.node],
       prepare: function (extra) {
         var errors = [];
         if (!reason.value.trim()) errors.push({ field: 'reason', message: 'اختار سبب أو اكتبه' });
@@ -1706,7 +1707,7 @@
       title: 'رفض طلب الدفع: ' + b.ref,
       intro: 'المشترك هيشوف السبب في صفحة حجزه ويقدر يبعت طلب تاني. الحجز نفسه مبيتغيرش.',
       label: 'ارفض الطلب',
-      nodes: [A.field('السبب (بيظهر للمشترك)', why)],
+      nodes: [A.field(A.reasonLabel('السبب (بيظهر للمشترك)'), why)],
       prepare: function () {
         var reason = why.value.trim();
         return { errors: reason.length < 2 ? [{ field: 'reason', message: 'اكتب السبب' }] : [], path: '/v1/admin/book/claims/' + enc(c.id) + '/reject', body: { reason: reason }, key: 'rej-' + c.id };
@@ -1733,7 +1734,7 @@
       intro: 'الصف بيفضل في السجل متشطب عليه ومبيتحسبش. لو المبلغ غلط: الغيه وسجّل الصح.',
       label: 'إلغاء الدفعة',
       kind: 'danger',
-      nodes: [A.field('السبب', why)],
+      nodes: [A.field(A.reasonLabel('السبب'), why)],
       prepare: function () {
         var errors = why.value.trim() ? [] : [{ field: 'reason', message: 'اكتب سبب الإلغاء' }];
         var body = { reason: why.value.trim() };
@@ -1783,7 +1784,7 @@
       title: 'تعديل ' + b.ref,
       intro: 'تغيير العدد بيتراجع على الأماكن الفاضية. تغيير المطلوب محتاج سبب وبيتسجل في «تغييرات المطلوب».',
       label: 'حفظ',
-      nodes: [counts.node, el('div', { class: 'actions' }, suggest), A.field('المطلوب', due), A.field('السبب', reason, 'مطلوب لو المطلوب اتغير'),
+      nodes: [counts.node, el('div', { class: 'actions' }, suggest), A.field('المطلوب', due), A.field(A.reasonLabel('السبب'), reason, 'مطلوب لو المطلوب اتغير'),
         names ? A.field('الأسماء', names, 'اسم في كل سطر') : null, A.field('ملاحظة الأدمن', note, 'للأدمن بس')],
       prepare: function (extra) {
         var actual = counts.value();
@@ -1850,7 +1851,7 @@
       intro: 'الحجز بيتلغي ومكانه بيفضى. المدفوع ' + money(paid) + ': تقدر تخصم منه رسوم (افتراضي صفر) والباقي بيبقى مرتجع مطلوب.',
       label: 'إلغاء الحجز',
       kind: 'danger',
-      nodes: [A.field('السبب', reason), A.field('المبلغ اللي هيتخصم', retain, 'من صفر لحد ' + money(paid)), line],
+      nodes: [A.field(A.reasonLabel('السبب'), reason), A.field('المبلغ اللي هيتخصم', retain, 'من صفر لحد ' + money(paid)), line],
       prepare: function () {
         var errors = K.checkCancel({ reason: reason.value, retain: retain.value, paid: paid });
         var body = { version: b.version, reason: reason.value.trim(), retain: K.amountOf(retain.value) };
@@ -1944,7 +1945,7 @@
     var touched = false;
     var due = numberInput('', '');
     var dueReason = A.textInput('', { max: 200, placeholder: 'مثلاً: خصم' });
-    var reasonField = A.field('سبب تغيير المطلوب', dueReason);
+    var reasonField = A.field(A.reasonLabel('سبب تغيير المطلوب'), dueReason);
     var fake = { id: '', servantId: '', servantName: '', createdAt: '' };
     // the money received with it (cash from the servant): recorded now whether it is confirmed now or later
     var first = free ? null : payBlock({ kind: 'payment', booking: fake, event: ev, legend: 'الفلوس اللي اتسلمت (اختياري)', noNote: true, amountHint: 'فاضي = من غير دفعة دلوقتي' });
@@ -2082,7 +2083,7 @@
       intro: 'كل الطلبات الجديدة (' + ar(counts.pending || 0) + ') والحجوزات المؤكدة (' + ar(counts.confirmed || 0) + ') هتتلغي مرة واحدة، من غير خصم، وكل اللي دفع هيظهر في «مرتجعات مطلوبة». الخطوة دي مبترجعش.',
       label: 'إلغاء كل الحجوزات',
       kind: 'danger',
-      nodes: [A.field('السبب', reason, 'بيتسجل على كل حجز'), A.field('التأكيد', word, 'اكتب كلمة «إلغاء» علشان تتأكد')],
+      nodes: [A.field(A.reasonLabel('السبب'), reason, 'بيتسجل على كل حجز'), A.field('التأكيد', word, 'اكتب كلمة «إلغاء» علشان تتأكد')],
       back: function () { A.closeSheet(); },
       prepare: function () {
         var errors = [];

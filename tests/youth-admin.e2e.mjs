@@ -38,7 +38,7 @@ const fake = {
   reset(mode = 'on') {
     this.mode = mode;
     this.calls = [];
-    this.people = [person({ id: 'p-bbbbbbbb', name: 'سارة عادل نبيل', email: 'sara@example.com', phone: '01112345678', eligibility: { state: 'guest', source: 'auto', soon: false, leavesAt: null, override: null }, balance: 40 })];
+    this.people = [person({ id: 'p-bbbbbbbb', name: 'سارة عادل نبيل', email: 'sara@example.com', phone: '01112345678', eligibility: { state: 'guest', source: 'auto', soon: false, leavesAt: null, override: null }, balance: 40, frozen: 40 })];
     this.points = {};
     this.orders = [{ id: 'r-0000000001', itemName: 'كتاب هدية', cost: 30, status: 'pending', person: 'مينا زكريا', requestedAt: Date.now(), emailChangedRecently: true, next: ['approved', 'fulfilled', 'cancelled'] }];
     this.gradedWith = null;
@@ -128,6 +128,7 @@ async function handle(request) {
     if (!m[2]) return json(200, fake.sheet(m[1]));
     if (m[2] === 'view-password') return json(200, { ok: true, password: 'CURR-ENTP-ASS2' });
     if (m[2] === 'reset-password') return json(200, { ok: true, password: 'NEWW-PASS-WRD3' });
+    if (m[2] === 'points' && method === 'GET') return json(200, fake.log);
     if (m[2] === 'points') {
       const p = fake.people.find(x => x.id === m[1]);
       p.balance += body.amount;
@@ -307,17 +308,146 @@ test('the sheet: viewing and resetting are separate; a reset needs its reason on
   await page.waitForSelector('[data-act="youth-points"]', { timeout: 8000 });
   await click(page, '[data-act="youth-points"]');
   await page.waitForSelector('#sheet[open] [data-act="youth-save"]');
-  const fields = await page.$$('#sheet .form input');
-  await fields[0].type('-20');
-  await fields[1].type('خصم');
+  const inputs = () => page.$$('#sheet .form input.input');
+  const button = () => page.$eval('#sheet [data-act="youth-save"]', b => b.textContent.trim());
+  const empty = () => page.evaluate(() => { document.querySelectorAll('#sheet .form input.input')[0].value = ''; });
+  assert.match(await textOf(page, '[data-youth-now]'), /٧٠\s*نقطة معاه دلوقتي/);
+  await (await inputs())[0].type('٣٠');
+  assert.match(await page.$eval('[data-youth-after]', n => n.textContent), /٧٠ ← هيبقى ١٠٠/);
+  assert.equal(await button(), 'زوّد ٣٠ نقطة');
+  mkdirSync(`${ROOT}tools/.cache/youth-admin`, { recursive: true });
+  await page.waitForFunction(() => document.querySelector('#sheet').getAnimations({ subtree: true }).every(a => a.playState !== 'running'), { timeout: 8000 }).catch(() => {});
+  await page.screenshot({ path: `${ROOT}tools/.cache/youth-admin/points-add-phone.png` });
+  await empty();
+  await page.evaluate(() => document.querySelector('#sheet .seg input[value="cut"]').click());
+  await (await inputs())[0].type('90');
+  assert.match(await page.$eval('[data-youth-after]', n => n.textContent), /مينفعش تخصم/);
+  await saveSheet(page);
+  assert.ok(!fake.calls.some(c => c.path.endsWith('/points')), 'more than the balance is never sent');
+  await empty();
+  await (await inputs())[0].type('20');
+  await (await inputs())[1].type('خصم');
+  assert.equal(await button(), 'اخصم ٢٠ نقطة');
+  await page.evaluate(() => [...document.querySelectorAll('#sheet .check--toggle')].find(n => n.textContent.includes('ابعتله إيميل')).querySelector('input').click());
   await saveSheet(page);
   await page.waitForFunction(() => document.querySelector('[data-youth-balance]') && /٥٠/.test(document.querySelector('[data-youth-balance]').innerText), { timeout: 8000 });
   const sent = fake.calls.find(c => c.path.endsWith('/points'));
   assert.equal(sent.body.amount, -20);
+  assert.deepEqual([sent.body.email, sent.body.notePublic], [false, false]);
   assert.match(sent.body.key, /^[A-Za-z0-9_-]{8,64}$/);
   assert.ok(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'no sideways scroll on a phone');
   assert.deepEqual(problems, []);
   await context.close();
+});
+
+test('سجل النقط: where the points came from, who gave them and why; the owner may leave the reason empty', async () => {
+  fake.reset();
+  const at = Date.UTC(2026, 11, 28, 17);
+  const season = { name: 'الموسم الأول', active: true };
+  const row = x => ({ kind: 'manual', title: '', note: '', notePublic: false, open: false, season, ...x });
+  fake.log = {
+    ok: true, person: { id: 'p-bbbbbbbb', name: 'سارة' }, balance: 93, more: false, sums: { comp: 8, attendance: 5, admin: 100, transfer: 0, store: -20 },
+    entries: [
+      row({ id: '1', at, amount: 70, after: 93, from: 'admin', open: true, by: { name: 'مينا زكريا', email: 'owner@example.com', role: 'founder' } }),
+      row({ id: '2', at: at - 36e5, amount: -20, after: 23, kind: 'spend', from: 'store', title: 'كتاب هدية', by: { name: '', email: '', role: 'self' } }),
+      row({ id: '3', at: at - 864e5, amount: 30, after: 43, from: 'admin', note: 'ساعد في تجهيز الحفلة', by: { name: 'بيشوي عادل', email: 'servant@example.com', role: 'admin' } }),
+      row({ id: '4', at: at - 1728e5, amount: 5, after: 13, from: 'attendance', note: 'حضور اجتماع الأحد 2026-12-27', by: { name: 'بيشوي عادل', email: 'servant@example.com', role: 'admin' } }),
+      row({ id: '5', at: at - 2592e5, amount: 8, after: 8, kind: 'competition', from: 'comp', title: 'مسابقة الكتاب', by: { name: '', email: '', role: 'system' } })
+    ]
+  };
+  for (const [name, viewport] of [['desktop', { width: 1366, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const { context, page, problems } = await open(viewport);
+    await goYouth(page);
+    await page.evaluate(() => { A.compYouth.view = 'person'; A.compYouth.id = 'p-bbbbbbbb'; A.render(); });
+    await page.waitForSelector('[data-act="youth-points-log"]', { timeout: 8000 });
+    await new Promise(r => setTimeout(r, 2500));
+    await page.$eval('.y8-points', n => n.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${ROOT}tools/.cache/youth-admin/log-card-${name}.png` });
+    await click(page, '[data-act="youth-points-log"]');
+    await page.waitForSelector('#sheet[open] [data-youth-log] li');
+    const text = await sheetText(page);
+    for (const words of [/٩٣/, /بيشوي عادل \(أدمن\)/, /السبب: ساعد في تجهيز الحفلة/, /من غير سبب مكتوب/, /مسابقة: مسابقة الكتاب/, /طلب من المتجر: كتاب هدية/, /حضور اجتماع الأحد/]) assert.match(text, words);
+    await new Promise(r => setTimeout(r, 1200));
+    await page.screenshot({ path: `${ROOT}tools/.cache/youth-admin/log-${name}.png` });
+    assert.ok(await page.$eval('#sheet .y8-log__seg', n => n.offsetHeight >= 36 && n.scrollHeight <= n.offsetHeight + 2), 'the filter is whole');
+    await page.evaluate(() => document.querySelector('#sheet .y8-log__seg input[value="admin"]').click());
+    assert.equal((await page.$$('#sheet .y8-log')).length, 2, 'the filter: from an admin only');
+    assert.ok(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'no sideways scroll');
+    // the reason: asked of a Primary Admin that was raised, optional for the owner
+    for (const founder of [false, true]) {
+      await page.evaluate(f => { A.access = { enforce: true, primary: true, founder: f, perms: {} }; }, founder);
+      await page.evaluate(() => A.closeSheet());
+      await page.waitForFunction(() => !document.querySelector('#sheet').open);
+      await page.evaluate(() => A.render());
+      await page.waitForSelector('[data-act="youth-points"]');
+      await click(page, '[data-act="youth-points"]');
+      await page.waitForSelector('#sheet[open] [data-youth-now]');
+      assert.equal(/السبب \(اختياري\)/.test(await sheetText(page)), founder);
+      await page.type('#sheet input[placeholder="مثلاً ٥٠"]', '5');
+      const before = fake.calls.length;
+      await saveSheet(page);
+      await new Promise(r => setTimeout(r, 700));
+      assert.equal(fake.calls.slice(before).some(c => c.method === 'POST' && c.path.endsWith('/points')), founder);
+      await page.evaluate(() => { A.dirty = false; });
+    }
+    assert.deepEqual(problems, []);
+    await context.close();
+  }
+});
+
+test('points outside the service\'s age: the window says whether they will be open, by who is asking', async () => {
+  fake.reset();
+  const real = fake.sheet;
+  try {
+    for (const [primary, words] of [[true, /كأدمن أساسي بتبقى مفتوحة له/], [false, /هتبقى متجمدة/]]) {
+      fake.sheet = function (id) {
+        const d = real.call(fake, id);
+        return { ...d, points: { ...d.points, balance: 110, locked: true, open: 70, frozen: false }, can: { ...d.can, openPoints: primary } };
+      };
+      for (const [name, viewport] of [['desktop', { width: 1366, height: 900 }], ['phone', { width: 390, height: 1000 }]]) {
+        const { context, page, problems } = await open(viewport);
+        await goYouth(page);
+        await page.evaluate(() => { A.compYouth.view = 'person'; A.compYouth.id = 'p-bbbbbbbb'; A.render(); });
+        await page.waitForSelector('[data-youth-open]', { timeout: 8000 });
+        assert.match(await textOf(page, '[data-youth-open]'), /٧٠ منها مفتوحة له يطلب بيها، و٤٠ متجمدة/);
+        await page.waitForFunction(() => !document.querySelector('.intro, [data-intro]'), { timeout: 12000 }).catch(() => {});
+        await new Promise(r => setTimeout(r, 2500));
+        await page.$eval('.y8-points', n => n.scrollIntoView({ block: 'center' }));
+        await page.screenshot({ path: `${ROOT}tools/.cache/youth-admin/points-card-${name}-${primary ? 'primary' : 'admin'}.png` });
+        await click(page, '[data-act="youth-points"]');
+        await page.waitForSelector('#sheet[open] [data-youth-after]');
+        assert.match(await sheetText(page), words);
+        assert.match(await textOf(page, '[data-youth-now]'), /١١٠\s*نقطة معاه دلوقتي/);
+        await new Promise(r => setTimeout(r, 1200));
+        await page.screenshot({ path: `${ROOT}tools/.cache/youth-admin/points-window-${name}-${primary ? 'primary' : 'admin'}.png` });
+        assert.ok(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'no sideways scroll');
+        assert.deepEqual(problems, []);
+        await context.close();
+      }
+    }
+    // everything frozen: the number still shows, on the card, by the name and in the window
+    fake.sheet = function (id) {
+      const d = real.call(fake, id);
+      return { ...d, points: { ...d.points, balance: 40, locked: true, open: 0, frozen: true } };
+    };
+    const { context, page, problems } = await open();
+    await goYouth(page);
+    await page.evaluate(() => { A.compYouth.view = 'person'; A.compYouth.id = 'p-bbbbbbbb'; A.render(); });
+    await page.waitForSelector('[data-youth-open]', { timeout: 8000 });
+    assert.match(await textOf(page, '[data-youth-balance]'), /٤٠[\s\S]*متجمد/);
+    assert.match(await textOf(page, '[data-youth-has]'), /معاه ٤٠ نقطة · متجمدة/);
+    await new Promise(r => setTimeout(r, 2500));
+    await page.screenshot({ path: `${ROOT}tools/.cache/youth-admin/points-frozen-top.png` });
+    await click(page, '[data-act="youth-points"]');
+    await page.waitForSelector('#sheet[open] [data-youth-now]');
+    assert.match(await textOf(page, '[data-youth-now]'), /٤٠[\s\S]*كلها متجمدة/);
+    await new Promise(r => setTimeout(r, 1200));
+    await page.screenshot({ path: `${ROOT}tools/.cache/youth-admin/points-frozen-window.png` });
+    assert.deepEqual(problems, []);
+    await context.close();
+  } finally {
+    fake.sheet = real;
+  }
 });
 
 test('seasons: the preview shows frozen points apart; review list; settings; export', async () => {

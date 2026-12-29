@@ -26,6 +26,7 @@ Approved by the owner 2026-12-24. Look: `shots/` (approved mock-ups; `preview/` 
 | «سجّل حد بالاسم» in the admin | Still works: a note that they came. No points |
 | The store | Open to look at. An order is refused, by the page and the server, because they have no points |
 | Points they already had | Frozen, not deleted |
+| Points a Primary Admin gives by hand («تعديل نقاط»; owner, 2026-12-29) | Usable: the store takes orders up to them, everything else stays frozen. Any Primary Admin, no other admin. `points_ledger.always_open`, `worker/src/points/wallet.js`. Not for servants |
 | Everything else | As for any member: every notification, competitions and results, plays, daily bread. A trip goes by its own ages. No page calls them a guest |
 
 The words are written once, in `ageLock()`: `under`, `over`, and `held` (an admin's choice, or no birth date: no promise of a day).

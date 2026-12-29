@@ -649,8 +649,8 @@ view groups the masked codes with «نسخ كل الرسايل» per bucket.
   row, idemKey `adj:<adjustKey>`, logged.
 - The ledger is append-only. There is no editable balance.
 - Phase 5B (Worker): auto-graded points are credited at submit, manual points when graded, display held until
-  the result is visible (§20). A manual **deduction** emails the member (note shown only when the admin ticks
-  «يظهر للمخدوم», a new field); additions and transfers don't (`docs/MEMBER-NOTIFICATIONS-PLAN.md` §4.4).
+  the result is visible (§20). A manual change, up or down, emails the member when the admin leaves «ابعتله إيميل»
+  on (owner 2026-12-29; note shown only when ticked); transfers don't (`docs/MEMBER-NOTIFICATIONS-PLAN.md` §4.4).
 
 ## 9. Store (Phase 3)
 

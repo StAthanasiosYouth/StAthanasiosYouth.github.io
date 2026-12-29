@@ -4407,6 +4407,10 @@
 
   A.access = null;
 
+  /* owner 2026-12-29: the project's owner (the original Primary Admin) may leave any reason empty; a raised Primary Admin may not */
+  A.reasonFree = function () { return !!(A.access && A.access.founder); };
+  A.reasonLabel = function (label) { return label + (A.reasonFree() ? ' (اختياري)' : ''); };
+
   /* may this admin open this tab? (the area itself is A.allowed) */
   A.allowedSub = function (key) {
     var a = A.access;
@@ -4446,8 +4450,8 @@
   A.loadAccess = function (changed) {
     return A.call('apiAdminMe').then(function (me) {
       if (!me || !me.perms) return;
-      if (A.viewing) { A.viewing.real = { enforce: !!me.enforce, primary: !!me.primary, perms: me.perms }; return; }
-      A.access = { enforce: !!me.enforce, primary: !!me.primary, perms: me.perms };
+      if (A.viewing) { A.viewing.real = { enforce: !!me.enforce, primary: !!me.primary, founder: !!me.founder, perms: me.perms }; return; }
+      A.access = { enforce: !!me.enforce, primary: !!me.primary, founder: !!me.founder, perms: me.perms };
       A.gamesCorner(!!(me.modules && me.modules.games));
       // first load: an admin without the content starts at their own work, not on «الرئيسية»
       if (!A.allowed(A.area) || (!changed && A.area === 'home' && A.homeArea() !== 'home')) A.go(A.homeArea());
@@ -6445,7 +6449,7 @@
   function adoptMe(state) {
     var me = state && state.platform && state.platform.me;
     A.lookFor(state && state.user, me && me.prefs);
-    if (me && me.perms && !A.viewing) A.access = { enforce: !!me.enforce, primary: !!me.primary, perms: me.perms };
+    if (me && me.perms && !A.viewing) A.access = { enforce: !!me.enforce, primary: !!me.primary, founder: !!me.founder, perms: me.perms };
   }
 
   A.start = function (preloaded) {

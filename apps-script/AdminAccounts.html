@@ -37,7 +37,7 @@
     'acct.new': 'الحساب اتعمل', 'acct.welcome': 'رسالة الترحيب', 'acct.pw': 'باسورد جديد', 'acct.email': 'الإيميل اتغير', 'acct.dev': 'دخول من جهاز جديد', 'acct.age': 'قرب يخرج من السن', 'acct.rec1': 'استرجاع الحساب',
     'book.received': 'الحجز وصل', 'book.confirmed': 'الحجز اتأكد', 'book.rejected': 'الحجز اترفض', 'book.cancelled': 'الحجز اتلغى', 'book.due': 'فاضل فلوس على الحجز', 'book.reminder': 'تذكير بالفعالية',
     'pay.recorded': 'دفعة اتسجلت', 'pay.request': 'طلب دفع', 'pay.voided': 'دفعة اتلغت',
-    'res.result': 'نتيجة مسابقة', 'res.done': 'المشاركة وصلت', 'res.points': 'نقاط مسابقة', 'res.correction': 'تصحيح نتيجة', 'pts.deduct': 'خصم نقاط',
+    'res.result': 'نتيجة مسابقة', 'res.done': 'المشاركة وصلت', 'res.points': 'نقاط مسابقة', 'res.correction': 'تصحيح نتيجة', 'pts.deduct': 'خصم نقاط', 'pts.add': 'إضافة نقاط',
     'store.requested': 'طلب من المتجر', 'store.approved': 'الطلب جاهز', 'store.cancelled': 'الطلب اتلغى'
   };
   var MAIL = { queued: 'مستني', sending: 'بيتبعت', sent: 'اتبعت', failed: 'هيتعاد', dead: 'فشل', deferred: 'مؤجل', expired: 'انتهى', superseded: 'اتلغى', suppressed: 'اتمنع' };
@@ -69,6 +69,7 @@
   /*
    * One small form in the editor: fields + reason, sent once; the server's answer redraws the sheet.
    * fields: [{ key, label, input (.value), hint }]. reason: the mandatory reason field.
+   * check(body): what is wrong, in words, before anything is sent. ready(save): the save button, once it exists.
    */
   function formSheet(options) {
     var box = A.errorBox();
@@ -78,6 +79,9 @@
       var body = options.extra ? options.extra() : {};
       options.fields.forEach(function (f) { body[f.key] = f.get ? f.get() : f.input.value; });
       if (reason) body.reason = reason.value.trim();
+      box.hidden = true;
+      var wrong = options.check ? options.check(body) : '';
+      if (wrong) { A.fail(new Error(wrong), box, { fields: false }); return; }
       A.withBusy(save, api('POST', options.path, body)).then(function (reply) {
         A.dirty = false;
         return A.closeSheet().then(function () {
@@ -93,8 +97,9 @@
       options.intro ? el('p', { class: 'note', text: options.intro }) : null,
       el('div', { class: 'form' },
         options.fields.map(function (f) { return f.node || A.field(f.label, f.input, f.hint || ''); }),
-        reason ? A.field('السبب', reason, '') : null)
+        reason ? A.field(A.reasonLabel('السبب'), reason, '') : null)
     ], A.sheetFooter(save));
+    if (options.ready) options.ready(save);
   }
 
   /* the password, on screen only; viewing changes nothing, a reset already did */
@@ -176,7 +181,7 @@
           p.isServant ? A.chip('خادم', 'info') : null,
           eligibilityChip(p),
           p.emailVerified ? null : A.chip('الإيميل مش متأكد', 'danger'),
-          p.balance ? A.chip(ar(p.balance) + ' نقطة' + (p.eligibility.state === 'guest' ? ' · متجمد' : ''), p.eligibility.state === 'guest' ? 'off' : 'info') : null,
+          p.balance ? A.chip(ar(p.balance) + ' نقطة' + (!p.frozen ? '' : p.frozen < p.balance ? ' · منها ' + ar(p.frozen) + ' متجمدة' : ' · متجمد'), p.frozen && p.frozen >= p.balance ? 'off' : 'info') : null,
           (p.flags || []).map(function (f) { return A.chip(FLAGS[f] || f, 'gold'); })),
         p.phone ? copyLine(p.phone, 'الموبايل', 'ycard__phone', 'phone') : null,
         p.email ? copyLine(p.email, 'الإيميل', 'ycard__email', 'mail') : null),
@@ -436,6 +441,62 @@
       el('div', { class: 'y8-secret' }, value, el('span', { class: 'y8-sp' }), show, hideBtn, copy, fresh));
   }
 
+  /*
+   * «سجل النقط» (owner 2026-12-29): where every point came from: a competition, attendance, an admin (which one, and the
+   * reason they wrote), the store. All seasons, the newest first, with the balance after each move.
+   */
+  var FROM = { comp: 'المسابقات', attendance: 'الحضور', admin: 'من الأدمن', transfer: 'نقل بين حسابين', store: 'المتجر' };
+  var ROLE = { founder: 'صاحب المشروع', primary: 'أدمن أساسي', admin: 'أدمن', gone: 'مش أدمن دلوقتي' };
+  function signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + ar(Math.abs(n)); }
+  function logTitle(l) {
+    if (l.from === 'attendance') return (l.note || 'نقط حضور').replace(/\d{4}-\d{2}-\d{2}/, dayText);
+    if (l.from === 'comp') return (l.kind === 'correction' ? 'تصحيح نتيجة' : 'مسابقة') + (l.title ? ': ' + l.title : '');
+    if (l.from === 'store') return (l.kind === 'refund' ? 'رجوع نقط طلب' : 'طلب من المتجر') + (l.title ? ': ' + l.title : '');
+    if (l.from === 'transfer') return (l.amount > 0 ? 'اتنقلت له من حساب ' : 'اتنقلت لحساب ') + l.title;
+    return l.amount > 0 ? 'الأدمن زوّد له نقط' : 'الأدمن خصم منه نقط';
+  }
+  function logWho(l) {
+    if (l.by.role === 'self') return 'عملها: صاحب الحساب';
+    if (l.by.role === 'system') return 'عملها: النظام';
+    return 'عملها: ' + l.by.name + ' (' + ROLE[l.by.role] + ') · ' + l.by.email;
+  }
+  function pointsLog(button, p, points) {
+    A.withBusy(button, api('GET', 'participants/' + encodeURIComponent(p.id) + '/points')).then(function (d) {
+      var only = '';
+      var shown = 20;
+      var list = el('div', { 'data-youth-log': '' });
+      var used = Object.keys(FROM).filter(function (k) { return d.entries.some(function (l) { return l.from === k; }); });
+      function paint() {
+        var rows = d.entries.filter(function (l) { return !only || l.from === only; });
+        var season = null;
+        var lis = [];
+        rows.slice(0, shown).forEach(function (l) {
+          if (l.season.name !== season) { season = l.season.name; lis.push(el('li', { class: 'y8-day', text: season + (l.season.active ? ' (الشغال دلوقتي)' : '') })); }
+          lis.push(el('li', { class: 'y8-log' + (l.amount < 0 ? ' is-cut' : '') },
+            el('b', { dir: 'auto' }, el('bdi', { class: 'y8-log__n', text: signed(l.amount) }), ' ' + logTitle(l)),
+            el('small', { dir: 'auto', text: logWho(l) }),
+            l.from === 'admin' || l.from === 'transfer' ? el('small', { class: 'y8-log__why', dir: 'auto', text: l.note ? 'السبب: ' + l.note : 'من غير سبب مكتوب' }) : null,
+            el('small', { text: longWhen(l.at) + ' · رصيده بعدها ' + ar(l.after) + (points.locked && l.open ? ' · مفتوحة له' : '') })));
+        });
+        A.fill(list,
+          lis.length ? el('ul', { class: 'y8-timeline' }, lis) : el('p', { class: 'y8-none', text: 'مفيش حركات نقط لسه.' }),
+          rows.length > shown ? el('button', { class: 'btn btn--ghost btn--small y8-more-btn', type: 'button', 'data-act': 'youth-log-more', onclick: function () { shown += 40; paint(); } }, 'اعرض كمان (' + ar(rows.length - shown) + ')') : null,
+          d.more && rows.length <= shown ? el('p', { class: 'y8-none', text: 'دي آخر ' + ar(d.entries.length) + ' حركة.' }) : null);
+      }
+      var name = A.uid('ylog');
+      var filter = used.length > 1 ? el('div', { class: 'seg p8-filter y8-log__seg', role: 'radiogroup', 'aria-label': 'مصدر النقط' }, [''].concat(used).map(function (k) {
+        return el('label', { class: 'seg__opt' }, el('input', { type: 'radio', name: name, value: k, checked: k === only, onchange: function () { only = k; shown = 20; paint(); } }), el('span', { text: k ? FROM[k] : 'الكل' }));
+      })) : null;
+      var sources = Object.keys(FROM).filter(function (k) { return d.sums[k]; });
+      paint();
+      A.openSheet('سجل النقط: ' + p.name, [
+        el('div', { class: 'y8-has' }, el('span', { class: 'y8-points__big', text: ar(d.balance) }), el('div', {}, el('b', { text: 'نقطة معاه دلوقتي' }),
+          el('small', { 'data-youth-log-sums': '', text: sources.length ? sources.map(function (k) { return FROM[k] + ' ' + signed(d.sums[k]); }).join(' · ') : 'مفيش حركات في الموسم ده' }))),
+        filter, list
+      ], [el('button', { class: 'btn btn--ghost', type: 'button', text: 'قفل', onclick: function () { A.closeSheet(); } })]);
+    }).catch(function (error) { A.fail(error); });
+  }
+
   function personBody(d) {
     var p = d.person;
     var can = d.can;
@@ -509,7 +570,7 @@
     var profile = el('section', { class: 'card p8-card card--glow y8-profile' },
       face,
       el('h2', { class: 'y8-profile__name', dir: 'auto', text: p.name }),
-      el('div', { class: 'y8-profile__tags' }, eligibilityChip(p, true), emailState, p.age != null ? A.chip(ar(p.age) + ' سنة') : null, p.emailChangedRecently ? A.chip('الإيميل اتغير من قريب', 'gold') : null),
+      el('div', { class: 'y8-profile__tags' }, eligibilityChip(p, true), emailState, p.age != null ? A.chip(ar(p.age) + ' سنة') : null, el('span', { 'data-youth-has': '' }, A.chip('معاه ' + ar(d.points.balance) + ' نقطة' + (d.points.frozen ? ' · متجمدة' : ''), 'gold')), p.emailChangedRecently ? A.chip('الإيميل اتغير من قريب', 'gold') : null),
       photoActs,
       el('dl', { class: 'y8-kv', 'data-youth-facts': '' },
         kv('key', 'رقم الحساب', p.id, el('button', { class: 'btn btn--small btn--ghost y8-pen', type: 'button', 'aria-label': 'انسخ رقم الحساب', title: 'انسخ رقم الحساب', onclick: function () { copyText(p.id, 'رقم الحساب'); } }, icon('copy')), { mono: true, ltr: true }),
@@ -557,14 +618,65 @@
 
     /* --- points --- */
     var points = d.points;
+    // what they have now is always said, frozen or not (owner 2026-12-29)
+    var held = !points.locked || !(points.balance > 0) ? '' : !points.open ? 'كلها متجمدة: محفوظة له، بس مش هيقدر يطلب بيها'
+      : points.open < points.balance ? ar(points.open) + ' منها مفتوحة له يطلب بيها، و' + ar(points.balance - points.open) + ' متجمدة' : 'مفتوحة له يطلب بيها من المتجر';
     var adjust = can.points ? el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'youth-points', onclick: function () {
-      var amount = A.textInput('', { ltr: true, max: 8, placeholder: '+50 أو -20' });
-      var note = A.textInput('', { max: 200 });
-      var show = A.checkbox('يظهر للمشترك', false, 'السبب بيظهر له في «نقاطي» وفي الإيميل لو اتخصم.');
+      /* owner 2026-12-29: add or take off (a plain number, never a signed one), what the balance becomes, and a
+         separate choice to tell the member by email */
+      var saveButton = null;
+      var way = A.segmented([{ value: 'add', label: 'زوّد نقاط', icon: 'plus' }, { value: 'cut', label: 'اخصم نقاط', icon: 'minus' }], 'add', 'زوّد ولا اخصم', preview);
+      way.classList.add('y8-way');
+      var amount = A.textInput('', { max: 9, inputmode: 'numeric', placeholder: 'مثلاً ٥٠' });
+      amount.setAttribute('autocomplete', 'off');
+      var note = A.textInput('', { max: 200, placeholder: 'مثلاً: حضور الرحلة' });
+      var show = A.checkbox('السبب يظهر للمشترك', false, 'في «نقاطي»، وفي الإيميل لو بعتّه. من غيرها السبب للخدام بس.');
+      var mail = A.checkbox('ابعتله إيميل', true, 'على ' + p.email + ': اتضاف أو اتخصم كام، ورصيده بقى كام.');
+      var after = el('p', { class: 'y8-after', 'data-youth-after': '', 'aria-live': 'polite' });
       var key = newKey();
-      formSheet({ title: 'تعديل نقاط', reason: false, path: path + 'points', extra: function () { return { key: key, notePublic: show.input.checked }; }, fields: [
-        { key: 'amount', label: 'عدد النقاط', input: amount, get: function () { return Number(amount.value); } }, { key: 'note', label: 'السبب', input: note }, { key: 'x', node: show.node, get: function () { return undefined; } }
-      ] });
+      function count() {
+        var raw = amount.value.replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }).trim();
+        return /^\d+$/.test(raw) ? Number(raw) : 0;
+      }
+      function cutting() { return way.value === 'cut'; }
+      function preview() {
+        var n = count();
+        var next = points.balance + (cutting() ? -n : n);
+        after.classList.toggle('is-bad', next < 0);
+        after.textContent = next < 0 ? 'رصيده ' + ar(points.balance) + ' بس، مينفعش تخصم أكتر منه.'
+          : n ? 'رصيده دلوقتي ' + ar(points.balance) + ' ← هيبقى ' + ar(next) : '';
+        after.hidden = !after.textContent;
+        if (saveButton) saveButton.textContent = (cutting() ? 'اخصم' : 'زوّد') + (n ? ' ' + ar(n) + ' نقطة' : '');
+      }
+      amount.addEventListener('input', preview);
+      preview();
+      // outside the service's age points are frozen, except what a Primary Admin gives (owner 2026-12-29)
+      var outside = !points.locked ? '' : p.isServant ? 'ده حساب خادم: النقط بتتسجل بس متجمدة.'
+        : can.openPoints ? 'هو خارج سن الخدمة، بس النقط اللي بتزوّدها إنت كأدمن أساسي بتبقى مفتوحة له ويطلب بيها من المتجر.'
+          : 'هو خارج سن الخدمة، فالنقط اللي هتزوّدها هتبقى متجمدة. اللي بيزوّد نقط مفتوحة له هو الأدمن الأساسي بس.';
+      formSheet({
+        title: 'تعديل نقاط', reason: false, path: path + 'points', intro: outside,
+        extra: function () { return { key: key, notePublic: show.input.checked, email: mail.input.checked }; },
+        fields: [
+          { key: 'has', node: el('div', { class: 'y8-has', 'data-youth-now': '' }, el('span', { class: 'y8-points__big', text: ar(points.balance) }), el('div', {}, el('b', { text: 'نقطة معاه دلوقتي' }), held ? el('small', { text: held }) : null)), get: function () { return undefined; } },
+          { key: 'way', node: way, get: function () { return undefined; } },
+          { key: 'amount', label: 'عدد النقاط', input: amount, get: function () { return cutting() ? -count() : count(); } },
+          { key: 'after', node: after, get: function () { return undefined; } },
+          { key: 'note', label: A.reasonLabel('السبب'), input: note },
+          { key: 'show', node: show.node, get: function () { return undefined; } },
+          { key: 'mail', node: mail.node, get: function () { return undefined; } }
+        ],
+        check: function (body) {
+          if (!body.amount) return 'عدد النقاط: اكتب رقم صحيح من غير + أو -، مثلاً ٥٠.';
+          if (points.balance + body.amount < 0) return 'رصيده ' + ar(points.balance) + ' بس، مينفعش تخصم أكتر منه.';
+          return body.note.trim() || A.reasonFree() ? '' : 'اكتب السبب.';
+        },
+        ready: function (save) { saveButton = save; preview(); },
+        done: function (reply) {
+          A.toast((cutting() ? 'اتخصم' : 'اتزود') + ' ✓ رصيده بقى ' + ar(reply.balance)
+            + (reply.emailed ? '، والإيميل هيتبعتله' : reply.muted ? '. مش هيوصله إيميل: هو قافل إيميلات «النتايج والنقط» من حسابه' : ''));
+        }
+      });
     } }, icon('edit'), 'تعديل نقاط') : null;
     var transfer = can.transfer ? el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'youth-transfer', onclick: function () {
       var to = A.textInput('', { ltr: true, max: 12, placeholder: 'p-…' });
@@ -572,7 +684,7 @@
       var note = A.textInput('', { max: 200 });
       var key = newKey();
       formSheet({ title: 'نقل نقاط لحساب تاني', reason: false, path: path + 'transfer', intro: 'للحسابات المكررة: وقّف المكرر وانقل نقطه للحساب الصح.', extra: function () { return { key: key }; }, fields: [
-        { key: 'to', label: 'رقم الحساب الصح', input: to }, { key: 'amount', label: 'عدد النقاط', input: amount, get: function () { return Number(amount.value); } }, { key: 'note', label: 'السبب', input: note }
+        { key: 'to', label: 'رقم الحساب الصح', input: to }, { key: 'amount', label: 'عدد النقاط', input: amount, get: function () { return Number(amount.value); } }, { key: 'note', label: A.reasonLabel('السبب'), input: note }
       ] });
     } }, icon('swap'), 'نقل نقاط') : null;
     var lastMove = points.ledger[0];
@@ -583,9 +695,11 @@
         el('span', { class: 'chip', text: points.season ? points.season.name : 'الموسم الحالي' })),
       el('div', { class: 'y8-points__row', 'data-youth-balance': '' },
         el('span', { class: 'y8-points__big', text: ar(points.balance) }),
-        el('div', {}, el('b', {}, 'نقطة', points.frozen ? ' ' : null, points.frozen ? A.chip('متجمد', 'off') : null),
+        el('div', {}, el('b', {}, 'نقطة معاه دلوقتي', points.frozen ? ' ' : null, points.frozen ? A.chip('متجمد', 'off') : null),
+          held ? el('small', { 'data-youth-open': '', text: held }) : null,
           el('small', { text: lastMove ? (LEDGER[lastMove.kind] || lastMove.kind) + ' ' + (lastMove.amount > 0 ? '+' : '') + ar(lastMove.amount) + ' · ' + shortWhen(lastMove.at) : 'مفيش حركات في الموسم ده' }))),
-      adjust || transfer ? el('div', { class: 'y8-points__acts' }, adjust, transfer) : null);
+      el('div', { class: 'y8-points__acts' }, adjust, transfer,
+        el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'youth-points-log', onclick: function (event) { pointsLog(event.currentTarget, p, points); } }, icon('clock'), 'سجل النقط')));
 
     /* --- devices --- */
     var many = d.sessions.length > 1;

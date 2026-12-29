@@ -114,7 +114,8 @@ Release moment, crediting and the visibility hold: COMPETITIONS §20. At most **
 | Event | Model | Tier / class | Content |
 | --- | --- | --- | --- |
 | Manual points deducted | B | 1 / member_tx | amount, new balance, the note only if the admin ticked «يظهر للمخدوم» (new field) |
-| Manual points added, duplicate transfer, season carry-over | E | — | — |
+| Manual points added, when the admin leaves «ابعتله إيميل» on (owner 2026-12-29; the same switch can silence a deduction) | A | 2 / member_tx | amount, new balance, the note only if ticked |
+| Duplicate transfer, season carry-over | E | — | — |
 | Redemption requested | A | 2 / member_tx | item, cost, balance (a receipt: a stolen session that spends points is noticed) |
 | Approved (= ready to collect) | B | 1 / member_tx | item, «استلمها من الخادم …» (servant name only) |
 | Cancelled by an admin + refund | B | 1 / member_tx | item, points refunded, balance, public reason |
