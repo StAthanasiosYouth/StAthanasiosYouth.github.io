@@ -98,7 +98,10 @@ test('«إزاي أحمّل التطبيق؟»: the first question; the browser\
   if (!await n.evaluate(async () => (await import('/assets/js/install.js')).canPrompt())) {
     await n.click('.ochat-app button.ochat-go');
     await n.waitForSelector('.ochat-app .ochat-steps', { timeout: 5000 });
-    assert.match(await n.$eval('.ochat-app', x => x.textContent), /Incognito.*انسخ لينك الموقع/s);
+    assert.match(await n.$eval('.ochat-app', x => x.textContent), /متثبت عندك أصلًا.*Incognito.*انسخ لينك التحميل/s);
+    await n.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); });
+    await n.click('.ochat-app button.ochat-go');
+    assert.match(await n.evaluate(() => window.__copied), /\/\?app=1$/, 'the link opens on the download');
     assert.ok(await n.$eval('.ochat-log', x => x.scrollHeight - x.scrollTop - x.clientHeight < 80), 'the talk follows the steps');
     await sleep(600);
     await shot(n, 'app-card-manual');

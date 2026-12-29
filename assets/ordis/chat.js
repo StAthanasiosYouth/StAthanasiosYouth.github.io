@@ -241,9 +241,9 @@
     });
   }
   function copyLink() {
-    var b = el('button', 'ochat-go', 'انسخ لينك الموقع'); b.type = 'button';
+    var b = el('button', 'ochat-go', 'انسخ لينك التحميل'); b.type = 'button';
     b.addEventListener('click', function () {
-      var url = location.origin + '/';
+      var url = location.origin + '/?app=1';                    // opens on the download itself, never the bare home
       Promise.resolve().then(function () { return navigator.clipboard.writeText(url); })
         .then(function () { b.textContent = 'اتنسخ ✓'; }, function () { b.textContent = url; });
     });
@@ -269,9 +269,11 @@
       function how(on, inapp) {
         if (inapp) return fill(el('p', null, 'إنت فاتح الموقع من جوه تطبيق تاني. افتحه في ' + (on === 'ios' ? 'Safari' : 'Chrome') + '، وبعدها دوس على السؤال ده تاني.'), copyLink());
         if (on === 'ios') return fill(steps(['افتح الموقع في Safari.', 'دوس زرار المشاركة (المربع اللي طالع منه سهم).', 'اختار «إضافة إلى الشاشة الرئيسية» ← «إضافة».']));
-        fill(el('p', null, 'المتصفح مش سامح بالتثبيت من النافذة دي. لو فاتح نافذة متخفية (Incognito)، افتح الموقع في نافذة عادية ودوس الزرار تاني.'),
-          steps(on === 'android' ? ['افتح الموقع في Chrome، نافذة عادية.', 'افتح القايمة (التلات نقط ⋮ فوق).', 'اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» ← «تثبيت».']
-            : ['افتح الموقع في Chrome أو Edge، نافذة عادية.', 'دوس على علامة التثبيت في آخر خانة العنوان، أو من قايمة المتصفح اختار «تثبيت».']), copyLink());
+        // Chrome never says which: it offers no install in a private window, nor for an app already on the device
+        fill(el('p', null, 'المتصفح مش عارض التثبيت هنا، وده غالبًا لسبب من دول:'),
+          steps(['التطبيق متثبت عندك أصلًا: ' + (on === 'android' ? 'دوّر على أيقونة «أسرة البابا أثناسيوس» وسط تطبيقات موبايلك.' : 'اكتب «أسرة البابا» في بحث جهازك وافتحه.'),
+            'إنت في نافذة متخفية (Incognito)، والتاب الجديدة فيها متخفية برضه: ' + (on === 'android' ? 'افتح Chrome العادي' : 'افتح نافذة عادية (Ctrl+N)') + ' والصق فيها اللينك ده، وهيفتحلك على زرار التحميل.',
+            'متصفحك مش بيثبّت تطبيقات: افتح اللينك في Chrome' + (on === 'android' ? '.' : ' أو Edge.')]), copyLink());
       }
       function paint() {
         if (asked && !d.isConnected) { if (off) off(); return; }      // the talk was wiped
