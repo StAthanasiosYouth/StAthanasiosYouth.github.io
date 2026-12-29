@@ -351,7 +351,7 @@
         el.classList.add('ow--held', 'ow--boost'); el.classList.remove('ow--hover', 'ow--sleep');
         clearTimeout(loopT); clearTimeout(reactT); reacting = true;
         setFace('surprised');
-        homeTo = null; whee = false;
+        homeTo = null; whee = false; if (dodging) { placed = true; parked = null; }
         plays.push(Date.now()); touch();
         S.play('grab');
         if (FX) { const p = at(0.5, 0.45); FX.ring(p.x, p.y, w * .75, { flat: .9, life: 380 }); FX.sparks(p.x, p.y, 8, { speed: 2.4 }); }
@@ -673,8 +673,11 @@
     }
 
     /* ---------- stay out of the way: fly to a free spot (rects = things he must not cover), and back ---------- */
-    let parked = null;
+    // dodging: a window is open; placed: the person moved him meanwhile, so he stays where they put him (owner 2026-12-29)
+    let parked = null, dodging = false, placed = false;
     function avoid(rects) {
+      dodging = true;
+      if (placed) return;
       if (mode !== 'idle' || down || held()) return;
       size();
       const b = bounds(), mine = { x, y };
@@ -691,6 +694,7 @@
       mode = 'home'; el.classList.add('ow--boost');
     }
     function comeBack() {
+      dodging = placed = false;
       if (!parked || down) { parked = null; return; }
       const b = bounds();
       homeTo = { x: clamp(parked.x, b.minX, b.maxX), y: clamp(parked.y, b.minY, b.maxY) };

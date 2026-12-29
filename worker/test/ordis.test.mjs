@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness, fakeGoogle } from './helpers.mjs';
 import { forgetOrdis, digest, splitMood, systemPrompt } from '../src/ordis/public.js';
+import { readFileSync } from 'node:fs';
+import { rude, talkSweepStmt } from '../src/ordis/talk.js';
 import { forgetCheat, asks, leaks } from '../src/ordis/cheat.js';
 
 const P = 'p@example.com';
@@ -280,4 +282,65 @@ test('outside the service\'s age: Ordis says the code, points and store are lock
   const mine = { points: 40, season: '', bookings: [], results: [], orders: [], servant: false, locked: true };
   assert.deepEqual(cardsOf('أهو ⟦card:scanner⟧ ⟦card:pass⟧ ⟦card:points⟧', { bread: null, mine, meeting: null }).cards, []);
   assert.match(mineLines(mine).join('\n'), /40 نقطة قديمة متجمدة/);
+});
+
+test('the talks: the primary admin only, by name when signed in, kept and erased as chosen', async () => {
+  const { h, g, admin } = await world();
+  await admin('POST', 'ordis', { on: true, keys: { groq: 'groq-key-1234567890' } });
+  forgetOrdis();
+  const say = (text, talk) => h.call('/v1/ordis/chat', { method: 'POST', fetch: brainsFetch([]), body: { page: '/points/', talk, turns: [{ role: 'user', text }] } });
+  assert.equal((await say('أهلا يا أورديس', 'talk-number-one')).status, 200);
+  assert.equal((await say('إنت حمار', 'talk-number-two')).status, 200);
+  assert.equal((await say('تاني', 'talk-number-one')).status, 200);
+  const now = Date.now(), H = 3600_000;
+  const put = (at, who, said) => h.db.prepare('INSERT INTO ordis_talk (at, who, account_id, said, reply) VALUES (?, ?, ?, ?, ?)').bind(at, who, who.startsWith('a:') ? who.slice(2) : null, said, 'رد').run();
+  await put(now - 30 * H, 'a:p-1', 'امبارح');
+  await put(now - 169 * H, 'v:old', 'قديمة');
+  const d = (await admin('GET', 'ordis/talks')).body;
+  assert.equal(d.keepHours, 168);
+  assert.deepEqual([d.rows, d.talks, d.rudeTalks, d.people.length], [4, 3, 1, 3]);     // the old one is out already
+  const two = d.people.find(p => p.count === 2);
+  assert.equal(two.said, 'تاني');
+  const bad = (await admin('GET', 'ordis/talks?rude=1')).body.people;
+  assert.deepEqual(bad.map(p => [p.said, p.accountId]), [['إنت حمار', null]]);
+  const lines = (await admin('GET', 'ordis/talk?who=' + encodeURIComponent(two.who))).body.lines;
+  assert.deepEqual(lines.map(x => x.said), ['أهلا يا أورديس', 'تاني']);
+  assert.match(lines[0].reply, /أورديس/);
+  // erasing: one talk, the older ones, a shorter time, all
+  assert.equal((await admin('POST', 'ordis/talks', { eraseWho: bad[0].who })).body.talks, 2);
+  assert.equal((await admin('POST', 'ordis/talks', { eraseHours: 24 })).body.talks, 1);
+  await put(now - 8 * H, 'a:p-1', 'من ٨ ساعات');
+  const short = (await admin('POST', 'ordis/talks', { keepHours: 7 })).body;
+  assert.deepEqual([short.keepHours, short.talks], [7, 1]);
+  assert.equal((await admin('POST', 'ordis/talks', { keepHours: 9000 })).status, 400);
+  assert.equal((await admin('POST', 'ordis/talks', { eraseAll: true })).body.rows, 0);
+  await put(now - 8 * H, 'v:old', 'قديمة');
+  await talkSweepStmt(h.db, now).run();
+  assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM ordis_talk').first()).n, 0);
+  // an admin who isn't primary
+  await h.db.prepare("INSERT INTO admins (email, name, role, active, created_at) VALUES ('e@example.com', 'E', 'editor', 1, 0)").run();
+  const auth = { authorization: 'Bearer ' + await g.sign(g.claims({ email: 'e@example.com', sub: 's-e' })) };
+  for (const path of ['talks', 'talk?who=a:p-1']) assert.equal((await h.call('/v1/admin/ordis/' + path, { headers: auth, fetch: g.fetch })).status, 403);
+  assert.equal((await h.call('/v1/admin/ordis/talks', { method: 'POST', body: { eraseAll: true }, headers: auth, fetch: g.fetch })).status, 403);
+});
+
+test('a talk that cannot be kept never stops the chat; the privacy page says it, the chat never the opposite', async () => {
+  const { h, admin } = await world();
+  await admin('POST', 'ordis', { on: true, keys: { groq: 'groq-key-1234567890' } });
+  forgetOrdis();
+  await h.db.prepare('DROP TABLE ordis_talk').run();
+  const r = await h.call('/v1/ordis/chat', { method: 'POST', fetch: brainsFetch([]), body: { turns: [{ role: 'user', text: 'أهلا' }] } });
+  assert.equal(r.status, 200);
+  const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+  assert.doesNotMatch(read('assets/ordis/chat.js'), /على جهازك بس|محدش (بي|يقدر ي)شوف/);
+  assert.match(read('privacy/index.html'), /ممكن تتم مراجعة الشات/);
+  assert.match(read('worker/src/ordis/public.js'), /متقولش أبدًا إنه سري تمامًا أو إن محدش بيشوفه/);
+  assert.doesNotMatch(read('privacy/index.html'), /مش بنحفظ المحادثة|not stored on our server/);
+});
+
+test('rude words are whole words; the app card needs no account', async () => {
+  for (const x of ['يا كلب', 'انت غبي', 'والحمار ده', 'FUCK you']) assert.equal(rude(x), true, x);
+  for (const x of ['الكلب بتاعي اسمه ركس', 'عايز أعرف الحجز', 'كسبت المسابقة', 'نيكولا جه']) assert.equal(rude(x), false, x);
+  const { cardsOf } = await import('../src/ordis/mine.js');
+  assert.equal(cardsOf('دوس هنا ⟦card:app⟧', {}).cards[0].kind, 'app');
 });

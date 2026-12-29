@@ -22,7 +22,9 @@ if (cmd === 'keygen') {
   if (!recipient || !recipient.startsWith('age1')) throw new Error('BACKUP_AGE_RECIPIENT (age1…) not set');
   const e = new Encrypter();
   e.addRecipient(recipient);
-  writeFileSync(b, await e.encrypt(readFileSync(a)));
+  // Ordis's talks are erased when their time is over, a backup is not: their rows (one line each, src/ordis/talk.js) stay out of it
+  const sql = readFileSync(a, 'utf8').replace(/^INSERT INTO ["`]?ordis_talk["`]?[\s(].*(?:\r?\n|$)/gm, '');
+  writeFileSync(b, await e.encrypt(new TextEncoder().encode(sql)));
   console.log('encrypted', a, '→', b);
 } else if (cmd === 'decrypt') {
   const identity = readFileSync(c, 'utf8').split('\n').find(l => l.startsWith('AGE-SECRET-KEY-'));

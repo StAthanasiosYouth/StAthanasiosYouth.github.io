@@ -74,6 +74,7 @@ import { voiceState, voiceSubmit } from './voice/public.js';
 import { ordisState, ordisHello, ordisChat } from './ordis/public.js';
 import { ordisLines } from './ordis/fresh.js';
 import { adminOrdis, adminOrdisSave, adminOrdisTest } from './ordis/admin.js';
+import { adminOrdisTalks, adminOrdisTalk, adminOrdisTalksSave } from './ordis/talk.js';
 import { adminVoiceList, adminVoiceUpdate, adminVoiceDelete, adminVoiceSettings, adminVoiceSettingsSave } from './voice/admin.js';
 import {
   adminSaintsList, adminSaintsSave, adminSaintsDelete, adminSaintsRestoreItem, adminSaintsRevert, adminSaintsReview, adminSaintsPublish,
@@ -517,6 +518,9 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/ordis/chat', auth: 'public', maxBytes: 16 * 1024, handler: ordisChat },
   { method: 'GET', path: '/v1/admin/ordis', auth: 'admin', handler: adminOrdis },
   { method: 'POST', path: '/v1/admin/ordis', auth: 'admin', maxBytes: 4 * 1024, handler: adminOrdisSave },
+  { method: 'GET', path: '/v1/admin/ordis/talks', auth: 'admin', handler: adminOrdisTalks },
+  { method: 'POST', path: '/v1/admin/ordis/talks', auth: 'admin', maxBytes: 512, handler: adminOrdisTalksSave },
+  { method: 'GET', path: '/v1/admin/ordis/talk', auth: 'admin', handler: adminOrdisTalk },
   { method: 'POST', path: '/v1/admin/ordis/test', auth: 'admin', maxBytes: 256, handler: adminOrdisTest },
   // «صوتك يهمنا» (voice/public.js; docs/VOICE-MOVE-PLAN.md): off until VOICE_MODULE = '1'
   { method: 'GET', path: '/v1/voice/state', auth: 'public', handler: voiceState },

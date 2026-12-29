@@ -3,7 +3,8 @@
  *
  * Asks the Worker whether his brain is on (GET /v1/ordis/state). Off: nothing here changes Stage 04A. On (for
  * everyone, or for the owner's preview link ?ordis-ai=<code>): a tap on Ordis opens the chat.
- *   - The conversation lives only on this device (localStorage), never on the server. Closing the chat keeps it;
+ *   - The conversation lives on this device (localStorage); the server keeps each message for a while, for safety
+ *     (worker/src/ordis/talk.js), and the notices below say so. Closing the chat keeps it;
  *     after 7 hours in a row closed (or away from the site) it is gone. The person may wipe it any time (🗑).
  *   - Each message carries the last 20 turns and a short line of what was said before them, so he remembers
  *     the talk as far as he can.
@@ -62,11 +63,13 @@
 
   var me = { firstName: '', birthday: false };
   var FACE = window.OrdisFace;
-  var CHIPS = ['آية النهارده إيه؟', 'معايا كام نقطة؟', 'الاجتماع الجاي إمتى؟', 'عندي حجز؟', 'إنت مين يا أورديس؟'];
+  var APP_Q = 'إزاي أحمّل التطبيق؟';
+  var APP_CARD = { kind: 'app', title: 'تطبيق الأسرة', sub: 'على شاشة جهازك زي أي تطبيق' };
+  var CHIPS = [APP_Q, 'آية النهارده إيه؟', 'معايا كام نقطة؟', 'الاجتماع الجاي إمتى؟', 'عندي حجز؟', 'إنت مين يا أورديس؟'];
   var NOTES = [
     'أورديس ممكن يغلط 🤖 — المواعيد والحاجات المهمة اتأكد منها مع الخدمة.',
     'متكتبش رقم تليفونك أو الباسورد أو أي بيانات شخصية هنا 🔒',
-    'المحادثة على جهازك بس، وبتتمسح لوحدها بعد 7 ساعات من قفلها 🕖',
+    'المحادثة بتتمسح لوحدها من على جهازك بعد 7 ساعات من قفلها 🕖',
     'أسئلة الإيمان والعقيدة مكانها أبونا وأمين الخدمة 🙏'
   ];
 
@@ -80,12 +83,15 @@
     var kept = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (kept && Array.isArray(kept.turns)) {
       if (kept.closedAt && Date.now() - kept.closedAt > KEEP_MS) localStorage.removeItem(STORE);
-      else state = { turns: kept.turns.slice(-60), closedAt: kept.closedAt || 0 };
+      else state = { turns: kept.turns.slice(-60), closedAt: kept.closedAt || 0, id: kept.id || '' };
     }
   } catch (e) { /* a fresh talk */ }
   var turns = state.turns;
+  /* this talk's random number: it keeps a visitor's messages together, and goes when the talk is wiped */
+  if (!state.id) state.id = newId();
+  function newId() { return (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 't' + Date.now() + Math.random().toString(36).slice(2)).slice(0, 36); }
   function keep() {
-    try { localStorage.setItem(STORE, JSON.stringify({ turns: turns.slice(-60), closedAt: state.closedAt })); } catch (e) { /* fine */ }
+    try { localStorage.setItem(STORE, JSON.stringify({ turns: turns.slice(-60), closedAt: state.closedAt, id: state.id })); } catch (e) { /* fine */ }
   }
   /* what was said before the turns that go with a message: the person's lines, newest last, short */
   function earlier() {
@@ -185,7 +191,7 @@
     return a;
   }
 
-  var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪', scanner: '📷', pass: '🔳' };
+  var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪', scanner: '📷', pass: '🔳', app: '📲' };
   /* the full poster over everything: fits the screen, a tap on it zooms to its real size, a tap beside it,
      the close button or Esc closes it (the same as the site's own viewer in sheet.js) */
   function viewer(src, c) {
@@ -220,7 +226,67 @@
     SND('open');
   }
 
+  /* «إزاي أحمّل التطبيق؟»: the site's own app (assets/js/install.js). The browser's install dialog when it is ready
+     (the home page only: the app's manifest covers it alone); else how to install it on this device */
+  var onHome = function () { return /^\/(index\.html)?$/.test(location.pathname); };
+  var mod = function (file) { return import('/assets/js/' + file); };
+  function appCard() {
+    var d = el('div', 'ochat-card ochat-card--app');
+    var top = el('div', 'ochat-card__top');
+    top.appendChild(el('span', 'ochat-card__icon', ICON.app));
+    var head = el('div');
+    head.appendChild(el('b', null, APP_CARD.title));
+    head.appendChild(el('small', null, APP_CARD.sub));
+    top.appendChild(head);
+    d.appendChild(top);
+    var body = el('div', 'ochat-app');
+    body.setAttribute('aria-live', 'polite');
+    d.appendChild(body);
+    function fill() { body.textContent = ''; for (var i = 0; i < arguments.length; i++) body.appendChild(arguments[i]); down(); }
+    function steps(list) { var o = el('ol', 'ochat-steps'); list.forEach(function (x) { o.appendChild(el('li', null, x)); }); return o; }
+    Promise.all([mod('install.js'), mod('push-env.js')]).then(function (m) {
+      var app = m[0], env = m[1], off = null, asked = false;
+      function paint() {
+        if (asked && !d.isConnected) { if (off) off(); return; }      // the talk was wiped
+        asked = true;
+        app.installState().then(function (state) {
+          if (state === 'running') return fill(el('p', null, 'إنت فاتح التطبيق دلوقتي ✓'));
+          if (state === 'installed') return fill(el('p', null, 'التطبيق متثبت على جهازك ✓ افتحه من أيقونته «أسرة البابا أثناسيوس - سفاجا».'));
+          var on = env.platformOf();
+          if (env.pushSupport() === 'inapp') return fill(el('p', null, 'إنت فاتح الموقع من جوه تطبيق تاني. افتحه في ' + (on === 'ios' ? 'Safari' : 'Chrome') + '، وبعدها دوس على السؤال ده تاني.'));
+          if (on === 'ios') return fill(steps(['افتح الموقع في Safari.', 'دوس زرار المشاركة (المربع اللي طالع منه سهم).', 'اختار «إضافة إلى الشاشة الرئيسية» ← «إضافة».']));
+          if (state === 'prompt') {
+            var b = el('button', 'ochat-go', 'حمّل التطبيق'); b.type = 'button';
+            b.addEventListener('click', function () {
+              b.disabled = true;
+              app.promptInstall().then(function (yes) { if (yes) { fill(el('p', null, 'اتثبت ✓ هتلاقيه على شاشة جهازك.')); burst(); } else paint(); });
+            });
+            return fill(b);
+          }
+          if (!onHome()) { var a = el('a', 'ochat-go', 'حمّل التطبيق ←'); a.href = '/?app=1'; return fill(a); }
+          fill(steps(on === 'android' ? ['افتح قايمة Chrome (التلات نقط ⋮ فوق).', 'اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» ← «تثبيت».']
+            : ['افتح الموقع في Chrome أو Edge.', 'دوس على علامة التثبيت في آخر خانة العنوان، أو من قايمة المتصفح اختار «تثبيت».']));
+        });
+      }
+      off = app.onInstallChange(paint);
+      paint();
+    }).catch(function () { fill(el('p', null, 'مش قادر أفتح التحميل دلوقتي. جرّب تاني كمان شوية.')); });
+    return d;
+  }
+  /* answered here, with no brain: it never costs the day's free share */
+  function askApp() {
+    if (busy) return;
+    var text = 'دوس على الزرار اللي تحت والتطبيق يتثبت على جهازك على طول 📲';
+    userLine(APP_Q);
+    turns.push({ role: 'user', text: APP_Q });
+    ordisLine(text, [APP_CARD]);
+    turns.push({ role: 'ordis', text: text, cards: [APP_CARD] });
+    keep();
+    setFace('excited');
+  }
+
   function card(c) {
+    if (c.kind === 'app') return appCard();
     // a picture from the site itself (the Worker sends only its own media paths; the pages allow 'self' images only)
     if (c.kind === 'photo' && /^\/media\/[\w\-/.]+\.(webp|jpe?g|png)$/i.test(String(c.thumb || ''))) {
       var ph = el('div', 'ochat-card ochat-card--photo');
@@ -369,6 +435,7 @@
     clearTimeout(wipeArmed); wipeArmed = 0;
     wipeBtn.classList.remove('armed');
     turns.length = 0;
+    state.id = newId();
     try { localStorage.removeItem(STORE); } catch (e) { /* fine */ }
     SND('wipe');
     log.classList.add('ochat-wiping');
@@ -415,13 +482,14 @@
     CHIPS.forEach(function (q) {
       var b = el('button', null, q);
       b.type = 'button';
-      b.addEventListener('click', function () { send(q); });
+      b.addEventListener('click', function () { if (q === APP_Q) askApp(); else send(q); });
       chips.appendChild(b);
     });
     chat.querySelector('.ochat-x').addEventListener('click', close);
     wipeBtn.addEventListener('click', wipe);
     chat.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); send(input.value); });
-    addEventListener('keydown', function (e) { if (e.key === 'Escape' && chat.classList.contains('open')) close(); });
+    // Esc closes the chat alone, never the window under it too (the bell…)
+    addEventListener('keydown', function (e) { if (e.key === 'Escape' && chat.classList.contains('open')) { e.preventDefault(); close(); } });
     // leaving the site with the chat open counts as closing it (the 7 hours start then)
     addEventListener('pagehide', function () { if (chat.classList.contains('open') && turns.length) { state.closedAt = Date.now(); keep(); } });
     turns.forEach(function (t) { if (t.role === 'user') userLine(t.text, true); else ordisLine(t.text, t.cards, true); });
@@ -533,7 +601,7 @@
     setTimeout(function () { if (busy) showTyping(true); }, 250);
     var body = {
       turns: turns.slice(-SEND_TURNS).map(function (x) { return { role: x.role, text: x.text }; }),
-      earlier: earlier(), page: location.pathname, seed: breadSeed()
+      earlier: earlier(), page: location.pathname, seed: breadSeed(), talk: state.id
     };
     call('POST', '/v1/ordis/chat', body).then(function (r) {
       showTyping(false);
@@ -601,6 +669,18 @@
     }).catch(function () { /* his own lines are enough */ });
   }
 
+  /* /?app=1 (the app card on another page): the chat opens on the download, once the opening is over */
+  function openForApp() {
+    if (!onHome() || !/[?&]app=1\b/.test(location.search)) return;
+    var t = setInterval(function () {
+      if (document.documentElement.hasAttribute('data-intro') || document.querySelector('div.ic:not([hidden]), dialog[open]')) return;
+      clearInterval(t);
+      history.replaceState(history.state, '', location.pathname + location.hash);
+      widget.open();
+      setTimeout(function () { if (chat) askApp(); }, 900);
+    }, 400);
+  }
+
   window.OrdisChat = { open: open };
   // «off» is remembered for 5 minutes in this tab, so a visitor's pages do not each ask the server
   var OFF_KEY = 'ordis-ai-off';
@@ -609,6 +689,7 @@
   call('GET', '/v1/ordis/state').then(function (r) {
     if (!(r.status === 200 && r.data && r.data.on)) { try { sessionStorage.setItem(OFF_KEY, String(Date.now())); } catch (e) { /* fine */ } return; }
     widget.enableChat(open);
+    openForApp();
     freshLines();
     if (token()) {
       call('GET', '/v1/ordis/hello').then(function (h) {

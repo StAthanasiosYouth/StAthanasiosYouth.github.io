@@ -117,6 +117,8 @@ export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
     } else if (kind === 'scanner' && mine && mine.servant) cards.push({ kind, title: 'سكانر الحضور', sub: 'وجّه الكاميرا على كود المخدوم', href: '/account/#me/scanner', go: 'افتح السكانر' });
     // never the scanner for a member, whatever the brain wrote: their own code instead (none while it is locked)
     else if ((kind === 'pass' || kind === 'scanner') && mine && !mine.locked && !cards.some(c => c.kind === 'pass')) cards.push({ kind: 'pass', title: 'كود حضوري', sub: 'وريه للخادم وإنت داخل أو وإنت خارج', href: '/account/#me/attendance', go: 'افتح الكود' });
+    // the site's app: chat.js draws its download button (assets/js/install.js)
+    else if (kind === 'app') cards.push({ kind, title: 'تطبيق الأسرة', sub: 'على شاشة جهازك زي أي تطبيق', href: '/?app=1', go: 'حمّل التطبيق' });
     else if (kind === 'meeting' && meeting) cards.push({ kind, title: meeting.title, sub: meeting.when, text: meeting.place, href: '/', spot: 'meeting', go: 'شوفه في الصفحة' });
     return '';
   });

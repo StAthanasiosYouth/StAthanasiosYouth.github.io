@@ -8,8 +8,8 @@
  *                          seed: the tab's «خبزنا اليومي» seed, so «آية النهارده» is the one the person sees.
  *                          Signed in: their points, coming bookings, latest results and orders (mine.js), never personal data.
  *
- * Privacy: the conversation lives only in the visitor's tab and is sent with each message (the last few turns);
- * nothing of it is stored here. The brain gets the first name only (never the phone, e-mail, full name or the
+ * Privacy: the conversation lives on the visitor's device and is sent with each message (the last few turns).
+ * Each message and its reply stay here for a limited time so abuse can be dealt with, then are erased (talk.js). The brain gets the first name only (never the phone, e-mail, full name or the
  * birth date). Counters keep numbers only (ordis_usage) and a hashed who in rate_limits.
  */
 
@@ -21,6 +21,7 @@ import { readSettings } from '../account/routes.js';
 import { ageLock, rulesFrom } from '../account/model.js';
 import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
 import { breadOfToday, mineOf, mineLines, breadLines, cardsOf } from './mine.js';
+import { keepTalk } from './talk.js';
 import { examHit, leaks, leaksAny, safeLine, openQuestionLines } from './cheat.js';
 
 const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused', 'laughing', 'love', 'starry', 'shy', 'sad', 'fedup', 'angry', 'smug', 'skeptical', 'excited', 'scared', 'mischief'];
@@ -289,6 +290,8 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     '- موضوع الاجتماع: لو سأل عن الموضوع أو الكابشن أو الفقرات، جاوب من "موضوع الاجتماع الجاي" بالظبط (لو طلب الكابشن اكتبه كله بالحرف من غير اختصار ولا تلخيص، حتى لو طويل)، وقوله إنه نازل في الصفحة الرئيسية ويقدر يشوفه بنفسه.',
     '- لو سأل عن آية النهارده أو خبزنا اليومي: قوله الآية وشاهدها، وكلمة صغيرة من التأمل، وحط ⟦card:bread⟧.',
     '- لو سأل عن نقطه أو حجوزاته أو مسابقاته: جاوب من "بيانات اللي بيكلمك" بس. لو مش مسجل دخول قوله يدخل «حسابي» ⟦/account/⟧ علشان تقدر تعرف.',
+    '- التطبيق: لو سأل إزاي يحمّل أو ينزّل تطبيق الأسرة، قوله يدوس على الزرار اللي في الكارت وحط ⟦card:app⟧. ده تطبيق الموقع نفسه وبيتثبت من المتصفح، مش من متجر.',
+    '- لو سأل كلامه معاك بيتحفظ أو حد بيشوفه: رد بخفة دم ومن غير ما تخوّفه، بالمعنى ده: "كلامنا سري عن باقي الشباب 😄 خد راحتك في الكلام والهزار طول ما فيه احترام. الشات ممكن يتراجع، والإجراء بيتاخد في حالة الكلام المسيء فقط، علشان خدمة الذكاء الاصطناعي متتقفلش علينا 😅 ولو حابب تعرف أكتر، كل حاجة هنا ⟦/privacy/⟧". لو سأل صراحة الكلام بيتحفظ ولا لأ: قول أيوة، فترة وبيتمسح لوحده. متستخدمش كلمة «مراقبة» ومتجيبش سيرة مين بيشوفه من نفسك. لو سأل صراحة هل فيه حد بيقراه: متنفيش ومتأكدش، ووجّهه لصفحة الخصوصية. متقولش أبدًا إنه سري تمامًا أو إن محدش بيشوفه. متفتحش الموضوع ده من نفسك.',
     attendanceRule(who),
     who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه بالكتير مرة كل 4 أو 5 ردود (في ترحيب أو لحظة دافية). لو ناديته باسمه في رد من آخر 3 ردودك، متناديهوش المرة دي.' : '- اللي بيكلمك زائر من غير حساب.',
     earlier ? '- اتكلمتوا قبل كده (من بدري في نفس المحادثة) عن: ' + earlier + '. افتكر ده لو جه في الكلام.' : '',
@@ -353,6 +356,10 @@ export async function ordisChat(ctx) {
   // a question from an open competition: he helps without the answer (cheat.js)
   const asked = await examHit(env, turns[turns.length - 1].text, page, now).catch(() => null);
   const onComp = /^\/competition\/[^/]+\//.test(page);
+  const answer = async out => {
+    await keepTalk(ctx, { who, talk: body.talk, page, said: turns[turns.length - 1].text, reply: out.reply, now });
+    return out;
+  };
 
   const day = cairoText(now).slice(0, 10);
   const site = await siteKnowledge(env, now);
@@ -378,14 +385,14 @@ export async function ordisChat(ctx) {
       // a page path gets its name, so the visitor's tab can say it and label the button
       said.reply = said.reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
       // help, never the answer: a reply that names a choice or the key's answer is replaced
-      if ((asked && leaks(said.reply, asked.q)) || (!asked && onComp && await leaksAny(env, said.reply, now))) return { mood: 'wink', reply: safeLine(), cards: [], brain, exam: 'safe' };
+      if ((asked && leaks(said.reply, asked.q)) || (!asked && onComp && await leaksAny(env, said.reply, now))) return await answer({ mood: 'wink', reply: safeLine(), cards: [], brain, exam: 'safe' });
       const withCards = cardsOf(said.reply, { bread, mine, meeting: MEETING, photos: PHOTOS });
-      return { mood: said.mood, reply: withCards.text, cards: withCards.cards, brain, ...(asked ? { exam: asked.here ? 'here' : 'away' } : {}) };
+      return await answer({ mood: said.mood, reply: withCards.text, cards: withCards.cards, brain, ...(asked ? { exam: asked.here ? 'here' : 'away' } : {}) });
     } catch (e) {
       const code = e instanceof BrainError ? e.code : 'down';
       await countUsage(env.DB, day, brain, { fails: 1, error: code, spent: code === 'rate' });
     }
   }
-  if (asked) return { mood: 'wink', reply: safeLine(), cards: [], exam: 'safe' };
-  return { reply: null, rest: true };
+  if (asked) return answer({ mood: 'wink', reply: safeLine(), cards: [], exam: 'safe' });
+  return answer({ reply: null, rest: true });
 }

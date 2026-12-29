@@ -396,6 +396,9 @@ html[data-intro] body > .ow, html[data-intro] body > .ofx, html[data-intro] body
 .ochat-card p { margin: 8px 0 0; color: #e8edf5; font-size: .9rem; line-height: 1.8; }
 .ochat-card--bread p { font-family: "Amiri", "Cairo", serif; font-size: 1rem; }
 .ochat-card .ochat-go { margin-top: 10px; }
+.ochat-app .ochat-go { border: 0; font: inherit; font-weight: 700; font-size: .95rem; padding: 7px 20px; cursor: pointer; }
+.ochat-app .ochat-go:disabled { opacity: .6; }
+.ochat-steps { margin: 8px 0 0; padding-inline-start: 20px; color: #e8edf5; font-size: .9rem; line-height: 1.8; }
 .ochat-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 14px 10px; scrollbar-width: none; }
 .ochat-chips::-webkit-scrollbar { display: none; }
 .ochat-chips button { flex: none; font: inherit; font-size: .84rem; color: #f2d28b; background: rgba(215,170,80,.06); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; transition: background .2s, transform .15s; }

@@ -229,7 +229,7 @@
       return ((h && h.textContent) || d.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120);
     };
     // what in the guide he must not cover: its text, buttons and pictures
-    const blockers = d => [...d.querySelectorAll('h1, h2, h3, p, button, a, img, video, [class*="spot"]')]
+    const blockers = d => [...d.querySelectorAll('h1, h2, h3, p, button, a, img, video, [class*="spot"]')].filter(n => !mine(n))
       .map(n => n.getBoundingClientRect()).filter(r => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight);
     const dodge = d => setTimeout(() => d.isConnected && widget.avoid && widget.avoid(blockers(d)), 350);
     function watchGuide() {
@@ -259,12 +259,12 @@
       const open = [...document.querySelectorAll('dialog[open]' + POPOVER + ', [role="dialog"], [aria-modal="true"], .ic')].filter(d => !mine(d) && d.offsetWidth > 0 && getComputedStyle(d).visibility !== 'hidden' && !(d.parentElement && d.parentElement.closest('dialog[open], [role="dialog"], .ic')));
       if (open.length) {
         covering = true;
-        if (open.some(d => /أورديس/.test(d.textContent || ''))) return;   // the tour is showing HIM: he holds still in its light
+        if (open.some(d => [...d.childNodes].some(n => !mine(n) && /أورديس/.test(n.textContent || '')))) return;   // the tour is showing HIM: he holds still in its light
         // text and controls only: the opening's moving picture wall must not chase him around
         //   and pictures too (never over a saint's icon), but not the big moving ones of the opening's wall
         const vw = document.documentElement.clientWidth;
         const rects = open.flatMap(d => [...d.querySelectorAll('h1, h2, h3, p, dt, dd, button, a, input, textarea, select, label, img, svg, picture')]
-          .filter(n => !n.closest('.ic__hall, [class*="wall"], [class*="marquee"]'))
+          .filter(n => !mine(n) && !n.closest('.ic__hall, [class*="wall"], [class*="marquee"]'))
           .map(n => n.getBoundingClientRect())
           .filter(r => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.width < vw * 0.7));
         if (rects.length && widget.avoid) widget.avoid(rects);

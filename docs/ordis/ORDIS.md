@@ -111,3 +111,18 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   back when the keyboard closes. The input is 16px so iPhones never zoom the page on focus. V=30.
 - **A tap during the opening (2026-12-24):** the chat stays shut there, and every line says why and what to press now:
   the logo at the gate, wait or double-tap while it plays, «ادخل الموقع» at the end, «تخطّي» in the guide after it (`INTRO_TAP` in widget.js). V=32.
+- **He moves while a window is open (2026-12-29):** a modal window (the bell, a news item…) makes the rest of the page
+  untouchable, so while one is open his layers live inside it (`top.js` `host`/`moveTo`) and go home as it closes. If
+  the person drags him then, he stays where they put him until it closes (`widget.js` `placed`); otherwise he still
+  steps off its text. Not in the guides and tours. Esc closes the chat alone. V=35.
+- **«إزاي أحمّل التطبيق؟» (2026-12-29):** the first ready question. It is answered on the device, with no brain: the
+  site's own app (`assets/js/install.js`), by the browser's install dialog on the home page, else the steps for this
+  device; another page links to `/?app=1`, which opens the chat on it. Typed in other words, the brain sends
+  ⟦card:app⟧. When the Android app is released, this card (`chat.js` `appCard`) is the place to change.
+- **The talks are kept for safety (2026-12-29):** `worker/src/ordis/talk.js`, table `ordis_talk` (migration 0054), the
+  admin's «أورديس ← الدردشات» and «كلامه مع أورديس» on a person's page, the Primary Admin only. Kept a week unless
+  changed (7 hours, a day, a week, a month at most); one talk, the older ones or all can be erased, which never
+  touches the person's device. The privacy page (#ordis) says it, there only (owner's
+  choice), and he answers truthfully when asked: never keep talks without them, and no line in the chat may say the
+  opposite (`worker/test/ordis.test.mjs` checks). The nightly
+  backup leaves the table out; Cloudflare's own D1 Time Travel can still restore its last days.

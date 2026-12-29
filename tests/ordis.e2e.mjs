@@ -1,0 +1,129 @@
+// Ordis (assets/ordis/, worker/src/ordis/) in Chrome against the real Worker on SQLite (tools/tutorials/world.mjs):
+// he can be dragged and talked to while the bell's window is open, he stays where he was put, Esc closes the chat
+// alone; «إزاي أحمّل التطبيق؟» answers with the download; the admin's «الدردشات» lists, opens and erases the talks.
+// Run: cd tools && node --experimental-sqlite --no-warnings --test ../tests/ordis.e2e.mjs   (SHOTS=<folder> keeps pictures)
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { openStudio, sleep } from '../tools/tutorials/world.mjs';
+import { forgetOrdis } from '../worker/src/ordis/public.js';
+
+let s;
+const shot = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
+test.before(async () => {
+  s = await openStudio({ port: 4930 + Math.floor(Math.random() * 60) });
+  await s.env.DB.prepare("UPDATE settings SET value = '1' WHERE key = 'ORDIS_AI'").run();
+  forgetOrdis();
+});
+test.after(async () => { await s?.close(); });
+
+// the page keeps asking (his state, the bell): «load» is enough, never a quiet network
+// the studio has nothing published, and the bell opens only over content: the repo's example stands in for it
+const EXAMPLE = readFileSync(new URL('../docs/examples/content.example.json', import.meta.url), 'utf8');
+const site = (dev, path) => s.sitePage(dev, path, { setup: async p => {
+  await p.evaluateOnNewDocument(text => {
+    const real = window.fetch;
+    window.fetch = (u, o) => /(^|\/)content\.json|\/v1\/public\/content(\?|$)/.test(String(u && u.url || u)) ? Promise.resolve(new Response(text, { status: 200, headers: { 'content-type': 'application/json' } })) : real(u, o);
+  }, EXAMPLE);
+  const go = p.goto.bind(p); p.goto = url => go(url, { waitUntil: 'load' }); } });
+const box = page => page.evaluate(() => { const r = document.querySelector('.ow').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, host: document.querySelector('.ow').parentNode.nodeName }; });
+const ready = page => page.waitForFunction(() => window.OrdisChat && /تكلمه/.test(document.querySelector('.ow')?.getAttribute('aria-label') || ''), { timeout: 20000 });
+
+for (const dev of ['d', 'm']) test(`${dev}: with the bell open he is moved, stays there, and the chat works over it`, async () => {
+  const p = await site(dev, '/?ordis=1');
+  await ready(p);
+  await p.evaluate(() => { location.hash = 'notifications'; });
+  await p.waitForSelector('dialog.sheet[open]');
+  await sleep(2500);                                       // the window's spring, and his step off its text
+  const a = await box(p);
+  assert.equal(a.host, 'DIALOG');
+  const cx = a.x + a.w / 2, cy = a.y + a.h * .4;
+  await p.mouse.move(cx, cy); await p.mouse.down();
+  const to = { x: p.viewport().width / 2, y: 260 };
+  await p.mouse.move((cx + to.x) / 2, (cy + to.y) / 2, { steps: 8 }); await p.mouse.move(to.x, to.y, { steps: 8 });
+  await sleep(200); await p.mouse.up();
+  await sleep(3500);                                       // longer than the check that would send him away
+  const b = await box(p);
+  assert.ok(Math.hypot(b.x + b.w / 2 - to.x, b.y + b.h * .4 - to.y) < 90, JSON.stringify({ a, b, to }));
+  assert.ok(await p.$('dialog.sheet[open]'), 'the bell is still open');
+  await shot(p, `bell-moved-${dev}`);
+  // a tap: the chat, over the bell, and it takes typing
+  await p.mouse.click(b.x + b.w / 2, b.y + b.h * .4);
+  await p.waitForSelector('.ochat.open');
+  await sleep(900);
+  await p.type('.ochat input', 'تجربة');
+  assert.equal(await p.$eval('.ochat input', n => n.value), 'تجربة');
+  await shot(p, `bell-chat-${dev}`);
+  await p.keyboard.press('Escape');
+  await sleep(900);
+  assert.equal(await p.$('.ochat.open'), null);
+  assert.ok(await p.$('dialog.sheet[open]'), 'Esc closed the chat alone');
+  // the bell closes: he goes home to the page, in the place he was given
+  await p.click('dialog.sheet .sheet__close');
+  await sleep(1500);
+  const c = await box(p);
+  assert.equal(c.host, 'BODY');
+  assert.ok(Math.hypot(c.x - b.x, c.y - b.y) < 70, JSON.stringify({ b, c }));
+  await p.close();
+});
+
+test('«إزاي أحمّل التطبيق؟»: the first question; the browser\'s own install dialog, no brain asked', async () => {
+  const p = await site('d', '/?ordis=1');
+  await ready(p);
+  await p.evaluate(() => {
+    const e = new Event('beforeinstallprompt');
+    e.prompt = () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' });
+    dispatchEvent(e);
+    OrdisChat.open();
+  });
+  await sleep(700);
+  assert.equal(await p.$eval('.ochat-chips button', n => n.textContent), 'إزاي أحمّل التطبيق؟');
+  await p.click('.ochat-chips button');
+  await p.waitForSelector('.ochat-app button.ochat-go');
+  await sleep(1500);
+  await shot(p, 'app-card');
+  await p.click('.ochat-app button.ochat-go');
+  await p.waitForFunction(() => /اتثبت/.test(document.querySelector('.ochat-app').textContent));
+  assert.equal(await p.evaluate(() => window.__prompted), true);
+  assert.equal((await s.env.DB.prepare('SELECT COUNT(*) AS n FROM ordis_talk').first()).n, 0);
+  await p.close();
+  // from another page, the home opens the chat on the download by itself
+  const q = await site('m', '/?ordis=1&app=1');
+  await q.waitForSelector('.ochat.open .ochat-app', { timeout: 15000 });
+  await q.waitForFunction(() => document.querySelector('.ochat-app').children.length > 0);
+  await sleep(1500);
+  await shot(q, 'app-card-phone');
+  await q.close();
+});
+
+for (const dev of ['d', 'm']) test(`${dev}: the admin's «الدردشات»: the list, a talk, erasing`, async () => {
+  const now = Date.now();
+  const put = (at, who, said, reply, rude = 0) => s.env.DB.prepare('INSERT INTO ordis_talk (at, who, account_id, page, said, reply, rude) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(at, who, who.startsWith('a:') ? who.slice(2) : null, '/points/', said, reply, rude).run();
+  await s.env.DB.prepare('DELETE FROM ordis_talk').run();
+  await put(now - 26 * 3600e3, 'v:12ab34cd', 'الاجتماع الجاي إمتى؟', 'يوم الأحد 8 بالليل ⛪');
+  await put(now - 60e3, 'v:12ab34cd', 'إنت غبي', 'براحة عليا 😅 روح ⟦/points/|نقاطي⟧', 1);
+  await put(now - 30e3, 'v:99ff', 'معايا كام نقطة؟', 'ادخل حسابك الأول');
+  const a = await s.adminPage(dev);
+  await a.waitForFunction(() => A.AREAS.some(x => x.key === 'ordis'));
+  await a.evaluate(() => A.go('ordis', 'ordistalks'));
+  await a.waitForSelector('.ordis-talks__b');
+  await sleep(700);
+  assert.equal((await a.$$('.ordis-talks__b')).length, 2);
+  await shot(a, `admin-talks-${dev}`);
+  await a.evaluate(() => [...document.querySelectorAll('.ordis-talks__b')].find(b => /غبي/.test(b.textContent)).click());
+  await a.waitForSelector('#sheet[open] .ordis-talk__turn');
+  await sleep(700);
+  assert.equal((await a.$$('#sheet .ordis-talk__day')).length, 2);
+  assert.match(await a.$eval('#sheet .ordis-talk', n => n.textContent), /«نقاطي»/);
+  await shot(a, `admin-talk-${dev}`);
+  const press = text => a.evaluate(t => { [...document.querySelectorAll('dialog[open] button')].reverse().find(b => b.textContent.trim() === t).click(); }, text);
+  await press('امسح الشات ده');
+  await sleep(500);
+  await press('امسح');
+  await a.waitForFunction(() => document.querySelectorAll('.ordis-talks__b').length === 1 && !document.querySelector('#sheet[open]'), { timeout: 8000 });
+  assert.equal((await s.env.DB.prepare('SELECT COUNT(*) AS n FROM ordis_talk').first()).n, 1);
+  await a.evaluate(() => A.go('ordis', 'ordisbrain'));
+  await a.waitForFunction(() => /شغّله للكل/.test(document.body.textContent));
+  await a.close();
+});

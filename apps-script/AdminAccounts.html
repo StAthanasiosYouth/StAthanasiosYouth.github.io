@@ -155,6 +155,8 @@
     A.go('comps', 'youth');
   }
 
+  A.openYouth = openPerson;     // «أورديس»: from a talk to its person
+
   function personRow(p) {
     var state = stateOf(p);
     var face = el('span', { class: 'ycard__face', 'aria-hidden': 'true' },
@@ -530,6 +532,9 @@
       can.manage ? qa('cake', 'تصحيح الميلاد', 'youth-dob', dobForm) : null,
       can.manage ? qa('shield', 'الأهلية', 'youth-eligibility', eligibilityForm) : null,
       can.manage ? qa('key', 'باسورد جديد', 'youth-reset', resetForm, 'warn') : null,
+      A.ordis && A.ordis.canRead && A.ordis.canRead() ? qa('sparkle', 'كلامه مع أورديس', 'youth-ordis', function (event) {
+        A.withBusy(event.currentTarget, A.ordis.openTalk({ who: 'a:' + p.id, accountId: p.id, name: p.name }, true)).catch(function (error) { A.fail(error); });
+      }) : null,
       can.manage ? qa('logout', 'اخرج من كل الأجهزة', 'youth-revoke', revoke, 'warn') : null,
       (blocked ? can.manage : can.edit) ? qa(blocked ? 'check' : 'lock', blocked ? 'رجّع الحساب' : 'وقّف الحساب', blocked ? 'youth-unblock' : 'youth-block', blockForm, blocked ? 'ok' : 'danger') : null
     ].filter(Boolean);

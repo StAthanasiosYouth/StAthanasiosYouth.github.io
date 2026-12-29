@@ -147,3 +147,8 @@ and writes the real daily capacity here before anything opens.
 - **Memory:** the talk is kept on the device (localStorage `ordis-chat-v2`) after closing; after 7 hours in a row closed (or away from the site) it is erased. Each message sends the last 20 turns plus a short line of the person's earlier lines. 🗑 in the header wipes it (two taps).
 - **Look:** opens out of Ordis and shrinks back into him; messages slide in; typing dots; a send-arrow flight; rotating notices (he can be wrong, no personal data, 7 hours, faith questions to the servants); «تم برمجة الذكاء الاصطناعي ده بواسطة مينا زكريا».
 - Still before opening for everyone: tour step «جولة في الصفحة» Ordis text, the section guides, the privacy page.
+
+## 2026-12-29 — the talks
+
+The «nothing stored on the server» lines above are the first design. Since this date the talks are kept for a limited
+time, with a notice in the chat and in the privacy page: see ORDIS.md, «The talks are kept for safety».

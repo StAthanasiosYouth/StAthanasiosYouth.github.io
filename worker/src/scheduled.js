@@ -28,6 +28,7 @@ import { talkSweep } from './bread/talk.js';
 import { notesTick } from './bread/notes.js';
 import { greetTick } from './greet/greet.js';
 import { freshTick } from './ordis/fresh.js';
+import { talkSweepStmt } from './ordis/talk.js';
 
 const DAY = 24 * 3600 * 1000;
 export const RETENTION = {
@@ -140,6 +141,10 @@ export async function scheduled(controller, env) {
     // «الأعياد»: the big feasts' greetings (greet/greet.js); off, or a day with no feast = not one D1 call more
     if (on(s => sender(s) && s.GREET_NOTIFY === '1')) await greetTick(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'greet', err: String(err && err.message).slice(0, 200) }));
     if (on(s => s.accounts_mode === 'on')) await compReleaseTick(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'comp.release', err: String(err && err.message).slice(0, 200) }));
+    // Ordis: his talks past the time the Primary Admin chose (ordis/talk.js)
+    if (new Date(now).getUTCMinutes() % 10 === 0) {
+      await talkSweepStmt(env.DB, now).run().catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'ordis.talk', err: String(err && err.message).slice(0, 200) }));
+    }
     // Phase 2: the shadow comparison every 15 minutes (nothing until a publish was posted)
     if (new Date(now).getUTCMinutes() % SHADOW_EVERY_MIN === 0) {
       await shadowCheck(env, { now }).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'shadow', err: String(err && err.message).slice(0, 200) }));

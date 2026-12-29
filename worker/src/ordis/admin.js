@@ -2,7 +2,7 @@
  * Ordis 04B in the admin («أورديس», docs/ordis/04B-PLAN.md): how things are today and the few switches.
  *
  *   GET  /v1/admin/ordis        → the switch, the preview link's code, each brain (key set?, model, today, 7 days),
- *                                 people who chatted today, the per-person ceiling. Numbers only: no conversation.
+ *                                 people who chatted today, the per-person ceiling. Numbers only (the talks: talk.js).
  *   POST /v1/admin/ordis        { on?, order?, ceiling?, keys?, models?, preview?, freshDrop?, freshNow? }  the primary admin only (production)
  *                               freshDrop { key, text }: take one of today's fresh bubble lines out; freshNow: his brain writes new ones now
  *                               (fresh.js). GET also returns fresh: { day, brain, at, lines }.

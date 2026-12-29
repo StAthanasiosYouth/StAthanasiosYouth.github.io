@@ -7,7 +7,10 @@
  *   each free brain (Gemini, Groq, OpenRouter): working / resting / no key / failing, today's messages and tokens,
  *   its last error, its model name, its key (pasted here, never shown back: the last 4 only), «جرّب», its place
  *
- * Numbers only: no conversation is stored anywhere. Everything lives on the Worker through window.AdminWorker.
+ *   «الدردشات», its own tab: the kept talks, how long they stay, erasing (worker/src/ordis/talk.js), the Primary Admin's only: a signed-in person by name,
+ *   a visitor as «زائر»; also on the person's own page (AdminAccounts.html → A.ordis.openTalk)
+ *
+ * Everything lives on the Worker through window.AdminWorker.
  */
 (function () {
 
@@ -83,6 +86,115 @@
       onclick: function (e) { A.withBusy(e.currentTarget, save({ freshNow: true }, 'كتب جمل جديدة ✓')); } })));
     return card('sparkle', 'جمل النهارده (فقاعاته برا الشات)', hint, body);
   }
+
+  /* ---------- «الدردشات»: who talked to him, what they said and what he answered (worker/src/ordis/talk.js) ---------- */
+  var KEEP = [[7, '٧ ساعات'], [24, 'يوم'], [168, 'أسبوع'], [720, 'شهر']];
+  var T = O.talks = { list: null, error: null, rude: false };
+  O.canRead = function () { return !!W() && !!A.access && !!A.access.primary; };
+  function keepText(h) { return (KEEP.filter(function (k) { return k[0] === h; })[0] || [0, n(h) + ' ساعة'])[1]; }
+  function dayOf(ms) { return new Date(Number(ms)).toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }); }
+  function hour(ms) {
+    return ar(new Date(Number(ms)).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/am/i, 'ص').replace(/pm/i, 'م'));
+  }
+  function msgs(x) { return x === 1 ? 'رسالة واحدة' : x === 2 ? 'رسالتين' : n(x) + (x <= 10 ? ' رسايل' : ' رسالة'); }
+  function labelOf(p) { return p.accountId ? (p.name || 'حساب اتمسح') : 'زائر ' + String(p.who).slice(-4).toUpperCase(); }
+  function plain(text) { return String(text || '').replace(/⟦[^⟧|]*(?:\|([^⟧]*))?⟧/g, function (m, name) { return name ? '«' + name + '»' : ''; }).trim(); }
+
+  function loadTalks(before) {
+    return api('GET', '/talks?rude=' + (T.rude ? 1 : 0) + (before ? '&before=' + before : '')).then(function (d) {
+      if (before && T.list) d.people = T.list.people.concat(d.people);
+      T.list = d; T.error = null; redraw();
+    }, function (e) { T.error = e; redraw(); });
+  }
+  /* erasing and the keeping time; the reply is the unfiltered list, so a filter is asked again */
+  function changeTalks(body, done) {
+    return api('POST', '/talks', body).then(function (d) {
+      A.toast(done);
+      T.list = d;
+      return T.rude ? loadTalks() : redraw();
+    }).catch(A.fail);
+  }
+  var OURS = 'بيتمسح من عندك بس، ومش بيرجع. الشات اللي على جهاز الشخص مش بيتأثر.';
+
+  function talkLines(lines) {
+    var box = el('div', { class: 'ordis-talk' }), day = '';
+    lines.forEach(function (x) {
+      var d = dayOf(x.at);
+      if (d !== day) { day = d; box.append(el('h3', { class: 'ordis-talk__day', text: d })); }
+      box.append(el('div', { class: 'ordis-talk__turn' },
+        el('p', { class: 'ordis-talk__said' + (x.rude ? ' is-rude' : ''), dir: 'auto', text: x.said }),
+        el('p', { class: 'ordis-talk__reply', dir: 'auto', text: plain(x.reply) || 'أورديس مردش (النصيب المجاني كان خلصان).' }),
+        el('small', {}, hour(x.at) + ' · ', el('bdi', { dir: 'ltr', text: x.page }), x.rude ? ' · فيها كلمة مش كويسة' : '')));
+    });
+    return box;
+  }
+  /* one talk, from the list or from the person's own page (there: no «افتح حسابه») */
+  O.openTalk = function (p, fromPerson) {
+    return api('GET', '/talk?who=' + encodeURIComponent(p.who)).then(function (d) {
+      var label = labelOf(p);
+      A.dirty = false;
+      A.openSheet('كلام ' + label + ' مع أورديس', [
+        el('div', { class: 'p8-card__acts' },
+          p.accountId && p.name && !fromPerson && A.openYouth ? btn('افتح حسابه', 'user', '', { onclick: function () { A.closeSheet().then(function () { A.openYouth(p.accountId); }); } }) : null,
+          d.lines.length ? btn('امسح الشات ده', 'trash', 'btn--ghost', { onclick: function () {
+            A.confirm({ tone: 'danger', title: 'تمسح كلام ' + label + '؟', message: OURS, confirmLabel: 'امسح' }).then(function (ok) {
+              if (ok) A.closeSheet().then(function () { changeTalks({ eraseWho: p.who }, 'الشات اتمسح ✓'); });
+            });
+          } }) : null),
+        d.more ? el('p', { class: 'note', text: 'الشات طويل: ظاهر آخر ٥٠٠ رسالة.' }) : null,
+        d.lines.length ? talkLines(d.lines) : el('p', { class: 'note', text: 'مفيش كلام محفوظ ليه مع أورديس (المدة: ' + keepText(d.keepHours) + ').' })
+      ].filter(Boolean));
+    });
+  };
+
+  function keepCard(t) {
+    var keep = el('select', { class: 'input', 'aria-label': 'مدة الحفظ', onchange: function () {
+      var h = Number(keep.value);
+      var go = h < t.keepHours ? A.confirm({ tone: 'danger', title: 'تخلي المدة ' + keepText(h) + '؟', message: 'اللي أقدم من كده هيتمسح دلوقتي. ' + OURS, confirmLabel: 'غيّر وامسح القديم' }) : Promise.resolve(true);
+      go.then(function (ok) { if (!ok) { keep.value = String(t.keepHours); return; } A.withBusy(keep, changeTalks({ keepHours: h }, 'المدة اتغيرت ✓')); });
+    } }, KEEP.map(function (k) { return el('option', { value: String(k[0]), selected: k[0] === t.keepHours, text: k[1] }); }));
+    var old = el('select', { class: 'input', 'aria-label': 'امسح اللي عدّى عليه' }, KEEP.filter(function (k) { return k[0] < t.keepHours; }).map(function (k) { return el('option', { value: String(k[0]), text: 'عدّى عليه ' + k[1] }); }));
+    function row(title, hint, ctl) {
+      return el('div', { class: 'setrow' }, el('div', { class: 'setrow__text' }, el('b', { class: 'setrow__label', text: title }), el('small', { class: 'setrow__hint', text: hint })), el('div', { class: 'setrow__ctl' }, ctl));
+    }
+    return card('gear', 'الحفظ والمسح', 'محفوظ دلوقتي ' + msgs(t.rows) + '. المسح من هنا مش بيمسح حاجة من على أجهزة الناس.', el('div', {},
+      row('تفضل محفوظة', 'وبعدها بتتمسح لوحدها. شهر بالكتير.', keep),
+      old.options.length ? row('امسح القديم', 'من غير ما تغيّر المدة.', [old, btn('امسح', 'trash', '', { onclick: function (e) {
+        var b = e.currentTarget, h = Number(old.value);
+        A.confirm({ tone: 'danger', title: 'تمسح اللي عدّى عليه ' + keepText(h) + '؟', message: OURS, confirmLabel: 'امسح' }).then(function (ok) { if (ok) A.withBusy(b, changeTalks({ eraseHours: h }, 'القديم اتمسح ✓')); });
+      } })]) : null,
+      row('فضّي الدردشات كلها', 'كل المحفوظ يتمسح حالًا.', btn('فضّيها حالًا', 'trash', 'btn--danger', { disabled: !t.rows, onclick: function (e) {
+        var b = e.currentTarget;
+        A.confirm({ tone: 'danger', title: 'تمسح كل الدردشات؟', message: OURS, confirmLabel: 'امسح الكل' }).then(function (ok) { if (ok) A.withBusy(b, changeTalks({ eraseAll: true }, 'الدردشات اتمسحت ✓')); });
+      } }))));
+  }
+
+  A.views.ordistalks = function () {
+    var r = el('div', { class: 'ba ordis-admin' });
+    if (!O.canRead()) { r.append(card('lock', 'الدردشات', 'للأدمن الأساسي بس.', null)); return [r]; }
+    var t = T.list;
+    if (T.error) {
+      var box = A.errorBox(); A.fail(T.error, box);
+      r.append(box, btn('جرّب تاني', 'retry', 'btn--primary', { onclick: function () { T.error = null; T.list = null; A.render(); } }));
+      return [r];
+    }
+    if (!t) { r.append(el('div', { class: 'skeleton skeleton--card' })); loadTalks(); return [r]; }
+    var name = A.uid('otalk');
+    r.append(card('voice', 'دردشات الشباب مع أورديس', 'اللي داخل بحسابه بيظهر باسمه، واللي من غير حساب «زائر». العلامة الحمرا بتمسك الكلمات المشهورة بس، فبص بنفسك.', el('div', { class: 'ordis-talkbox' }, [
+      el('div', { class: 'ordis-talkbar' },
+        el('div', { class: 'seg p8-filter', role: 'radiogroup', 'aria-label': 'عرض الدردشات' }, [[false, 'الكل (' + n(t.talks) + ')'], [true, 'فيها كلام مش كويس (' + n(t.rudeTalks) + ')']].map(function (o) {
+          return el('label', { class: 'seg__opt' }, el('input', { type: 'radio', name: name, checked: T.rude === o[0], onchange: function () { T.rude = o[0]; loadTalks(); } }), el('span', { text: o[1] }));
+        })),
+        btn('حدّث', 'retry', 'btn--ghost', { onclick: function (e) { A.withBusy(e.currentTarget, loadTalks()); } })),
+      t.people.length ? el('div', { class: 'ordis-talks' }, t.people.map(function (p) {
+        return el('button', { class: 'ordis-talks__b', type: 'button', onclick: function (e) { A.withBusy(e.currentTarget, O.openTalk(p)).catch(A.fail); } },
+          el('span', { class: 'ordis-talks__top' }, el('b', {}, el('bdi', { text: labelOf(p) })), p.rude ? A.chip('كلام مش كويس', 'danger') : null, el('small', { text: msgs(p.count) + ' · ' + dayOf(p.last) + ' ' + hour(p.last) })),
+          el('span', { class: 'ordis-talks__last', dir: 'auto', text: p.said }));
+      })) : el('p', { class: 'note', text: T.rude ? 'مفيش كلام مش كويس في المحفوظ.' : 'لسه محدش كلم أورديس.' }),
+      t.more ? btn('اعرض كمان', 'chevron-down', 'btn--ghost', { onclick: function (e) { A.withBusy(e.currentTarget, loadTalks(t.people[t.people.length - 1].id)); } }) : null
+    ])), keepCard(t));
+    return [r];
+  };
 
   function load() {
     return api('GET', '').then(function (d) { O.data = d; O.error = null; redraw(); }, function (e) { O.error = e; redraw(); });
@@ -214,13 +326,15 @@
     }
     r.append(freshCard(d.fresh, canEdit));
     r.append(card('lock', 'الخصوصية', '', el('ul', { class: 'ba-rules' },
-      ['المحادثات مش بتتحفظ في أي حتة: هنا أرقام بس.', 'المخ بياخد الاسم الأول بس، عمره ما بياخد الرقم أو الإيميل أو تاريخ الميلاد.',
+      ['المحادثات بتتحفظ المدة اللي إنت محددها في «الدردشات» وبعدها بتتمسح، والشات وصفحة الخصوصية بيقولوا إن الشات ممكن يتراقب.', 'الدردشات بتظهر للأدمن الأساسي بس.', 'المخ بياخد الاسم الأول بس، عمره ما بياخد الرقم أو الإيميل أو تاريخ الميلاد.',
         'كله على النصيب المجاني: ممنوع نفعّل أي دفع (billing) في أي شركة.']
         .map(function (x) { return el('li', {}, icon('check'), el('span', { text: x })); }))));
     clearTimeout(O.timer);
-    O.timer = setTimeout(function () { if (A.area === 'ordis') load(); }, 60000);
+    O.timer = setTimeout(function () { if (A.area === 'ordis' && A.sub.ordis !== 'ordistalks') load(); }, 60000);
     return [r];
   };
+
+  A.views.ordisbrain = A.views.ordis;
 
   /* the section's place: «الشغل», after «صوتك يهمنا» */
   function addArea() {
@@ -228,8 +342,11 @@
     var keys = A.AREAS.map(function (a) { return a.key; });
     var at = keys.indexOf('voice') >= 0 ? keys.indexOf('voice') : keys.indexOf('pages');
     A.AREAS.splice(at < 0 ? A.AREAS.length - 1 : at + 1, 0, {
-      key: 'ordis', label: TITLE, short: TITLE, icon: 'sparkle', title: TITLE, crumb: TITLE, group: 'main', more: true, view: 'ordis'
+      key: 'ordis', label: TITLE, short: TITLE, icon: 'sparkle', title: TITLE, crumb: TITLE, group: 'main', more: true,
+      subs: [{ key: 'ordisbrain', label: 'المخ والأرقام' }, { key: 'ordistalks', label: 'الدردشات' }]
     });
+    A.sub.ordis = A.sub.ordis || 'ordisbrain';
+    if (A.SUB_NEEDS) A.SUB_NEEDS.ordistalks = ['system.manage'];
     A.renderNav();
   }
 
