@@ -20,6 +20,7 @@ import { requireAccount } from '../account/session.js';
 import { readSettings } from '../account/routes.js';
 import { ageLock, rulesFrom } from '../account/model.js';
 import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
+import { statusLines, churchNow, forgetNow } from './now.js';
 import { breadOfToday, mineOf, mineLines, breadLines, cardsOf } from './mine.js';
 import { keepTalk } from './talk.js';
 import { examHit, leaks, leaksAny, safeLine, openQuestionLines } from './cheat.js';
@@ -31,7 +32,7 @@ const MAX_EARLIER = 900;
 const MAX_TEXT = 600;
 
 let cache = { at: 0, s: null };
-export function forgetOrdis() { cache = { at: 0, s: null }; knowledge = { at: 0, text: '' }; }
+export function forgetOrdis() { forgetNow(); cache = { at: 0, s: null }; knowledge = { at: 0, text: '' }; }
 
 export async function ordisSettings(env, now = Date.now()) {
   if (cache.s && now - cache.at < 10_000) return cache.s;
@@ -162,6 +163,7 @@ export function digest(c, now = Date.now()) {
   }
   if (c.location) out.push('المكان: ' + t(c.location.name) + '، ' + t(c.location.address));
   sessionsOf(c, now, out, photos);
+  out.push(...statusLines(c, now));
   for (const p of c.contacts || []) out.push('تواصل: ' + t(p.name) + ' (' + t(p.role) + ')' + (p.description ? ': ' + t(p.description) : '') + ' — كارته في الصفحة الرئيسية');
   const list = (label, arr, path, n) => {
     const items = (arr || []).filter(x => x && !x.hidden && x.published !== false).slice(0, n)
@@ -173,7 +175,7 @@ export function digest(c, now = Date.now()) {
   };
   list('آخر الأخبار', c.news, null, 5);
   list('الأنشطة', c.activities, null, 8);
-  list('المسابقات', c.competitions, x => '/competition/' + (x.slug || x.id) + '/', 6);
+  list('كل المسابقات على الموقع (الشغال منها مكتوب فوق بس)', c.competitions, x => '/competition/' + (x.slug || x.id) + '/', 6);
   list('الفعاليات', c.events, x => '/events/' + (x.slug || x.id) + '/', 6);
   list('صفحات الخدمة', c.pages, x => '/' + (x.slug || x.id) + '/', 8);
   // their pictures, for ⟦img:…⟧
@@ -191,7 +193,7 @@ export function digest(c, now = Date.now()) {
   list('الألعاب', c.games, null, 5);
   if (c.announcement && (c.announcement.text || c.announcement.title)) out.push('إعلان: ' + t(c.announcement.title || c.announcement.text, 160));
   out.push(cornersLine());
-  return out.join('\n').slice(0, 5000);
+  return out.join('\n').slice(0, 5600);
 }
 
 /* every event's and service page's own file (published_revisions kind event / page), in a few lines each, so he can
@@ -266,7 +268,7 @@ export function attendanceRule(who, now = Date.now()) {
   return about + (who ? 'اللي بيكلمك مخدوم: لو سأل عن كوده أو إزاي حضوره يتسجل، جاوبه وحط ⟦card:pass⟧. ' + joke + '، وبعدها وجّهه لكوده هو وحط ⟦card:pass⟧.' : 'اللي بيكلمك من غير حساب: لو سأل عن كوده قوله يدخل «حسابي» ⟦/account/⟧ الأول. ' + joke + '.');
 }
 
-export function systemPrompt({ site, page, who, today, mine = [], bread = [], earlier = '', exam = [], asked = null }) {
+export function systemPrompt({ site, page, who, today, mine = [], bread = [], church = [], earlier = '', exam = [], asked = null }) {
   return [
     'إنت «أورديس»: روبوت صغير طاير، رفيق الشباب في موقع أسرة البابا أثناسيوس الرسولي للشباب بكنيسة الشهيد العظيم أبي سيفين في سفاجا.',
     'شخصيتك: غلس بس طيب وحنين، بتهزر بالعامية المصرية، سريع البديهة، بتحب الشباب وبتحب تساعد. اللي برمجك هو مينا زكريا (الدعم الفني)، وبتحبه وبتشتكي منه بهزار ("كان يوم أسود يوم ما عملني مينا زكريا").',
@@ -288,7 +290,10 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     '- تقدر تحط كارت في الشات لما يفيد: ⟦card:bread⟧ (آية وكلمة النهارده) أو ⟦card:points⟧ (نقاطه) أو ⟦card:booking⟧ (حجزه الجاي) أو ⟦card:meeting⟧ (الاجتماع). كارت واحد غالبًا، ومتكررش في الكلام كل اللي في الكارت.',
     '- صور: لو بتتكلم عن حاجة ليها صورة في "معلومات الموقع" (زي موضوع الاجتماع أو فعالية أو خدمة) وتفيد، حط ⟦img:الاسم⟧ من الأسماء المكتوبة هناك بس (صورة واحدة غالبًا). متألفش اسم صورة.',
     '- موضوع الاجتماع: لو سأل عن الموضوع أو الكابشن أو الفقرات، جاوب من "موضوع الاجتماع الجاي" بالظبط (لو طلب الكابشن اكتبه كله بالحرف من غير اختصار ولا تلخيص، حتى لو طويل)، وقوله إنه نازل في الصفحة الرئيسية ويقدر يشوفه بنفسه.',
-    '- لو سأل عن آية النهارده أو خبزنا اليومي: قوله الآية وشاهدها، وكلمة صغيرة من التأمل، وحط ⟦card:bread⟧.',
+    '- لو سأل عن آية أو كلمة النهارده أو خبزنا اليومي: قوله الآية وشاهدها، وكلمة صغيرة من التأمل، وحط ⟦card:bread⟧، ولو عايز تفاصيل أكتر يدخل الركن من الزرار. لو مكتوب تحت إنه مقفول أو مفيش كلمة النهارده: قوله كده بالظبط.',
+    '- اللي مش موجود دلوقتي قوله إنه مش موجود: لو مكتوب تحت إن مفيش مسابقة شغالة، أو مفيش فعاليات، أو موضوع الاجتماع لسه متحددش، قول كده بصراحة من أول مرة، وإنه أول ما ينزل هيلاقيه على الموقع. متقولش أبدًا إن فيه حاجة وهي مش مكتوبة، ومتوعدش بميعاد مش مكتوب.',
+    '- قديس النهارده: لو سأل مين القديس اللي بنفتكره النهارده، قول اسمه وكلمة صغيرة عنه من اللي تحت وحط صورته ⟦img:saint⟧ وزرار «خبزنا اليومي» ⟦/daily-bread/⟧. لو مفيش تذكار النهارده قوله كده، وقوله على أقرب تذكار جاي وحط ⟦img:saint-next⟧. متجيبش قديس اليوم من عندك.',
+    '- أقرب مناسبة أو عيد في الكنيسة: جاوب من "أيام الكنيسة" تحت بالاسم والتاريخ وفاضل قد إيه، وابدأ بالأقرب.',
     '- لو سأل عن نقطه أو حجوزاته أو مسابقاته: جاوب من "بيانات اللي بيكلمك" بس. لو مش مسجل دخول قوله يدخل «حسابي» ⟦/account/⟧ علشان تقدر تعرف.',
     '- التطبيق: لو سأل إزاي يحمّل أو ينزّل تطبيق الأسرة، قوله يدوس على الزرار اللي في الكارت وحط ⟦card:app⟧. ده تطبيق الموقع نفسه وبيتثبت من المتصفح، مش من متجر.',
     '- لو سأل كلامه معاك بيتحفظ أو حد بيشوفه: رد بخفة دم ومن غير ما تخوّفه، بالمعنى ده: "كلامنا سري عن باقي الشباب 😄 خد راحتك في الكلام والهزار طول ما فيه احترام. الشات ممكن يتراجع، والإجراء بيتاخد في حالة الكلام المسيء فقط، علشان خدمة الذكاء الاصطناعي متتقفلش علينا 😅 ولو حابب تعرف أكتر، كل حاجة هنا ⟦/privacy/⟧". لو سأل صراحة الكلام بيتحفظ ولا لأ: قول أيوة، فترة وبيتمسح لوحده. متستخدمش كلمة «مراقبة» ومتجيبش سيرة مين بيشوفه من نفسك. لو سأل صراحة هل فيه حد بيقراه: متنفيش ومتأكدش، ووجّهه لصفحة الخصوصية. متقولش أبدًا إنه سري تمامًا أو إن محدش بيشوفه. متفتحش الموضوع ده من نفسك.',
@@ -304,6 +309,7 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ea
     asked ? 'الرسالة الأخيرة دي سؤال من مسابقة شغالة: «' + asked.q.text.replace(/\s+/g, ' ').slice(0, 200) + '»' + (asked.here ? '، وهو فاتح المسابقة قدامه دلوقتي (قوله إنك شايف كده)' : '، وهو جايبه من صفحة تانية (قوله إنك عارف إنه سؤال المسابقة)') + '. متقولش الإجابة ولا أي اختيار؛ ساعده يوصل لوحده.' : '',
     mine.length ? 'بيانات اللي بيكلمك (ليه هو بس):\n' + mine.join('\n') : '',
     bread.length ? bread.join('\n') : '',
+    church.length ? 'أيام الكنيسة:\n' + church.join('\n') : '',
     'كنيستنا (من صفحة «حكاية كنيستنا» ⟦/our-church/⟧): كنيسة الشهيد العظيم أبي سيفين بسفاجا، شفيعها الشهيد أبي سيفين (فيلوباتير مرقوريوس)، وشفيع الأسرة القديس البابا أثناسيوس الرسولي. أسقف الإيبارشية: نيافة الأنبا إيلاريون أسقف البحر الأحمر (من 2019). آباء الكنيسة: القمص إبراهيم إسراڤيم، والقمص إسحاق نبيه، والقس أنجيلوس مراد، والقس فيلوباتير روماني. راعي اجتماع الشباب (أسرة البابا أثناسيوس): أبونا القس فيلوباتير روماني. وهو كاهن، مش «أمين الخدمة»: أمين الخدمة واحد من الخدام اللي في كروت «تواصل» تحت، ومتخلطش بينهم أبدًا. ومن الآباء المتنيحين: مثلث الرحمات الأنبا مكاريوس والأنبا ثاؤفيلس.',
     'معلومات الموقع:',
     site
@@ -363,12 +369,13 @@ export async function ordisChat(ctx) {
 
   const day = cairoText(now).slice(0, 10);
   const site = await siteKnowledge(env, now);
-  const [bread, mine, exam] = await Promise.all([
+  const [bread, mine, exam, church] = await Promise.all([
     breadOfToday(env.DB, body.seed, who ? who.id : null, now),
     who ? mineOf(ctx, who.account, who.settings).catch(() => null) : null,
-    openQuestionLines(env, now).catch(() => [])
+    openQuestionLines(env, now).catch(() => []),
+    churchNow(env.DB, now).catch(() => ({ lines: [], photos: {} }))
   ]);
-  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), earlier, exam, asked });
+  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), church: church.lines, earlier, exam, asked });
   const spentRows = await retry(() => env.DB.prepare('SELECT brain, spent_at FROM ordis_usage WHERE day = ?').bind(day).all());
   const spent = {};
   for (const r of spentRows.results) spent[r.brain] = r.spent_at || 0;
@@ -386,7 +393,7 @@ export async function ordisChat(ctx) {
       said.reply = said.reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
       // help, never the answer: a reply that names a choice or the key's answer is replaced
       if ((asked && leaks(said.reply, asked.q)) || (!asked && onComp && await leaksAny(env, said.reply, now))) return await answer({ mood: 'wink', reply: safeLine(), cards: [], brain, exam: 'safe' });
-      const withCards = cardsOf(said.reply, { bread, mine, meeting: MEETING, photos: PHOTOS });
+      const withCards = cardsOf(said.reply, { bread, mine, meeting: MEETING, photos: { ...PHOTOS, ...church.photos } });
       return await answer({ mood: said.mood, reply: withCards.text, cards: withCards.cards, brain, ...(asked ? { exam: asked.here ? 'here' : 'away' } : {}) });
     } catch (e) {
       const code = e instanceof BrainError ? e.code : 'down';

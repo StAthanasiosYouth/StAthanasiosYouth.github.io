@@ -343,4 +343,52 @@ test('rude words are whole words; the app card needs no account', async () => {
   for (const x of ['الكلب بتاعي اسمه ركس', 'عايز أعرف الحجز', 'كسبت المسابقة', 'نيكولا جه']) assert.equal(rude(x), false, x);
   const { cardsOf } = await import('../src/ordis/mine.js');
   assert.equal(cardsOf('دوس هنا ⟦card:app⟧', {}).cards[0].kind, 'app');
+  assert.match(cardsOf('⟦card:app⟧', {}).cards[0].href, /^\/[\w\-/.#]*$/);     // what the chat draws a button for
+});
+
+test('what is on and what is not: an empty corner is said, never left out', async () => {
+  const { statusLines, nextMeeting, greatFeast } = await import('../src/ordis/now.js');
+  const now = Date.parse('2026-12-29T12:00:00Z');                                  // a Tuesday, 14:00 in Cairo
+  const meeting = { day: 0, time: '20:00', durationMinutes: 120, skipDates: [] };
+  const none = statusLines({ meeting, competitions: [], events: [], sessions: [{ date: '2026-12-27', topic: 'فات' }] }, now).join('\n');
+  assert.match(none, /مفيش أي مسابقة شغالة/);
+  assert.match(none, /الفعاليات والرحلات: مفيش/);
+  assert.match(none, /ميعاد الاجتماع الجاي: الأحد 2027-01-03، كمان 5 أيام/);
+  assert.match(none, /لسه متحددش/);
+  const some = statusLines({ meeting, sessions: [{ date: '2027-01-03', topic: 'موضوع' }], competitions: [
+    { slug: 'on', title: 'شغالة', startAt: '2026-12-20T10:00', endAt: '2026-12-31T22:00' }, { slug: 'old', title: 'قديمة', endAt: '2026-12-01T22:00' }, { slug: 'soon', title: 'جاية', startAt: '2027-01-05T10:00' }] }, now).join('\n');
+  assert.match(some, /الشغالة دلوقتي: «شغالة»/);
+  assert.match(some, /لسه مبدأتش: «جاية» بتبدأ 2027-01-05 10:00/);
+  assert.doesNotMatch(some, /قديمة|لسه متحددش/);
+  // skipped, and today's before and after it is over
+  assert.equal(nextMeeting({ ...meeting, skipDates: ['2027-01-03'] }, now), '2027-01-10');
+  assert.equal(nextMeeting(meeting, Date.parse('2027-01-03T18:30:00Z')), '2027-01-03');
+  assert.equal(nextMeeting(meeting, Date.parse('2027-01-03T20:30:00Z')), '2027-01-10');
+  assert.deepEqual(greatFeast('2026-12-29'), ['2027-01-07', 'عيد الميلاد المجيد']);
+  assert.deepEqual(greatFeast('2027-01-08'), ['2027-01-19', 'عيد الغطاس المجيد']);
+});
+
+test('the church today: the bread closed is said so; the saint of the day with the picture, else the next', async () => {
+  const { churchNow, forgetNow } = await import('../src/ordis/now.js');
+  const { cardsOf } = await import('../src/ordis/mine.js');
+  const { h } = await world();
+  const set = (k, v) => h.db.prepare("INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, 0, 't') ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(k, v).run();
+  const at = async iso => { forgetNow(); return churchNow(h.db, Date.parse(iso)); };
+  await set('BREAD_MODULE', '0');
+  assert.match((await at('2026-12-31T10:00:00Z')).lines.join('\n'), /مقفول دلوقتي/);
+  await set('BREAD_MODULE', '1'); await set('BREAD_OCCASIONS', '1');
+  const file = (key, body) => h.db.prepare("INSERT INTO published_revisions (id, kind, key, rev, hash, body, live, publish_id, published_at) VALUES (?, 'bread', ?, 1, ?, ?, 1, 'pub-1', 0)")
+    .bind('rev-' + key, key, 'hash-' + key, JSON.stringify(body)).run();
+  await file('feasts/2026-12', { feasts: [{ date: '2026-12-31', name: 'الملاك غبريال', title: 'تذكار', word: 'كلمة', img: '/media/2026/img-b8214350.webp', imgAi: true, person: 'gabriel', kind: 'تذكاره' }] });
+  await file('occasions', { occasions: [{ id: 'a', headline: 'النهارده تذكار نياحة الأنبا مكاريوس', who: 'الأنبا مكاريوس', gregorian: '02-03' }] });
+  const on = await at('2026-12-31T10:00:00Z');
+  assert.match(on.lines.join('\n'), /قديس النهارده \(.*الملاك غبريال/);
+  assert.match(on.lines.join('\n'), /أقرب مناسبة لكنيستنا وإيبارشيتنا: تذكار نياحة الأنبا مكاريوس .*2027-02-03، كمان 34 يوم/);
+  const c = cardsOf('ده هو ⟦img:saint⟧', { photos: on.photos }).cards[0];
+  assert.equal(c.src, '/media/2026/img-b8214350.webp');
+  assert.match(c.title, /صورة تعبيرية/);
+  const before = await at('2026-12-29T10:00:00Z');
+  assert.match(before.lines.join('\n'), /مفيش تذكار مسجل عندنا النهارده/);
+  assert.match(before.lines.join('\n'), /أقرب تذكار قديس جاي: الملاك غبريال.*بعد بكرة/);
+  assert.ok(before.photos['saint-next'] && !before.photos.saint);
 });

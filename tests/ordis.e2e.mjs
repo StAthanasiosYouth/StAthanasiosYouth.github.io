@@ -83,12 +83,13 @@ test('«إزاي أحمّل التطبيق؟»: the first question; the browser\
   await sleep(1500);
   await shot(p, 'app-card');
   await p.click('.ochat-app button.ochat-go');
+  await sleep(1200);                                       // no later redraw takes the answer away
   await p.waitForFunction(() => /اتثبت/.test(document.querySelector('.ochat-app').textContent));
   assert.equal(await p.evaluate(() => window.__prompted), true);
   assert.equal((await s.env.DB.prepare('SELECT COUNT(*) AS n FROM ordis_talk').first()).n, 0);
   await p.close();
   // from another page, the home opens the chat on the download by itself
-  const q = await site('m', '/?ordis=1&app=1');
+  const q = await site('m', '/index.html?ordis=1#app');
   await q.waitForSelector('.ochat.open .ochat-app', { timeout: 15000 });
   await q.waitForFunction(() => document.querySelector('.ochat-app').children.length > 0);
   await sleep(1500);

@@ -20,7 +20,7 @@
 
   var me = document.currentScript;
   var base = me ? me.src.replace(/[^/]*$/, '') : '/assets/ordis/';
-  var V = '36';
+  var V = '37';
   var add = function (file) {
     var s = document.createElement('script');
     s.src = base + file + '?v=' + V;

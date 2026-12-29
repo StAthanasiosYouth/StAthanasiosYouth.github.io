@@ -104,7 +104,7 @@ export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
   // a picture from the site (public.js digest): only keys it listed, at most one
   reply = String(reply).replace(/⟦\s*img:([\w-]{2,40})\s*⟧/g, (_, key) => {
     const p = photos[key];
-    if (p && !cards.some(c => c.kind === 'photo')) cards.push({ kind: 'photo', title: p.title, src: p.src, thumb: p.thumb, w: p.w, h: p.h, href: p.href, spot: p.spot, poster: !!p.poster, open: p.open || '', go: 'شوفه في الموقع' });
+    if (p && !cards.some(c => c.kind === 'photo')) cards.push({ kind: 'photo', title: p.title, src: p.src, thumb: p.thumb, w: p.w, h: p.h, href: p.href, spot: p.spot, poster: !!p.poster, open: p.open || '', go: p.go || 'شوفه في الموقع' });
     return '';
   });
   const text = String(reply).replace(/⟦\s*card:(\w+)\s*⟧/g, (_, kind) => {
@@ -117,8 +117,9 @@ export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
     } else if (kind === 'scanner' && mine && mine.servant) cards.push({ kind, title: 'سكانر الحضور', sub: 'وجّه الكاميرا على كود المخدوم', href: '/account/#me/scanner', go: 'افتح السكانر' });
     // never the scanner for a member, whatever the brain wrote: their own code instead (none while it is locked)
     else if ((kind === 'pass' || kind === 'scanner') && mine && !mine.locked && !cards.some(c => c.kind === 'pass')) cards.push({ kind: 'pass', title: 'كود حضوري', sub: 'وريه للخادم وإنت داخل أو وإنت خارج', href: '/account/#me/attendance', go: 'افتح الكود' });
-    // the site's app: chat.js draws its download button (assets/js/install.js)
-    else if (kind === 'app') cards.push({ kind, title: 'تطبيق الأسرة', sub: 'على شاشة جهازك زي أي تطبيق', href: '/?app=1', go: 'حمّل التطبيق' });
+    // the site's app: chat.js draws its download button (assets/js/install.js); a page opened before
+    // it knew the card draws a plain link, and takes no «?» in it
+    else if (kind === 'app') cards.push({ kind, title: 'تطبيق الأسرة', sub: 'على شاشة جهازك زي أي تطبيق', href: '/index.html#app', go: 'حمّل التطبيق' });
     else if (kind === 'meeting' && meeting) cards.push({ kind, title: meeting.title, sub: meeting.when, text: meeting.place, href: '/', spot: 'meeting', go: 'شوفه في الصفحة' });
     return '';
   });

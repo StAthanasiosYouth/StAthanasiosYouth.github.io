@@ -245,11 +245,14 @@
     function fill() { body.textContent = ''; for (var i = 0; i < arguments.length; i++) body.appendChild(arguments[i]); down(); }
     function steps(list) { var o = el('ol', 'ochat-steps'); list.forEach(function (x) { o.appendChild(el('li', null, x)); }); return o; }
     Promise.all([mod('install.js'), mod('push-env.js')]).then(function (m) {
-      var app = m[0], env = m[1], off = null, asked = false;
+      var app = m[0], env = m[1], off = null, asked = false, turn = 0, asking = false;
       function paint() {
         if (asked && !d.isConnected) { if (off) off(); return; }      // the talk was wiped
         asked = true;
+        if (asking) return;                                          // the browser's own dialog is open: its answer draws
+        var mine = ++turn;
         app.installState().then(function (state) {
+          if (mine !== turn || asking) return;                       // an older look at it
           if (state === 'running') return fill(el('p', null, 'إنت فاتح التطبيق دلوقتي ✓'));
           if (state === 'installed') return fill(el('p', null, 'التطبيق متثبت على جهازك ✓ افتحه من أيقونته «أسرة البابا أثناسيوس - سفاجا».'));
           var on = env.platformOf();
@@ -258,8 +261,8 @@
           if (state === 'prompt') {
             var b = el('button', 'ochat-go', 'حمّل التطبيق'); b.type = 'button';
             b.addEventListener('click', function () {
-              b.disabled = true;
-              app.promptInstall().then(function (yes) { if (yes) { fill(el('p', null, 'اتثبت ✓ هتلاقيه على شاشة جهازك.')); burst(); } else paint(); });
+              b.disabled = asking = true;
+              app.promptInstall().then(function (yes) { asking = false; turn++; if (yes) { fill(el('p', null, 'اتثبت ✓ هتلاقيه على شاشة جهازك.')); burst(); } else paint(); });
             });
             return fill(b);
           }
@@ -669,13 +672,13 @@
     }).catch(function () { /* his own lines are enough */ });
   }
 
-  /* /?app=1 (the app card on another page): the chat opens on the download, once the opening is over */
+  /* /?app=1 or /#app (the app card on another page): the chat opens on the download, once the opening is over */
   function openForApp() {
-    if (!onHome() || !/[?&]app=1\b/.test(location.search)) return;
+    if (!onHome() || !(/[?&]app=1\b/.test(location.search) || location.hash === '#app')) return;
     var t = setInterval(function () {
       if (document.documentElement.hasAttribute('data-intro') || document.querySelector('div.ic:not([hidden]), dialog[open]')) return;
       clearInterval(t);
-      history.replaceState(history.state, '', location.pathname + location.hash);
+      history.replaceState(history.state, '', location.pathname + (location.hash === '#app' ? '' : location.hash));
       widget.open();
       setTimeout(function () { if (chat) askApp(); }, 900);
     }, 400);

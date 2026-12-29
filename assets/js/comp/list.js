@@ -165,7 +165,7 @@ async function boot() {
         h('h1', { id: 'page-title', tabindex: '-1' }, 'المسابقات'),
         h('p', {}, 'جاوب، واكسب نقط تبدّلها من متجر «نقاطي».')),
       balance),
-    tabs,
+    ...(tabs ? [tabs] : []),      // replaceChildren(null) would write «null» on the page
     grid,
     empty
   );

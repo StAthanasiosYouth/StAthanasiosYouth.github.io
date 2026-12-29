@@ -126,3 +126,8 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   choice), and he answers truthfully when asked: never keep talks without them, and no line in the chat may say the
   opposite (`worker/test/ordis.test.mjs` checks). The nightly
   backup leaves the table out; Cloudflare's own D1 Time Travel can still restore its last days.
+- **He says what is not there (2026-12-29):** `worker/src/ordis/now.js` tells him in words that no competition is
+  open, no event is up, the next topic isn't set, or «خبزنا اليومي» is closed (an empty list used to be left out, and
+  he guessed). It also gives the next meeting's date, the saint of the day with the picture (else the next one), the
+  church's nearest occasion and great feast, all from the published files. The app card's link is `/index.html#app`
+  (an older open page takes no «?» in a card's link). V=37.
