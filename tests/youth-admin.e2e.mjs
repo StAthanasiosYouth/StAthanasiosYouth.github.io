@@ -81,7 +81,7 @@ async function handle(request) {
   }
   if (path === '/v1/admin/book/module') return json(200, { ok: true, on: false, env: 'production' });
   if (path === '/v1/admin/participants/settings') return json(200, { ok: true, ageMin: 18, ageMax: 30, warnDays: 60, support: null, supportDefault: { name: 'مينا زكريا', phone: '01276162016' } });
-  if (path === '/v1/admin/participants/review') return json(200, { ok: true, people: [{ ...fake.people[0], flags: ['same_name_dob'] }] });
+  if (path === '/v1/admin/participants/review') return json(200, { ok: true, people: fake.people.map(p => ({ ...p, flags: ['same_name_dob'] })) });
   if (path === '/v1/admin/participants/export') return json(200, { ok: true, rows: fake.people.map(p => ({ id: p.id, name: p.name, email: p.email, emailVerified: true, phone: p.phone, birthDate: p.birthDate, age: p.age, eligibility: p.eligibility.state, eligibilitySource: 'auto', frozen: 0, status: p.status, group: '', church: '', servant: '', notes: '' })) });
   if (path === '/v1/admin/participants' && method === 'GET') {
     const q = url.searchParams.get('q');
@@ -702,6 +702,27 @@ test('Phase 8 A6 / 8B youth-list.png: accounts as cards at 375 — the photo or 
   // a tap on the card opens it
   await page.click('.ycard .ycard__name');
   await page.waitForSelector('[data-youth-facts]', { timeout: 8000 });
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test('every card opens its account, not only the first: the list and «حسابات جديدة» (2027-01-01: the rest had become ticks)', async () => {
+  fake.reset();
+  fake.people.push(person({ id: 'p-cccccccc', name: 'بيشوي نبيل رأفت' }), person({ id: 'p-dddddddd', name: 'مارينا عادل فؤاد' }));
+  const { context, page, problems } = await open();
+  await goYouth(page);
+  for (const tab of ['youth', 'youth-review']) {
+    for (const p of fake.people) {
+      await page.evaluate(t => A.go('comps', t), tab);
+      await page.waitForFunction(n => document.querySelectorAll('.ycard').length === n, { timeout: 8000 }, fake.people.length);
+      assert.equal(await page.$$eval('.ycard__open[data-youth]', l => l.length), fake.people.length, tab);
+      assert.equal(await page.$('.ycard__tick, [data-pick]'), null, 'no ticks here');
+      await page.$$eval('.ycard', (l, name) => l.find(n => n.querySelector('.ycard__name').textContent === name).querySelector('.ycard__open').click(), p.name);
+      await page.waitForSelector('[data-youth-facts]', { timeout: 8000 });
+      assert.match(await page.$eval('#view', n => n.textContent), new RegExp(p.name));
+      await page.evaluate(() => { const b = document.querySelector('[data-act="youth-back"]'); if (b) b.click(); });
+    }
+  }
   assert.deepEqual(problems, []);
   await context.close();
 });

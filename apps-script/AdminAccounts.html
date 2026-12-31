@@ -242,7 +242,7 @@
       api('GET', 'participants?' + q).then(function (d) {
         rows.setAttribute('aria-busy', 'false');
         drawKpis(d.counts);
-        A.fill(rows, d.people.length ? d.people.map(personRow) : el('div', { class: 'p8-empty' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('users')), el('b', { text: Y.q ? 'مفيش نتايج.' : 'لسه مفيش حسابات.' })));
+        A.fill(rows, d.people.length ? d.people.map(function (p) { return personRow(p); }) : el('div', { class: 'p8-empty' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('users')), el('b', { text: Y.q ? 'مفيش نتايج.' : 'لسه مفيش حسابات.' })));
         A.fill(more, d.total > Y.offset + d.limit ? el('button', { class: 'btn btn--ghost', type: 'button', text: 'اللي بعدهم', onclick: function () { Y.offset += d.limit; load(); } }) : null);
         A.fill(tools,
           d.can.manage ? el('button', { class: 'btn', type: 'button', 'data-act': 'youth-settings', onclick: settingsForm }, icon('gear'), 'الإعدادات') : null,
@@ -273,7 +273,7 @@
     var rows = el('div', { class: 'comp-list ycards', 'aria-busy': 'true' }, el('p', { class: 'skeleton skeleton--line' }));
     api('GET', 'participants/review').then(function (d) {
       rows.setAttribute('aria-busy', 'false');
-      A.fill(rows, d.people.length ? d.people.map(personRow) : el('div', { class: 'p8-empty' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('users')), el('b', { text: 'مفيش حسابات جديدة.' })));
+      A.fill(rows, d.people.length ? d.people.map(function (p) { return personRow(p); }) : el('div', { class: 'p8-empty' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('users')), el('b', { text: 'مفيش حسابات جديدة.' })));
     }).catch(function (error) { rows.setAttribute('aria-busy', 'false'); A.fill(rows); A.fail(error, box); });
     return [el('section', { class: 'card p8-card y8-list' }, cardHead('users', 'حسابات جديدة', 'اللي سجلوا بنفسهم، الأحدث الأول. العلامات للمراجعة بس، مش بتمنع حد.'), box, rows)];
   }
