@@ -241,7 +241,7 @@ export async function adminParticipant(ctx) {
     audit: audit.results.map(a => ({ at: a.at, actor: a.actor, action: a.action, field: a.field, oldValue: a.old_value, newValue: a.new_value, reason: a.reason, check: a.check_method })),
     bookings: bookings.results.map(b => ({ id: b.id, ref: b.ref, status: b.status, event: b.title || '', age: b.booker_age, ageSource: b.age_source, mismatch: !!b.dob_mismatch })),
     mail: mail.results.map(m => ({ id: m.id, kind: m.kind, tier: m.tier, status: m.status, at: m.created_ms, sentAt: m.sent_ms })),
-    messages: messages.results.map(messageView), mailWords: mailWords('personal'),
+    messages: messages.results.map(messageView), mailWords: mailWords('personal'), firstName: firstName(p.name),
     can: { edit: (await heldScope(ctx, 'participants.edit')) === 'all', manage: (await heldScope(ctx, 'participants.manage')) === 'all', viewPassword: ctx.actor.role === 'primary', points: (await heldScope(ctx, 'points.edit')) === 'all', access: ctx.actor.role === 'primary', transfer: (await heldScope(ctx, 'points.approve')) === 'all' }
   };
 }

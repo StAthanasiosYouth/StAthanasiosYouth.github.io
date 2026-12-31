@@ -5317,7 +5317,22 @@ dialog .toasts[popover] {
 .mailkit__subject { display: block; margin: 6px 0 10px; line-height: 1.7; overflow-wrap: anywhere; }
 .mailkit__mail { overflow: hidden; border-radius: 14px; }
 .mailkit[hidden], .mailkit__preview[hidden] { display: none; }
-.mailkit-both { display: grid; gap: 14px; }
+.y8-beside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 22px; align-items: start; }
+.y8-beside__see { display: grid; gap: 18px; position: sticky; top: 0; max-height: calc(100vh - 230px); min-width: 0; overflow-y: auto; }
+@media (min-width: 860px) {
+  .sheet.sheet--beside { width: min(1080px, calc(100vw - 56px)); }
+}
+.y8-bell .field__label { display: block; margin-bottom: 8px; }
+.y8-bell__note { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; }
+.y8-bell__note > div { min-width: 0; }
+.y8-bell__note p { margin: 2px 0 4px; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
+.y8-bell__ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--p-acc-soft); color: var(--acc); }
+.y8-bell__ic svg { width: 22px; height: 22px; }
+.y8-bell[hidden] { display: none; }
+@media (max-width: 860px) {
+  .y8-beside { grid-template-columns: minmax(0, 1fr); }
+  .y8-beside__see { position: static; max-height: none; overflow: visible; }
+}
 .greet-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .greet-row__words { display: block; line-height: 1.7; }
 .greet-row .p8-item__acts { display: flex; align-items: center; gap: 12px; }

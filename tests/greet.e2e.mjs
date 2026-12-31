@@ -127,6 +127,7 @@ test('a private message to one member: from their account in the panel, in their
   await type(page, '#sheet textarea', 'وحشتنا يا بطل\nمستنيينك الأحد');
   await page.$$eval('#sheet input[type="checkbox"]', list => { if (list[1].checked) list[1].click(); });
   await page.waitForFunction(() => { const h = document.querySelector('#sheet [data-mail-preview]'); return !h || h.closest('.mailkit__preview').hidden; });
+  assert.match(await text(page, '[data-bell-preview]'), /رسالة ليك من خدام الأسرة.*وحشتنا يا بطل/, 'the site\'s look follows the words');
   await shot(page, 'youth-message-d', false);
   await page.$eval('[data-act="youth-save"]', n => n.click());
   await page.waitForFunction(() => /مستنيينك الأحد[\s\S]*لسه مشافهاش/.test((document.querySelector('[data-youth-messages]') || {}).textContent || ''), { timeout: 10000 });
@@ -190,6 +191,34 @@ test('the email: every line the admin\'s own, the name by a button, and its pict
     assert.equal(await sideScroll(page), false);
     await page.evaluate(() => Promise.all([...document.querySelector('[data-mail-preview]').shadowRoot.querySelectorAll('img')].map(i => i.decode().catch(() => {}))));
     await shot(page, 'mail-' + dev);
+    await page.browserContext().close();
+  }
+});
+
+test('a private message: the site\'s look and the email beside the form, following what is typed', async () => {
+  Object.assign(s.env, { PW_PEPPER: 'pepper-test', PW_KEY: Buffer.alloc(32, 7).toString('base64'), OTP_PEPPER: 'otp-test', ACCOUNT_PAD_MS: '0' });
+  s.env.DB.raw.exec("INSERT INTO settings (key, value, updated_at) VALUES ('accounts_mode', 'on', 0) ON CONFLICT(key) DO UPDATE SET value = 'on'");
+  for (const [dev, name, email, phone] of [['d', 'مينا عادل فؤاد', 'mina@example.com', '01012345671'], ['m', 'كيرلس عادل فؤاد', 'kiro@example.com', '01012345672']]) {
+    const page = await s.adminPage(dev);
+    const made = await page.evaluate(b => AdminWorker.call('POST', '/v1/admin/participants', b, { quiet: true }), { name, email, emailConfirm: email, checkMethod: 'in_person_readback', phone, birthDate: '2003-03-12' });
+    await page.evaluate(() => A.go('comps', 'youth'));
+    await page.waitForSelector('.ycard__open[data-youth="' + made.id + '"]', { timeout: 10000 });
+    await page.$eval('.ycard__open[data-youth="' + made.id + '"]', n => n.click());
+    await page.waitForSelector('[data-act="youth-message"]', { timeout: 10000 });
+    await page.$eval('[data-act="youth-message"]', n => n.click());
+    await page.waitForSelector('#sheet[open] textarea');
+    await type(page, '#sheet textarea', 'وحشتنا يا {الاسم}\nمستنيينك الأحد');
+    const first = name.split(' ')[0];
+    await page.waitForFunction(n => ((document.querySelector('[data-mail-preview]').shadowRoot || {}).textContent || '').includes('وحشتنا يا ' + n), { timeout: 8000 }, first);
+    assert.match(await text(page, '[data-bell-preview]'), new RegExp('وحشتنا يا ' + first));
+    const [form, see] = await page.evaluate(() => ['.y8-beside .form', '.y8-beside__see'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.x, y: r.y, r: r.right, b: r.bottom }; }));
+    const clash = await page.evaluate(() => { const see = document.querySelector('.y8-beside__see').getBoundingClientRect(); return [...document.querySelectorAll('.y8-beside .form *')].some(n => { const r = n.getBoundingClientRect(); return r.width && r.x < see.right - 1 && r.right > see.x + 1 && r.y < see.bottom - 1 && r.bottom > see.y + 1; }); });
+    assert.equal(clash, false, 'nothing of the form over the preview');
+    if (dev === 'd') assert.ok(form.r - form.x > 380 && see.r - see.x > 290, 'room for both: ' + JSON.stringify([form, see]));
+    assert.ok(dev === 'd' ? see.r <= form.x + 1 : see.y >= form.b - 1, 'beside it, under it on a phone');
+    assert.equal(await sideScroll(page), false);
+    await shot(page, 'beside-' + dev, false);
+    if (dev === 'm') { await page.$eval('.y8-beside__see', n => n.scrollIntoView()); await shot(page, 'beside-m2', false); }
     await page.browserContext().close();
   }
 });

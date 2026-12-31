@@ -18867,13 +18867,15 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       }).catch(function (error) { A.fail(error, box, { fields: false }); });
     });
     A.dirty = false;
+    var form = el('div', { class: 'form' },
+      options.fields.map(function (f) { return f.node || A.field(f.label, f.input, f.hint || ''); }),
+      reason ? A.field(A.reasonLabel('السبب'), reason, '') : null);
     A.openSheet(options.title, [
       box,
       options.intro ? el('p', { class: 'note', text: options.intro }) : null,
-      el('div', { class: 'form' },
-        options.fields.map(function (f) { return f.node || A.field(f.label, f.input, f.hint || ''); }),
-        reason ? A.field(A.reasonLabel('السبب'), reason, '') : null)
-    ], A.sheetFooter(save));
+      // options.beside: what the form makes, next to it (under it on a phone)
+      options.beside ? el('div', { class: 'y8-beside' }, form, el('div', { class: 'y8-beside__see' }, options.beside)) : form
+    ], A.sheetFooter(save), options.beside ? { size: 'md', className: 'sheet--beside' } : undefined);
     if (options.ready) options.ready(save);
   }
 
@@ -19297,9 +19299,18 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       var key = newKey();
       var kit = A.mailKit({ words: d.mailWords || {}, title: title, body: text, hint: 'بيتكتب {الاسم}، وبيوصل باسمه هو.',
         ask: function (v) { return api('POST', path + 'message/preview', Object.assign({ site: site.input.checked }, v)); } });
-      var showKit = function () { kit.show(mail.input.checked); };
-      mail.input.addEventListener('change', showKit);
-      showKit();
+      /* the message in the site's bell, as the member sees it (owner 2027-01-01) */
+      var bellTitle = el('b', { dir: 'auto' }), bellText = el('p', { dir: 'auto' });
+      var bell = el('div', { class: 'y8-bell', 'data-bell-preview': '' }, el('span', { class: 'field__label', text: 'شكلها في جرس الموقع' }),
+        el('div', { class: 'y8-bell__note' }, el('span', { class: 'y8-bell__ic', 'aria-hidden': 'true' }, icon('mail')), el('div', {}, bellTitle, bellText, el('small', { text: 'رسالة خاصة ليك · دلوقتي' }))));
+      var named = function (v) { return v.trim().split('{الاسم}').join(d.firstName || p.name.split(' ')[0]); };
+      var showBell = function () { bellTitle.textContent = named(title.value) || 'رسالة ليك من خدام الأسرة'; bellText.textContent = named(text.value) || 'الكلام بيظهر هنا'; };
+      var none = el('p', { class: 'note', text: 'اختار توصل منين علشان تشوف شكلها.' });
+      var showAll = function () { bell.hidden = !site.input.checked; kit.show(mail.input.checked); none.hidden = site.input.checked || mail.input.checked; };
+      [title, text].forEach(function (i) { i.addEventListener('input', showBell); });
+      [site, mail].forEach(function (c) { c.input.addEventListener('change', showAll); });
+      showBell();
+      showAll();
       formSheet({
         title: 'رسالة خاصة لـ' + p.name, label: 'ابعت الرسالة', reason: false, path: path + 'message', intro: 'بتوصل له هو بس، ومينفعش ترجع بعد ما تتبعت.',
         extra: function () { return { key: key }; },
@@ -19307,8 +19318,9 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
           { key: 'title', label: 'العنوان (اختياري)', input: title }, { key: 'body', label: 'الرسالة', input: text },
           { key: 'site', node: site.node, get: function () { return site.input.checked; } },
           { key: 'email', node: mail.node, get: function () { return mail.input.checked; } },
-          { key: 'words', node: el('div', { class: 'mailkit-both' }, kit.fields, kit.preview), get: kit.value }
+          { key: 'words', node: kit.fields, get: kit.value }
         ],
+        beside: [bell, kit.preview, none],
         check: function (body) { return !body.body.trim() ? 'اكتب الرسالة الأول.' : !body.site && !body.email ? 'اختار توصل منين: الموقع أو البريد أو الاتنين.' : ''; },
         done: function (r) { Y.hist = 'messages'; A.toast(r.already ? 'الرسالة دي اتبعتت قبل كده' : 'اتبعتت ✓ ' + (r.site && r.email ? 'على الموقع وبريده' : r.site ? 'على الموقع' : 'على بريده')); }
       });
