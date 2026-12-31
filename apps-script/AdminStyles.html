@@ -5309,6 +5309,15 @@ dialog .toasts[popover] {
 /* «الأعياد» (AdminGreet.html) */
 .greet-compose .field { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
 .greet-compose .field > * { grid-column: 1 / -1; }
+.mailkit { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+.mailkit legend { padding: 0 8px; font-weight: 700; }
+.mailkit__name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.mailkit__name small { flex: 1 1 180px; line-height: 1.7; }
+.mailkit__preview { min-width: 0; }
+.mailkit__subject { display: block; margin: 6px 0 10px; line-height: 1.7; overflow-wrap: anywhere; }
+.mailkit__mail { overflow: hidden; border-radius: 14px; }
+.mailkit[hidden], .mailkit__preview[hidden] { display: none; }
+.mailkit-both { display: grid; gap: 14px; }
 .greet-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .greet-row__words { display: block; line-height: 1.7; }
 .greet-row .p8-item__acts { display: flex; align-items: center; gap: 12px; }
@@ -15070,6 +15079,9 @@ html[data-mode="light"] .push8__kpis .kpi { background: var(--p-surface-2); }
 
 .sheet--push8.sheet--md { width: min(760px, calc(100vw - 32px)); }
 .push8-send { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 22px; }
+.push8-send.has-mail { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); grid-template-rows: auto 1fr; }
+.push8-send.has-mail .push8-send__fields { grid-row: 1 / span 2; }
+.push8-send.has-mail .mailkit__preview { grid-column: 2; }
 .push8-send__fields { display: grid; gap: 14px; align-content: start; }
 .push8-send__phone > .field__label { display: block; margin-bottom: 8px; }
 .push8-phone { padding: 22px 12px 14px; border: 1px solid var(--p-line-3); border-radius: 26px; background: radial-gradient(120% 70% at 50% 0, rgb(var(--acc-rgb) / .22), transparent 60%), #071a31; }
@@ -15091,7 +15103,8 @@ html[data-mode="light"] .push8__kpis .kpi { background: var(--p-surface-2); }
   .push8__cols { grid-template-columns: 1fr; }
   .push8__row { flex-wrap: wrap; }
   .push8__row .p8-item__acts { width: 100%; justify-content: flex-end; }
-  .push8-send { grid-template-columns: 1fr; }
+  .push8-send, .push8-send.has-mail { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .push8-send.has-mail .push8-send__fields, .push8-send.has-mail .mailkit__preview { grid-row: auto; grid-column: auto; }
   .push8-send__phone { order: -1; }
   .sheet--push8 .sheet__foot .sp, .push8__left { display: none; }
   .sheet--push8 .sheet__foot > .btn { flex: 1; }
@@ -15369,6 +15382,7 @@ html[data-mode="light"] .y8-qa__b { background: var(--p-surface-2); }
 .y8-hist__tabs .seg__opt .ico-sm .icon { width: 15px; height: 15px; }
 .y8-hist__tabs .seg__opt > span { display: inline-flex; align-items: center; gap: 6px; }
 .y8-timeline { margin: 0; padding: 0; list-style: none; }
+.y8-timeline .y8-msg { display: block; white-space: pre-line; overflow-wrap: anywhere; color: var(--text); line-height: 1.8; }
 .y8-timeline li { position: relative; padding: 0 22px 16px 0; }
 .y8-timeline li::before { content: ""; position: absolute; top: 6px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 4px var(--p-acc-soft); }
 .y8-timeline li::after { content: ""; position: absolute; top: 20px; right: 9.5px; bottom: 0; width: 1px; background: var(--p-line-3); }

@@ -213,7 +213,7 @@ test('by email too, only when chosen: once per member with a confirmed address, 
   assert.equal((await w.admin('POST', 'greet/send', msg)).status, 403, 'the member email is off: said, nothing goes');
   assert.equal((await w.sends()).length, 0);
   await w.setting('MEMBER_EMAIL', '1'); await w.setting('accounts_mode', 'on');
-  assert.deepEqual((await w.admin('GET', 'greet')).body.mail, { on: true, members: 2 });
+  assert.deepEqual((({ on, members }) => ({ on, members }))((await w.admin('GET', 'greet')).body.mail), { on: true, members: 2 });
   let r = await w.admin('POST', 'greet/send', msg);
   assert.deepEqual(r.body.result, { targets: 1, mails: 2, already: false }, JSON.stringify(r.body));
   await w.admin('POST', 'greet/send', msg);
@@ -233,4 +233,25 @@ test('by email too, only when chosen: once per member with a confirmed address, 
   assert.equal(r.body.feasts.find(f => f.id === 'easter').email, false);
   assert.deepEqual(await greetTick(w.env, at('2027-01-07', '10:00')), [{ id: 'nativity', targets: 1, mails: 2 }]);
   assert.equal((await queued()).length, 4);
+});
+
+test('the email\'s lines: the admin\'s own over the first ones; the name filled for the reader, taken out where nobody is known', async () => {
+  const { greetEmail, cleanWords, wordsOf, fillName, mailWords } = await import('../src/notify/templates.js');
+  const base = { name: 'دميانة', title: 'سنة سعيدة', body: 'كل سنة وإنتي طيبة يا {الاسم}', own: true };
+  const first = greetEmail(base);
+  assert.match(first.text, /أهلاً يا دميانة،/);
+  assert.match(first.text, /طيبة يا دميانة/);
+  const words = cleanWords({ ...mailWords('own'), hello: 'منوّرة يا {الاسم}', sign: '', by: 'أخوكم <b>', subject: '{العنوان} يا {الاسم}\r\nBcc: x@example.com' }, 'own');
+  assert.deepEqual(Object.keys(JSON.parse(words)).sort(), ['by', 'hello', 'sign', 'subject'], 'only what differs');
+  const m = greetEmail({ ...base, words });
+  assert.match(m.text, /منوّرة يا دميانة/);
+  assert.ok(!/أهلاً يا|مكانك وسطنا/.test(m.text + m.html));
+  assert.ok(m.html.includes('أخوكم &lt;b&gt;'), 'escaped');
+  assert.equal(m.subject, 'سنة سعيدة يا دميانة Bcc: x@example.com', 'one line');
+  assert.equal(cleanWords(mailWords('own'), 'own'), null);
+  assert.equal(wordsOf('not json', 'own').hello, mailWords('own').hello);
+  assert.equal(greetEmail({ ...base, words: cleanWords({ button: '' }, 'own') }).text.includes('افتح موقع'), false, 'an empty button is not drawn');
+  assert.equal(fillName('كل سنة وإنت طيب يا {الاسم}', ''), 'كل سنة وإنت طيب');
+  assert.equal(fillName('يا {الاسم}، كل سنة وإنت طيب', ''), 'كل سنة وإنت طيب');
+  assert.equal(fillName('أهلاً {الاسم}', '$&'), 'أهلاً $&');
 });

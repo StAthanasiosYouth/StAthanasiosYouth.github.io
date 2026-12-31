@@ -6,6 +6,8 @@
  */
 
 import { SUPPORT_NAME, SUPPORT_PHONE } from '../notify/templates.js';
+import { mailWords } from '../notify/templates.js';
+import { messagesStmt, messageView } from './messages.js';
 import { ApiError } from '../lib/http.js';
 import { retry } from '../lib/db.js';
 import { randomId, base32Id } from '../lib/hash.js';
@@ -221,12 +223,13 @@ export async function adminParticipant(ctx) {
   const rules = rulesFrom(await settingsOf(db));
   const now = Date.now();
   const view = rowView(p, rules, now);
-  const [sessions, audit, bookings, mail, lastEmail] = await retry(() => db.batch([
+  const [sessions, audit, bookings, mail, lastEmail, messages] = await retry(() => db.batch([
     db.prepare('SELECT device, kind, last_seen FROM account_sessions WHERE participant_id = ? AND revoked_at IS NULL AND expires_at > ? AND pw_version = ? ORDER BY last_seen DESC LIMIT 30').bind(p.id, now, p.pw_version),
     db.prepare('SELECT at, actor, action, field, old_value, new_value, reason, check_method FROM participant_audit WHERE participant_id = ? ORDER BY at DESC LIMIT 100').bind(p.id),
     db.prepare('SELECT b.id, b.ref, b.status, b.booker_age, b.age_source, b.dob_mismatch, e.title FROM bookings b LEFT JOIN event_cfg e ON e.id = b.event_id WHERE b.participant_id = ? ORDER BY b.created_ms DESC LIMIT 50').bind(p.id),
     db.prepare("SELECT id, kind, tier, status, created_ms, sent_ms FROM member_outbox WHERE participant_id = ? AND class <> 'otp' ORDER BY created_ms DESC LIMIT 30").bind(p.id),
-    db.prepare("SELECT at FROM participant_audit WHERE participant_id = ? AND action = 'email.change' ORDER BY at DESC LIMIT 1").bind(p.id)
+    db.prepare("SELECT at FROM participant_audit WHERE participant_id = ? AND action = 'email.change' ORDER BY at DESC LIMIT 1").bind(p.id),
+    messagesStmt(db, p.id)
   ]));
   return {
     person: {
@@ -238,6 +241,7 @@ export async function adminParticipant(ctx) {
     audit: audit.results.map(a => ({ at: a.at, actor: a.actor, action: a.action, field: a.field, oldValue: a.old_value, newValue: a.new_value, reason: a.reason, check: a.check_method })),
     bookings: bookings.results.map(b => ({ id: b.id, ref: b.ref, status: b.status, event: b.title || '', age: b.booker_age, ageSource: b.age_source, mismatch: !!b.dob_mismatch })),
     mail: mail.results.map(m => ({ id: m.id, kind: m.kind, tier: m.tier, status: m.status, at: m.created_ms, sentAt: m.sent_ms })),
+    messages: messages.results.map(messageView), mailWords: mailWords('personal'),
     can: { edit: (await heldScope(ctx, 'participants.edit')) === 'all', manage: (await heldScope(ctx, 'participants.manage')) === 'all', viewPassword: ctx.actor.role === 'primary', points: (await heldScope(ctx, 'points.edit')) === 'all', access: ctx.actor.role === 'primary', transfer: (await heldScope(ctx, 'points.approve')) === 'all' }
   };
 }

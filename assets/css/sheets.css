@@ -604,6 +604,12 @@ dialog.viewer::backdrop {
   color: var(--text-2);
 }
 
+/* a private message: the servants' own lines */
+.note-item--private .note-item__message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .note-item__time {
   margin-top: 2px;
   font-size: .74rem;

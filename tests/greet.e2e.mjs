@@ -111,3 +111,85 @@ test('a message by hand: from a feast\'s words, confirmed, sent once, in the log
   await site.browserContext().close();
   assert.deepEqual(s.errors || [], []);
 });
+
+test('a private message to one member: from their account in the panel, in their own bell only, then «شافها»', async () => {
+  Object.assign(s.env, { PW_PEPPER: 'pepper-test', PW_KEY: Buffer.alloc(32, 7).toString('base64'), OTP_PEPPER: 'otp-test', ACCOUNT_PAD_MS: '0' });
+  s.env.DB.raw.exec("INSERT INTO settings (key, value, updated_at) VALUES ('accounts_mode', 'on', 0) ON CONFLICT(key) DO UPDATE SET value = 'on'");
+  const page = await s.adminPage('d');
+  const made = await page.evaluate(() => AdminWorker.call('POST', '/v1/admin/participants', { name: 'مارك عادل فؤاد', email: 'mark@example.com', emailConfirm: 'mark@example.com', checkMethod: 'in_person_readback', phone: '01012345678', birthDate: '2003-03-12' }, { quiet: true }));
+  await page.evaluate(() => A.go('comps', 'youth'));
+  await page.waitForFunction(() => /مارك عادل/.test(document.querySelector('#view').textContent), { timeout: 10000 });
+  await page.$eval('.ycard__open', n => n.click());
+  await page.waitForSelector('[data-act="youth-message"]', { timeout: 10000 });
+  await shot(page, 'youth-d');
+  await page.$eval('[data-act="youth-message"]', n => n.click());
+  await page.waitForSelector('#sheet[open] textarea');
+  await type(page, '#sheet textarea', 'وحشتنا يا بطل\nمستنيينك الأحد');
+  await page.$$eval('#sheet input[type="checkbox"]', list => { if (list[1].checked) list[1].click(); });
+  await page.waitForFunction(() => { const h = document.querySelector('#sheet [data-mail-preview]'); return !h || h.closest('.mailkit__preview').hidden; });
+  await shot(page, 'youth-message-d', false);
+  await page.$eval('[data-act="youth-save"]', n => n.click());
+  await page.waitForFunction(() => /مستنيينك الأحد[\s\S]*لسه مشافهاش/.test((document.querySelector('[data-youth-messages]') || {}).textContent || ''), { timeout: 10000 });
+  assert.equal(sql('SELECT COUNT(*) AS n FROM member_messages').get().n, 1);
+
+  const [out, site] = await Promise.all([s.sitePage('m', '/'), s.sitePage('m', '/')]);
+  await out.waitForSelector('#bell');
+  await sleep(2500);
+  await out.$eval('#bell', n => n.click());
+  await sleep(800);
+  assert.equal((await out.$$('.note-item--private')).length, 0, 'signed out: nothing');
+  await out.browserContext().close();
+
+  await site.evaluate(async password => {
+    const { bookApiUrl } = await import('/assets/js/page/book-config.js');
+    const r = await fetch(bookApiUrl() + '/v1/account/signin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'mark@example.com', password, turnstile: 'test-token' }) }).then(x => x.json());
+    if (!r.session) throw new Error('signin: ' + JSON.stringify(r));
+    localStorage.setItem('athanasios.account.v1', JSON.stringify({ token: r.session.token, email: 'mark@example.com' }));
+  }, made.password);
+  await site.reload();
+  await site.waitForFunction(() => document.querySelector('#bell .bell__badge') && !document.querySelector('#bell .bell__badge').hidden, { timeout: 15000 });
+  await sleep(1500);
+  await site.$eval('#bell', n => n.click());
+  await site.waitForSelector('.note-item--private', { timeout: 8000 });
+  assert.match(await text(site, '.note-item--private'), /وحشتنا يا بطل.*رسالة خاصة ليك/);
+  await shot(site, 'private-m', false);
+  await sleep(700);
+  await site.browserContext().close();
+  assert.ok(sql('SELECT seen_ms FROM member_messages').get().seen_ms, 'the servants know it was seen');
+  await page.browserContext().close();
+});
+
+test('the email: every line the admin\'s own, the name by a button, and its picture as it will arrive', async () => {
+  Object.assign(s.env, { GMAIL_CLIENT_ID: 'c', GMAIL_CLIENT_SECRET: 's', GMAIL_REFRESH_TOKEN: 'r' });
+  s.env.DB.raw.exec("INSERT INTO settings (key, value, updated_at) VALUES ('accounts_mode', 'on', 0), ('MEMBER_EMAIL', '1', 0) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  for (const dev of ['d', 'm']) {
+    const page = await open(dev);
+    await page.evaluate(() => A.go('greetings', 'greetwrite'));
+    await page.waitForSelector('.greet-compose');
+    assert.equal(await page.$eval('.mailkit', n => n.hidden), true, 'only with the email');
+    await page.$eval('[data-act="greet-mail"] input, input[data-act="greet-mail"]', n => n.click());
+    const mail = () => page.$eval('[data-mail-preview]', n => (n.shadowRoot ? n.shadowRoot.textContent : '').replace(/\s+/g, ' '));
+    const until = re => page.waitForFunction(r => new RegExp(r).test(((document.querySelector('[data-mail-preview]').shadowRoot || {}).textContent || '')), { timeout: 8000 }, re);
+    await until('أهلاً يا');
+    await type(page, '.greet-compose input[type="text"]', 'سنة سعيدة');
+    await type(page, '.greet-compose textarea', 'كل سنة وإنت طيب يا {الاسم}');
+    await type(page, '[data-mail-word="hello"]', 'حبيبنا ');
+    await page.$eval('[data-mail-word="hello"]', n => { n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+    await page.$eval('[data-act="mail-name"]', n => n.click());
+    assert.equal(await page.$eval('[data-mail-word="hello"]', n => n.value), 'حبيبنا {الاسم}');
+    await type(page, '[data-mail-word="sign"]', '');
+    await type(page, '[data-mail-word="by"]', 'أخوك في الخدمة');
+    await until('أخوك في الخدمة');
+    const seen = await mail();
+    assert.match(seen, /حبيبنا خادم/);
+    assert.match(seen, /طيب يا خادم/);
+    assert.match(seen, /stathanasiosyouth\.github\.io/);
+    assert.equal(await text(page, '.push-phone__text'), 'كل سنة وإنت طيب', 'the notification says no name');
+    assert.ok(!/مكانك وسطنا|أهلاً يا|\{الاسم\}/.test(seen), seen.slice(0, 300));
+    assert.ok(await page.$eval('[data-mail-preview]', n => [...n.shadowRoot.querySelectorAll('img')].length && getComputedStyle(n.shadowRoot.querySelector('.shell')).maxWidth === '600px'), 'drawn with its own styles');
+    assert.equal(await sideScroll(page), false);
+    await page.evaluate(() => Promise.all([...document.querySelector('[data-mail-preview]').shadowRoot.querySelectorAll('img')].map(i => i.decode().catch(() => {}))));
+    await shot(page, 'mail-' + dev);
+    await page.browserContext().close();
+  }
+});

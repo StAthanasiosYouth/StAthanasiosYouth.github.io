@@ -38,6 +38,7 @@
     'book.received': 'الحجز وصل', 'book.confirmed': 'الحجز اتأكد', 'book.rejected': 'الحجز اترفض', 'book.cancelled': 'الحجز اتلغى', 'book.due': 'فاضل فلوس على الحجز', 'book.reminder': 'تذكير بالفعالية',
     'pay.recorded': 'دفعة اتسجلت', 'pay.request': 'طلب دفع', 'pay.voided': 'دفعة اتلغت',
     'res.result': 'نتيجة مسابقة', 'res.done': 'المشاركة وصلت', 'res.points': 'نقاط مسابقة', 'res.correction': 'تصحيح نتيجة', 'pts.deduct': 'خصم نقاط', 'pts.add': 'إضافة نقاط',
+    'msg.own': 'رسالة خاصة', 'greet.own': 'رسالة للكل', 'greet.feast': 'تهنئة عيد',
     'store.requested': 'طلب من المتجر', 'store.approved': 'الطلب جاهز', 'store.cancelled': 'الطلب اتلغى'
   };
   var MAIL = { queued: 'مستني', sending: 'بيتبعت', sent: 'اتبعت', failed: 'هيتعاد', dead: 'فشل', deferred: 'مؤجل', expired: 'انتهى', superseded: 'اتلغى', suppressed: 'اتمنع' };
@@ -512,6 +513,32 @@
         { key: 'name', label: 'الاسم', input: name }, { key: 'group', label: 'المجموعة', input: group }, { key: 'church', label: 'الكنيسة', input: church }, { key: 'servant', label: 'الخادم المسؤول', input: servant }, { key: 'notes', label: 'ملاحظات (للأدمن بس)', input: notes }
       ] });
     }
+    /* owner 2026-12-31: a private message to this one person: the site's bell (while signed in), their email, or both */
+    function messageForm() {
+      var title = A.textInput('', { max: 60, placeholder: 'رسالة ليك من خدام الأسرة' });
+      var text = A.textInput('', { multiline: true, rows: 6, max: 1000, placeholder: 'اكتب كلامك' });
+      var site = A.checkbox('على الموقع', true, 'في جرس الموقع، لما يكون داخل بحسابه. محدش غيره بيشوفها.');
+      var mail = A.checkbox('على بريده', p.emailVerified, p.emailVerified ? 'على ' + p.email + '، باسمه هو.' : 'بريده لسه مش متأكد');
+      if (!p.emailVerified) mail.input.disabled = true;
+      var key = newKey();
+      var kit = A.mailKit({ words: d.mailWords || {}, title: title, body: text, hint: 'بيتكتب {الاسم}، وبيوصل باسمه هو.',
+        ask: function (v) { return api('POST', path + 'message/preview', Object.assign({ site: site.input.checked }, v)); } });
+      var showKit = function () { kit.show(mail.input.checked); };
+      mail.input.addEventListener('change', showKit);
+      showKit();
+      formSheet({
+        title: 'رسالة خاصة لـ' + p.name, label: 'ابعت الرسالة', reason: false, path: path + 'message', intro: 'بتوصل له هو بس، ومينفعش ترجع بعد ما تتبعت.',
+        extra: function () { return { key: key }; },
+        fields: [
+          { key: 'title', label: 'العنوان (اختياري)', input: title }, { key: 'body', label: 'الرسالة', input: text },
+          { key: 'site', node: site.node, get: function () { return site.input.checked; } },
+          { key: 'email', node: mail.node, get: function () { return mail.input.checked; } },
+          { key: 'words', node: el('div', { class: 'mailkit-both' }, kit.fields, kit.preview), get: kit.value }
+        ],
+        check: function (body) { return !body.body.trim() ? 'اكتب الرسالة الأول.' : !body.site && !body.email ? 'اختار توصل منين: الموقع أو البريد أو الاتنين.' : ''; },
+        done: function (r) { Y.hist = 'messages'; A.toast(r.already ? 'الرسالة دي اتبعتت قبل كده' : 'اتبعتت ✓ ' + (r.site && r.email ? 'على الموقع وبريده' : r.site ? 'على الموقع' : 'على بريده')); }
+      });
+    }
     function phoneForm() { formSheet({ title: 'تصحيح الموبايل', path: path + 'phone', fields: [{ key: 'phone', label: 'الرقم الجديد', input: A.textInput('', { ltr: true, max: 20 }) }] }); }
     function dobForm() {
       formSheet({ title: 'تصحيح تاريخ الميلاد', path: path + 'dob', intro: 'بيأثر على الجاي بس: النقط والحجوزات اللي فاتت بتفضل زي ما هي.', fields: [{ key: 'birthDate', label: 'التاريخ الصح', input: el('input', { class: 'input', type: 'date', value: p.birthDate, 'aria-label': 'تاريخ الميلاد' }) }] });
@@ -617,6 +644,7 @@
     }
     var acts = [
       can.edit ? qa('edit', 'تعديل البيانات', 'youth-edit', editForm) : null,
+      can.edit && !blocked ? qa('send', 'ابعتله رسالة', 'youth-message', messageForm) : null,
       can.manage ? qa('mail', 'تصحيح الإيميل', 'youth-email', function () { emailForm(p, can); }) : null,
       can.manage ? qa('phone', 'تصحيح الموبايل', 'youth-phone', phoneForm) : null,
       can.manage ? qa('cake', 'تصحيح الميلاد', 'youth-dob', dobForm) : null,
@@ -814,8 +842,17 @@
           } }, 'ابعته تاني') : null);
       });
     }
+    function messagePane() {
+      var list = (d.messages || []).filter(function (m) { return inRange(m.at); });
+      if (!list.length) return emptyFor('رسايل خاصة');
+      return el('ul', { class: 'y8-timeline', 'data-youth-messages': '' }, list.map(function (m) {
+        return el('li', {}, el('b', { dir: 'auto', text: m.title }), el('small', { class: 'y8-msg', dir: 'auto', text: m.body }),
+          el('small', { text: [shortWhen(m.at), m.by, m.site ? (m.seenAt ? 'شافها على الموقع' : 'لسه مشافهاش على الموقع') : '', m.email ? 'البريد: ' + (MAIL[m.mail] || 'اتبعت') : ''].filter(Boolean).join(' · ') }));
+      }));
+    }
     var panes = {
       audit: auditPane,
+      messages: messagePane,
       bookings: d.bookings.length ? el('ul', { class: 'y8-timeline' }, d.bookings.map(function (b) {
         return el('li', {}, el('b', { dir: 'auto', text: b.ref + ' · ' + b.event }), el('small', { text: (STATUS[b.status] || b.status) + (b.mismatch ? ' · تاريخ الميلاد مختلف عن الحجز' : '') }));
       })) : el('p', { class: 'y8-none', text: 'مفيش حجوزات مربوطة.' }),
@@ -838,7 +875,7 @@
       }));
     }
     paintRange();
-    var tabs = el('div', { class: 'seg p8-filter y8-hist__tabs', role: 'radiogroup', 'aria-label': 'تاريخ الحساب' }, [['audit', 'clock', 'تاريخ الحساب'], ['bookings', 'ticket', 'الحجوزات'], ['mail', 'mail', 'الإيميلات'], ['comps', 'trophy', 'المسابقات']].map(function (t) {
+    var tabs = el('div', { class: 'seg p8-filter y8-hist__tabs', role: 'radiogroup', 'aria-label': 'تاريخ الحساب' }, [['audit', 'clock', 'تاريخ الحساب'], ['bookings', 'ticket', 'الحجوزات'], ['messages', 'send', 'الرسايل'], ['mail', 'mail', 'الإيميلات'], ['comps', 'trophy', 'المسابقات']].map(function (t) {
       return el('label', { class: 'seg__opt' },
         el('input', { type: 'radio', name: tabName, value: t[0], checked: t[0] === on, onchange: function () { on = Y.hist = t[0]; shownRows = 10; range.hidden = on === 'bookings'; paint(); } }),
         el('span', {}, el('span', { class: 'ico-sm', 'aria-hidden': 'true' }, icon(t[1])), t[2]));

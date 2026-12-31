@@ -42,7 +42,7 @@ export const GUIDES = {
   'my-points': { v: 1, news: [], title: 'نقاطي والمتجر', load: () => import('./guides/my-points.js') },
   'my-orders': { v: 1, news: [], title: 'طلباتي', load: () => import('./guides/my-orders.js') },
   'my-profile': { v: 1, news: [], title: 'بياناتي', load: () => import('./guides/my-profile.js') },
-  'my-notify': { v: 1, news: [], title: 'الإشعارات', load: () => import('./guides/my-notify.js') },
+  'my-notify': { v: 2, news: [], title: 'الإشعارات', load: () => import('./guides/my-notify.js') },
   'my-security': { v: 1, news: [], title: 'أمان الحساب', load: () => import('./guides/my-security.js') },
   'my-support': { v: 1, news: [], title: 'الدعم الفني', load: () => import('./guides/my-support.js') }
 };

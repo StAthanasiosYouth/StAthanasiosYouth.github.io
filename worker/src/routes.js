@@ -80,13 +80,14 @@ import {
   adminSaintsList, adminSaintsSave, adminSaintsDelete, adminSaintsRestoreItem, adminSaintsRevert, adminSaintsReview, adminSaintsPublish,
   adminSaintsHistory, adminSaintsRestore, adminSaintsFeasts, SAINTS_ITEM_MAX_BYTES
 } from './bread/saints-admin.js';
-import { greetRecent, adminGreet, adminGreetSave, adminGreetFeast, adminGreetTest, adminGreetSend } from './greet/greet.js';
+import { greetRecent, adminGreet, adminGreetSave, adminGreetFeast, adminGreetTest, adminGreetPreview, adminGreetSend } from './greet/greet.js';
 import { adminPushState, adminPushSend } from './push/screen.js';
 import { adminToolGithub, adminToolMedia, adminToolMaps, adminToolFetchMedia, adminToolLiveStage, adminToolMigration, adminToolMigrate, adminToolAdmins } from './admin/tools.js';
 import { adminPushAuto, adminPushSchedule, adminPushScheduleCancel } from './push/schedule.js';
 import { adminComps, adminCompBadges, adminCompSubmissions, adminCompSubmission, adminCompGrade, adminCompVoid, adminCompRegrade } from './comp/admin.js';
 import { shopRedeem, shopCancel, adminStoreItems, adminStoreItemSave, adminStoreItemDelete, adminRedemptions, adminRedemptionStatus, adminStoreSchedule, adminStoreScheduleSave, syncStoreImport } from './store/shop.js';
 import { accountSummary } from './account/summary.js';
+import { adminParticipantMessage, adminMessagePreview, accountMessages, accountMessagesSeen } from './account/messages.js';
 import { appCode, appRedeem } from './account/handoff.js';
 import {
   accountAttendance, attendanceLook, attendanceRecord, attendanceUndo, attendancePeople, attendanceFace,
@@ -450,6 +451,8 @@ export const ROUTES = [
   { method: 'GET', path: '/v1/account/security', auth: 'public', handler: accountSecurity },
   { method: 'GET', path: '/v1/account/prefs', auth: 'public', handler: accountPrefs },
   { method: 'POST', path: '/v1/account/prefs', auth: 'public', maxBytes: 1024, handler: accountPrefsSave },
+  { method: 'GET', path: '/v1/account/messages', auth: 'public', handler: accountMessages },
+  { method: 'POST', path: '/v1/account/messages/seen', auth: 'public', maxBytes: 2048, handler: accountMessagesSeen },
   { method: 'POST', path: '/v1/account/logout', auth: 'public', maxBytes: 1024, handler: accountLogout },
   { method: 'POST', path: '/v1/account/forgot', auth: 'public', maxBytes: 4 * 1024, handler: accountForgot },
   { method: 'POST', path: '/v1/account/forgot/verify', auth: 'public', maxBytes: 1024, handler: accountForgotVerify },
@@ -491,6 +494,8 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/admin/participants/:id/resend', auth: 'admin', maxBytes: 1024, handler: adminParticipantResend },
   { method: 'GET', path: '/v1/admin/participants/:id/points', auth: 'admin', handler: adminPointsLog },
   { method: 'POST', path: '/v1/admin/participants/:id/points', auth: 'admin', maxBytes: 4 * 1024, handler: adminPointsAdjust },
+  { method: 'POST', path: '/v1/admin/participants/:id/message', auth: 'admin', maxBytes: 8 * 1024, handler: adminParticipantMessage },
+  { method: 'POST', path: '/v1/admin/participants/:id/message/preview', auth: 'admin', maxBytes: 8 * 1024, handler: adminMessagePreview },
   { method: 'POST', path: '/v1/admin/participants/:id/transfer', auth: 'admin', maxBytes: 4 * 1024, handler: adminPointsTransfer },
   { method: 'GET', path: '/v1/admin/points/seasons', auth: 'admin', handler: adminSeasons },
   { method: 'POST', path: '/v1/admin/points/seasons', auth: 'admin', maxBytes: 4 * 1024, handler: adminSeasonSave },
@@ -588,9 +593,10 @@ export const ROUTES = [
   { method: 'GET', path: '/v1/greet/recent', auth: 'public', handler: greetRecent },
   { method: 'GET', path: '/v1/admin/greet', auth: 'admin', handler: adminGreet },
   { method: 'POST', path: '/v1/admin/greet', auth: 'admin', maxBytes: 128, handler: adminGreetSave },
-  { method: 'POST', path: '/v1/admin/greet/feast', auth: 'admin', maxBytes: 2048, handler: adminGreetFeast },
-  { method: 'POST', path: '/v1/admin/greet/test', auth: 'admin', maxBytes: 2048, handler: adminGreetTest },
-  { method: 'POST', path: '/v1/admin/greet/send', auth: 'admin', maxBytes: 2048, handler: adminGreetSend },
+  { method: 'POST', path: '/v1/admin/greet/feast', auth: 'admin', maxBytes: 8192, handler: adminGreetFeast },
+  { method: 'POST', path: '/v1/admin/greet/preview', auth: 'admin', maxBytes: 8192, handler: adminGreetPreview },
+  { method: 'POST', path: '/v1/admin/greet/test', auth: 'admin', maxBytes: 8192, handler: adminGreetTest },
+  { method: 'POST', path: '/v1/admin/greet/send', auth: 'admin', maxBytes: 8192, handler: adminGreetSend },
   // P6: «الإشعارات» (bread/notes.js)
   { method: 'GET', path: '/v1/admin/bread/notify', auth: 'admin', handler: adminNotify },
   { method: 'POST', path: '/v1/admin/bread/notify', auth: 'admin', maxBytes: 1024, handler: adminNotifySave },

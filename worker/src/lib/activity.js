@@ -39,7 +39,7 @@ export const FAMILIES = {
   remove: ['delete', 'media.delete', 'media.purge', 'booking.cancel', 'booking.reject', 'booking.withdraw', 'payment.void', 'payment.refund',
     'handover.void', 'event.cancelAll', 'proof.delete', 'accounts.remove', 'attendance.remove'],
   publish: ['publish'],
-  push: ['push'],
+  push: ['push', 'participant.message'],
   admins: ['admin.add', 'admin.remove', 'admin.rename', 'migrate', 'session.takeover', 'accounts.add', 'accounts.grants', 'accounts.remove', 'accounts.signout', 'accounts.primary', 'accounts.servant', 'accounts.ask', 'accounts.enforce']
 };
 export const SECTIONS = {

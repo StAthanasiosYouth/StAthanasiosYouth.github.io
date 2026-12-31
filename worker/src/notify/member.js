@@ -46,7 +46,7 @@ export const GROUPS = {
   family: { tier: 2, label: 'تهاني الأعياد ورسايل الأسرة' },
   security: { tier: 3, label: 'دخول حسابك من جهاز جديد' }
 };
-export const ALWAYS_ON = ['رسايل أمان الحساب', 'تأكيد الحجوزات والمدفوعات وتغييرها', 'حالة طلبات المتجر'];
+export const ALWAYS_ON = ['رسايل أمان الحساب', 'رسالة خاصة ليك من الخدام', 'تأكيد الحجوزات والمدفوعات وتغييرها', 'حالة طلبات المتجر'];
 
 /* kind → tier, class, how long it may wait, its group, whether it still tells the truth, its email (§4.1, §9) */
 export const KINDS = {
@@ -94,6 +94,9 @@ export const KINDS = {
   // the codes' room, but not dripped by the hour (`room`)
   'greet.feast': { tier: 2, cls: 'member_bulk', ttl: 24 * HOUR, group: 'family', greet: true, room: 'important' },
   'greet.own': { tier: 2, cls: 'member_bulk', ttl: 72 * HOUR, group: 'family', greet: true, room: 'important' },
+
+  // a private message from the servants (account/messages.js): to this member alone, so never muted
+  'msg.own': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, message: true },
 
   // about to leave the age range: once, while the points can still be used (§4.1)
   'acct.age': { tier: 2, cls: 'member_bulk', ttl: 60 * DAY, group: 'results', age: true }
@@ -227,7 +230,8 @@ async function render(db, row, p, support, entity) {
     }
     return securityEmail({ kind: k.notice, cairo: cairoText(row.created_ms), device: (s && s.device) || '', name: firstName(p.name), place: (s && s.place) || '', ip: (s && s.ip) || '', prefs, support });
   }
-  if (k.greet) return greetEmail({ name: firstName(p.name), title: entity.title, body: entity.body, own: row.kind === 'greet.own', prefs, support });
+  if (k.greet) return greetEmail({ name: firstName(p.name), words: entity.words, title: entity.title, body: entity.body, own: row.kind === 'greet.own', prefs, support });
+  if (k.message) return greetEmail({ name: firstName(p.name), words: entity.words, title: entity.title, body: entity.body, own: true, personal: true, bell: !!entity.site, support });
   if (k.welcome) return welcomeEmail({ name: firstName(p.name), leader: await leaderOf(db), support });
   if (k.points) {
     const l = await retry(() => db.prepare('SELECT * FROM points_ledger WHERE id = ?').bind(row.entity_id).first());
@@ -316,7 +320,15 @@ export async function memberSend(env, ids, now = Date.now()) {
         entity = { row: sub, def: JSON.parse(def) };
       }
       if (k.greet) {
-        entity = await retry(() => db.prepare('SELECT title, body FROM greet_notes WHERE id = ?').bind(row.entity_id).first());
+        entity = await retry(() => db.prepare('SELECT title, body, words FROM greet_notes WHERE id = ?').bind(row.entity_id).first());
+        if (!entity) {
+          await setStatus(db, row.id, 'superseded', null);
+          out.superseded++;
+          continue;
+        }
+      }
+      if (k.message) {
+        entity = await retry(() => db.prepare('SELECT title, body, site, words FROM member_messages WHERE id = ? AND participant_id = ?').bind(row.entity_id, p.id).first());
         if (!entity) {
           await setStatus(db, row.id, 'superseded', null);
           out.superseded++;

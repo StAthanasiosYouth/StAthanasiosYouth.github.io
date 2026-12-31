@@ -25,6 +25,17 @@ A push to every phone with the site's notifications on, plus the site's bell, on
 - Permissions: `push.view` to see, `push.manage` to change and send.
 - A person stops them by turning the site's notifications off on their phone.
 
+## Email (owner 2026-12-31)
+
+- Off unless chosen: `greet_rules.email` per feast (the pencil), `email: true` per message by hand (migration 0057). The push and the bell are unchanged.
+- One `member_outbox` row per active member with a confirmed address (`greet.feast`, `greet.own`), in the member's own name. Counted as `member_bulk`, so bookings and codes keep their room, but not dripped by the hour. A feast's email expires after 24 hours, a message's after 72.
+- Every line around the message is the admin's: subject, badge, greeting, button, closing line, signature (`words`, migration 0059; `mailWords`/`cleanWords` in `notify/templates.js`). Only changed lines are stored; an empty one is not drawn. The header, support block and footer stay. `{الاسم}` in any text is the reader's first name; notifications and the bell, which know nobody, take it out with its «يا» (`fillName`).
+- The panel's picture is the Worker's own HTML (`POST /v1/admin/greet/preview`, `…/participants/:id/message/preview`), drawn by `A.mailKit` in a shadow root.
+- Members turn them off with «تهاني الأعياد ورسايل الأسرة» (`member_prefs` group `family`). Off accounts are not counted in the panel.
+- «اللي اتبعت» shows how many went. Gmail accepting an email is what «اتبعت» means; a bounce is not seen.
+
+A private message to one member is separate: `worker/src/account/messages.js` (table `member_messages`, migration 0058, `participants.edit`), in the site's bell while they are signed in, by email (`msg.own`, never muted), or both. No phone push: a public device is not tied to an account.
+
 ## Tests
 
 `worker/test/greet.test.mjs`, `tests/greet.e2e.mjs` (real Worker, panel and site; `NODE_PATH` or `tools/node_modules` for puppeteer-core).

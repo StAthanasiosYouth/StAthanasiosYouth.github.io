@@ -155,6 +155,8 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/participants/settings': 'participants.manage',
   'GET /v1/admin/participants/:id': 'participants.view',
   'POST /v1/admin/participants/:id/profile': 'participants.edit',
+  'POST /v1/admin/participants/:id/message': 'participants.edit',
+  'POST /v1/admin/participants/:id/message/preview': 'participants.edit',
   'POST /v1/admin/participants/:id/email': 'participants.manage',
   'POST /v1/admin/participants/:id/phone': 'participants.manage',
   'POST /v1/admin/participants/:id/dob': 'participants.manage',
@@ -200,6 +202,7 @@ export const ROUTE_PERMS = Object.freeze({
   'GET /v1/admin/greet': 'push.view',
   'POST /v1/admin/greet': 'push.manage',
   'POST /v1/admin/greet/feast': 'push.manage',
+  'POST /v1/admin/greet/preview': 'push.manage',
   'POST /v1/admin/greet/test': 'push.manage',
   'POST /v1/admin/greet/send': 'push.manage',
   // Step 5: the same permissions Apps Script asked (Grants.gs API_PERMS)

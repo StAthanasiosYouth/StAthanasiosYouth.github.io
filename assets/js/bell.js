@@ -19,6 +19,7 @@ import { swingBell, pop } from './motion.js';
 import { play } from './sound.js';
 import { picture } from './hub.js';
 import { pageHref, eventHref } from './page/model.js';
+import { readSession } from './account/link.js';
 
 const TYPE = {
   general: { icon: 'info', label: 'إشعار' },
@@ -31,6 +32,8 @@ const TYPE = {
   feast: { icon: 'sparkle', label: 'نحب نفكّرك' },
   // «الأعياد» (docs/GREETINGS.md): a big feast's greeting, or a message the servants wrote, from the Worker
   greeting: { icon: 'gift', label: 'من أسرتنا' },
+  // a private message from the servants, to the signed-in member alone (worker/src/account/messages.js)
+  private: { icon: 'mail', label: 'رسالة خاصة ليك' },
   competition: { icon: 'trophy', label: 'مسابقة' },
   activity: { icon: 'calendar', label: 'فعالية' }
 };
@@ -81,11 +84,64 @@ function askNotes(content, nowStamp) {
     })
     .catch(() => { /* the bell stays as content.json has it */ });
 }
+/*
+ * The signed-in member's private messages: asked once per session token, so signing in or out changes the list, and
+ * never drawn for anyone else on this device. Opening the bell tells the servants they were seen.
+ */
+let letters = [];
+let lettersOf = '';
+const tokenNow = () => {
+  const session = readSession(store('localStorage'), store('sessionStorage'));
+  return session ? session.token : '';
+};
+function store(name) {
+  try { return globalThis[name] || null; }
+  catch { return null; }
+}
+function letterItem(m) {
+  if (!m || !/^msg-[a-z0-9]{4,40}$/.test(m.id || '') || typeof m.title !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(m.stamp || '')) return null;
+  return { id: m.id, type: 'private', title: m.title.slice(0, 120), message: String(m.body || '').slice(0, 1000), publishAt: m.stamp, seen: !!m.seen };
+}
+async function callLetters(path, token, body) {
+  const { bookApiUrl } = await import('./page/book-config.js');
+  const api = bookApiUrl();
+  if (!api) return null;
+  const res = await fetch(api + '/v1/account/messages' + path, {
+    method: body ? 'POST' : 'GET', credentials: 'omit', cache: 'no-store',
+    headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined
+  });
+  return res.ok ? res.json() : null;
+}
+function askLetters(content, nowStamp) {
+  if (document.documentElement.hasAttribute('data-preview')) return;
+  const token = tokenNow();
+  if (token === lettersOf) return;
+  lettersOf = token;
+  letters = [];
+  if (!token) return;
+  callLetters('', token).then(reply => {
+    if (tokenNow() !== token || !reply || !Array.isArray(reply.messages)) return;
+    letters = reply.messages.map(letterItem).filter(Boolean);
+    if (!letters.length) return;
+    inbox = inbox || loadInbox(nowStamp);
+    for (const m of letters) if (m.seen) inbox = markRead(inbox, m.id);
+    updateBell(content, nowStamp);
+    refreshOpenBell(content, nowStamp);
+  }).catch(() => { /* offline: the bell stays as it is */ });
+}
+function lettersSeen() {
+  const fresh = letters.filter(m => !m.seen);
+  const token = tokenNow();
+  if (!fresh.length || !token || token !== lettersOf) return;
+  fresh.forEach(m => { m.seen = true; });
+  callLetters('/seen', token, { ids: fresh.map(m => m.id) }).catch(() => { /* told at the next visit */ });
+}
 /* the bell's list: content.json's notifications and the Worker's notes, newest first */
 function allNotifications(content, nowStamp) {
   const items = visibleNotifications(content, nowStamp);
-  if (!notes.length) return items;
-  return items.concat(notes.filter(n => n.publishAt <= nowStamp)).sort((a, b) => (a.publishAt < b.publishAt ? 1 : a.publishAt > b.publishAt ? -1 : 0));
+  const mine = tokenNow() === lettersOf ? letters : [];
+  if (!notes.length && !mine.length) return items;
+  return items.concat(notes.concat(mine).filter(n => n.publishAt <= nowStamp)).sort((a, b) => (a.publishAt < b.publishAt ? 1 : a.publishAt > b.publishAt ? -1 : 0));
 }
 let lastCount = -1;
 let seenIds = null;
@@ -129,9 +185,10 @@ export function updateBell(content, nowStamp) {
   if (!button) return;
 
   askNotes(content, nowStamp);
+  askLetters(content, nowStamp);
   const items = allNotifications(content, nowStamp);
 
-  inbox = pruneInbox(inbox || loadInbox(nowStamp), content.notifications.concat(notes));
+  inbox = pruneInbox(inbox || loadInbox(nowStamp), content.notifications.concat(notes, letters));
 
   const count = unreadCount(inbox, items);
   const badge = button.querySelector('.bell__badge');
@@ -203,6 +260,7 @@ export function openBell(content, nowStamp) {
     import('./push.js').then(push => push.fillPushSlot(pushSlot)).catch(error => console.warn(error));
   }
 
+  lettersSeen();
   openSheet({
     title: 'الإشعارات',
     variant: 'panel',
@@ -227,6 +285,7 @@ export function refreshOpenBell(content, nowStamp) {
   if (!openList || !openList.isConnected) return;
 
   const list = inboxList(content, nowStamp);
+  lettersSeen();
   openList.replaceWith(list);
   openList = list;
   inbox = markOpened(inbox || loadInbox(nowStamp), nowStamp);

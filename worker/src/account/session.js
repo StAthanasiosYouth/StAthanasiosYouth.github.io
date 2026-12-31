@@ -89,7 +89,7 @@ export async function endSession(ctx, now = Date.now()) {
 export const revokeAllStmt = (db, participantId, now = Date.now()) =>
   db.prepare('UPDATE account_sessions SET revoked_at = ? WHERE participant_id = ? AND revoked_at IS NULL').bind(now, participantId);
 
-const RETENTION = { pendingMs: 30 * 60000, otpMs: DAY, outboxMs: 30 * DAY, sessionsMs: 30 * DAY, ipHashMs: 90 * DAY };
+const RETENTION = { pendingMs: 30 * 60000, otpMs: DAY, outboxMs: 30 * DAY, messagesMs: 365 * DAY, sessionsMs: 30 * DAY, ipHashMs: 90 * DAY };
 
 /* hourly: unconfirmed registrations hold private data for 30 minutes at most (§6.7) */
 export const pendingSweepStmt = (db, now = Date.now()) =>
@@ -100,6 +100,7 @@ export const accountSweepStmts = (db, now = Date.now()) => [
   pendingSweepStmt(db, now),
   db.prepare('DELETE FROM otp_codes WHERE expires_at < ?').bind(now - RETENTION.otpMs),
   db.prepare('DELETE FROM member_outbox WHERE created_ms < ?').bind(now - RETENTION.outboxMs),
+  db.prepare('DELETE FROM member_messages WHERE at_ms < ?').bind(now - RETENTION.messagesMs),
   db.prepare('DELETE FROM account_sessions WHERE expires_at < ?').bind(now - RETENTION.sessionsMs),
   db.prepare('UPDATE participants SET reg_ip_hash = NULL WHERE reg_ip_hash IS NOT NULL AND created_at < ?').bind(now - RETENTION.ipHashMs)
 ];

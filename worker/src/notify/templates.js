@@ -90,6 +90,7 @@ export function fill(template, data) {
 const WHY = {
   admin: 'وصلك الإيميل ده لأنك من خدام لوحة التحكم في الخدمة. تقدر تختار اللي يوصلك من «تنبيهاتي» في لوحة التحكم.',
   code: 'وصلك الإيميل ده لأن حد طلب كود بالإيميل ده على موقع الخدمة. لو مش انت، تجاهله ومش هيحصل حاجة.',
+  personal: 'وصلك الإيميل ده لأن خدام الأسرة كتبولك رسالة خاصة على حسابك في موقع الخدمة.',
   family: 'وصلك الإيميل ده لأنك واحد من أسرتنا وليك حساب على موقع الخدمة. تقدر توقف تهاني الأعياد ورسايل الأسرة من «الإشعارات» في حسابك.',
   welcome: 'وصلك الإيميل ده مرة واحدة لأن حسابك على موقع الخدمة اتعمل بالإيميل ده.',
   security: 'وصلك الإيميل ده علشان تعرف بأي تغيير مهم في حسابك على موقع الخدمة.',
@@ -157,11 +158,13 @@ const h1 = text => `<h1 class="h1" style="margin:12px 0 6px;color:${C.navy};font
 const para = (text, style = '') => `<p class="e-muted" style="margin:0 0 14px;color:${C.slate};font-size:14px;${style}">${esc(text)}</p>`;
 /* the member's own first name opens every email of theirs (owner 2026-12-31) */
 const helloText = name => 'أهلاً يا ' + clip(name, 30) + '،';
-const hello = name => `<div style="margin-top:14px;color:${C.royal};font-family:${FONT};font-size:16px;font-weight:800;line-height:1.5">${esc(helloText(name))}</div>`;
+const helloOf = o => (o.hello !== undefined ? o.hello : o.name ? helloText(o.name) : '');
+const hello = text => `<div style="margin-top:14px;color:${C.royal};font-family:${FONT};font-size:16px;font-weight:800;line-height:1.5">${esc(text)}</div>`;
 /* words someone wrote: larger, on their own ground, their line breaks kept */
 const letterHtml = text => `<table ${T} width="100%" style="margin-top:12px"><tr><td class="e-panel" bgcolor="${C.mist}" style="background-color:${C.mist};border:1px solid ${C.line};border-right:4px solid #E2C27A;border-radius:16px;padding:18px 20px;color:${C.ink};font-family:${FONT};font-size:16.5px;line-height:2">${esc(text).replace(/\n/g, '<br>')}</td></tr></table>`;
 const SIGN = ['مكانك وسطنا محفوظ دايمًا، وإحنا فخورين إنك من أسرتنا.', 'بكل محبة، خدام أسرة البابا أثناسيوس الرسولي'];
-const signHtml = `<div class="e-muted" style="margin-top:20px;text-align:center;color:${C.slate};font-family:${FONT};font-size:13.5px;line-height:1.9">${SIGN[0]}<br><b style="color:${C.navy}">${SIGN[1]}</b></div>`;
+const signLines = o => (Array.isArray(o.sign) ? o.sign : SIGN).filter(Boolean);
+const signHtml = ([line, by] = SIGN) => (line || by ? `<div class="e-muted" style="margin-top:20px;text-align:center;color:${C.slate};font-family:${FONT};font-size:13.5px;line-height:1.9">${[line && esc(line), by && `<b style="color:${C.navy}">${esc(by)}</b>`].filter(Boolean).join('<br>')}</div>` : '');
 const panel = (inner, style = '') => `<table ${T} width="100%" style="margin-top:14px"><tr><td class="e-panel" bgcolor="${C.mist}" style="background-color:${C.mist};border:1px solid ${C.line};border-radius:16px;padding:6px 16px;${style}">${inner}</td></tr></table>`;
 const kv = (rows, big) => `<table ${T} width="100%">` + rows.map(([k, v], i) =>
   `<tr><td class="e-muted" style="padding:8px 0;${i ? 'border-top:1px solid #E2EEF9;' : ''}color:${C.slate};font-size:13.5px">${esc(k)}</td>` +
@@ -226,7 +229,7 @@ function supportOf(s) {
 function plain(o) {
   const out = [BRAND, SERVICE, '', o.heading];
   if (o.priority) out.push('[' + o.priority + ']');
-  if (o.name) out.push(helloText(o.name));
+  if (helloOf(o)) out.push(helloOf(o));
   if (o.hero) out.push(o.hero.title + (o.hero.sub ? ' – ' + o.hero.sub : ''));
   if (o.intro) out.push(o.intro);
   if (o.letter) out.push('', o.letter, '');
@@ -248,7 +251,7 @@ function plain(o) {
   if (o.warn) out.push('', o.warn.title + ' ' + o.warn.text);
   for (const n of o.notes || []) out.push(n);
   if (o.link) out.push('', o.link.label + ': ' + o.link.url);
-  if (o.sign) out.push('', ...SIGN);
+  if (o.sign) out.push('', ...signLines(o));
   const contact = supportOf(o.support);
   out.push('', '—', 'محتاج مساعدة؟ الدعم الفني: ' + contact.name + ' – ' + contact.phone + ' (لو في أي مشكلة أو حاجة مش مفهومة)',
     o.code ? 'واتساب: ' + contact.phone + ' · إيميل: ' + SUPPORT_EMAIL : 'واتساب: ' + contact.whatsapp + ' · إيميل: ' + SUPPORT_EMAIL);
@@ -262,7 +265,7 @@ function plain(o) {
 /*
  * layout(o) → { html, text }. o: { audience, heading, kicker, priority, label, date, intro, hero, code, minutes,
  *   facts [[k, v]], kpis [[n, label]], sections [{ title, rows }], items [{ text, meta }], ticket, next, warn,
- *   contacts { title, rows [{ name, role, phone }] }, name (the member's), letter (words someone wrote), sign, notes, link, social, why }. Values are escaped here; facts' values may carry { ltr } parts.
+ *   contacts { title, rows [{ name, role, phone }] }, name (the member's), hello (its own greeting line, over the name's), letter (words someone wrote), sign (true, or [line, by]), notes, link, social, why }. Values are escaped here; facts' values may carry { ltr } parts.
  */
 export function layout(o) {
   const { audience = 'admin', link = null } = o;
@@ -282,7 +285,7 @@ export function layout(o) {
   }
   if (o.icon) body += `<table ${T} align="center" style="margin:16px auto 0"><tr><td>${img(o.icon, 54, 54, '')}</td></tr></table>`;
   if (o.label || o.date) body += `<div style="margin-top:16px">${o.label ? chip('#EAF4FE', C.royal, esc(o.label)) : ''}${o.date ? chip('#FFF6E2', '#7A5614', esc(o.date)) : ''}</div>`;
-  if (o.name) body += hello(o.name);
+  if (helloOf(o)) body += hello(helloOf(o));
   if (!o.hero) body += h1(o.heading);
   if (o.intro) body += para(o.intro, o.code ? 'text-align:center' : '');
   if (o.letter) body += letterHtml(o.letter);
@@ -300,7 +303,7 @@ export function layout(o) {
     `<td class="e-muted" style="color:#2E4466;font-size:13px"><b style="color:${C.navy}">${esc(o.warn.title)}</b><br>${esc(o.warn.text)}</td></tr></table>`, 'padding:12px 14px');
   for (const n of o.notes || []) body += `<p class="e-muted" style="margin:14px 0 0;color:#5A6F92;font-size:12.5px">${esc(n)}</p>`;
   if (link) body += button(link);
-  if (o.sign) body += signHtml;
+  if (o.sign) body += signHtml(Array.isArray(o.sign) ? o.sign : SIGN);
 
   const html = head(o.heading) + `<body class="e-page" style="margin:0;padding:0;background-color:${C.page}" dir="rtl">` +
     `<table ${T} class="e-page" width="100%" bgcolor="${C.page}" style="background-color:${C.page}"><tr><td class="wrap" align="center" style="padding:24px 12px">` +
@@ -552,23 +555,55 @@ export function welcomeEmail({ name = '', leader = LEADER, support = null } = {}
   };
 }
 
-/* «الأعياد» by email (greet/greet.js): the greeting, or the words the servants wrote, in the member's own name */
-export function greetEmail({ name = '', title, body, own = false, test = false, prefs = false, support = null }) {
+/*
+ * The lines around the message, each one the admin's to change (owner 2026-12-31); the design stays. A line left empty
+ * is not drawn. {الاسم} is the reader's first name, {العنوان} (the subject only) the message's title.
+ */
+export const WORD_MAX = Object.freeze({ subject: 140, kicker: 30, hello: 60, button: 30, sign: 160, by: 80 });
+export const mailWords = kind => ({
+  subject: 'يا {الاسم}، {العنوان} – ' + BRAND, kicker: kind === 'personal' ? 'رسالة خاصة ليك' : kind === 'own' ? 'رسالة من أسرتك' : 'تهنئة من أسرتك',
+  hello: 'أهلاً يا {الاسم}،', button: 'افتح موقع الأسرة', sign: SIGN[0], by: SIGN[1]
+});
+/* what the form sent → JSON of the lines that differ from the first ones, or null */
+export function cleanWords(value, kind) {
+  const first = mailWords(kind);
+  const out = {};
+  for (const key of Object.keys(first)) {
+    if (!value || typeof value[key] !== 'string') continue;
+    const line = value[key].replace(/\s+/g, ' ').trim().slice(0, WORD_MAX[key]).trim();
+    if (line !== first[key] && (line || key !== 'subject')) out[key] = line;
+  }
+  return Object.keys(out).length ? JSON.stringify(out) : null;
+}
+export const wordsOf = (json, kind) => { try { return { ...mailWords(kind), ...JSON.parse(json || '{}') }; } catch { return mailWords(kind); } };
+/* {الاسم} → the name; with no name to say (a public phone's notification), it goes with its «يا» */
+export function fillName(text, name) {
   const who = clip(name, 30);
+  const t = String(text == null ? '' : text);
+  if (!t.includes('{الاسم}')) return t;
+  if (who) return t.replace(/\{الاسم\}/g, () => who);
+  return t.replace(/[ \t]*(?:(?<![\u0621-\u064A])يا[ \t]+)?\{الاسم\}/g, '').replace(/^[ \t]*[،,]?[ \t]*/gm, '').trim();
+}
+
+/* «الأعياد» by email (greet/greet.js): the greeting, or the words the servants wrote, in the member's own name */
+export function greetEmail({ name = '', words = null, title, body, own = false, personal = false, bell = false, test = false, prefs = false, support = null }) {
+  const w = wordsOf(words, personal ? 'personal' : own ? 'own' : 'feast');
+  const fill = text => fillName(text, name);
+  const heading = clip(fill(title), 90);
   return {
-    subject: (test ? '[تجربة] ' : '') + (who ? 'يا ' + who + '، ' : '') + clip(title, 60) + ' – ' + BRAND,
+    subject: (test ? '[تجربة] ' : '') + clip(fill(w.subject).replace(/\{العنوان\}/g, () => heading), 200),
     ...layout({
       audience: 'member',
-      name: who,
-      kicker: own ? 'رسالة من أسرتك' : 'تهنئة من أسرتك',
-      heading: clip(title, 60),
-      letter: String(body || ''),
-      sign: true,
-      social: true,
-      link: { label: 'افتح موقع الأسرة', url: SITE + '/' },
+      hello: fill(w.hello),
+      kicker: fill(w.kicker),
+      heading,
+      letter: fill(body),
+      sign: [fill(w.sign), fill(w.by)],
+      social: !personal,
+      link: w.button ? { label: fill(w.button), url: SITE + (bell ? '/#notifications' : '/') } : null,
       prefs,
       support,
-      why: WHY.family
+      why: personal ? WHY.personal : WHY.family
     })
   };
 }
