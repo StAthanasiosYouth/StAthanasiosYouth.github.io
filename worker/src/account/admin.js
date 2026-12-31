@@ -137,12 +137,13 @@ export async function adminParticipants(ctx) {
   };
 }
 
-/* §17.2: GET /v1/admin/participants/review — self-registered accounts, newest first, with what looks odd */
+/* §17.2: GET /v1/admin/participants/review — self-registered accounts, newest first, with what looks odd.
+   All of them: the page counts and filters them by time and state */
 export async function adminParticipantsReview(ctx) {
   const db = ctx.env.DB;
   const rules = rulesFrom(await settingsOf(db));
   const now = Date.now();
-  const rows = (await retry(() => db.prepare("SELECT * FROM participants WHERE created_via = 'self' AND status <> 'deleted' ORDER BY created_at DESC LIMIT 100").all())).results;
+  const rows = (await retry(() => db.prepare("SELECT * FROM participants WHERE created_via = 'self' AND status <> 'deleted' ORDER BY created_at DESC LIMIT 2000").all())).results;
   const twins = (await retry(() => db.prepare("SELECT name_norm, birth_date, phone_norm FROM participants WHERE status <> 'deleted' AND name_norm IN (SELECT name_norm FROM participants GROUP BY name_norm HAVING COUNT(*) > 1)").all())).results;
   const byIp = new Map();
   for (const r of rows) if (r.reg_ip_hash) byIp.set(r.reg_ip_hash, [...(byIp.get(r.reg_ip_hash) || []), r]);

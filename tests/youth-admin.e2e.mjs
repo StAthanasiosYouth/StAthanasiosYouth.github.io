@@ -726,3 +726,59 @@ test('every card opens its account, not only the first: the list and «حساب�
   assert.deepEqual(problems, []);
   await context.close();
 });
+
+test('«حسابات جديدة»: since when, which state, how many of each, under their dates; kept after opening one', async () => {
+  fake.reset();
+  const at = days => Date.now() - days * 86400000;
+  const guest = { state: 'guest', source: 'auto', soon: false, leavesAt: null, override: null };
+  fake.people = [
+    person({ id: 'p-n0', name: 'أبانوب سمير عادل', createdAt: at(0) }), person({ id: 'p-n1', name: 'سارة عادل نبيل', eligibility: guest, createdAt: at(1) }),
+    person({ id: 'p-n4', name: 'بيشوي نبيل رأفت', status: 'blocked', createdAt: at(4) }), person({ id: 'p-n20', name: 'مارينا عادل فؤاد', isServant: true, eligibility: guest, createdAt: at(20) }),
+    person({ id: 'p-n70', name: 'كيرلس مجدي فايز', status: 'blocked', createdAt: at(70) }), person({ id: 'p-n130', name: 'يوستينا ماهر حنا', createdAt: at(130) })];
+  for (const dev of ['d', 'm']) {
+    const { context, page, problems } = await open(dev === 'm' ? { width: 390, height: 844, isMobile: true, hasTouch: true } : undefined);
+    await goYouth(page);
+    await page.evaluate(() => A.go('comps', 'youth-review'));
+    await page.waitForSelector('.y8-when', { timeout: 8000 });
+    const names = () => page.$$eval('.ycard__name', l => l.map(n => n.textContent.split(' ')[0]));
+    const counts = () => page.$$eval('[data-review-kpis] b', l => l.map(n => n.textContent));
+    const pick = v => page.$$eval('.y8-state', (l, [i, x]) => l[i].querySelector('input[value="' + x + '"]').click(), v);
+    assert.deepEqual(await names(), ['أبانوب', 'سارة', 'بيشوي', 'مارينا'], 'opens on the last month');
+    assert.deepEqual(await counts(), ['٤', '١', '٢', '١']);
+    assert.deepEqual((await page.$$eval('.y8-when', l => l.map(n => n.firstChild.textContent))).slice(0, 3), ['النهارده', 'امبارح', 'آخر ٧ أيام']);
+    assert.match(await page.$eval('.ycard__chips', n => n.textContent), /سجّل/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+    await page.waitForFunction(() => !document.querySelector('.welcome'), { timeout: 6000 });
+    if (process.env.YOUTH_SHOTS) await page.screenshot({ path: process.env.YOUTH_SHOTS + '/review-' + dev + '.png', fullPage: true });
+    await pick([0, '0']);
+    assert.deepEqual(await names(), ['أبانوب']);
+    await pick([0, '6']);
+    assert.deepEqual(await names(), ['أبانوب', 'سارة', 'بيشوي']);
+    await pick([0, '89']);
+    assert.equal((await names()).length, 5);
+    await pick([0, '']);
+    assert.ok((await page.$$eval('.y8-when', l => l.map(n => n.firstChild.textContent))).slice(3).every(t => /^[^٠-٩]+ ٢٠٢[٠-٩]$/.test(t)), 'then month by month');
+    assert.deepEqual(await counts(), ['٦', '٢', '٢', '٢']);
+    await pick([1, 'blocked']);
+    assert.deepEqual(await names(), ['بيشوي', 'كيرلس']);
+    assert.deepEqual(await counts(), ['٦', '٢', '٢', '٢'], 'the numbers are of the period, whatever the state');
+    await pick([1, 'servant']);
+    assert.deepEqual(await names(), ['مارينا']);
+    await pick([1, '']);
+    const day = new Date(at(20)).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+    await page.$eval('[data-review-from]', (n, d) => { n.value = d; n.dispatchEvent(new Event('change', { bubbles: true })); }, day);
+    assert.deepEqual(await names(), ['أبانوب', 'سارة', 'بيشوي', 'مارينا'], 'from a day, that day included');
+    assert.equal(await page.$$eval('.y8-state', l => l[0].querySelectorAll('input:checked').length), 0);
+    await pick([1, 'guest']);
+    await page.$eval('.ycard__open', n => n.click());
+    await page.waitForSelector('[data-youth-facts]', { timeout: 8000 });
+    await page.evaluate(() => A.go('comps', 'youth-review'));
+    await page.waitForSelector('.y8-when', { timeout: 8000 });
+    assert.deepEqual(await names(), ['سارة', 'مارينا'], 'the choice is kept');
+    assert.equal(await page.$eval('[data-review-from]', n => n.value), day);
+    await pick([0, '0']);
+    assert.match(await page.$eval('.p8-empty', n => n.textContent), /كبّر المدة/);
+    assert.deepEqual(problems, []);
+    await context.close();
+  }
+});

@@ -19042,14 +19042,75 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       rows, more)];
   }
 
+  /*
+   * «حسابات جديدة» (owner 2027-01-01): since when — a period, or from a day — and which state, with how many of each.
+   * The cards stand under their time: today, yesterday, the last 7 days, then month by month. Days are Cairo's.
+   */
+  var SINCE = [['0', 'النهارده'], ['6', 'آخر أسبوع'], ['29', 'آخر شهر'], ['89', 'آخر ٣ شهور'], ['', 'الكل']];
+  function dayOf(ms) { return new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }); }
+  function dayBack(n) { var d = new Date(dayOf(Date.now()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); }
+  function dateWords(day, options) { return new Date(day + 'T12:00:00Z').toLocaleDateString('ar-EG', Object.assign({ timeZone: 'UTC' }, options)); }
+
   function reviewView() {
+    var R = Y.review = Y.review || { since: '29', from: '', state: '' };
+    var all = null;
     var box = A.errorBox();
+    var kpis = el('div', { class: 'y8-kpis', 'data-review-kpis': '' });
     var rows = el('div', { class: 'comp-list ycards', 'aria-busy': 'true' }, el('p', { class: 'skeleton skeleton--line' }));
+
+    function seg(label, options, value, onchange) {
+      var name = A.uid('yreview');
+      return el('div', { class: 'seg p8-filter y8-state', role: 'radiogroup', 'aria-label': label }, options.map(function (o) {
+        return el('label', { class: 'seg__opt' }, el('input', { type: 'radio', name: name, value: o[0], checked: value === o[0], onchange: function () { onchange(o[0]); draw(); } }), el('span', { text: o[1] }));
+      }));
+    }
+    var since = seg('اتعملت من امتى', SINCE, R.from ? null : R.since, function (v) { R.since = v; R.from = ''; from.value = ''; });
+    var from = el('input', { class: 'input', type: 'date', max: dayBack(0), value: R.from, 'aria-label': 'من يوم', 'data-review-from': '', onchange: function () {
+      R.from = from.value;
+      since.querySelectorAll('input').forEach(function (i) { i.checked = !R.from && i.value === R.since; });
+      draw();
+    } });
+    var state = seg('الحالة', [['', 'الكل'], ['eligible', 'مؤهل'], ['guest', 'ضيف'], ['blocked', 'موقوف'], ['servant', 'خادم']], R.state, function (v) { R.state = v; });
+
+    function groupOf(day) {
+      return day === dayBack(0) ? 'النهارده' : day === dayBack(1) ? 'امبارح' : day >= dayBack(6) ? 'آخر ٧ أيام' : dateWords(day, { month: 'long', year: 'numeric' });
+    }
+    function draw() {
+      if (!all) return;
+      var start = R.from || (R.since === '' ? '' : dayBack(Number(R.since)));
+      var inTime = all.filter(function (p) { return dayOf(p.createdAt) >= start; });
+      var of = function (s) { return inTime.filter(function (p) { return !s || (s === 'servant' ? p.isServant : stateOf(p) === s); }); };
+      A.fill(kpis, KPIS.map(function (k) { return kpi(k[0], k[2] === 'all' ? 'جديد في المدة دي' : k[1], ar(of(k[2] === 'all' ? '' : k[2]).length)); }));
+      var shown = of(R.state);
+      if (!shown.length) {
+        A.fill(rows, el('div', { class: 'p8-empty' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('users')),
+          el('b', { text: !all.length ? 'مفيش حسابات جديدة.' : 'مفيش حسابات بالاختيار ده. كبّر المدة أو غيّر الحالة.' })));
+        return;
+      }
+      var groups = [];
+      shown.forEach(function (p) {
+        var title = groupOf(dayOf(p.createdAt));
+        var g = groups[groups.length - 1];
+        if (!g || g.title !== title) groups.push(g = { title: title, people: [] });
+        g.people.push(p);
+      });
+      A.fill(rows, groups.reduce(function (out, g) {
+        return out.concat(el('h3', { class: 'y8-when' }, g.title, el('small', { text: ar(g.people.length) })), g.people.map(function (p) {
+          var card = personRow(p);
+          card.querySelector('.ycard__chips').appendChild(A.chip('سجّل ' + dateWords(dayOf(p.createdAt), { day: 'numeric', month: 'long' }), 'off'));
+          return card;
+        }));
+      }, []));
+    }
+
     api('GET', 'participants/review').then(function (d) {
       rows.setAttribute('aria-busy', 'false');
-      A.fill(rows, d.people.length ? d.people.map(function (p) { return personRow(p); }) : el('div', { class: 'p8-empty' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon('users')), el('b', { text: 'مفيش حسابات جديدة.' })));
+      all = d.people;
+      draw();
     }).catch(function (error) { rows.setAttribute('aria-busy', 'false'); A.fill(rows); A.fail(error, box); });
-    return [el('section', { class: 'card p8-card y8-list' }, cardHead('users', 'حسابات جديدة', 'اللي سجلوا بنفسهم، الأحدث الأول. العلامات للمراجعة بس، مش بتمنع حد.'), box, rows)];
+    return [kpis, el('section', { class: 'card p8-card y8-list' }, cardHead('users', 'حسابات جديدة', 'اللي سجلوا بنفسهم، الأحدث الأول. العلامات للمراجعة بس، مش بتمنع حد.'), box,
+      el('div', { class: 'p8-card__filters y8-filters' }, since, el('label', { class: 'y8-from' }, el('span', { text: 'أو من يوم' }), from)),
+      el('div', { class: 'p8-card__filters y8-filters' }, state), rows)];
   }
 
   function backButton() {
