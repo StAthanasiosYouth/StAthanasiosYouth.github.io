@@ -5,6 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness, fakeGoogle } from './helpers.mjs';
+import { setGmailFetch } from '../src/notify/gmail.js';
+import { memberLease, memberSend } from '../src/notify/member.js';
 import { forgetAccessToken } from '../src/push/fcm.js';
 import { pushHash } from '../src/push/devices.js';
 import { wallMs } from '../src/push/schedule.js';
@@ -144,7 +146,7 @@ test('a message by hand: everyone, once per form, also while the automatic ones 
   const msg = { key: 'abcdef123456', title: 'اجتماعنا النهارده', body: 'مستنيينكم الساعة ٧' };
   let r = await w.admin('POST', 'greet/send', msg);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.result, { targets: 2, already: false });
+  assert.deepEqual(r.body.result, { targets: 2, mails: 0, already: false });
   assert.deepEqual([r.body.sent[0].title, r.body.sent[0].byHand, r.body.sent[0].status], [msg.title, true, 'sent']);
   r = await w.admin('POST', 'greet/send', msg);
   assert.equal(r.body.result.already, true, 'the same press again');
@@ -188,4 +190,47 @@ test('the cron runs it', async () => {
   await w.device(1);
   await scheduled({ cron: '* * * * *', scheduledTime: at('2027-01-07', '10:00') }, w.env);
   assert.equal((await w.sends()).filter(s => s.ref.startsWith('greet:')).length, 1);
+});
+
+test('by email too, only when chosen: once per member with a confirmed address, in their own name; a muted one is left out', async t => {
+  const mails = [];
+  setGmailFetch(async (url, init) => {
+    if (/token/.test(String(url))) return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }));
+    mails.push(Buffer.from(JSON.parse(init.body).raw, 'base64url').toString('utf8'));
+    return new Response('{"id":"m"}');
+  });
+  t.after(() => setGmailFetch(null));
+  const w = await world();
+  Object.assign(w.env, { GMAIL_CLIENT_ID: 'c', GMAIL_CLIENT_SECRET: 's', GMAIL_REFRESH_TOKEN: 'r' });
+  await w.device(1);
+  const person = (id, name, verified = 1, status = 'active') => w.h.db.prepare(`INSERT INTO participants (id, name, name_norm, email, email_canon, email_verified_at, email_source, email_verified_via, phone, phone_norm, birth_date, status, pw_hash, pw_enc, pw_version, pw_issued_at, pw_issued_by, created_via, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'self', 'otp', ?, ?, '2000-03-12', ?, 'h', 'e', 1, 1, 'self', 'self', 1, 1)`).bind(id, name, name, id + '@example.com', id + '@example.com', verified, id, id, status).run();
+  await person('p-a', 'مارك عادل'); await person('p-b', 'دميانه عبده'); await person('p-c', 'بيتر سامي'); await person('p-d', 'x y', null); await person('p-e', 'x z', 1, 'blocked');
+  await w.h.db.prepare("INSERT INTO member_prefs (participant_id, grp, mode, updated_at) VALUES ('p-c', 'family', 'off', 1)").run();
+  const queued = async () => (await w.h.db.prepare("SELECT * FROM member_outbox WHERE entity_type = 'greet'").all()).results;
+  const msg = { key: 'abcdef123456', title: 'سنة جديدة سعيدة 🎉', body: 'كل سنة وانتوا طيبين.', email: true };
+  let now = at('2026-12-31', '23:50');
+  assert.equal((await w.admin('POST', 'greet/send', msg)).status, 403, 'the member email is off: said, nothing goes');
+  assert.equal((await w.sends()).length, 0);
+  await w.setting('MEMBER_EMAIL', '1'); await w.setting('accounts_mode', 'on');
+  assert.deepEqual((await w.admin('GET', 'greet')).body.mail, { on: true, members: 2 });
+  let r = await w.admin('POST', 'greet/send', msg);
+  assert.deepEqual(r.body.result, { targets: 1, mails: 2, already: false }, JSON.stringify(r.body));
+  await w.admin('POST', 'greet/send', msg);
+  assert.equal((await queued()).length, 2, 'the same press again adds none');
+  await memberSend(w.env, await memberLease(w.env, now + 11 * 60000), now + 11 * 60000);
+  const left = (await queued()).filter(x => x.status !== 'sent');
+  assert.equal(left.length, 0);
+  assert.equal(mails.length, 2);
+  const texts = mails.map(m => Buffer.from(m.split('Content-Transfer-Encoding: base64')[1].split('--b')[0].replace(/\s/g, ''), 'base64').toString('utf8'));
+  assert.ok(texts.some(x => /أهلاً يا مارك،/.test(x)) && texts.some(x => /أهلاً يا دميانه،/.test(x)));
+  assert.ok(texts.every(x => x.includes(msg.body)));
+  // a feast: a notification only, until its email is chosen
+  await greetTick(w.env, at('2027-01-01', '10:00'));
+  assert.equal((await queued()).length, 2);
+  r = await w.admin('POST', 'greet/feast', { feast: 'nativity', email: true });
+  assert.equal(r.body.feasts.find(f => f.id === 'nativity').email, true);
+  assert.equal(r.body.feasts.find(f => f.id === 'easter').email, false);
+  assert.deepEqual(await greetTick(w.env, at('2027-01-07', '10:00')), [{ id: 'nativity', targets: 1, mails: 2 }]);
+  assert.equal((await queued()).length, 4);
 });

@@ -8,18 +8,25 @@
  * - GREET_NOTIFY = '1' opens the automatic greetings (the Primary Admin's). A message by hand does not need it. Both need
  *   PUSH_SENDER = 'worker' and the FCM key. Nothing here depends on «خبزنا اليومي».
  *
+ * - Email (owner 2026-12-31): off unless the admin chooses it, per feast (greet_rules.email) and per message. One
+ *   member_outbox row per member with a confirmed address (notify/member.js), each email in the member's own name.
+ *
  * Public:  GET  /v1/greet/recent                      the greetings of the last 3 days (the site's bell)
  * Admin:   GET  /v1/admin/greet                       the switch, the coming feasts, what was sent
  *          POST /v1/admin/greet { on }                the main switch
- *          POST /v1/admin/greet/feast { feast, on?, title?, body?, time? } | { feast, reset: true }
- *          POST /v1/admin/greet/test { title, body }  to the admin's own devices
- *          POST /v1/admin/greet/send { key, title, body }  a message by hand, to everyone, now
+ *          POST /v1/admin/greet/feast { feast, on?, title?, body?, time?, email? } | { feast, reset: true }
+ *          POST /v1/admin/greet/test { title, body, email? }  to the admin's own devices (and address)
+ *          POST /v1/admin/greet/send { key, title, body, email? }  a message by hand, to everyone, now
  */
 import { ApiError } from '../lib/http.js';
 import { retry, cairoText } from '../lib/db.js';
 import { logLine } from '../lib/log.js';
 import { limit } from '../lib/ratelimit.js';
 import { activityStmt } from '../lib/activity.js';
+import { greetMailStmt, greetMailCount, memberMailReady } from '../notify/member.js';
+import { greetEmail } from '../notify/templates.js';
+import { sendMail, gmailConfigured } from '../notify/gmail.js';
+import { memberKick } from '../notify/tick.js';
 import { startSend } from '../push/send.js';
 import { serviceAccount, model } from '../push/fcm.js';
 import { cairoDay, dayAdd } from '../bread/model.js';
@@ -51,7 +58,7 @@ async function readSettings(db) {
 export function applied(f, r) {
   return {
     id: f.id, name: f.name, title: (r && r.title) || f.title, body: (r && r.body) || f.body, time: r && TIME.test(r.time || '') ? r.time : DEFAULT_TIME,
-    on: r && r.is_on !== null && r.is_on !== undefined ? r.is_on === 1 : f.on, changed: !!(r && (r.title || r.body || r.time))
+    on: r && r.is_on !== null && r.is_on !== undefined ? r.is_on === 1 : f.on, email: !!(r && r.email === 1), changed: !!(r && (r.title || r.body || r.time))
   };
 }
 export const greetModel = n => model({ kind: 'public', id: n.id, title: n.title, body: n.body, url: '/#notifications', tag: n.id.replace(/:/g, '-').slice(0, 80), group: 'greet' });
@@ -64,9 +71,9 @@ async function deliver(env, n, now, doFetch) {
   const db = env.DB;
   const message = greetModel(n);
   if (!message) return null;
-  const claimed = await retry(() => db.prepare(`INSERT INTO greet_notes (id, kind, feast, day, title, body, status, by, claimed_ms) VALUES (?, ?, ?, ?, ?, ?, 'sending', ?, ?)
+  const claimed = await retry(() => db.prepare(`INSERT INTO greet_notes (id, kind, feast, day, title, body, status, by, claimed_ms, email) VALUES (?, ?, ?, ?, ?, ?, 'sending', ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET claimed_ms = excluded.claimed_ms WHERE greet_notes.status = 'sending' AND greet_notes.claimed_ms < ?`)
-    .bind(n.id, n.kind, n.feast || null, n.day, n.title, n.body, n.by || null, now, now - STUCK_MS).run());
+    .bind(n.id, n.kind, n.feast || null, n.day, n.title, n.body, n.by || null, now, n.email ? 1 : 0, now - STUCK_MS).run());
   if (!claimed.meta.changes) return null;
   try {
     const { results } = await retry(() => db.prepare("SELECT id FROM push_devices WHERE audience = 'public' LIMIT ?").bind(MAX_DEVICES).all());
@@ -76,9 +83,13 @@ async function deliver(env, n, now, doFetch) {
       if (r.replay) r = { id: r.replay.id, targets: r.replay.targets };
     }
     // with no phone to reach it still shows in the site's bell
-    await retry(() => db.prepare("UPDATE greet_notes SET status = 'sent', targets = ?, send_id = ?, sent_ms = ? WHERE id = ?").bind(r.targets, r.id || null, now, n.id).run());
-    logLine({ kind: 'push', job: 'greet', note: n.id, devices: r.targets });
-    return { targets: r.targets };
+    const done = await retry(() => db.batch([
+      ...(n.email ? [greetMailStmt(db, { noteId: n.id, own: n.kind === 'own', now })] : []),
+      db.prepare("UPDATE greet_notes SET status = 'sent', targets = ?, send_id = ?, sent_ms = ?, mails = (SELECT COUNT(*) FROM member_outbox WHERE entity_type = 'greet' AND entity_id = ?) WHERE id = ? RETURNING mails").bind(r.targets, r.id || null, now, n.id, n.id)
+    ]));
+    const mails = done[done.length - 1].results[0].mails;
+    logLine({ kind: 'push', job: 'greet', note: n.id, devices: r.targets, mails });
+    return { targets: r.targets, ...(n.email ? { mails } : {}) };
   } catch (err) {
     await retry(() => db.batch([
       db.prepare("UPDATE greet_notes SET status = 'failed', why = ? WHERE id = ?").bind('الإرسال وقف في النص', n.id),
@@ -106,8 +117,8 @@ export async function greetTick(env, now = Date.now(), doFetch) {
     const g = applied(f, rules.get(f.id));
     const at = minuteOf(g.time);
     if (!g.on || minute < at || minute > at + LATE_MIN) continue;
-    const r = await deliver(env, { id: `greet:${f.id}:${day}`, kind: 'feast', feast: f.id, day, title: g.title, body: g.body }, now, doFetch);
-    if (r) out.push({ id: f.id, targets: r.targets });
+    const r = await deliver(env, { id: `greet:${f.id}:${day}`, kind: 'feast', feast: f.id, day, title: g.title, body: g.body, email: g.email }, now, doFetch);
+    if (r) out.push({ id: f.id, ...r });
   }
   return out.length ? out : null;
 }
@@ -138,12 +149,16 @@ async function view(ctx) {
   const wall = cairoText(now);
   const today = wall.slice(0, 10);
   const minute = minuteOf(wall.slice(11, 16));
-  const [s, rules, devices, sent] = await Promise.all([
+  const [s, rules, devices, sent, members, mailOn, mailed] = await Promise.all([
     readSettings(db),
     retry(() => db.prepare('SELECT * FROM greet_rules').all()),
     retry(() => db.prepare("SELECT COUNT(*) AS n FROM push_devices WHERE audience = 'public'").first('n')),
-    retry(() => db.prepare('SELECT id, kind, feast, day, title, body, status, why, targets, by, sent_ms, claimed_ms FROM greet_notes ORDER BY claimed_ms DESC LIMIT 30').all())
+    retry(() => db.prepare('SELECT id, kind, feast, day, title, body, status, why, targets, by, sent_ms, claimed_ms, email, mails FROM greet_notes ORDER BY claimed_ms DESC LIMIT 30').all()),
+    greetMailCount(db),
+    memberMailReady(ctx.env),
+    retry(() => db.prepare("SELECT entity_id AS id, SUM(status = 'sent') AS sent, SUM(status IN ('queued', 'sending', 'failed', 'deferred')) AS waiting FROM member_outbox WHERE entity_type = 'greet' GROUP BY entity_id").all())
   ]);
+  const mailOf = new Map(mailed.results.map(r => [r.id, r]));
   const byFeast = new Map(rules.results.map(r => [r.feast, r]));
   const done = new Map(sent.results.filter(n => n.kind === 'feast').map(n => [n.feast + ':' + n.day, n]));
   const feasts = FEASTS.map(f => {
@@ -156,8 +171,8 @@ async function view(ctx) {
     return { ...g, day, coptic: copticText(day), notKept: notKept(f, day), missedToday: missed, first: { title: f.title, body: f.body, time: DEFAULT_TIME } };
   }).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   return {
-    on: s.on, sender: s.sender && !!serviceAccount(ctx.env), today, devices: devices || 0, feasts,
-    sent: sent.results.map(n => ({ id: n.id, kind: n.kind, name: n.feast ? (feastById(n.feast) || {}).name || '' : '', title: n.title, body: n.body, status: n.status, why: n.why, targets: n.targets, byHand: n.kind === 'own', by: n.by || '', at: cairoText(n.sent_ms || n.claimed_ms).slice(0, 16) })),
+    on: s.on, sender: s.sender && !!serviceAccount(ctx.env), today, devices: devices || 0, mail: { on: mailOn, members }, feasts,
+    sent: sent.results.map(n => ({ id: n.id, kind: n.kind, name: n.feast ? (feastById(n.feast) || {}).name || '' : '', title: n.title, body: n.body, status: n.status, why: n.why, targets: n.targets, mail: n.email ? { all: n.mails, sent: (mailOf.get(n.id) || {}).sent ?? null, waiting: (mailOf.get(n.id) || {}).waiting || 0 } : null, byHand: n.kind === 'own', by: n.by || '', at: cairoText(n.sent_ms || n.claimed_ms).slice(0, 16) })),
     limits: { title: TITLE_MAX, body: BODY_MAX, perDay: OWN_PER_DAY, today: sent.results.filter(n => n.kind === 'own' && n.day === today && n.status !== 'failed').length }
   };
 }
@@ -187,24 +202,25 @@ export async function adminGreetFeast(ctx) {
   const f = feastById(String(b.feast || ''));
   if (!f) throw bad('العيد ده مش موجود.');
   const cur = await retry(() => db.prepare('SELECT * FROM greet_rules WHERE feast = ?').bind(f.id).first()) || {};
-  const next = { title: cur.title || null, body: cur.body || null, time: cur.time || null, is_on: cur.is_on ?? null };
+  const next = { title: cur.title || null, body: cur.body || null, time: cur.time || null, is_on: cur.is_on ?? null, email: cur.email ?? null };
   const changed = [];
   if (b.reset === true) { next.title = next.body = next.time = null; changed.push('رجّع الكلام الأصلي'); }
   if (b.title !== undefined) { const t = clean(b.title, TITLE_MAX, 'العنوان'); next.title = t === f.title ? null : t; changed.push('العنوان'); }
   if (b.body !== undefined) { const t = clean(b.body, BODY_MAX, 'الكلام'); next.body = t === f.body ? null : t; changed.push('الكلام'); }
   if (b.time !== undefined) { if (!TIME.test(String(b.time))) throw bad('الميعاد مش مفهوم.'); next.time = b.time === DEFAULT_TIME ? null : b.time; changed.push('الميعاد'); }
   if (b.on !== undefined) { if (typeof b.on !== 'boolean') throw bad('الطلب مش مفهوم.'); next.is_on = b.on === f.on ? null : b.on ? 1 : 0; changed.push(b.on ? 'شغّل' : 'وقّف'); }
+  if (b.email !== undefined) { if (typeof b.email !== 'boolean') throw bad('الطلب مش مفهوم.'); if (b.email !== (next.email === 1)) changed.push(b.email ? 'بالبريد كمان' : 'إشعار بس'); next.email = b.email ? 1 : null; }
   if (!changed.length) throw bad('مفيش تغيير.');
   await retry(() => db.batch([
-    db.prepare(`INSERT INTO greet_rules (feast, title, body, time, is_on, by, at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(feast) DO UPDATE SET title = excluded.title, body = excluded.body, time = excluded.time, is_on = excluded.is_on, by = excluded.by, at_ms = excluded.at_ms`)
-      .bind(f.id, next.title, next.body, next.time, next.is_on, ctx.actor.email, Date.now()),
+    db.prepare(`INSERT INTO greet_rules (feast, title, body, time, is_on, email, by, at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(feast) DO UPDATE SET title = excluded.title, body = excluded.body, time = excluded.time, is_on = excluded.is_on, email = excluded.email, by = excluded.by, at_ms = excluded.at_ms`)
+      .bind(f.id, next.title, next.body, next.time, next.is_on, next.email, ctx.actor.email, Date.now()),
     act(ctx, 'greet.feast', 'تهنئة ' + f.name + ': ' + changed.join('، '))
   ]));
   return view(ctx);
 }
 
-/* POST /v1/admin/greet/test { title, body } */
+/* POST /v1/admin/greet/test { title, body, email? } → { devices, mailed } */
 export async function adminGreetTest(ctx) {
   const db = ctx.env.DB;
   const b = ctx.body || {};
@@ -213,12 +229,14 @@ export async function adminGreetTest(ctx) {
   await limit(ctx, 'greet.test', ctx.actor.email, 10, 600);
   if (!serviceAccount(ctx.env)) throw new ApiError('disabled', 'push', { message: 'إشعارات الموبايل لسه مش متظبطة.' });
   const { results } = await retry(() => db.prepare("SELECT id FROM push_devices WHERE audience = 'admin' AND email = ?").bind(ctx.actor.email).all());
-  if (!results.length) throw bad('مفيش أجهزة متسجلة باسمك.', 'فعّل إشعارات الأدمن على جهازك من «إشعارات الموبايل» الأول.');
-  await startSend(ctx.env, { audience: 'admin', ref: 'test:greet', by: ctx.actor.email, message: model({ kind: 'public', id: 'greet-test', title: '[تجربة] ' + title, body, url: '/#notifications', tag: 'greet-test', group: 'greet' }), ttl: 600, devices: results.map(r => r.id), now: Date.now(), doFetch: ctx.fetch });
-  return { devices: results.length };
+  const mail = b.email === true && gmailConfigured(ctx.env);
+  if (!results.length && !mail) throw bad('مفيش أجهزة متسجلة باسمك.', 'فعّل إشعارات الأدمن على جهازك من «إشعارات الموبايل» الأول.');
+  if (mail) await sendMail(ctx.env, { to: ctx.actor.email, ...greetEmail({ name: String(ctx.actor.name || '').split(/\s+/)[0], title, body, test: true }), now: Date.now() });
+  if (results.length) await startSend(ctx.env, { audience: 'admin', ref: 'test:greet', by: ctx.actor.email, message: model({ kind: 'public', id: 'greet-test', title: '[تجربة] ' + title, body, url: '/#notifications', tag: 'greet-test', group: 'greet' }), ttl: 600, devices: results.map(r => r.id), now: Date.now(), doFetch: ctx.fetch });
+  return { devices: results.length, mailed: mail };
 }
 
-/* POST /v1/admin/greet/send { key, title, body }: the key comes from the open form, so a second press sends nothing more */
+/* POST /v1/admin/greet/send { key, title, body, email? }: the key comes from the open form, so a second press sends nothing more */
 export async function adminGreetSend(ctx) {
   const db = ctx.env.DB;
   const b = ctx.body || {};
@@ -226,24 +244,28 @@ export async function adminGreetSend(ctx) {
   if (!KEY.test(key)) throw bad('الطلب مش مفهوم.');
   const title = clean(b.title, TITLE_MAX, 'العنوان');
   const body = clean(b.body, BODY_MAX, 'الكلام');
+  const email = b.email === true;
+  if (email && !(await memberMailReady(ctx.env))) throw new ApiError('disabled', 'mail', { message: 'البريد مش شغال دلوقتي. ابعتها إشعار بس، أو استنى شوية.' });
   const now = Date.now();
   const day = cairoDay(now);
   const id = 'greet:own:' + key;
   const s = await readSettings(db);
   if (!s.sender || !serviceAccount(ctx.env)) throw new ApiError('disabled', 'push', { message: 'إشعارات الموبايل لسه مش متظبطة.' });
-  const same = () => retry(() => db.prepare('SELECT status, targets, why FROM greet_notes WHERE id = ?').bind(id).first());
+  const same = () => retry(() => db.prepare('SELECT status, targets, mails, why FROM greet_notes WHERE id = ?').bind(id).first());
   const before = await same();
   if (!before) {
     const last = await retry(() => db.prepare("SELECT COUNT(*) AS n, MAX(claimed_ms) AS at FROM greet_notes WHERE kind = 'own' AND day = ? AND status <> 'failed'").bind(day).first());
     if (last.n >= OWN_PER_DAY) throw bad('بعتّ ' + OWN_PER_DAY + ' رسايل النهارده، وده أقصى حاجة في اليوم.', 'علشان الناس متقفلش الإشعارات. كمّل بكرة.');
     if (last.at && now - last.at < OWN_GAP_MS) throw bad('لسه باعت رسالة من شوية.', 'استنى دقيقة وابعت تاني.');
   }
-  const r = await deliver(ctx.env, { id, kind: 'own', day, title, body, by: ctx.actor.email }, now, ctx.fetch);
+  const r = await deliver(ctx.env, { id, kind: 'own', day, title, body, by: ctx.actor.email, email }, now, ctx.fetch);
   if (!r) {
     const row = await same();
     if (row && row.status === 'failed') throw bad('الإرسال ده وقف في النص.', 'حدّث الصفحة، واكتب الرسالة وابعتها من جديد.');
-    return { ...(await view(ctx)), result: { targets: row ? row.targets : 0, already: true } };
+    return { ...(await view(ctx)), result: { targets: row ? row.targets : 0, mails: row ? row.mails : 0, already: true } };
   }
-  await retry(() => act(ctx, 'push', 'بعت رسالة للكل: ' + title).run());
-  return { ...(await view(ctx)), result: { targets: r.targets, already: false } };
+  await retry(() => act(ctx, 'push', 'بعت رسالة للكل' + (email ? ' (إشعار وبريد): ' : ': ') + title).run());
+  // the emails start at once; the cron takes the rest
+  if (r.mails) ctx.defer(memberKick(ctx.env));
+  return { ...(await view(ctx)), result: { targets: r.targets, mails: r.mails || 0, already: false } };
 }

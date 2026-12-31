@@ -52,7 +52,7 @@ test('a Tier 0 notice: sent once to the verified address, counted, no body kept'
   await enqueue(h, 'acct.new', p);
   assert.equal((await deliver(h)).sent, 1);
   assert.equal(mails.length, 1);
-  assert.match(mails[0], /To: mina@example\.com/);
+  assert.match(mails[0], /<mina@example\.com>/);
   const [row] = await rows(h);
   assert.equal(row.status, 'sent');
   assert.ok(!('body' in row));
@@ -368,11 +368,11 @@ test('«إشعاراتي»: defaults, saving, unknown groups refused, needs a se
   const auth = { authorization: 'Bearer ' + token };
   const got = await h.call('/v1/account/prefs', { headers: auth });
   const on = Object.fromEntries(got.body.groups.map(g => [g.key, g.on]));
-  assert.deepEqual(on, { bookings: true, results: true, store: true, security: false });
+  assert.deepEqual(on, { bookings: true, results: true, store: true, family: true, security: false });
   assert.ok(got.body.always.length > 0);
   const saved = await h.call('/v1/account/prefs', { method: 'POST', headers: auth, body: { prefs: { store: false, security: true } } });
   const after = Object.fromEntries(saved.body.groups.map(g => [g.key, g.on]));
-  assert.deepEqual(after, { bookings: true, results: true, store: false, security: true });
+  assert.deepEqual(after, { bookings: true, results: true, store: false, family: true, security: true });
   assert.equal((await h.call('/v1/account/prefs', { method: 'POST', headers: auth, body: { prefs: { nope: true } } })).status, 400);
   assert.equal((await h.call('/v1/account/prefs', { method: 'POST', headers: auth, body: { prefs: { store: 'off' } } })).status, 400);
   assert.equal((await h.call('/v1/account/prefs', { method: 'POST', body: { prefs: { store: true } } })).status, 401);
@@ -595,7 +595,7 @@ test('welcome: a new account gets it once, right after the code, never with the 
   await h.db.prepare("UPDATE participants SET email = 'mark@example.com'").run();
   await memberSend(h.env, [(await of())[0].id]);
   assert.equal(mails.length, 1);
-  assert.match(mails[0], /To: mark@example\.com/);
+  assert.match(mails[0], /<mark@example\.com>/);
   const body = mails[0].split(/\r?\n/).filter(l => /^[A-Za-z0-9+/=]{40,}$/.test(l)).map(l => Buffer.from(l, 'base64').toString('latin1')).join('');
   assert.ok(!(mails[0] + body).includes(done.body.password));
   const s = await h.call('/v1/account/signin', { method: 'POST', body: { email: 'mark@example.com', password: done.body.password } });

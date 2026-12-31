@@ -83,6 +83,9 @@ export function encodeWords(text) {
 /* "Name: word1\r\n word2…" — one encoded-word per line after the first */
 const header = (name, words) => name + ': ' + words.join('\r\n ');
 
+/* a display name: encoded when Arabic, a quoted string when plain */
+const nameWords = name => { const t = clean(name).replace(/["\\<>]/g, ''); return ASCII.test(t) ? ['"' + t.slice(0, 60) + '"'] : encodeWords(t); };
+
 /* RFC 5322 date: "Tue, 20 Oct 2026 08:16:00 +0000" */
 export const rfcDate = (now = Date.now()) => new Date(now).toUTCString().replace(/GMT$/, '+0000');
 
@@ -93,11 +96,12 @@ export const rfcDate = (now = Date.now()) => new Date(now).toUTCString().replace
  * auto-replies loop back). Gmail adds its own Message-ID; the sender is the
  * real account, with no Reply-To elsewhere.
  */
-export function mime({ to, subject, text, html, now = Date.now() }) {
+export function mime({ to, toName = '', subject, text, html, now = Date.now() }) {
   const boundary = 'b' + crypto.randomUUID().replace(/-/g, '');
   const lines = [
     header('From', [...encodeWords(SENDER_NAME), '<' + SENDER + '>']),
-    'To: ' + clean(to),
+    // the member's own name beside the address, as they wrote it
+    toName ? header('To', [...nameWords(toName), '<' + clean(to) + '>']) : 'To: ' + clean(to),
     header('Subject', encodeWords(subject)),
     'Date: ' + rfcDate(now),
     'MIME-Version: 1.0',

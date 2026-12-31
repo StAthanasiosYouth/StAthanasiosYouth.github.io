@@ -699,7 +699,7 @@ test('payments: recorded, voided, due changed, request received and refused; amo
   assert.equal(out.superseded, 1, 'the receipt of a booking already confirmed');
   const all = mails.join('\n');
   assert.doesNotMatch(all, /#b\//);
-  assert.match(all, /To: real@example\.com/);
+  assert.match(all, /<real@example\.com>/);
 });
 
 test('the cancel-all email and «بلّغ الحاجزين»: pending + confirmed with an account only; on the press, not on an edit', async t => {

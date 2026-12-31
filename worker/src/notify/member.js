@@ -22,10 +22,11 @@ import { activityStmt } from '../lib/activity.js';
 import { gmailConfigured, sendMail, GmailError } from './gmail.js';
 import { allowed, budget, quotaOf, hourKey, countStmt } from './email.js';
 import { backoffMs, MAX_ATTEMPTS } from './claim.js';
-import { securityEmail, bookingEmail, pointsEmail, resultEmail, storeEmail, ageOutEmail, companionInviteEmail, welcomeEmail, LEADER, dayText, whenText, SITE } from './templates.js';
+import { securityEmail, bookingEmail, pointsEmail, resultEmail, storeEmail, ageOutEmail, companionInviteEmail, welcomeEmail, greetEmail, LEADER, dayText, whenText, SITE } from './templates.js';
 import { isTestInbox } from '../account/mail.js';
 import { walletOf, ageSettings } from '../points/wallet.js';
 import { isLinkedCompanion } from '../book/companions.js';
+import { firstName } from '../account/model.js';
 import { companionToken } from '../book/token.js';
 
 const HOUR = 3600000;
@@ -42,6 +43,7 @@ export const GROUPS = {
   bookings: { tier: 2, label: 'إيصالات وتذكيرات الحجز' },
   results: { tier: 2, label: 'النتايج والنقط' },
   store: { tier: 2, label: 'إيصالات طلبات المتجر' },
+  family: { tier: 2, label: 'تهاني الأعياد ورسايل الأسرة' },
   security: { tier: 3, label: 'دخول حسابك من جهاز جديد' }
 };
 export const ALWAYS_ON = ['رسايل أمان الحساب', 'تأكيد الحجوزات والمدفوعات وتغييرها', 'حالة طلبات المتجر'];
@@ -88,6 +90,11 @@ export const KINDS = {
   'store.approved': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, store: 'approved', stillStore: ['approved'] },
   'store.cancelled': { tier: 1, cls: 'member_tx', ttl: 72 * HOUR, store: 'cancelled', stillStore: ['cancelled'] },
 
+  // «الأعياد» (greet/greet.js), only when the admin chose email: counted as bulk, so they never take the bookings' and
+  // the codes' room, but not dripped by the hour (`room`)
+  'greet.feast': { tier: 2, cls: 'member_bulk', ttl: 24 * HOUR, group: 'family', greet: true, room: 'important' },
+  'greet.own': { tier: 2, cls: 'member_bulk', ttl: 72 * HOUR, group: 'family', greet: true, room: 'important' },
+
   // about to leave the age range: once, while the points can still be used (§4.1)
   'acct.age': { tier: 2, cls: 'member_bulk', ttl: 60 * DAY, group: 'results', age: true }
 };
@@ -99,6 +106,25 @@ export function memberEmailStmt(db, { kind, participantId, entityType = null, en
   return db.prepare(`INSERT OR IGNORE INTO member_outbox (id, participant_id, kind, entity_type, entity_id, entity_version, tier, class, dedupe_key, status, next_ms, expires_ms, created_ms, to_email)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?${guard ? ' WHERE ' + guard : ''}`)
     .bind(randomId('mo-', 8), participantId, kind, entityType, entityId, entityVersion, k.tier, k.cls, dedupeKey, now, expires || now + k.ttl, now, toEmail, ...guardBinds);
+}
+
+/* who a greeting reaches by email: an active account, a confirmed address, the group not turned off */
+const GREETED = "p.status = 'active' AND p.email IS NOT NULL AND p.email_verified_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM member_prefs m WHERE m.participant_id = p.id AND m.grp = 'family' AND m.mode <> 'on')";
+export const greetMailCount = db => retry(() => db.prepare('SELECT COUNT(*) AS n FROM participants p WHERE ' + GREETED).first('n'));
+
+/* one row per member; the dedupe key makes a second run of the same greeting add nothing */
+export function greetMailStmt(db, { noteId, own, now = Date.now() }) {
+  const kind = own ? 'greet.own' : 'greet.feast';
+  const k = KINDS[kind];
+  return db.prepare(`INSERT OR IGNORE INTO member_outbox (id, participant_id, kind, entity_type, entity_id, tier, class, dedupe_key, status, next_ms, expires_ms, created_ms)
+    SELECT 'mo-' || lower(hex(randomblob(8))), p.id, ?, 'greet', ?, ?, ?, ? || ':' || p.id, 'queued', ?, ?, ? FROM participants p WHERE ${GREETED}`)
+    .bind(kind, noteId, k.tier, k.cls, noteId, now, now + k.ttl, now);
+}
+
+/* can a member email go now? */
+export async function memberMailReady(env) {
+  const s = await memberSettings(env.DB);
+  return s.MEMBER_EMAIL === '1' && s.accounts_mode === 'on' && gmailOk(env, s);
 }
 
 /* has this member turned off the group this kind belongs to? (§8) */
@@ -199,13 +225,14 @@ async function render(db, row, p, support, entity) {
     if (row.entity_type === 'session' && row.entity_id) {
       s = await retry(() => db.prepare('SELECT device, ip, place FROM account_sessions WHERE id = ?').bind(row.entity_id).first());
     }
-    return securityEmail({ kind: k.notice, cairo: cairoText(row.created_ms), device: (s && s.device) || '', place: (s && s.place) || '', ip: (s && s.ip) || '', prefs, support });
+    return securityEmail({ kind: k.notice, cairo: cairoText(row.created_ms), device: (s && s.device) || '', name: firstName(p.name), place: (s && s.place) || '', ip: (s && s.ip) || '', prefs, support });
   }
-  if (k.welcome) return welcomeEmail({ name: p.name.split(/\s+/)[0], leader: await leaderOf(db), support });
+  if (k.greet) return greetEmail({ name: firstName(p.name), title: entity.title, body: entity.body, own: row.kind === 'greet.own', prefs, support });
+  if (k.welcome) return welcomeEmail({ name: firstName(p.name), leader: await leaderOf(db), support });
   if (k.points) {
     const l = await retry(() => db.prepare('SELECT * FROM points_ledger WHERE id = ?').bind(row.entity_id).first());
     const { balance } = await walletOf(db, p, await ageSettings(db), l.season_id);
-    return pointsEmail({ amount: Math.abs(l.amount), added: l.amount > 0, balance, note: l.note_public ? l.note : '', url: account('points'), prefs, support });
+    return pointsEmail({ name: firstName(p.name), amount: Math.abs(l.amount), added: l.amount > 0, balance, note: l.note_public ? l.note : '', url: account('points'), prefs, support });
   }
   if (k.res) {
     const s = entity;
@@ -215,7 +242,7 @@ async function render(db, row, p, support, entity) {
     const season = await retry(() => db.prepare("SELECT id FROM seasons WHERE status = 'active'").first('id'));
     const balance = season ? await retry(() => db.prepare("SELECT COALESCE(SUM(l.amount), 0) AS n FROM points_ledger l WHERE l.participant_id = ? AND l.season_id = ? AND NOT EXISTS (SELECT 1 FROM submissions x WHERE 'sub:' || x.id = l.ref AND x.released_ms IS NULL)").bind(p.id, season).first('n')) : null;
     return resultEmail({
-      kind: k.res, title: def.title, score: shows('score') ? s.row.score : null, max: shows('score') ? s.row.max_score : null,
+      name: firstName(p.name), kind: k.res, title: def.title, score: shows('score') ? s.row.score : null, max: shows('score') ? s.row.max_score : null,
       points: def.wallet && shows('points') ? pointsSum : null, noPoints: !!s.row.no_points, wallet: !!def.wallet, balance, pending: s.row.pending_count,
       url: account('results/' + def.slug), prefs, support
     });
@@ -224,17 +251,17 @@ async function render(db, row, p, support, entity) {
     const r = entity;
     const season = r.season_id;
     const { balance } = await walletOf(db, p, await ageSettings(db), season);
-    return storeEmail({ kind: k.store, item: r.item_name, cost: r.cost, balance, note: k.store === 'cancelled' ? r.note : '', url: account('orders/' + r.id), prefs, support });
+    return storeEmail({ name: firstName(p.name), kind: k.store, item: r.item_name, cost: r.cost, balance, note: k.store === 'cancelled' ? r.note : '', url: account('orders/' + r.id), prefs, support });
   }
   if (k.companion) {
     const c = entity.c;
-    return companionInviteEmail({ name: p.name.split(/\s+/)[0], booker: String(c.booker || '').split(/\s+/)[0], as: c.name, event: c.title || '', when: c.start_at ? whenText(plainStart(c.start_at)) : '', ref: c.ref, url: account('companion/' + entity.token), until: dayText(cairoText(c.expires_ms).slice(0, 10)), support });
+    return companionInviteEmail({ name: firstName(p.name), booker: String(c.booker || '').split(/\s+/)[0], as: c.name, event: c.title || '', when: c.start_at ? whenText(plainStart(c.start_at)) : '', ref: c.ref, url: account('companion/' + entity.token), until: dayText(cairoText(c.expires_ms).slice(0, 10)), support });
   }
-  if (k.age) return ageOutEmail({ date: row.entity_id, url: account('points'), prefs, support });
+  if (k.age) return ageOutEmail({ name: firstName(p.name), date: row.entity_id, url: account('points'), prefs, support });
   const x = entity;
   const counts = JSON.parse(x.b.actual || x.b.requested || '{}');
   return bookingEmail({
-    status: k.book, name: p.name.split(/\s+/)[0], event: x.event.title || '', when: x.event.start_at ? whenText(plainStart(x.event.start_at)) : '', ref: x.b.ref,
+    status: k.book, name: firstName(p.name), event: x.event.title || '', when: x.event.start_at ? whenText(plainStart(x.event.start_at)) : '', ref: x.b.ref,
     people: x.cfg ? people(x.cfg.pricing, counts).total : x.b.seats_requested, total: x.total, paid: x.paid,
     due: x.cfg && x.cfg.payment && x.cfg.payment.mode === 'installments' && x.cfg.payment.finalDueAt ? dayText(plainStart(x.cfg.payment.finalDueAt)) : '',
     reason: k.book === 'rejected' ? x.b.reject_reason : k.book === 'cancelled' || k.book === 'event_cancelled' ? x.b.cancel_reason : k.book === 'request_rejected' && x.payment && x.payment.claim ? x.payment.claim.reason : '',
@@ -287,6 +314,14 @@ export async function memberSend(env, ids, now = Date.now()) {
           continue;
         }
         entity = { row: sub, def: JSON.parse(def) };
+      }
+      if (k.greet) {
+        entity = await retry(() => db.prepare('SELECT title, body FROM greet_notes WHERE id = ?').bind(row.entity_id).first());
+        if (!entity) {
+          await setStatus(db, row.id, 'superseded', null);
+          out.superseded++;
+          continue;
+        }
       }
       if (k.store) {
         entity = await retry(() => db.prepare('SELECT * FROM redemptions WHERE id = ?').bind(row.entity_id).first());
@@ -348,12 +383,12 @@ export async function memberSend(env, ids, now = Date.now()) {
         continue;
       }
       const q = await quotaOf(db, now);
-      if (!allowed(k.cls, q, b)) {
+      if (!allowed(k.room || k.cls, q, b)) {
         await setStatus(db, row.id, 'deferred', 'quota', (Math.floor(now / HOUR) + 1) * HOUR + 60000);
         out.deferred++;
         continue;
       }
-      if (k.cls === 'member_bulk') {
+      if (k.cls === 'member_bulk' && !k.room) {
         const hour = await retry(() => db.prepare('SELECT member_bulk FROM notify_quota WHERE day = ?').bind(hourKey(now)).first('member_bulk'));
         if ((hour || 0) >= b.bulkPerHour) {
           await setStatus(db, row.id, 'deferred', 'drip', (Math.floor(now / HOUR) + 1) * HOUR + 60000);
@@ -361,7 +396,7 @@ export async function memberSend(env, ids, now = Date.now()) {
           continue;
         }
       }
-      await sendMail(env, { to, ...(await render(db, row, p, support, entity)), now });
+      await sendMail(env, { to, toName: p.name, ...(await render(db, row, p, support, entity)), now });
       await retry(() => db.batch([
         db.prepare("UPDATE member_outbox SET status = 'sent', sent_ms = ?, attempts = attempts + 1, error = NULL, to_email = NULL WHERE id = ?").bind(Math.max(now, Date.now()), row.id),
         countStmt(db, hourKey(now), k.cls)

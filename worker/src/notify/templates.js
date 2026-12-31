@@ -90,6 +90,7 @@ export function fill(template, data) {
 const WHY = {
   admin: 'وصلك الإيميل ده لأنك من خدام لوحة التحكم في الخدمة. تقدر تختار اللي يوصلك من «تنبيهاتي» في لوحة التحكم.',
   code: 'وصلك الإيميل ده لأن حد طلب كود بالإيميل ده على موقع الخدمة. لو مش انت، تجاهله ومش هيحصل حاجة.',
+  family: 'وصلك الإيميل ده لأنك واحد من أسرتنا وليك حساب على موقع الخدمة. تقدر توقف تهاني الأعياد ورسايل الأسرة من «الإشعارات» في حسابك.',
   welcome: 'وصلك الإيميل ده مرة واحدة لأن حسابك على موقع الخدمة اتعمل بالإيميل ده.',
   security: 'وصلك الإيميل ده علشان تعرف بأي تغيير مهم في حسابك على موقع الخدمة.',
   booking: 'وصلك الإيميل ده لأنك عامل حجز على موقع الخدمة.',
@@ -154,6 +155,13 @@ const button = link => `<table ${T} align="center" style="margin:22px auto 0"><t
 const chip = (bg, color, text) => `<span class="e-chip" style="display:inline-block;background-color:${bg};color:${color};border-radius:999px;padding:1px 11px;font-family:${FONT};font-size:12px;font-weight:700;line-height:1.8">${text}</span>`;
 const h1 = text => `<h1 class="h1" style="margin:12px 0 6px;color:${C.navy};font-family:${FONT};font-size:21px;font-weight:800;line-height:1.45">${esc(text)}</h1>`;
 const para = (text, style = '') => `<p class="e-muted" style="margin:0 0 14px;color:${C.slate};font-size:14px;${style}">${esc(text)}</p>`;
+/* the member's own first name opens every email of theirs (owner 2026-12-31) */
+const helloText = name => 'أهلاً يا ' + clip(name, 30) + '،';
+const hello = name => `<div style="margin-top:14px;color:${C.royal};font-family:${FONT};font-size:16px;font-weight:800;line-height:1.5">${esc(helloText(name))}</div>`;
+/* words someone wrote: larger, on their own ground, their line breaks kept */
+const letterHtml = text => `<table ${T} width="100%" style="margin-top:12px"><tr><td class="e-panel" bgcolor="${C.mist}" style="background-color:${C.mist};border:1px solid ${C.line};border-right:4px solid #E2C27A;border-radius:16px;padding:18px 20px;color:${C.ink};font-family:${FONT};font-size:16.5px;line-height:2">${esc(text).replace(/\n/g, '<br>')}</td></tr></table>`;
+const SIGN = ['مكانك وسطنا محفوظ دايمًا، وإحنا فخورين إنك من أسرتنا.', 'بكل محبة، خدام أسرة البابا أثناسيوس الرسولي'];
+const signHtml = `<div class="e-muted" style="margin-top:20px;text-align:center;color:${C.slate};font-family:${FONT};font-size:13.5px;line-height:1.9">${SIGN[0]}<br><b style="color:${C.navy}">${SIGN[1]}</b></div>`;
 const panel = (inner, style = '') => `<table ${T} width="100%" style="margin-top:14px"><tr><td class="e-panel" bgcolor="${C.mist}" style="background-color:${C.mist};border:1px solid ${C.line};border-radius:16px;padding:6px 16px;${style}">${inner}</td></tr></table>`;
 const kv = (rows, big) => `<table ${T} width="100%">` + rows.map(([k, v], i) =>
   `<tr><td class="e-muted" style="padding:8px 0;${i ? 'border-top:1px solid #E2EEF9;' : ''}color:${C.slate};font-size:13.5px">${esc(k)}</td>` +
@@ -218,8 +226,10 @@ function supportOf(s) {
 function plain(o) {
   const out = [BRAND, SERVICE, '', o.heading];
   if (o.priority) out.push('[' + o.priority + ']');
+  if (o.name) out.push(helloText(o.name));
   if (o.hero) out.push(o.hero.title + (o.hero.sub ? ' – ' + o.hero.sub : ''));
   if (o.intro) out.push(o.intro);
+  if (o.letter) out.push('', o.letter, '');
   if (o.code) out.push('', 'Verification code: ' + o.code, '');
   if (o.minutes) out.push('الكود صالح لمدة ' + digits(o.minutes) + ' دقايق، ولمرة واحدة.');
   if (o.ticket) {
@@ -238,6 +248,7 @@ function plain(o) {
   if (o.warn) out.push('', o.warn.title + ' ' + o.warn.text);
   for (const n of o.notes || []) out.push(n);
   if (o.link) out.push('', o.link.label + ': ' + o.link.url);
+  if (o.sign) out.push('', ...SIGN);
   const contact = supportOf(o.support);
   out.push('', '—', 'محتاج مساعدة؟ الدعم الفني: ' + contact.name + ' – ' + contact.phone + ' (لو في أي مشكلة أو حاجة مش مفهومة)',
     o.code ? 'واتساب: ' + contact.phone + ' · إيميل: ' + SUPPORT_EMAIL : 'واتساب: ' + contact.whatsapp + ' · إيميل: ' + SUPPORT_EMAIL);
@@ -251,7 +262,7 @@ function plain(o) {
 /*
  * layout(o) → { html, text }. o: { audience, heading, kicker, priority, label, date, intro, hero, code, minutes,
  *   facts [[k, v]], kpis [[n, label]], sections [{ title, rows }], items [{ text, meta }], ticket, next, warn,
- *   contacts { title, rows [{ name, role, phone }] }, notes, link, social, why }. Values are escaped here; facts' values may carry { ltr } parts.
+ *   contacts { title, rows [{ name, role, phone }] }, name (the member's), letter (words someone wrote), sign, notes, link, social, why }. Values are escaped here; facts' values may carry { ltr } parts.
  */
 export function layout(o) {
   const { audience = 'admin', link = null } = o;
@@ -271,8 +282,10 @@ export function layout(o) {
   }
   if (o.icon) body += `<table ${T} align="center" style="margin:16px auto 0"><tr><td>${img(o.icon, 54, 54, '')}</td></tr></table>`;
   if (o.label || o.date) body += `<div style="margin-top:16px">${o.label ? chip('#EAF4FE', C.royal, esc(o.label)) : ''}${o.date ? chip('#FFF6E2', '#7A5614', esc(o.date)) : ''}</div>`;
+  if (o.name) body += hello(o.name);
   if (!o.hero) body += h1(o.heading);
   if (o.intro) body += para(o.intro, o.code ? 'text-align:center' : '');
+  if (o.letter) body += letterHtml(o.letter);
   if (o.code) body += codeBlock(o.code);
   if (o.minutes) body += `<table ${T} align="center"><tr><td class="e-warm" bgcolor="#FFF7E6" style="background-color:#FFF7E6;border:1px solid #F0DFB4;border-radius:999px;padding:3px 14px;color:${C.navy};font-size:13.5px">` +
     `<img src="${IMG}i-clock.png" width="16" height="16" alt="" style="border:0;vertical-align:middle;margin-left:6px">صالح لمدة <b>${digits(o.minutes)} دقايق</b> · لمرة واحدة بس</td></tr></table>`;
@@ -287,6 +300,7 @@ export function layout(o) {
     `<td class="e-muted" style="color:#2E4466;font-size:13px"><b style="color:${C.navy}">${esc(o.warn.title)}</b><br>${esc(o.warn.text)}</td></tr></table>`, 'padding:12px 14px');
   for (const n of o.notes || []) body += `<p class="e-muted" style="margin:14px 0 0;color:#5A6F92;font-size:12.5px">${esc(n)}</p>`;
   if (link) body += button(link);
+  if (o.sign) body += signHtml;
 
   const html = head(o.heading) + `<body class="e-page" style="margin:0;padding:0;background-color:${C.page}" dir="rtl">` +
     `<table ${T} class="e-page" width="100%" bgcolor="${C.page}" style="background-color:${C.page}"><tr><td class="wrap" align="center" style="padding:24px 12px">` +
@@ -538,6 +552,27 @@ export function welcomeEmail({ name = '', leader = LEADER, support = null } = {}
   };
 }
 
+/* «الأعياد» by email (greet/greet.js): the greeting, or the words the servants wrote, in the member's own name */
+export function greetEmail({ name = '', title, body, own = false, test = false, prefs = false, support = null }) {
+  const who = clip(name, 30);
+  return {
+    subject: (test ? '[تجربة] ' : '') + (who ? 'يا ' + who + '، ' : '') + clip(title, 60) + ' – ' + BRAND,
+    ...layout({
+      audience: 'member',
+      name: who,
+      kicker: own ? 'رسالة من أسرتك' : 'تهنئة من أسرتك',
+      heading: clip(title, 60),
+      letter: String(body || ''),
+      sign: true,
+      social: true,
+      link: { label: 'افتح موقع الأسرة', url: SITE + '/' },
+      prefs,
+      support,
+      why: WHY.family
+    })
+  };
+}
+
 const SECURITY = {
   account_created: { subject: 'اتعمل حساب بالإيميل ده', text: 'اتعمل حساب على موقع الخدمة بالإيميل ده.', site: true },
   password_reset_support: { subject: 'الباسورد بتاع حسابك اتغير من الدعم الفني', text: 'الدعم الفني غيّر الباسورد بتاع حسابك.' },
@@ -548,13 +583,14 @@ const SECURITY = {
 };
 
 /* a security notice to the account's owner: what changed, when, from where; help through the public site only */
-export function securityEmail({ kind, cairo, device = '', place = '', ip = '', prefs = false, support = null }) {
+export function securityEmail({ name = '', kind, cairo, device = '', place = '', ip = '', prefs = false, support = null }) {
   const t = SECURITY[kind];
   if (!t) throw new Error('unknown security notice: ' + kind);
   return {
     subject: t.subject + ' – ' + BRAND,
     ...layout({
       audience: 'member',
+      name,
       kicker: 'أمان الحساب',
       heading: t.subject,
       intro: t.text,
@@ -600,13 +636,14 @@ const RESULT = {
 };
 
 /* a result (§4.3, COMPETITIONS §20.3): the score only when the policy shows it; never answers or anyone else's rank */
-export function resultEmail({ kind, title, score = null, max = null, points = null, noPoints = false, wallet = false, balance = null, pending = 0, url, prefs = false, support = null }) {
+export function resultEmail({ name = '', kind, title, score = null, max = null, points = null, noPoints = false, wallet = false, balance = null, pending = 0, url, prefs = false, support = null }) {
   const t = RESULT[kind];
   if (!t) throw new Error('unknown result email: ' + kind);
   return {
     subject: t.subject + ' «' + clip(title, 60) + '» – ' + BRAND,
     ...layout({
       audience: 'member',
+      name, sign: true,
       kicker: 'نتيجتك',
       heading: t.heading,
       intro: t.intro,
@@ -632,13 +669,14 @@ const STORE = {
 };
 
 /* a store request's state (§4.4): a receipt, so a stolen session that spends points is noticed */
-export function storeEmail({ kind, item, cost, balance, note = '', url, prefs = false, support = null }) {
+export function storeEmail({ name = '', kind, item, cost, balance, note = '', url, prefs = false, support = null }) {
   const t = STORE[kind];
   if (!t) throw new Error('unknown store email: ' + kind);
   return {
     subject: t.subject + ' – ' + BRAND,
     ...layout({
       audience: 'member',
+      name, sign: true,
       kicker: 'المتجر',
       heading: t.subject,
       intro: t.intro,
@@ -652,11 +690,12 @@ export function storeEmail({ kind, item, cost, balance, note = '', url, prefs = 
 }
 
 /* about to leave the age range (§4.1): the date only, never an age */
-export function ageOutEmail({ date, url, prefs = false, support = null }) {
+export function ageOutEmail({ name = '', date, url, prefs = false, support = null }) {
   return {
     subject: 'استخدم نقطك قبل ' + dayText(date) + ' – ' + BRAND,
     ...layout({
       audience: 'member',
+      name, sign: true,
       kicker: 'نقطك',
       heading: 'نقطك هتتجمد قريب',
       intro: 'من يوم ' + dayText(date, { year: true }) + ' هتبقى خارج سن الخدمة، فكود الحضور هيتقفل، ونقطك هتفضل محفوظة بس مش هتقدر تطلب بيها من المتجر. استخدمها قبلها. وباقي حسابك زي ما هو، والمسابقات مفتوحة ليك من غير نقط.',
@@ -688,12 +727,13 @@ export function companionInviteEmail({ name = '', booker = '', as = '', event = 
 }
 
 /* a manual change in the member's wallet (§4.4), taken off or added: the note only when the admin marked it for them */
-export function pointsEmail({ amount, added = false, balance, note = '', url, prefs = false, support = null }) {
+export function pointsEmail({ name = '', amount, added = false, balance, note = '', url, prefs = false, support = null }) {
   const title = added ? 'اتضاف لنقطك' : 'اتخصم من نقطك';
   return {
     subject: title + ' – ' + BRAND,
     ...layout({
       audience: 'member',
+      name, sign: true,
       kicker: 'نقطك',
       heading: title,
       intro: added ? 'خدام الخدمة ضافوا نقط لرصيدك في الموسم الحالي.' : 'اتخصم من رصيد نقطك في الموسم الحالي.',
@@ -728,6 +768,7 @@ export function bookingEmail(b) {
       next: b.reason ? { title: 'السبب', text: clip(b.reason, 200) } : b.next ? { title: 'الخطوة الجاية', text: b.next } : null,
       link: { label: 'عرض تفاصيل الحجز', url: b.url && b.url.startsWith(SITE + '/') ? b.url : SITE + '/' },
       social: true,
+      sign: true,
       prefs: !!b.prefs,
       support: b.support || null,
       why: WHY.booking
