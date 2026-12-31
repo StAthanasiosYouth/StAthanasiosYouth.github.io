@@ -107,7 +107,7 @@
     crypto.getRandomValues(a);
     return Array.prototype.map.call(a, function (n) { return ('0' + n.toString(16)).slice(-2); }).join('');
   }
-  function draft() { return GR.draft || (GR.draft = { key: newKey(), title: '', body: '', email: false, words: null }); }
+  function draft() { return GR.draft || (GR.draft = { key: newKey(), title: '', body: '', site: true, email: false, words: null, to: 'all', picked: {} }); }
 
   /* ---------- words ---------- */
   function clock(t) {
@@ -126,10 +126,11 @@
   function phones(n) { return n === 1 ? 'موبايل واحد' : n === 2 ? 'موبايلين' : ar(n) + (n >= 3 && n <= 10 ? ' موبايلات' : ' موبايل'); }
 
   function people(n) { return n === 1 ? 'شخص واحد' : n === 2 ? 'شخصين' : ar(n) + (n >= 3 && n <= 10 ? ' أشخاص' : ' شخص'); }
-  /* email beside the notification: never by itself, only when chosen (owner 2026-12-31) */
-  function mailBox(checked) {
+  /* a feast: email beside the notification, only when chosen (owner 2026-12-31). A message by hand (own): the site, the
+     email or both, each its own switch (owner 2027-01-01) */
+  function mailBox(checked, own) {
     var m = GR.data.mail || { on: false, members: 0 };
-    var box = A.checkbox('ابعتها بالبريد الإلكتروني كمان', !!checked && m.on, m.on ? 'هتوصل لـ' + people(m.members) + '، كل واحد برسالة باسمه. من غيرها إشعار بس.' : 'البريد مش شغال دلوقتي');
+    var box = A.checkbox(own ? 'على البريد الإلكتروني' : 'ابعتها بالبريد الإلكتروني كمان', !!checked && m.on, m.on ? 'هتوصل لـ' + people(m.members) + '، كل واحد برسالة باسمه.' + (own ? '' : ' من غيرها إشعار بس.') : 'البريد مش شغال دلوقتي');
     if (!m.on) box.input.disabled = true;
     box.node.setAttribute('data-act', 'greet-mail');
     return box;
@@ -181,8 +182,8 @@
     return A.withBusy(control, api('POST', path, body)).then(function (d) { GR.data = d; A.toast('اتحفظ ✓'); A.render(); })
       .catch(function (e) { A.fail(e); A.render(); });
   }
-  function test(title, body, button, email, words, own) {
-    return A.withBusy(button, api('POST', '/test', { title: title, body: body, email: !!email, words: words, own: own })).then(function (r) {
+  function test(title, body, button, email, words, own, site) {
+    return A.withBusy(button, api('POST', '/test', { title: title, body: body, email: !!email, words: words, own: own, site: site !== false })).then(function (r) {
       A.toast('التجربة اتبعتت لـ' + [r.devices ? phones(r.devices) + ' باسمك' : '', r.mailed ? 'بريدك' : ''].filter(Boolean).join(' و') + ' ✓');
     }).catch(function (e) { A.fail(e); });
   }
@@ -235,15 +236,108 @@
       null);
   }
 
+  /* ---------- who it goes to (owner 2027-01-01): everyone, or chosen members by kind or by name ---------- */
+  var KINDS = [['servant', 'الخدام', 'خادم'], ['eligible', 'المؤهلين', 'مؤهل'], ['guest', 'الضيوف', 'ضيف']];
+  function whoBox(m, onchange) {
+    var list = el('div', { class: 'who__list', role: 'group', 'aria-label': 'الأسماء' });
+    var groups = el('div', { class: 'who__groups' });
+    var count = el('b', { class: 'who__count', 'data-who-count': '' });
+    var note = el('small', { class: 'who__note' });
+    var find = el('input', { class: 'input', type: 'search', placeholder: 'دوّر بالاسم', 'aria-label': 'دوّر بالاسم' });
+    var some = el('div', { class: 'who__some' }, el('small', { text: 'دوس على فئة تتحدد كلها، أو علّم بالاسم.' }), groups, find, list, count);
+    var mode = A.segmented([{ value: 'all', label: 'الكل' }, { value: 'some', label: 'ناس أحددهم' }], m.to, 'هتوصل لمين', function (v) { m.to = v; draw(); onchange(); });
+    var node = el('fieldset', { class: 'mailkit', 'data-act': 'greet-who' }, el('legend', { text: 'هتوصل لمين' }), mode, note, some);
+    function all() { return GR.people || []; }
+    function picked() { return all().filter(function (p) { return m.picked[p.id]; }); }
+    function of(kind) { return all().filter(function (p) { return !kind || p.kind === kind; }); }
+    function groupBtn(kind, label) {
+      var them = of(kind);
+      var on = them.length > 0 && them.every(function (p) { return m.picked[p.id]; });
+      return el('button', { class: 'btn btn--small' + (on ? ' btn--primary' : ''), type: 'button', 'aria-pressed': String(on), 'data-group': kind || 'every', disabled: !them.length, onclick: function () {
+        them.forEach(function (p) { if (on) delete m.picked[p.id]; else m.picked[p.id] = true; });
+        draw();
+        onchange();
+        node.querySelector('[data-group="' + (kind || 'every') + '"]').focus();
+      } }, on ? icon('check') : null, label + ' (' + ar(them.length) + ')');
+    }
+    function names() {
+      var q = find.value.trim();
+      var shown = all().filter(function (p) { return !q || p.name.indexOf(q) >= 0; });
+      list.replaceChildren.apply(list, shown.length ? shown.map(function (p) {
+        var box = el('input', { type: 'checkbox', checked: !!m.picked[p.id], value: p.id, onchange: function () { if (box.checked) m.picked[p.id] = true; else delete m.picked[p.id]; tops(); onchange(); } });
+        return el('label', { class: 'who__one' }, box, el('span', { dir: 'auto', text: p.name }),
+          el('small', { text: KINDS.filter(function (k) { return k[0] === p.kind; })[0][2] + (p.mail === 'ok' ? '' : p.mail === 'off' ? ' · قافل بريد الرسايل' : ' · بريده مش متأكد') }));
+      }) : [el('small', { text: 'مفيش حد بالاسم ده.' })]);
+    }
+    function tops() {
+      groups.replaceChildren.apply(groups, [groupBtn('', 'اختار الكل')].concat(KINDS.map(function (k) { return groupBtn(k[0], k[1]); })));
+      count.textContent = 'متحدد ' + ar(picked().length) + ' من ' + ar(all().length);
+    }
+    function draw() {
+      some.hidden = m.to !== 'some';
+      note.textContent = GR.peopleError ? 'مقدرناش نجيب الأسماء: ' + (GR.peopleError.code === 'denied' ? 'محتاج صلاحية حسابات الشباب.' : 'حدّث الصفحة وجرّب تاني.')
+        : !GR.people ? 'بنجيب الأسماء…'
+          : m.to === 'some' ? 'بتوصل للي تحددهم بس، ومحدش غيرهم بيشوفها.'
+            : 'كل اللي مفعّل الإشعارات، وكل اللي ليهم حساب: ' + KINDS.map(function (k) { return k[1] + ' ' + ar(of(k[0]).length); }).join('، ') + '.';
+      if (m.to === 'some') { tops(); names(); }
+    }
+    find.addEventListener('input', names);
+    draw();
+    if (!GR.people) api('GET', '/people').then(function (r) { GR.people = r.people; GR.peopleError = null; }, function (e) { GR.peopleError = e; }).then(function () { draw(); onchange(); });
+    return { node: node, picked: picked };
+  }
+
   /* ---------- «اكتب رسالة وابعتها» ---------- */
   function compose() {
     var d = GR.data;
     var m = draft();
     var left = Math.max(0, d.limits.perDay - d.limits.today);
     var w = words(m.title, m.body);
-    var mail = mailBox(m.email);
-    mail.input.addEventListener('change', function () { m.email = mail.input.checked; });
+    var mail = mailBox(m.email, true);
+    var site = A.checkbox('على الموقع', m.site, ' ');
+    site.node.setAttribute('data-act', 'greet-site');
+    var bellTitle = el('b', { dir: 'auto' }), bellText = el('p', { dir: 'auto' });
+    var bell = el('div', { class: 'y8-bell' }, el('span', { class: 'field__label', text: 'شكلها في جرس الموقع' }),
+      el('div', { class: 'y8-bell__note' }, el('span', { class: 'y8-bell__ic', 'aria-hidden': 'true' }, icon('mail')), el('div', {}, bellTitle, bellText, el('small', { text: 'رسالة خاصة ليك · دلوقتي' }))));
+    var onPhone = el('div', {}, el('span', { class: 'field__label', text: 'شكلها على الموبايل' }), phone(w.title.input, w.body.input));
+    var look = el('div', { class: 'push8-send__phone' }, onPhone, bell);
     var kit = kitFor(w, true, m.words || d.mail.words.own, function (v) { m.words = v; });
+    var send, tryIt, leftText = el('span', { class: 'push8__left' });
+    var who = whoBox(m, sync);
+    function some() { return m.to === 'some'; }
+    function mailable() { return some() ? who.picked().filter(function (p) { return p.mail === 'ok'; }).length : d.mail.members; }
+    // everyone's notification needs the push sender; chosen members read it in their own account
+    function onSite() { return site.input.checked && (some() || d.sender); }
+    function sync() {
+      if (!send) return;
+      var n = who.picked().length;
+      site.input.disabled = !some() && !d.sender;
+      site.node.querySelector('strong').textContent = some() ? 'على الموقع' : 'على الموقع والموبايل';
+      site.node.querySelector('small').textContent = some() ? 'في جرس الموقع لما كل واحد يكون داخل بحسابه. من غير إشعار على الموبايل.' : d.sender ? 'إشعار لـ' + phones(d.devices) + '، وبتظهر في جرس الموقع ٣ أيام.' : 'إشعارات الموبايل لسه مش متظبطة';
+      if (d.mail.on) mail.node.querySelector('small').textContent = mailable() ? 'هتوصل لـ' + people(mailable()) + '، كل واحد برسالة باسمه.' : some() && !n ? 'حدد الناس الأول.' : 'مفيش حد منهم بريده شغال.';
+      look.hidden = !onSite();
+      onPhone.hidden = some();
+      bell.hidden = !some();
+      var first = who.picked()[0];
+      var named = function (v) { return v.trim().split('{الاسم}').join(first ? first.first : 'فلان'); };
+      bellTitle.textContent = named(w.title.input.value) || 'العنوان';
+      bellText.textContent = named(w.body.input.value) || 'الكلام بيظهر هنا';
+      send.lastChild.textContent = some() ? (n ? 'ابعت لـ' + people(n) : 'ابعت') : 'ابعت للكل';
+      send.disabled = !may() || (!some() && !left) || !(some() || d.sender || d.mail.on);
+      tryIt.hidden = some() && !mail.input.checked;
+      leftText.hidden = some();
+    }
+    // where it goes, in words; empty = nowhere
+    function where() {
+      return [onSite() ? (some() ? 'حساب ' + people(who.picked().length) + ' على الموقع' : phones(d.devices)) : '', mail.input.checked && mailable() ? 'بريد ' + people(mailable()) : ''].filter(Boolean).join(' و');
+    }
+    function chosen() {
+      var why = some() && !who.picked().length ? 'حدد هتوصل لمين الأول' : where() ? '' : mail.input.checked ? 'مفيش حد منهم بريده شغال. ابعتها على الموقع.' : 'اختار توصل منين: الموقع أو البريد أو الاتنين';
+      if (why) A.toast(why, 'error');
+      return !why;
+    }
+    site.input.addEventListener('change', function () { m.site = site.input.checked; sync(); });
+    mail.input.addEventListener('change', function () { m.email = mail.input.checked; sync(); });
     var pick = el('select', { class: 'input', 'aria-label': 'ابدأ بكلام عيد' },
       el('option', { value: '', text: 'من الأول (فاضية)' }), d.feasts.map(function (f) { return el('option', { value: f.id, text: f.name }); }));
     pick.addEventListener('change', function () {
@@ -252,30 +346,40 @@
       w.body.input.value = f ? f.body : '';
       [w.title.input, w.body.input].forEach(function (i) { i.dispatchEvent(new Event('input', { bubbles: true })); });
     });
-    w.title.input.addEventListener('input', function () { m.title = w.title.input.value; });
-    w.body.input.addEventListener('input', function () { m.body = w.body.input.value; });
+    w.title.input.addEventListener('input', function () { m.title = w.title.input.value; sync(); });
+    w.body.input.addEventListener('input', function () { m.body = w.body.input.value; sync(); });
 
-    var send = K.btn('ابعت للكل', 'send', 'btn--primary', { 'data-act': 'greet-send', disabled: !may() || !d.sender || !left || !d.devices, onclick: function () {
+    send = K.btn('ابعت للكل', 'send', 'btn--primary', { 'data-act': 'greet-send', onclick: function () {
       var c = checked(w);
-      if (!c) return;
-      A.confirm({ tone: 'info', icon: 'send', title: 'تبعت الرسالة لـ' + phones(d.devices) + (mail.input.checked ? ' وبريد ' + people(d.mail.members) : '') + '؟', message: 'هتوصل حالًا، ومينفعش ترجع بعد ما تتبعت.',
-        body: el('div', { class: 'ba-push greet-quote' }, el('b', { text: c.title }), el('p', { text: c.body })), confirmLabel: 'ابعت دلوقتي', cancelLabel: 'لأ، استنى' }).then(function (yes) {
+      if (!c || !chosen()) return;
+      var to = some() ? who.picked() : null;
+      var site1 = onSite(), n = to && to.length;
+      A.confirm({ tone: 'info', icon: 'send', title: 'تبعت الرسالة لـ' + where() + '؟', message: 'هتوصل حالًا، ومينفعش ترجع بعد ما تتبعت.',
+        body: el('div', {}, el('div', { class: 'ba-push greet-quote' }, el('b', { text: c.title }), el('p', { text: c.body })),
+          to ? el('p', { class: 'who__to', 'data-who-to': '', text: 'لـ: ' + to.slice(0, 12).map(function (p) { return p.name; }).join('، ') + (n > 12 ? '، و' + ar(n - 12) + ' كمان' : '') }) : null), confirmLabel: 'ابعت دلوقتي', cancelLabel: 'لأ، استنى' }).then(function (yes) {
         if (!yes) return;
-        A.withBusy(send, api('POST', '/send', { key: m.key, title: c.title, body: c.body, email: mail.input.checked, words: kit.value() })).then(function (r) {
+        A.withBusy(send, api('POST', '/send', Object.assign({ key: m.key, title: c.title, body: c.body, site: site1, email: mail.input.checked, words: kit.value() }, to ? { to: to.map(function (p) { return p.id; }) } : {}))).then(function (r) {
           GR.data = r;
           GR.draft = null;
-          A.toast(r.result.already ? 'الرسالة دي اتبعتت قبل كده، فمتبعتتش تاني' : 'اتبعتت لـ' + phones(r.result.targets) + (r.result.mails ? '، وبتوصل لبريد ' + people(r.result.mails) : '') + ' ✓');
+          A.toast(r.result.already ? 'الرسالة دي اتبعتت قبل كده، فمتبعتتش تاني' : [site1 ? 'اتبعتت لـ' + (to ? people(r.result.people) + ' على الموقع' : phones(r.result.targets)) : '', r.result.mails ? 'بتوصل لبريد ' + people(r.result.mails) : ''].filter(Boolean).join('، و') + ' ✓');
           A.go(KEY, 'greetsent');
         }).catch(function (e) { A.fail(e); });
       });
     } });
-    var tryIt = K.btn('جرّبها على موبايلي', 'bell', '', { 'data-act': 'greet-try', disabled: !may(), onclick: function (e) { var c = checked(w); if (c) test(c.title, c.body, e.currentTarget, mail.input.checked, kit.value(), true); } });
+    tryIt = K.btn('جرّبها عليّا الأول', 'bell', '', { 'data-act': 'greet-try', disabled: !may(), onclick: function (e) {
+      var c = checked(w);
+      if (!c) return;
+      if (!mail.input.checked && !onSite()) { chosen(); return; }
+      test(c.title, c.body, e.currentTarget, mail.input.checked, kit.value(), true, !some() && onSite());
+    } });
+    leftText.append(icon('alert'), left ? 'باقي ' + ar(left) + ' من ' + ar(d.limits.perDay) + ' للكل النهارده' : 'خلصت رسايل الكل النهارده');
+    sync();
 
-    return K.card('edit', 'اكتب رسالة وابعتها', 'بتوصل للناس حالًا، حتى لو التهاني التلقائية مقفولة', null,
+    return K.card('edit', 'اكتب رسالة وابعتها', 'بتوصل حالًا، حتى لو التهاني التلقائية مقفولة', null,
       besideMail(mail, kit, el('div', { class: 'push8-send' },
-        el('div', { class: 'form push8-send__fields' }, A.field('ابدأ بكلام عيد', pick), w.title.node, w.body.node, mail.node, kit.fields,
-          el('div', { class: 'greet-acts' }, send, tryIt, el('span', { class: 'push8__left' }, icon('alert'), left ? 'باقي ' + ar(left) + ' من ' + ar(d.limits.perDay) + ' النهارده' : 'خلصت رسايل النهارده'))),
-        el('div', { class: 'push8-send__phone' }, el('span', { class: 'field__label', text: 'شكلها على الموبايل' }), phone(w.title.input, w.body.input)), kit.preview)),
+        el('div', { class: 'form push8-send__fields' }, A.field('ابدأ بكلام عيد', pick), w.title.node, w.body.node, who.node, site.node, mail.node, kit.fields,
+          el('div', { class: 'greet-acts' }, send, tryIt, leftText)),
+        look, kit.preview)),
       'greet-compose');
   }
 
@@ -327,7 +431,7 @@
         el('small', { class: 'greet-row__words', text: n.body }),
         el('small', { text: dayText(n.at.slice(0, 10), true) + ' · ' + clock(n.at.slice(11)) }),
         el('div', { class: 'p8-item__tags' }, K.tag(n.byHand ? 'رسالة بإيدك' : n.name, n.byHand ? 'acc' : 'info'),
-          K.tag(ok ? (n.targets ? 'اتبعتت لـ' + phones(n.targets) : 'في الجرس بس') : n.status === 'sending' ? 'بتتبعت دلوقتي' : 'فشلت: ' + (n.why || ''), ok ? 'ok' : n.status === 'sending' ? 'info' : 'danger'),
+          n.chosen ? K.tag('لـ' + people(n.chosen) + (n.site ? (n.seen ? ' · شافها ' + ar(n.seen) + ' على الموقع' : ' · لسه محدش شافها على الموقع') : ' · بريد بس'), 'info') : n.site === false && ok ? K.tag('بريد بس', 'info') : K.tag(ok ? (n.targets ? 'اتبعتت لـ' + phones(n.targets) : 'في الجرس بس') : n.status === 'sending' ? 'بتتبعت دلوقتي' : 'فشلت: ' + (n.why || ''), ok ? 'ok' : n.status === 'sending' ? 'info' : 'danger'),
           n.mail ? K.tag(n.mail.sent === null ? 'بريد لـ' + people(n.mail.all) : n.mail.waiting ? 'البريد: اتبعت ' + ar(n.mail.sent) + ' من ' + ar(n.mail.all) : 'اتبعت لبريد ' + people(n.mail.sent), n.mail.waiting ? 'info' : 'ok') : null)));
   }
 

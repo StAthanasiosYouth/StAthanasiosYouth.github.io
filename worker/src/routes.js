@@ -80,7 +80,7 @@ import {
   adminSaintsList, adminSaintsSave, adminSaintsDelete, adminSaintsRestoreItem, adminSaintsRevert, adminSaintsReview, adminSaintsPublish,
   adminSaintsHistory, adminSaintsRestore, adminSaintsFeasts, SAINTS_ITEM_MAX_BYTES
 } from './bread/saints-admin.js';
-import { greetRecent, adminGreet, adminGreetSave, adminGreetFeast, adminGreetTest, adminGreetPreview, adminGreetSend } from './greet/greet.js';
+import { greetRecent, adminGreet, adminGreetSave, adminGreetFeast, adminGreetTest, adminGreetPreview, adminGreetPeople, adminGreetSend } from './greet/greet.js';
 import { adminPushState, adminPushSend } from './push/screen.js';
 import { adminToolGithub, adminToolMedia, adminToolMaps, adminToolFetchMedia, adminToolLiveStage, adminToolMigration, adminToolMigrate, adminToolAdmins } from './admin/tools.js';
 import { adminPushAuto, adminPushSchedule, adminPushScheduleCancel } from './push/schedule.js';
@@ -592,11 +592,12 @@ export const ROUTES = [
   // «الأعياد»: the big feasts' greetings and a message by hand (greet/greet.js, docs/GREETINGS.md)
   { method: 'GET', path: '/v1/greet/recent', auth: 'public', handler: greetRecent },
   { method: 'GET', path: '/v1/admin/greet', auth: 'admin', handler: adminGreet },
+  { method: 'GET', path: '/v1/admin/greet/people', auth: 'admin', handler: adminGreetPeople },
   { method: 'POST', path: '/v1/admin/greet', auth: 'admin', maxBytes: 128, handler: adminGreetSave },
   { method: 'POST', path: '/v1/admin/greet/feast', auth: 'admin', maxBytes: 8192, handler: adminGreetFeast },
   { method: 'POST', path: '/v1/admin/greet/preview', auth: 'admin', maxBytes: 8192, handler: adminGreetPreview },
   { method: 'POST', path: '/v1/admin/greet/test', auth: 'admin', maxBytes: 8192, handler: adminGreetTest },
-  { method: 'POST', path: '/v1/admin/greet/send', auth: 'admin', maxBytes: 8192, handler: adminGreetSend },
+  { method: 'POST', path: '/v1/admin/greet/send', auth: 'admin', maxBytes: 32 * 1024, handler: adminGreetSend },
   // P6: «الإشعارات» (bread/notes.js)
   { method: 'GET', path: '/v1/admin/bread/notify', auth: 'admin', handler: adminNotify },
   { method: 'POST', path: '/v1/admin/bread/notify', auth: 'admin', maxBytes: 1024, handler: adminNotifySave },

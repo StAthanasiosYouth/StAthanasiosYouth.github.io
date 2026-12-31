@@ -113,15 +113,18 @@ export function memberEmailStmt(db, { kind, participantId, entityType = null, en
 
 /* who a greeting reaches by email: an active account, a confirmed address, the group not turned off */
 const GREETED = "p.status = 'active' AND p.email IS NOT NULL AND p.email_verified_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM member_prefs m WHERE m.participant_id = p.id AND m.grp = 'family' AND m.mode <> 'on')";
-export const greetMailCount = db => retry(() => db.prepare('SELECT COUNT(*) AS n FROM participants p WHERE ' + GREETED).first('n'));
+// ids: only these members (a message to chosen people)
+const AMONG = ' AND p.id IN (SELECT value FROM json_each(?))';
+export const greetMailCount = (db, ids = null) => retry(() => db.prepare('SELECT COUNT(*) AS n FROM participants p WHERE ' + GREETED + (ids ? AMONG : '')).bind(...(ids ? [JSON.stringify(ids)] : [])).first('n'));
+export const greetMailIds = db => retry(() => db.prepare('SELECT p.id FROM participants p WHERE ' + GREETED).all()).then(r => new Set(r.results.map(p => p.id)));
 
 /* one row per member; the dedupe key makes a second run of the same greeting add nothing */
-export function greetMailStmt(db, { noteId, own, now = Date.now() }) {
+export function greetMailStmt(db, { noteId, own, ids = null, now = Date.now() }) {
   const kind = own ? 'greet.own' : 'greet.feast';
   const k = KINDS[kind];
   return db.prepare(`INSERT OR IGNORE INTO member_outbox (id, participant_id, kind, entity_type, entity_id, tier, class, dedupe_key, status, next_ms, expires_ms, created_ms)
-    SELECT 'mo-' || lower(hex(randomblob(8))), p.id, ?, 'greet', ?, ?, ?, ? || ':' || p.id, 'queued', ?, ?, ? FROM participants p WHERE ${GREETED}`)
-    .bind(kind, noteId, k.tier, k.cls, noteId, now, now + k.ttl, now);
+    SELECT 'mo-' || lower(hex(randomblob(8))), p.id, ?, 'greet', ?, ?, ?, ? || ':' || p.id, 'queued', ?, ?, ? FROM participants p WHERE ${GREETED}${ids ? AMONG : ''}`)
+    .bind(kind, noteId, k.tier, k.cls, noteId, now, now + k.ttl, now, ...(ids ? [JSON.stringify(ids)] : []));
 }
 
 /* can a member email go now? */

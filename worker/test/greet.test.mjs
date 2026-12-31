@@ -233,6 +233,32 @@ test('by email too, only when chosen: once per member with a confirmed address, 
   assert.equal(r.body.feasts.find(f => f.id === 'easter').email, false);
   assert.deepEqual(await greetTick(w.env, at('2027-01-07', '10:00')), [{ id: 'nativity', targets: 1, mails: 2 }]);
   assert.equal((await queued()).length, 4);
+  // by email only: no push, not in the bell; nowhere: refused
+  await w.h.db.prepare('UPDATE greet_notes SET claimed_ms = claimed_ms - 120000').run();
+  const pushes = (await w.sends()).length;
+  assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'abcdef999999', site: false, email: false })).status, 400);
+  r = await w.admin('POST', 'greet/send', { ...msg, key: 'abcdef999999', title: 'بريد بس', site: false });
+  assert.deepEqual(r.body.result, { targets: 0, mails: 2, already: false }, JSON.stringify(r.body));
+  assert.equal(r.body.sent.find(n => n.title === 'بريد بس').site, false);
+  assert.equal((await w.sends()).length, pushes, 'no notification');
+  assert.ok(!(await w.recent()).body.notes.some(n => n.title === 'بريد بس'), 'not in the bell');
+  assert.equal((await queued()).length, 6);
+  // to chosen members: their own bell and email only; no push, not in the public bell, not in the day's five
+  await w.h.db.prepare("UPDATE participants SET is_servant = 1 WHERE id = 'p-a'").run();
+  const list = (await w.admin('GET', 'greet/people')).body.people;
+  assert.deepEqual(list.map(p => [p.id, p.kind, p.mail]).sort(), [['p-a', 'servant', 'ok'], ['p-b', 'eligible', 'ok'], ['p-c', 'eligible', 'off'], ['p-d', 'eligible', 'none']], 'active accounts only');
+  const today = (await w.admin('GET', 'greet')).body.limits.today;
+  const some = { ...msg, key: 'abcdef888888', title: 'ليكم إنتوا', body: 'وحشتنا يا {الاسم}', to: ['p-a', 'p-c', 'p-e'] };
+  r = await w.admin('POST', 'greet/send', some);
+  assert.deepEqual(r.body.result, { targets: 0, mails: 1, people: 2, already: false }, JSON.stringify(r.body));
+  assert.equal((await w.admin('POST', 'greet/send', some)).body.result.already, true);
+  const got = (await w.h.db.prepare('SELECT participant_id AS id, body FROM member_messages ORDER BY participant_id').all()).results;
+  assert.deepEqual(got.map(x => [x.id, x.body]), [['p-a', 'وحشتنا يا مارك'], ['p-c', 'وحشتنا يا بيتر']], 'a blocked one gets nothing');
+  assert.equal((await queued()).length, 7);
+  assert.equal((await w.sends()).length, pushes);
+  assert.ok(!(await w.recent()).body.notes.some(n => n.title === some.title));
+  assert.equal((await w.admin('GET', 'greet')).body.limits.today, today);
+  for (const to of [[], 'p-a', ["p-a' OR 1"], ['p-e']]) assert.equal((await w.admin('POST', 'greet/send', { ...some, key: 'abcdef777777', to })).status, 400, JSON.stringify(to));
 });
 
 test('the email\'s lines: the admin\'s own over the first ones; the name filled for the reader, taken out where nobody is known', async () => {

@@ -200,6 +200,7 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/push/schedule/cancel': 'push.manage',
   // «الأعياد» (greet/greet.js)
   'GET /v1/admin/greet': 'push.view',
+  'GET /v1/admin/greet/people': 'push.manage',
   'POST /v1/admin/greet': 'push.manage',
   'POST /v1/admin/greet/feast': 'push.manage',
   'POST /v1/admin/greet/preview': 'push.manage',

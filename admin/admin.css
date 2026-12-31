@@ -5354,6 +5354,17 @@ dialog .toasts[popover] {
 .mailkit__subject { display: block; margin: 6px 0 10px; line-height: 1.7; overflow-wrap: anywhere; }
 .mailkit__mail { overflow: hidden; border-radius: 14px; }
 .mailkit[hidden], .mailkit__preview[hidden] { display: none; }
+.who__some { display: grid; gap: 12px; }
+.who__some[hidden] { display: none; }
+.who__note, .who__some > small { line-height: 1.7; }
+.who__groups { display: flex; flex-wrap: wrap; gap: 8px; }
+.who__list { display: grid; gap: 2px; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; }
+.who__one { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 10px; border-radius: 10px; cursor: pointer; }
+.who__one:hover { background: var(--p-acc-soft); }
+.who__one input { flex: none; width: 20px; height: 20px; accent-color: var(--acc); }
+.who__one span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.who__one small { flex: none; max-width: 50%; }
+.who__to { margin: 12px 0 0; line-height: 1.9; overflow-wrap: anywhere; }
 .y8-beside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 22px; align-items: start; }
 .y8-beside__see { display: grid; gap: 18px; position: sticky; top: 0; max-height: calc(100vh - 230px); min-width: 0; overflow-y: auto; }
 @media (min-width: 860px) {
@@ -15135,6 +15146,7 @@ html[data-mode="light"] .push8__kpis .kpi { background: var(--p-surface-2); }
 .push8-send.has-mail .push8-send__fields { grid-row: 1 / span 2; }
 .push8-send.has-mail .mailkit__preview { grid-column: 2; }
 .push8-send__fields { display: grid; gap: 14px; align-content: start; }
+.push8-send__phone[hidden] { display: none; }
 .push8-send__phone > .field__label { display: block; margin-bottom: 8px; }
 .push8-phone { padding: 22px 12px 14px; border: 1px solid var(--p-line-3); border-radius: 26px; background: radial-gradient(120% 70% at 50% 0, rgb(var(--acc-rgb) / .22), transparent 60%), #071a31; }
 .push8-phone__clock { margin-bottom: 18px; color: #fff; font-size: 40px; font-weight: 300; text-align: center; font-variant-numeric: tabular-nums; }

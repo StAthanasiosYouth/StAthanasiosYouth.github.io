@@ -163,15 +163,24 @@ test('a private message to one member: from their account in the panel, in their
 test('the email: every line the admin\'s own, the name by a button, and its picture as it will arrive', async () => {
   Object.assign(s.env, { GMAIL_CLIENT_ID: 'c', GMAIL_CLIENT_SECRET: 's', GMAIL_REFRESH_TOKEN: 'r' });
   s.env.DB.raw.exec("INSERT INTO settings (key, value, updated_at) VALUES ('accounts_mode', 'on', 0), ('MEMBER_EMAIL', '1', 0) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  sql(`INSERT INTO participants (id, name, name_norm, email, email_canon, email_verified_at, email_source, email_verified_via, phone, phone_norm, birth_date, status, pw_hash, pw_enc, pw_version, pw_issued_at, pw_issued_by, created_via, created_at, updated_at)
+    VALUES ('p-mailed', 'مريم عادل فؤاد', 'مريم عادل فؤاد', 'mariam@example.com', 'mariam@example.com', 1, 'self', 'otp', '01012345679', '1012345679', '2000-03-12', 'active', 'h', 'e', 1, 1, 'self', 'self', 1, 1)`).run();
   for (const dev of ['d', 'm']) {
     const page = await open(dev);
     await page.evaluate(() => A.go('greetings', 'greetwrite'));
     await page.waitForSelector('.greet-compose');
-    assert.equal(await page.$eval('.mailkit', n => n.hidden), true, 'only with the email');
+    assert.equal(await page.$eval('.mailkit:not([data-act])', n => n.hidden), true, 'only with the email');
     await page.$eval('[data-act="greet-mail"] input, input[data-act="greet-mail"]', n => n.click());
     const mail = () => page.$eval('[data-mail-preview]', n => (n.shadowRoot ? n.shadowRoot.textContent : '').replace(/\s+/g, ' '));
     const until = re => page.waitForFunction(r => new RegExp(r).test(((document.querySelector('[data-mail-preview]').shadowRoot || {}).textContent || '')), { timeout: 8000 }, re);
     await until('أهلاً يا');
+    // the site and the email are two switches: either one, or both
+    const flip = act => page.$eval('[data-act="' + act + '"] input, input[data-act="' + act + '"]', n => n.click());
+    const phoneSeen = () => page.$eval('.greet-compose .push8-send__phone', n => n.getBoundingClientRect().height > 0);
+    assert.equal(await phoneSeen(), true);
+    await flip('greet-site');
+    assert.equal(await phoneSeen(), false, 'by email only');
+    await shot(page, 'mail-only-' + dev);
     await type(page, '.greet-compose input[type="text"]', 'سنة سعيدة');
     await type(page, '.greet-compose textarea', 'كل سنة وإنت طيب يا {الاسم}');
     await type(page, '[data-mail-word="hello"]', 'حبيبنا ');
@@ -191,6 +200,16 @@ test('the email: every line the admin\'s own, the name by a button, and its pict
     assert.equal(await sideScroll(page), false);
     await page.evaluate(() => Promise.all([...document.querySelector('[data-mail-preview]').shadowRoot.querySelectorAll('img')].map(i => i.decode().catch(() => {}))));
     await shot(page, 'mail-' + dev);
+    await page.$eval('[data-act="greet-send"]', n => n.click());
+    await page.waitForSelector('dialog.modal .greet-quote');
+    const asked = await text(page, 'dialog.modal');
+    assert.ok(/بريد/.test(asked) && !/موبايل/.test(asked), asked);
+    await page.$$eval('dialog.modal button', b => b.find(x => /استنى/.test(x.textContent)).click());
+    await sleep(400);
+    await flip('greet-mail');
+    await page.$eval('[data-act="greet-send"]', n => n.click());
+    await sleep(500);
+    assert.equal(await page.$('dialog.modal[open] .greet-quote'), null, 'nowhere chosen: not asked, not sent');
     await page.browserContext().close();
   }
 });
@@ -219,6 +238,55 @@ test('a private message: the site\'s look and the email beside the form, followi
     assert.equal(await sideScroll(page), false);
     await shot(page, 'beside-' + dev, false);
     if (dev === 'm') { await page.$eval('.y8-beside__see', n => n.scrollIntoView()); await shot(page, 'beside-m2', false); }
+    await page.browserContext().close();
+  }
+});
+
+test('to chosen people: by kind, all, or by name; named before sending; in their account only', async () => {
+  Object.assign(s.env, { PW_PEPPER: 'pepper-test', PW_KEY: Buffer.alloc(32, 7).toString('base64'), OTP_PEPPER: 'otp-test', ACCOUNT_PAD_MS: '0' });
+  s.env.DB.raw.exec("INSERT INTO settings (key, value, updated_at) VALUES ('accounts_mode', 'on', 0) ON CONFLICT(key) DO UPDATE SET value = 'on'");
+  for (const dev of ['d', 'm']) {
+    const page = await open(dev);
+    if (dev === 'd') {
+      let n = 0;
+      for (const [name, birthDate] of [['أبانوب سمير عادل', '2003-03-12'], ['بيشوي نبيل رأفت', '2004-03-12'], ['كارين مجدي فؤاد', '2014-03-12'], ['توماس عادل فؤاد', '1990-03-12']]) {
+        const email = 'who' + ++n + '@example.com';
+        await page.evaluate(b => AdminWorker.call('POST', '/v1/admin/participants', b, { quiet: true }), { name, email, emailConfirm: email, checkMethod: 'in_person_readback', phone: '0101234569' + n, birthDate });
+      }
+      s.env.DB.raw.exec("UPDATE participants SET is_servant = 1 WHERE name = 'توماس عادل فؤاد'");
+    }
+    await page.evaluate(() => A.go('greetings', 'greetwrite'));
+    await page.waitForFunction(() => /الخدام/.test((document.querySelector('[data-act="greet-who"]') || {}).textContent || ''), { timeout: 8000 });
+    await page.$eval('[data-act="greet-who"] input[value="some"]', n => n.click());
+    const count = () => text(page, '[data-who-count]');
+    const press = k => page.$eval('[data-group="' + k + '"]', n => n.click());
+    const picked = () => page.$$eval('.who__one input:checked', l => l.length);
+    const total = (await page.$$('.who__one')).length;
+    await press('every');
+    assert.equal(await picked(), total);
+    await press('every');
+    assert.equal(await picked(), 0);
+    await press('servant');
+    assert.equal(await picked(), 1);
+    await press('eligible');
+    await page.$$eval('.who__one', l => l.find(x => /كارين/.test(x.textContent)).querySelector('input').click());
+    assert.match(await count(), /متحدد/);
+    await type(page, '.greet-compose input[type="text"]', 'ليكم إنتوا');
+    await type(page, '.greet-compose textarea', 'مستنيينكم الأحد');
+    assert.equal(await sideScroll(page), false);
+    await shot(page, 'who-' + dev);
+    if (dev === 'd') {
+      const chosen = await picked();
+      const before = sql('SELECT COUNT(*) AS n FROM push_sends').get().n;
+      await page.$eval('[data-act="greet-send"]', n => n.click());
+      await page.waitForSelector('dialog.modal [data-who-to]');
+      assert.match(await text(page, '[data-who-to]'), /توماس.*|.*توماس/);
+      await shot(page, 'who-confirm', false);
+      await page.$$eval('dialog.modal button', b => b.find(x => /ابعت دلوقتي/.test(x.textContent)).click());
+      await page.waitForFunction(() => /ليكم إنتوا.*لسه محدش شافها/.test(document.querySelector('#view').textContent), { timeout: 8000 });
+      assert.equal(sql("SELECT COUNT(*) AS n FROM member_messages WHERE title = 'ليكم إنتوا'").get().n, chosen);
+      assert.equal(sql('SELECT COUNT(*) AS n FROM push_sends').get().n, before);
+    }
     await page.browserContext().close();
   }
 });
