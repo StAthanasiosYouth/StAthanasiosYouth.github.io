@@ -32,7 +32,8 @@ import { greetMailStmt, greetMailCount, greetMailIds, memberMailReady } from '..
 import { greetEmail, mailWords, cleanWords, wordsOf, fillName } from '../notify/templates.js';
 import { sendMail, gmailConfigured } from '../notify/gmail.js';
 import { memberKick } from '../notify/tick.js';
-import { firstName, eligibility, rulesFrom } from '../account/model.js';
+import { firstName } from '../account/model.js';
+import { activeCards } from '../account/admin.js';
 import { heldScope } from '../lib/perms.js';
 import { randomId } from '../lib/hash.js';
 import { startSend } from '../push/send.js';
@@ -217,13 +218,8 @@ export async function adminGreetPeople(ctx) {
   await limit(ctx, 'greet.people', ctx.actor.email, 60, 60);
   await mayName(ctx);
   const db = ctx.env.DB;
-  const [people, settings, mailed] = await Promise.all([
-    retry(() => db.prepare("SELECT id, name, status, birth_date, eligibility_override, is_servant, email, email_verified_at FROM participants WHERE status = 'active' ORDER BY name").all()),
-    retry(() => db.prepare("SELECT key, value FROM settings WHERE key IN ('age_min', 'age_max', 'age_warn_days')").all()),
-    greetMailIds(db)
-  ]);
-  const rules = rulesFrom(Object.fromEntries(settings.results.map(r => [r.key, r.value])));
-  return { people: people.results.map(p => ({ id: p.id, name: p.name, first: firstName(p.name), kind: p.is_servant ? 'servant' : eligibility(p, rules).state, mail: mailed.has(p.id) ? 'ok' : p.email && p.email_verified_at ? 'off' : 'none' })) };
+  const [people, mailed] = await Promise.all([activeCards(db), greetMailIds(db)]);
+  return { people: people.map(p => ({ ...p, kind: p.isServant ? 'servant' : p.eligibility.state, mail: mailed.has(p.id) ? 'ok' : p.email && p.emailVerified ? 'off' : 'none' })) };
 }
 
 /* POST /v1/admin/greet { on } */

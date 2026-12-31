@@ -18939,7 +18939,10 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
   A.openYouth = openPerson;     // «أورديس»: from a talk to its person
 
-  function personRow(p) {
+  /* choose: { picked, toggle(on) } = the card is a tick instead of a door («الأعياد»: who a message goes to) */
+  A.youthCard = function (p, choose) { return personRow(p, choose); };
+
+  function personRow(p, choose) {
     var state = stateOf(p);
     var face = el('span', { class: 'ycard__face', 'aria-hidden': 'true' },
       el('span', { class: 'ycard__letter', text: String(p.name || '؟').trim().charAt(0) }),
@@ -18949,8 +18952,11 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       face.insertBefore(img, face.lastChild);
       cardPhotos.observe(img);
     }
-    return el('article', { class: 'ycard' + (state === 'blocked' ? ' is-blocked' : ''), 'data-state': state },
-      el('button', { class: 'ycard__open', type: 'button', 'data-youth': p.id, 'aria-label': 'افتح حساب ' + p.name, onclick: function () { openPerson(p.id); } }),
+    var press = choose
+      ? el('button', { class: 'ycard__open', type: 'button', 'data-pick': p.id, 'aria-label': 'حدد ' + p.name, onclick: function () { card.pick(press.getAttribute('aria-pressed') !== 'true'); choose.toggle(press.getAttribute('aria-pressed') === 'true'); } })
+      : el('button', { class: 'ycard__open', type: 'button', 'data-youth': p.id, 'aria-label': 'افتح حساب ' + p.name, onclick: function () { openPerson(p.id); } });
+    var card = el('article', { class: 'ycard' + (state === 'blocked' ? ' is-blocked' : ''), 'data-state': state },
+      press,
       face,
       el('div', { class: 'ycard__main' },
         el('bdi', { class: 'ycard__name', text: p.name }),
@@ -18962,7 +18968,12 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
           (p.flags || []).map(function (f) { return A.chip(FLAGS[f] || f, 'gold'); })),
         p.phone ? copyLine(p.phone, 'الموبايل', 'ycard__phone', 'phone') : null,
         p.email ? copyLine(p.email, 'الإيميل', 'ycard__email', 'mail') : null),
-      el('span', { class: 'ycard__go', 'aria-hidden': 'true' }, icon('chevron')));
+      choose ? el('span', { class: 'ycard__tick', 'aria-hidden': 'true' }, icon('check')) : el('span', { class: 'ycard__go', 'aria-hidden': 'true' }, icon('chevron')));
+    if (choose) {
+      card.pick = function (on) { press.setAttribute('aria-pressed', String(on)); card.classList.toggle('is-picked', on); };
+      card.pick(!!choose.picked);
+    }
+    return card;
   }
 
   /* the card's head: icon, title and line, then its buttons (p8-card) */
@@ -33713,7 +33724,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   };
   var go = A.go;
   A.go = function (a) {
-    if (a === KEY && A.area !== KEY) GR.asked = false;
+    if (a === KEY && A.area !== KEY) { GR.asked = false; GR.people = null; GR.peopleError = null; }
     // the message being written is kept (GR.draft): moving between the tabs asks nothing
     if (A.area === KEY && !(document.getElementById('sheet') || {}).open) A.dirty = false;
     return go.apply(this, arguments);
@@ -33782,52 +33793,82 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       null);
   }
 
-  /* ---------- who it goes to (owner 2027-01-01): everyone, or chosen members by kind or by name ---------- */
-  var KINDS = [['servant', 'الخدام', 'خادم'], ['eligible', 'المؤهلين', 'مؤهل'], ['guest', 'الضيوف', 'ضيف']];
-  function whoBox(m, onchange) {
-    var list = el('div', { class: 'who__list', role: 'group', 'aria-label': 'الأسماء' });
-    var groups = el('div', { class: 'who__groups' });
+  /* ---------- who it goes to (owner 2027-01-01): everyone, or chosen members. They are chosen in a window of their own,
+     on the same cards as «حسابات الشباب» (AdminAccounts A.youthCard): searched, filtered, the card itself is the tick. */
+  var KINDS = [['', 'الكل'], ['eligible', 'مؤهل'], ['guest', 'ضيف'], ['servant', 'خادم']];
+  function peoplePicker(start, done) {
+    var picked = Object.assign({}, start);
+    var kind = '';
+    var all = GR.people;
     var count = el('b', { class: 'who__count', 'data-who-count': '' });
+    var find = el('input', { class: 'p8-search__input', type: 'search', placeholder: 'دوّر بالاسم أو الإيميل أو الموبايل…', 'aria-label': 'بحث' });
+    var name = A.uid('who');
+    var state = el('div', { class: 'seg p8-filter y8-state', role: 'radiogroup', 'aria-label': 'الفئة' }, KINDS.map(function (k) {
+      return el('label', { class: 'seg__opt' }, el('input', { type: 'radio', name: name, value: k[0], checked: !k[0], onchange: function () { kind = k[0]; draw(); } }),
+        el('span', { text: k[1] + ' ' + ar(all.filter(function (p) { return !k[0] || p.kind === k[0]; }).length) }));
+    }));
+    var cards = all.map(function (p) {
+      return { p: p, find: [p.name, p.email, p.phone].join(' ').toLowerCase(), node: A.youthCard(p, { picked: !!picked[p.id], toggle: function (on) { if (on) picked[p.id] = true; else delete picked[p.id]; draw(); } }) };
+    });
+    var none = el('div', { class: 'p8-empty' }, el('b', { text: 'مفيش نتايج.' }));
+    var every = el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'who-every', onclick: function () {
+      var on = !shown().every(function (c) { return picked[c.p.id]; });
+      shown().forEach(function (c) { if (on) picked[c.p.id] = true; else delete picked[c.p.id]; c.node.pick(on); });
+      draw();
+    } });
+    var ok = K.btn('تم', 'check', 'btn--primary', { 'data-act': 'who-done', onclick: function () { A.dirty = false; A.closeSheet(); done(picked); } });
+    function shown() {
+      var q = find.value.trim().toLowerCase();
+      return cards.filter(function (c) { return (!kind || c.p.kind === kind) && (!q || c.find.indexOf(q) >= 0); });
+    }
+    function draw() {
+      var now = shown();
+      cards.forEach(function (c) { c.node.hidden = now.indexOf(c) < 0; });
+      none.hidden = now.length > 0;
+      every.hidden = !now.length;
+      every.textContent = (now.every(function (c) { return picked[c.p.id]; }) ? 'شيل تحديد ' : 'حدد ') + (kind || find.value.trim() ? 'اللي ظاهرين' : 'الكل') + ' (' + ar(now.length) + ')';
+      var n = Object.keys(picked).length;
+      count.textContent = 'متحدد ' + ar(n) + ' من ' + ar(all.length);
+      ok.lastChild.textContent = n ? 'تم (' + ar(n) + ')' : 'تم';
+      A.dirty = false;
+    }
+    find.addEventListener('input', draw);
+    draw();
+    A.openSheet('هتوصل لمين', el('div', { class: 'y8-list who__pick' },
+      el('div', { class: 'p8-card__filters y8-filters' }, el('label', { class: 'p8-search y8-search' }, icon('filter'), find), state),
+      el('div', { class: 'who__bar' }, count, every),
+      el('div', { class: 'comp-list ycards' }, cards.map(function (c) { return c.node; })), none),
+    [ok, el('button', { class: 'btn btn--ghost', type: 'button', text: 'إلغاء', onclick: function () { A.dirty = false; A.closeSheet(); } })],
+    { size: 'md', className: 'sheet--people', icon: 'users', sub: 'دوس على الكارت علشان تحدده' });
+  }
+  function whoBox(m, onchange) {
     var note = el('small', { class: 'who__note' });
-    var find = el('input', { class: 'input', type: 'search', placeholder: 'دوّر بالاسم', 'aria-label': 'دوّر بالاسم' });
-    var some = el('div', { class: 'who__some' }, el('small', { text: 'دوس على فئة تتحدد كلها، أو علّم بالاسم.' }), groups, find, list, count);
-    var mode = A.segmented([{ value: 'all', label: 'الكل' }, { value: 'some', label: 'ناس أحددهم' }], m.to, 'هتوصل لمين', function (v) { m.to = v; draw(); onchange(); });
+    var names = el('ul', { class: 'who__names', 'aria-label': 'اللي هتوصلهم' });
+    var openBtn = el('button', { class: 'btn', type: 'button', 'data-act': 'who-open', onclick: function () {
+      peoplePicker(m.picked, function (p) { m.picked = p; draw(); onchange(); openBtn.focus(); });
+    } }, icon('users'), el('span', {}));
+    var some = el('div', { class: 'who__some' }, openBtn, names);
+    var mode = A.segmented([{ value: 'all', label: 'الكل' }, { value: 'some', label: 'ناس أحددهم' }], m.to, 'هتوصل لمين', function (v) {
+      m.to = v;
+      draw();
+      onchange();
+      if (v === 'some' && GR.people && !picked().length) openBtn.click();
+    });
     var node = el('fieldset', { class: 'mailkit', 'data-act': 'greet-who' }, el('legend', { text: 'هتوصل لمين' }), mode, note, some);
     function all() { return GR.people || []; }
     function picked() { return all().filter(function (p) { return m.picked[p.id]; }); }
-    function of(kind) { return all().filter(function (p) { return !kind || p.kind === kind; }); }
-    function groupBtn(kind, label) {
-      var them = of(kind);
-      var on = them.length > 0 && them.every(function (p) { return m.picked[p.id]; });
-      return el('button', { class: 'btn btn--small' + (on ? ' btn--primary' : ''), type: 'button', 'aria-pressed': String(on), 'data-group': kind || 'every', disabled: !them.length, onclick: function () {
-        them.forEach(function (p) { if (on) delete m.picked[p.id]; else m.picked[p.id] = true; });
-        draw();
-        onchange();
-        node.querySelector('[data-group="' + (kind || 'every') + '"]').focus();
-      } }, on ? icon('check') : null, label + ' (' + ar(them.length) + ')');
-    }
-    function names() {
-      var q = find.value.trim();
-      var shown = all().filter(function (p) { return !q || p.name.indexOf(q) >= 0; });
-      list.replaceChildren.apply(list, shown.length ? shown.map(function (p) {
-        var box = el('input', { type: 'checkbox', checked: !!m.picked[p.id], value: p.id, onchange: function () { if (box.checked) m.picked[p.id] = true; else delete m.picked[p.id]; tops(); onchange(); } });
-        return el('label', { class: 'who__one' }, box, el('span', { dir: 'auto', text: p.name }),
-          el('small', { text: KINDS.filter(function (k) { return k[0] === p.kind; })[0][2] + (p.mail === 'ok' ? '' : p.mail === 'off' ? ' · قافل بريد الرسايل' : ' · بريده مش متأكد') }));
-      }) : [el('small', { text: 'مفيش حد بالاسم ده.' })]);
-    }
-    function tops() {
-      groups.replaceChildren.apply(groups, [groupBtn('', 'اختار الكل')].concat(KINDS.map(function (k) { return groupBtn(k[0], k[1]); })));
-      count.textContent = 'متحدد ' + ar(picked().length) + ' من ' + ar(all().length);
-    }
     function draw() {
-      some.hidden = m.to !== 'some';
-      note.textContent = GR.peopleError ? 'مقدرناش نجيب الأسماء: ' + (GR.peopleError.code === 'denied' ? 'محتاج صلاحية حسابات الشباب.' : 'حدّث الصفحة وجرّب تاني.')
-        : !GR.people ? 'بنجيب الأسماء…'
+      var to = picked();
+      some.hidden = m.to !== 'some' || !GR.people;
+      note.textContent = GR.peopleError ? 'مقدرناش نجيب الحسابات: ' + (GR.peopleError.code === 'denied' ? 'محتاج صلاحية حسابات الشباب.' : 'حدّث الصفحة وجرّب تاني.')
+        : !GR.people ? 'بنجيب الحسابات…'
           : m.to === 'some' ? 'بتوصل للي تحددهم بس، ومحدش غيرهم بيشوفها.'
-            : 'كل اللي مفعّل الإشعارات، وكل اللي ليهم حساب: ' + KINDS.map(function (k) { return k[1] + ' ' + ar(of(k[0]).length); }).join('، ') + '.';
-      if (m.to === 'some') { tops(); names(); }
+            : 'كل اللي مفعّل الإشعارات، وكل الحسابات: ' + [['servant', 'خدام'], ['eligible', 'مؤهلين'], ['guest', 'ضيوف']].map(function (k) { return k[1] + ' ' + ar(all().filter(function (p) { return p.kind === k[0]; }).length); }).join('، ') + '.';
+      openBtn.lastChild.textContent = to.length ? 'غيّر الاختيار (' + ar(to.length) + ')' : 'اختار الناس';
+      names.replaceChildren.apply(names, to.map(function (p) {
+        return el('li', {}, el('span', { dir: 'auto', text: p.name }), el('button', { type: 'button', 'aria-label': 'شيل ' + p.name, onclick: function () { delete m.picked[p.id]; draw(); onchange(); openBtn.focus(); } }, icon('close')));
+      }));
     }
-    find.addEventListener('input', names);
     draw();
     if (!GR.people) api('GET', '/people').then(function (r) { GR.people = r.people; GR.peopleError = null; }, function (e) { GR.peopleError = e; }).then(function () { draw(); onchange(); });
     return { node: node, picked: picked };

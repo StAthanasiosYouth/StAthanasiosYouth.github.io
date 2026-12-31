@@ -165,7 +165,10 @@
 
   A.openYouth = openPerson;     // «أورديس»: from a talk to its person
 
-  function personRow(p) {
+  /* choose: { picked, toggle(on) } = the card is a tick instead of a door («الأعياد»: who a message goes to) */
+  A.youthCard = function (p, choose) { return personRow(p, choose); };
+
+  function personRow(p, choose) {
     var state = stateOf(p);
     var face = el('span', { class: 'ycard__face', 'aria-hidden': 'true' },
       el('span', { class: 'ycard__letter', text: String(p.name || '؟').trim().charAt(0) }),
@@ -175,8 +178,11 @@
       face.insertBefore(img, face.lastChild);
       cardPhotos.observe(img);
     }
-    return el('article', { class: 'ycard' + (state === 'blocked' ? ' is-blocked' : ''), 'data-state': state },
-      el('button', { class: 'ycard__open', type: 'button', 'data-youth': p.id, 'aria-label': 'افتح حساب ' + p.name, onclick: function () { openPerson(p.id); } }),
+    var press = choose
+      ? el('button', { class: 'ycard__open', type: 'button', 'data-pick': p.id, 'aria-label': 'حدد ' + p.name, onclick: function () { card.pick(press.getAttribute('aria-pressed') !== 'true'); choose.toggle(press.getAttribute('aria-pressed') === 'true'); } })
+      : el('button', { class: 'ycard__open', type: 'button', 'data-youth': p.id, 'aria-label': 'افتح حساب ' + p.name, onclick: function () { openPerson(p.id); } });
+    var card = el('article', { class: 'ycard' + (state === 'blocked' ? ' is-blocked' : ''), 'data-state': state },
+      press,
       face,
       el('div', { class: 'ycard__main' },
         el('bdi', { class: 'ycard__name', text: p.name }),
@@ -188,7 +194,12 @@
           (p.flags || []).map(function (f) { return A.chip(FLAGS[f] || f, 'gold'); })),
         p.phone ? copyLine(p.phone, 'الموبايل', 'ycard__phone', 'phone') : null,
         p.email ? copyLine(p.email, 'الإيميل', 'ycard__email', 'mail') : null),
-      el('span', { class: 'ycard__go', 'aria-hidden': 'true' }, icon('chevron')));
+      choose ? el('span', { class: 'ycard__tick', 'aria-hidden': 'true' }, icon('check')) : el('span', { class: 'ycard__go', 'aria-hidden': 'true' }, icon('chevron')));
+    if (choose) {
+      card.pick = function (on) { press.setAttribute('aria-pressed', String(on)); card.classList.toggle('is-picked', on); };
+      card.pick(!!choose.picked);
+    }
+    return card;
   }
 
   /* the card's head: icon, title and line, then its buttons (p8-card) */

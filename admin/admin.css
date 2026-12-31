@@ -5354,16 +5354,25 @@ dialog .toasts[popover] {
 .mailkit__subject { display: block; margin: 6px 0 10px; line-height: 1.7; overflow-wrap: anywhere; }
 .mailkit__mail { overflow: hidden; border-radius: 14px; }
 .mailkit[hidden], .mailkit__preview[hidden] { display: none; }
-.who__some { display: grid; gap: 12px; }
+.who__some { display: grid; gap: 12px; justify-items: start; }
 .who__some[hidden] { display: none; }
-.who__note, .who__some > small { line-height: 1.7; }
-.who__groups { display: flex; flex-wrap: wrap; gap: 8px; }
-.who__list { display: grid; gap: 2px; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; }
-.who__one { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 10px; border-radius: 10px; cursor: pointer; }
-.who__one:hover { background: var(--p-acc-soft); }
-.who__one input { flex: none; width: 20px; height: 20px; accent-color: var(--acc); }
-.who__one span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.who__one small { flex: none; max-width: 50%; }
+.who__note { line-height: 1.7; }
+.who__names { display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.who__names:empty { display: none; }
+.who__names li { display: inline-flex; align-items: center; gap: 4px; padding-inline-start: 12px; border: 1px solid var(--p-line-3); border-radius: 999px; font-size: 13.5px; }
+.who__names button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; color: var(--text-2); background: none; cursor: pointer; }
+.who__names button:hover { color: var(--text); background: var(--p-acc-soft); }
+.who__names svg { width: 14px; height: 14px; }
+.who__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.y8-list .ycard[hidden], .who__pick .p8-empty[hidden] { display: none; }
+.y8-list .ycard.is-picked { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+.ycard__tick { display: grid; place-items: center; flex: none; align-self: center; width: 28px; height: 28px; border: 2px solid var(--p-line-3); border-radius: 50%; color: transparent; pointer-events: none; }
+.ycard__tick svg { width: 16px; height: 16px; }
+.ycard.is-picked .ycard__tick { border: 0; color: var(--acc-ink); background: var(--grad); }
+@media (min-width: 860px) {
+  .sheet.sheet--people { width: min(1180px, calc(100vw - 56px)); height: calc(100dvh - 56px); }
+  .sheet--people .sheet__body { flex: 1 1 auto; }
+}
 .who__to { margin: 12px 0 0; line-height: 1.9; overflow-wrap: anywhere; }
 .y8-beside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 22px; align-items: start; }
 .y8-beside__see { display: grid; gap: 18px; position: sticky; top: 0; max-height: calc(100vh - 230px); min-width: 0; overflow-y: auto; }

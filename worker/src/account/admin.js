@@ -82,6 +82,15 @@ const rowView = (p, rules, now) => {
   };
 };
 
+/* the active accounts as their cards show them, by name («الأعياد»: who a message goes to) */
+export async function activeCards(db) {
+  const rules = rulesFrom(await settingsOf(db));
+  const now = Date.now();
+  const { results } = await retry(() => db.prepare(`SELECT *, (SELECT COALESCE(SUM(l.amount), 0) FROM points_ledger l WHERE l.participant_id = participants.id AND l.season_id = (SELECT id FROM seasons WHERE status = 'active')) AS balance
+    FROM participants WHERE status = 'active' ORDER BY name`).all());
+  return results.map(p => ({ ...rowView(p, rules, now), first: firstName(p.name), balance: p.balance, frozen: frozenPart(p.balance, eligibility(p, rules, now)) }));
+}
+
 /* the two switches of the points card: what is set (auto | …), what auto means for them now, and what holds */
 const accessOf = (p, rules, now) => {
   const e = eligibility(p, rules, now);
