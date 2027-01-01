@@ -401,6 +401,8 @@ html[data-intro] body > .ow, html[data-intro] body > .ofx, html[data-intro] body
 .ochat-people li > div { flex: 1; min-width: 0; }
 .ochat-people b { overflow-wrap: anywhere; }
 .ochat-people .ochat-go { flex: none; margin: 0; padding: 7px 16px; }
+.ochat-go--quiet { background: none; color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(0,227,255,.45); }
+.ochat-go:has(+ .ochat-go--quiet) { margin-inline-end: 8px; }
 .ochat-go--wa { background: #25d366; color: #04210f; }
 .ochat-go--wa:hover { box-shadow: 0 0 14px rgba(37,211,102,.5); }
 .ochat-app .ochat-go { border: 0; font: inherit; font-weight: 700; font-size: .95rem; padding: 7px 20px; cursor: pointer; }

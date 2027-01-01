@@ -422,7 +422,8 @@
       }
     }
     d.appendChild(top);
-    if (c.text) d.appendChild(el('p', null, c.text));
+    var mail = c.kind === 'spam' ? gmailTo(c.href) : null;
+    if (mail ? mail.text : c.text) d.appendChild(el('p', null, mail ? mail.text : c.text));
     if (Array.isArray(c.people)) {
       var list = el('ul', 'ochat-people');
       c.people.slice(0, 6).forEach(function (p) {
@@ -436,17 +437,29 @@
       });
       d.appendChild(list);
     }
-    if (c.href && /^\/[\w\-/.#]*$/.test(c.href)) d.appendChild(goTo(c.href, c.spot, (c.go || 'افتح') + ' ←'));
+    if (mail) mail.links.forEach(function (x) { var b = outTo(x[0], x[1] + ' ←', x[2]); if (b) d.appendChild(b); });
+    else if (c.href && /^\/[\w\-/.#]*$/.test(c.href)) d.appendChild(goTo(c.href, c.spot, (c.go || 'افتح') + ' ←'));
     else if (c.href) { var away = outTo(c.href, (c.go || 'افتح') + ' ←', ''); if (away) d.appendChild(away); }
     return d;
   }
+  /* Gmail's Spam. A computer: the folder itself. A phone: the Gmail app already on it, never a store; the app has no
+     link to a folder, so the card says where to tap. Android without the app goes to Gmail in the browser by itself.
+     Inside another app's own browser (Facebook, Instagram) such links fail: the web page is opened there. */
+  var GMAIL_APP = 'intent:#Intent;action=android.intent.action.MAIN;package=com.google.android.gm;S.browser_fallback_url=';
+  function gmailTo(web) {
+    var ua = navigator.userAgent, apple = /iPhone|iPad|iPod/.test(ua), inside = /; wv\)|FBAN|FBAV|Instagram/.test(ua);
+    var tap = 'في تطبيق Gmail: دوس ☰ فوق، وانزل لحد «الرسائل غير المرغوب فيها» (Spam).';
+    if (inside || !(apple || /Android/.test(ua))) return { text: inside ? tap : 'لو لقيت الرسالة هناك، افتحها ودوس «ليست رسالة غير مرغوب فيها».', links: [[web, 'افتح Spam في Gmail', '']] };
+    if (apple) return { text: tap, links: [['googlegmail://', 'افتح تطبيق Gmail', ''], [web, 'من المتصفح', 'quiet']] };
+    return { text: tap, links: [[GMAIL_APP + encodeURIComponent(web) + ';end', 'افتح تطبيق Gmail', '']] };
+  }
   /* out of the site, to three places only: WhatsApp, a phone call, Gmail */
-  var OUT = /^(?:https:\/\/(?:wa\.me|api\.whatsapp\.com|mail\.google\.com)\/|tel:\+?\d{8,15}$)/;
+  var OUT = /^(?:https:\/\/(?:wa\.me|api\.whatsapp\.com|mail\.google\.com)\/|tel:\+?\d{8,15}$|googlegmail:\/\/$|intent:#Intent;action=android\.intent\.action\.MAIN;package=com\.google\.android\.gm;S\.browser_fallback_url=https%3A%2F%2Fmail\.google\.com%2F[\w%.\-]*;end$)/;
   function outTo(href, label, kind) {
     if (typeof href !== 'string' || !OUT.test(href)) return null;
     var a = el('a', 'ochat-go' + (kind ? ' ochat-go--' + kind : ''), label);
     a.href = href;
-    if (!/^tel:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
+    if (/^https:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
     a.addEventListener('click', function () { SND('send'); });
     return a;
   }

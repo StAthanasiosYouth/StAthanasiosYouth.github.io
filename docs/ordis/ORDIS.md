@@ -150,6 +150,10 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   never gets it, and what was said before is sent with the first name alone. `claimTalk()` (`talk.js`) moves the same
   talk's visitor rows to the account at `/v1/ordis/hello?talk=` and at the next message; signing out starts a new number
   (`chat.js` `whose()`). The privacy page says both. V=44.
+- **The way to Gmail (2027-01-01):** `chat.js` `gmailTo()`. A phone opens the Gmail app already on it, never a store: Android by an
+  `intent:` link (without the app it goes to Gmail in the browser), iPhone by `googlegmail://` with «من المتصفح» beside it. The
+  app has no link to a folder, so the card says where to tap. A computer opens Spam itself; Facebook's own browser gets the web page.
+  Inside our Android app `MainActivity` `visit` opens Gmail by its package. Checked in `tests/ordis.e2e.mjs`. V=45.
 - **The talk in the admin reads as a chat (2027-01-01):** each side under its name, page buttons under the words
   (not run into them), the page by name and only when it changes (`AdminOrdis.html` `talkLines`).
 - **He says what is not there (2026-12-29):** `worker/src/ordis/now.js` tells him in words that no competition is

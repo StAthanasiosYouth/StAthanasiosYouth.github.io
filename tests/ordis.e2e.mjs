@@ -175,3 +175,25 @@ for (const dev of ['d', 'm']) test(`${dev}: the admin's «الدردشات»: th
   await a.waitForFunction(() => /شغّله للكل/.test(document.body.textContent));
   await a.close();
 });
+
+// the buttons to Gmail: a phone opens the app that is on it, never a store; a computer opens the Spam folder itself
+for (const [dev, ua, wants] of [
+  ['m', 'Mozilla/5.0 (Linux; Android 13; K) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36', [/^intent:#Intent;.*package=com\.google\.android\.gm;S\.browser_fallback_url=https%3A%2F%2Fmail\.google\.com.*;end$/]],
+  ['m', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', [/^googlegmail:\/\/$/, /^https:\/\/mail\.google\.com\/mail\/u\/0\/#spam$/]],
+  ['m', 'Mozilla/5.0 (Linux; Android 13; K; wv) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36 [FBAN/FB4A;FBAV/480.0]', [/^https:\/\/mail\.google\.com\/mail\/u\/0\/#spam$/]],
+  ['d', null, [/^https:\/\/mail\.google\.com\/mail\/u\/0\/#spam$/]]]) test(`«الكود ما وصلش» on ${ua ? ua.slice(13, 32) : 'a computer'}: the right way to Gmail`, async () => {
+  const p = await site(dev, '/?ordis=1');
+  if (ua) { await p.evaluateOnNewDocument(u => Object.defineProperty(navigator, 'userAgent', { get: () => u }), ua); await p.reload({ waitUntil: 'load' }); }
+  await ready(p);
+  await p.evaluate(() => window.OrdisChat.open());
+  await p.waitForSelector('.ochat.open');
+  await p.type('.ochat input', 'الكود ما وصلش'); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => /Gmail/.test(document.querySelector('.ochat-card')?.textContent || ''), { timeout: 20000 });
+  await sleep(600);
+  await shot(p, `gmail-${dev}-${ua ? ua.length : 0}`);
+  const links = await p.$$eval('.ochat-card .ochat-go', l => l.map(a => a.getAttribute('href')).filter(h => !/wa\.me|^tel:/.test(h)));
+  assert.equal(links.length, wants.length, JSON.stringify(links));
+  links.forEach((h, i) => assert.match(h, wants[i]));
+  assert.ok(!links.some(h => /market:|play\.google/.test(h)));
+  await p.close();
+});
