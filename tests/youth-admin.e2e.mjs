@@ -782,3 +782,41 @@ test('«حسابات جديدة»: since when, which state, how many of each, un
     await context.close();
   }
 });
+
+// The page behind a dialog stays still, and used to stay so for good when the dialog closed over an open sheet
+test('the page scrolls again after «سيبها من غير حفظ» over an open sheet, and after the sign-in dialog (2027-01-01)', async () => {
+  fake.reset();
+  const { context, page, problems } = await open({ width: 1366, height: 500 });
+  const locked = () => page.evaluate(() => getComputedStyle(document.documentElement).overflowY === 'hidden');
+  const wheel = async () => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.mouse.move(600, 300);
+    await page.mouse.wheel({ deltaY: 300 });
+    await new Promise(r => setTimeout(r, 500));
+    return page.evaluate(() => window.scrollY);
+  };
+  await goYouth(page);
+  await click(page, '[data-youth="p-bbbbbbbb"]');
+  await page.waitForSelector('[data-act="youth-points"]', { timeout: 8000 });
+  await page.waitForFunction(() => !document.querySelector('.welcome'), { timeout: 6000 });
+  assert.ok(await wheel() > 0, 'scrolls to begin with');
+
+  await click(page, '[data-act="youth-points"]');
+  await page.waitForSelector('#sheet[open] [data-act="youth-save"]');
+  await page.type('#sheet .form input[inputmode="numeric"]', '5');
+  await page.evaluate(() => { A.closeSheet(); });
+  await page.waitForSelector('dialog.modal[open]');
+  assert.equal(await locked(), true, 'the page behind stays still');
+  await page.evaluate(() => [...document.querySelectorAll('dialog.modal[open] .btn')].find(b => /سيبها من غير حفظ/.test(b.textContent)).click());
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'), { timeout: 5000 });
+  assert.equal(await locked(), false);
+  assert.ok(await wheel() > 0, 'scrolls after leaving the sheet');
+
+  // a dialog taken away by other code (the session ended, the sign-in came up over it)
+  await page.evaluate(() => { A.confirm({ title: 'x' }); });
+  await page.waitForSelector('dialog.modal[open]');
+  await page.evaluate(() => { const d = document.querySelector('dialog.modal[open]'); d.close(); d.remove(); });
+  assert.ok(await wheel() > 0, 'scrolls after a dialog removed from outside');
+  assert.deepEqual(problems, []);
+  await context.close();
+});

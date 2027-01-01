@@ -17111,7 +17111,8 @@ html[data-mode="light"] .sa-viewbar { background: rgb(255 255 255 / .92); }
    DIALOGS (owner 2026-11-25): the page behind stays still, a click outside never closes one (a nudge instead), and a
    form says what is missing in itself (A.modal validate) instead of closing
    ============================================================ */
-html.has-modal, html.has-modal body { overflow: hidden; }
+/* read from the open dialog itself, never a class to take off: one closed over an open sheet left the page locked for good (2027-01-01) */
+html:has(dialog.modal[open]), html:has(dialog.modal[open]) body { overflow: hidden; }
 .modal { overscroll-behavior: contain; }
 .modal.is-nudge { animation: modal-nudge .32s ease; }
 @keyframes modal-nudge { 0%, 100% { translate: 0 0; } 25% { translate: -6px 0; } 50% { translate: 6px 0; } 75% { translate: -3px 0; } }

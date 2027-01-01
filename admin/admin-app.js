@@ -4108,8 +4108,6 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         setTimeout(function () {
           if (dialog.open) dialog.close();
           dialog.remove();
-          // the page behind scrolls again once no dialog is open (owner 2026-11-25)
-          if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('has-modal');
           if (previous && previous.isConnected) previous.focus({ preventScroll: true });
           resolve(value);
         }, A.reducedMotion() ? 0 : 160);
@@ -4168,7 +4166,6 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       });
 
       document.body.appendChild(dialog);
-      document.documentElement.classList.add('has-modal');
       dialog.showModal();
       (focusTarget || buttons[buttons.length - 1]).focus();
       if (options.setup) options.setup(dialog, buttons);
