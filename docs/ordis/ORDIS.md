@@ -121,6 +121,7 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   a private window, another browser) and «انسخ لينك التحميل», which copies `/?app=1` (V=39);
   the home's «حمّل التطبيق» opens this card when the browser has no dialog ready (`OrdisChat.app`, V=40); another page links to `/?app=1`, which opens the chat on it. Typed in other words, the brain sends
   ⟦card:app⟧. When the Android app is released, this card (`chat.js` `appCard`) is the place to change.
+  The Android app sends `app: true` with a message, so he knows the person is already inside it (`public.js`).
 - **The talks are kept for safety (2026-12-29):** `worker/src/ordis/talk.js`, table `ordis_talk` (migration 0054), the
   admin's «أورديس ← الدردشات» and «كلامه مع أورديس» on a person's page, the Primary Admin only. Kept a week unless
   changed (7 hours, a day, a week, a month at most); one talk, the older ones or all can be erased, which never

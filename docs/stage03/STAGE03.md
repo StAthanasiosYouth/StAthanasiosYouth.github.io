@@ -71,8 +71,9 @@ Publish history/versions, booking review and money, the media library, youth acc
 «أورديس ← الدردشات» (2026-12-29): no film: the Primary Admin's screen only, and it shows people's private talks.
 «الأعياد» (2026-12-25, `docs/GREETINGS.md`; email choice 2026-12-31) and «ابعتله رسالة» in a youth account (2026-12-31): no film yet, the written guide has them; it follows once the owner has used the screen and its look has settled.
 «الحضور» and «نوع الحساب» (2026-12-24): built for the 27 December opening; the written guide (`attendance`) went in with them, the film follows once the owner has used the screen and its look has settled.
+«الموقع / تطبيق الأندرويد» on «الرئيسية» (2026-12-29, `AdminApp.html`): no film yet, the app is not released; the written guide article (`app`) went in with it, the film follows with the app's release.
 «التطبيق» in the preview (2026-12-25): the preview has no film of its own and the app is not released yet; the written guide (`preview`) went in with it, the film follows with the app's release.
-«السبيشال» in «ترتيب الصفحة» and «الموقع / تطبيق الأندرويد» (2027-01-01): no film, the owner's decision: the owner shows the servants by hand. The written guide (`layout`, `app`) has both.
+`layout`, «السبيشال» and the app's own lists (live 2027-01-01): no film, the owner's decision: the owner shows the servants by hand. The written guide has it.
 Each gets a film under the DoD rule when it is next touched, or earlier on the owner's order.
 
 ## Release

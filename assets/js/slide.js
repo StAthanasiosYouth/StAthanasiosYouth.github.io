@@ -1,8 +1,8 @@
 /*
  * «السبيشال»: the cards that turn by themselves on top of the home (the Suggestions). Which ones and in what order is the
  * admin's («الصفحة ← ترتيب الصفحة», content.slides: [{ key, on }]); nothing chosen = each part's own first place.
- * keys: 'l.<featured link>', 's.<service or activity>', 'bread', 'church'. A card the list does not name (added since) comes last.
- * The cards the site fills itself (bread/home-slide.js, our-church/home.js) are made here, each with
+ * keys: 'l.<featured link>', 's.<service or activity>', 'bread', 'church', 'app'. A card the list does not name (added since) comes last.
+ * The cards the site fills itself (bread/home-slide.js, our-church/home.js, app/home-slide.js) are made here, each with
  * the picture and the words the admin gave it (content.cards), else its own.
  */
 import { h } from './dom.js';

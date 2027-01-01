@@ -28,7 +28,7 @@ const POSTER_PATH = /^media\/\d{4}\/vid-[a-z0-9]{8}-480\.(webp|jpg)$/;
 
 const NOTIFICATION_TYPES = ['general', 'meeting', 'news', 'game', 'important', 'competition', 'activity'];
 
-const SECTION_KINDS = ['meeting', 'featured', 'news', 'games', 'items', 'location', 'links', 'contacts', 'support', 'share', 'bread', 'church'];
+const SECTION_KINDS = ['meeting', 'featured', 'news', 'games', 'items', 'location', 'links', 'contacts', 'support', 'share', 'bread', 'church', 'app'];
 
 const SECTION_THEMES = ['gold', 'ember', 'azure', 'rose', 'emerald', 'night'];
 
@@ -636,11 +636,11 @@ export function sanitizeContent(raw) {
     ...cleanHub(raw),
     layout,
     // «خبزنا اليومي» / «حول كنيستنا» switched off in «ترتيب الصفحة» (owner 2026-12-03)
-    homeOff: Array.isArray(raw.homeOff) ? raw.homeOff.filter(k => k === 'bread' || k === 'church') : [],
+    homeOff: Array.isArray(raw.homeOff) ? raw.homeOff.filter(k => k === 'bread' || k === 'church' || k === 'app') : [],
     // «السبيشال»: the cards on top and their order, when the admin chose; null = the first order (slide.js)
     slides: cleanSlides(raw.slides),
-    // the admin's own picture and words on «خبزنا اليومي» and «حول كنيستنا»
-    cards: Object.fromEntries(['bread', 'church'].map(k => [k, cleanCard(raw.cards && raw.cards[k])]).filter(([, c]) => c)),
+    // the admin's own picture and words on «خبزنا اليومي», «حول كنيستنا» and the app's card
+    cards: Object.fromEntries(['bread', 'church', 'app'].map(k => [k, cleanCard(raw.cards && raw.cards[k])]).filter(([, c]) => c)),
     revision: text(raw.revision, 40),
     publishedAt: text(raw.publishedAt, 40),
     timezone: text(raw.timezone, 40) || 'Africa/Cairo',
@@ -724,7 +724,7 @@ export async function fetchContent({ onNewer = null } = {}) {
 function cleanSlides(raw) {
   if (!Array.isArray(raw)) return null;
   const seen = new Set();
-  const out = raw.filter(s => s && typeof s.key === 'string' && /^(?:bread|church|[ls]\.[a-z0-9][a-z0-9-]{0,60})$/.test(s.key) && !seen.has(s.key) && seen.add(s.key))
+  const out = raw.filter(s => s && typeof s.key === 'string' && /^(?:bread|church|app|[ls]\.[a-z0-9][a-z0-9-]{0,60})$/.test(s.key) && !seen.has(s.key) && seen.add(s.key))
     .map(s => ({ key: s.key, on: s.on !== false }));
   return out.length ? out : null;
 }

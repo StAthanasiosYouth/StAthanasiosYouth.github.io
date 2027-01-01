@@ -320,7 +320,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
 
     show(card(
       title('سجّل دخولك'),
-      h('p', { class: 'acct__lead' }, 'سجّل دخولك بالإيميل والباسورد بتوعك.'),
+      h('p', { class: 'acct__lead' }, cleanRoute(location.hash).startsWith('#app/') ? 'ادخل بحسابك هنا، وبعدها تطبيق الأسرة يفتح عليه.' : 'سجّل دخولك بالإيميل والباسورد بتوعك.'),
       noticeLine(),
       googleBox('أو بالإيميل والباسورد'),
       form,

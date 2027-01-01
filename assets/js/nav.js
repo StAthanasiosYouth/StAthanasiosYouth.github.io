@@ -280,8 +280,8 @@ export function currentTab(path = location.pathname) {
 /* ---------- the home page: the three places nearest to where you are ---------- */
 
 /* short words for the bar; the rest says its own title */
-const WORDS = { top: 'الرئيسية', featured: 'مميز', meeting: 'الاجتماع', news: 'الأخبار', games: 'الألعاب', competitions: 'المسابقات', activities: 'الفعاليات', services: 'خدماتنا', location: 'المكان', social: 'تابعنا', contacts: 'تواصل', support: 'الدعم', share: 'شارك', points: 'نقاطي', 's2-people': 'تواصل' };
-const GLYPHS = { featured: 'sparkle', meeting: 'calendar', news: 'megaphone', games: 'star', competitions: 'trophy', activities: 'ticket', services: 'church', location: 'map', social: 'users', contacts: 'phone', support: 'info', share: 'share', points: 'trophy', 's2-sugg': 'sparkle', 's2-side': 'calendar', 's2-people': 'phone' };
+const WORDS = { top: 'الرئيسية', 'app-door': 'التطبيق', featured: 'مميز', meeting: 'الاجتماع', news: 'الأخبار', games: 'الألعاب', competitions: 'المسابقات', activities: 'الفعاليات', services: 'خدماتنا', location: 'المكان', social: 'تابعنا', contacts: 'تواصل', support: 'الدعم', share: 'شارك', points: 'نقاطي', 's2-people': 'تواصل' };
+const GLYPHS = { featured: 'sparkle', meeting: 'calendar', news: 'megaphone', games: 'star', competitions: 'trophy', activities: 'ticket', services: 'church', location: 'map', social: 'users', contacts: 'phone', support: 'info', share: 'share', points: 'trophy', 's2-sugg': 'sparkle', 's2-side': 'calendar', 'app-door': 'download', 's2-people': 'phone' };
 const SKIP = ['hero', 'footer', 'error', 'announcement'];
 
 /* the home page's sections in the order they show, with «الرئيسية» (the top) first */
@@ -517,6 +517,7 @@ export function moreGroups(content, { home = false, doc = document, bread = fals
   const pages = ((content && content.pages) || []).filter(p => /^[a-z0-9-]{2,40}$/.test(p.slug || '')).map(p => ({ title: p.title, href: new URL(p.slug + '/', ROOT).href, icon: 'theatre' }));
   // «خبزنا اليومي»: only while the section is open (bread/gate.js; openMore asks it)
   if (bread) pages.push({ title: 'خبزنا اليومي', href: new URL('daily-bread/', ROOT).href, icon: 'book' });
+  pages.push({ title: 'تطبيق الأندرويد', href: new URL('app/', ROOT).href, icon: 'download' });
   pages.push({ title: 'نقاطي والمسابقات', href: new URL('points/', ROOT).href, icon: 'trophy' });
   pages.push({ title: document.querySelector('[data-gd-again]') ? 'شرح القسم ده' : 'شرح الموقع', action: 'tour', icon: 'info' });
   // the home page's spotlight tour (tour/), on the home page only

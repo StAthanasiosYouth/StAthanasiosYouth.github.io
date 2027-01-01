@@ -168,8 +168,10 @@ test('sections: add, guard against deleting a used section, reorder', () => {
   state = plain(gs.apiMoveSection('events', -1));
   order = state.draft.sections.sort((a, b) => a.order - b.order).map(s => s.key);
   // a move writes the rows of «خبزنا اليومي» (65) and «حول كنيستنا» (75), the built-ins the site fills (owner 2026-12-03)
+  // and the Android app's card, right under the meeting (owner 2027-01-01)
   assert.ok(['bread', 'church'].every(k => order.includes(k)));
-  assert.deepEqual(order.filter(k => !['bread', 'church'].includes(k)).slice(7, 10), ['social', 'events', 'links']);
+  assert.deepEqual(order.slice(0, 2), ['meeting', 'app']);
+  assert.deepEqual(order.filter(k => !['bread', 'church', 'app'].includes(k)).slice(7, 10), ['social', 'events', 'links']);
   // built-in sections can be hidden, not deleted
   assert.throws(() => gs.apiDeleteSection('meeting'), /مينفعش يتمسح/);
   state = plain(gs.apiSetSectionEnabled('meeting', false));
@@ -201,9 +203,9 @@ test('«السبيشال» and the phone app\'s own order: only when chosen, cle
   let c = draft();
   for (const k of ['slides', 'appSlides', 'appLayout', 'cards']) assert.equal(c[k], undefined, k);
   const before = c.layout.map(s => s.key);
-  gs.apiSaveSettings({ 'home.slides': 'church:1,bread:0,l.your-voice-matters:1,church:0,<b>:1,app:1,s.trip:1', 'app.slides': 'events:0,bread:1', 'app.layout': 'news:1,voice:0,nope:1' });
+  gs.apiSaveSettings({ 'home.slides': 'church:1,bread:0,l.your-voice-matters:1,church:0,<b>:1,app:1', 'app.slides': 'events:0,bread:1', 'app.layout': 'news:1,voice:0,nope:1' });
   c = draft();
-  assert.deepEqual(c.slides, [{ key: 'church', on: true }, { key: 'bread', on: false }, { key: 'l.your-voice-matters', on: true }, { key: 's.trip', on: true }]);
+  assert.deepEqual(c.slides, [{ key: 'church', on: true }, { key: 'bread', on: false }, { key: 'l.your-voice-matters', on: true }, { key: 'app', on: true }]);
   assert.deepEqual(c.appSlides, [{ key: 'events', on: false }, { key: 'bread', on: true }]);
   assert.deepEqual(c.appLayout, [{ key: 'news', on: true }, { key: 'voice', on: false }]);
   assert.deepEqual(c.layout.map(s => s.key), before, 'the app\'s order leaves the site\'s alone');

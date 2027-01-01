@@ -1,0 +1,33 @@
+/* The way from the welcome to the app's page: one picture, drawn by both (assets/js/app/door.js). Its ground is the first light of
+   /app/ (main.js SKY), so that the page opens out of it. */
+@property --ground { syntax: '<number>'; inherits: true; initial-value: 1; }
+.adoor { --g: var(--gold-f6dfa4-rgb, var(--gold-f7dc9b-rgb)); --i: clamp(92px, 15vh, 148px); position: fixed; inset: 0; z-index: 90; overflow: hidden; direction: rtl; color: #f4f7fc; text-align: center; font-family: "Cairo", system-ui, sans-serif; cursor: progress; }
+.adoor__sky { position: absolute; left: 50%; top: 42%; width: 150vmax; height: 190vmax; margin: -95vmax -75vmax; border-radius: 75vmax 75vmax 0 0; will-change: transform;
+  background: radial-gradient(circle at 50% 50%, #3a2fb0, #0d4a9c 24%, #061436 52%); box-shadow: 0 0 0 1.2vmax rgb(var(--g)); }
+.adoor__phone { position: absolute; left: 50%; top: 42%; display: grid; grid-template-columns: repeat(3, 1fr); align-content: space-between; justify-items: center; width: calc(var(--i) * 2.5); height: calc(var(--i) * 3.9); margin: calc(var(--i) * -1.95) calc(var(--i) * -1.25);
+  padding: calc(var(--i) * .42) calc(var(--i) * .26) calc(var(--i) * .3); border-radius: calc(var(--i) * .42); background: linear-gradient(170deg, #123a70, #07193a 70%);
+  box-shadow: 0 0 0 2px rgba(var(--g), .85), 0 0 0 9px #030b1c, 0 0 0 10px rgba(var(--g), .3), 0 40px 80px -20px #01040e; }
+.adoor__phone::before { content: ""; position: absolute; top: calc(var(--i) * .13); left: 50%; width: calc(var(--i) * .52); height: calc(var(--i) * .13); translate: -50%; border-radius: 99px; background: #030b1c; }
+.adoor__phone i { width: calc(var(--i) * .44); aspect-ratio: 1; border-radius: 28%; background: rgb(255 255 255 / .1); }
+/* the two places behind the family's own icon */
+.adoor__phone i:is(:nth-of-type(5), :nth-of-type(8)) { visibility: hidden; }
+.adoor__phone b { position: absolute; left: 50%; top: 50%; width: var(--i); height: var(--i); margin: calc(var(--i) / -2); border-radius: 26%; box-shadow: 0 0 0 3px rgb(var(--g)); opacity: 0; }
+.adoor__icon { position: absolute; left: 50%; top: 42%; width: var(--i); height: var(--i); margin: calc(var(--i) / -2); will-change: transform; }
+.adoor__icon::before { content: ""; position: absolute; inset: 0; border-radius: 26%; opacity: var(--ground); background: radial-gradient(90% 80% at 50% 0%, #1a4c84, #0b2a4f 55%, #061a33); box-shadow: 0 0 0 1px rgba(var(--g), .55) inset, 0 24px 40px -14px rgb(0 0 0 / .85); }
+.adoor__icon img { position: relative; display: block; width: 84%; height: 84%; margin: 8%; border-radius: 50%; }
+.adoor__t { position: absolute; inset: auto 20px auto; top: calc(42% + var(--i) * 2.25); margin: 0; }
+.adoor__t b { display: block; font-size: clamp(1.5rem, 3.6vh, 2.3rem); font-weight: 800; line-height: 1.5; text-wrap: balance; }
+.adoor__t span { display: block; margin-top: 4px; font-size: clamp(1rem, 2.1vh, 1.25rem); line-height: 1.7; color: #cbd8ee; text-wrap: balance; }
+/* a phone on its side: the words beside the picture */
+@media (max-height: 520px) and (orientation: landscape) {
+  .adoor { --i: 17vh; }
+  .adoor :is(.adoor__phone, .adoor__icon) { left: 30%; top: 50%; }
+  .adoor__sky { left: 30%; top: 50%; }
+  .adoor__t { inset: 50% 6% auto 46%; translate: 0 -50%; }
+}
+
+/* on /app/ */
+[data-door] { display: none; }
+.arriving [data-door] { display: block; animation: adoor-gone .4s 7s forwards; }   /* should main.js never come, the page is not held */
+@keyframes adoor-gone { to { opacity: 0; visibility: hidden; } }
+.arriving .hero .icon { visibility: hidden; }

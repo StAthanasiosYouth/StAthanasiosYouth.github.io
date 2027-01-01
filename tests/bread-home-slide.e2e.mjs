@@ -171,27 +171,32 @@ test('«ترتيب الصفحة»: both sections where the admin put them; switc
   layoutPatch = null;
 });
 
-test('«السبيشال» (owner 2027-01-01): the admin\'s own list: which cards, in what order, with the picture and words he gave', async () => {
+test('«السبيشال» (owner 2027-01-01): the admin\'s own list: which cards, in what order, with the picture and words he gave; the app\'s card moves in the page', async () => {
   await set({ church: '1' });
   let want = null;
   layoutPatch = c => {
     const link = 'l.' + c.featured[0].id;
-    want = [link, 'bread'];
-    c.slides = [{ key: link, on: true }, { key: 'church', on: false }, { key: 'bread', on: true }];
+    want = [link, 'app', 'bread'];
+    c.slides = [{ key: link, on: true }, { key: 'app', on: true }, { key: 'church', on: false }, { key: 'bread', on: true }];
     for (const a of c.activities || []) c.slides.push({ key: 's.' + a.id, on: false });
     for (const l of c.featured.slice(1)) c.slides.push({ key: 'l.' + l.id, on: false });
     c.cards = { bread: { title: 'خبز النهارده', text: 'سطر من الأدمن', image: c.media?.[0] || { type: 'image', src: 'assets/img/og-image.png', thumb: 'assets/img/og-image.png', w: 1200, h: 630, alt: 'x' } } };
+    c.layout = c.layout.filter(s => s.key !== 'app');
+    c.layout.splice(c.layout.findIndex(s => s.key === 'location') + 1, 0, entry('app'));
   };
   let r = await home();
   assert.deepEqual(await r.page.$$eval('.s2-sugg__track > *', l => l.map(s => s.dataset.key)), want);
   assert.equal(r.dots, want.length);
   assert.deepEqual(await r.page.$eval('.br-slide', s => [s.querySelector('a').textContent, s.querySelector('.featured__text').textContent]), ['خبز النهارده', 'سطر من الأدمن']);
+  assert.equal(await r.page.$$eval('.appdoor', l => l.length), 1);
+  assert.ok(await r.page.evaluate(() => { const main = [...document.getElementById('main').children]; return main.indexOf(document.querySelector('.appdoor')) > main.findIndex(x => x.querySelector('#location-map')); }), 'the card stands where the admin put it');
   await done(r);
   // everything off, but one of the site's own: it stands alone
   const all = layoutPatch;
-  layoutPatch = c => { all(c); c.slides.forEach(s => { s.on = s.key === 'bread'; }); };
+  layoutPatch = c => { all(c); c.slides.forEach(s => { s.on = s.key === 'app'; }); c.homeOff = ['app']; c.layout = c.layout.filter(s => s.key !== 'app'); };
   r = await home();
-  assert.deepEqual(await r.page.$$eval('.s2-sugg__track > *', l => l.map(s => s.dataset.key)), ['bread']);
+  assert.deepEqual(await r.page.$$eval('.s2-sugg__track > *', l => l.map(s => s.dataset.key)), ['app']);
+  assert.equal(await r.page.$('.appdoor'), null, 'its card in the page is off');
   await done(r);
   layoutPatch = null;
 });

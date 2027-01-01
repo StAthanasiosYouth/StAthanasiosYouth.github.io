@@ -53,7 +53,7 @@ test('portalMe: sanitized; wallet/shop parts only with their features', () => {
 });
 
 test('labels: ledger kinds, requests, history', () => {
-  assert.deepEqual(M.KIND_LABELS, { competition: 'مسابقة', correction: 'تعديل نتيجة', manual: 'تعديل من الخدام', redeem: 'جايزة', refund: 'استرجاع' });
+  assert.deepEqual(M.KIND_LABELS, { competition: 'مسابقة', correction: 'تعديل نتيجة', manual: 'تعديل من الخدام', redeem: 'جايزة', spend: 'جايزة', refund: 'استرجاع' });
   assert.deepEqual(M.REDEMPTION_LABELS, { pending: 'مستني', approved: 'جاهزة للاستلام', fulfilled: 'اتسلمت', cancelled: 'اتلغت (النقاط رجعت)' });
   assert.equal(M.formatAmount(700), '+٧٠٠');
   assert.equal(M.formatAmount(-300), '−٣٠٠');

@@ -1,6 +1,6 @@
 {
   "schema": 3,
-  "revision": "f9da808301c2",
+  "revision": "95dbcb894abd",
   "publishedAt": "2026-10-08T09:00:00.000Z",
   "timezone": "Africa/Cairo",
   "site": {
@@ -292,6 +292,17 @@
       "key": "meeting",
       "kind": "meeting",
       "title": "ركن الاجتماع",
+      "subtitle": "",
+      "icon": "",
+      "theme": "",
+      "banner": null,
+      "visibleFrom": "",
+      "visibleUntil": ""
+    },
+    {
+      "key": "app",
+      "kind": "app",
+      "title": "تطبيق الأندرويد",
       "subtitle": "",
       "icon": "",
       "theme": "",

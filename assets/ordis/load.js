@@ -13,7 +13,7 @@
   'use strict';
   try {
     if (window.top !== window || window.__ordis) return;
-    if (/^\/admin(\/|$)/.test(location.pathname)) return;
+    if (/^\/(admin|app)(\/|$)/.test(location.pathname)) return;   // on /app/ he is the page's own guide (assets/js/app/main.js)
     if (navigator.webdriver && !/[?&]ordis=1\b/.test(location.search)) return;
   } catch (e) { return; }
   window.__ordis = true;

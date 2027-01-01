@@ -21,7 +21,7 @@ import { sectionBanner } from './hub.js';
 import { readSession, readFace } from './account/link.js';
 import { bookApiUrl } from './page/book-config.js';
 import { hasCompetitions } from './comp/listing.js';
-import { slideOn, anyChosen, settleSlides } from './slide.js';
+import { slideOn, anyChosen, settleSlides, cardOf } from './slide.js';
 
 const ROOT = new URL('../../', import.meta.url);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -306,6 +306,27 @@ function newsRail(section, items, nowStamp) {
 }
 
 
+/* ---------- the Android app's door (owner, 2027-01-01) ----------
+   For everyone already inside (the welcome's link is only for who comes in the first time): a card where «ترتيب الصفحة»
+   puts «تطبيق الأندرويد» (content older than it: under the meeting), a slide among the Suggestions (app/home-slide.js),
+   a quick link, and a place in «المزيد» (nav.js). All of them open /app/. */
+
+const APP_PAGE = new URL('app/', ROOT).href;
+
+function appDoor() {
+  const shot = name => h('span', { class: 'appdoor__ph' }, h('img', { src: new URL(`assets/img/app/${name}-s.webp`, ROOT).href, width: 360, height: 800, alt: '', loading: 'lazy', decoding: 'async' }));
+  const mine = cardOf('app');   // the admin's own picture and words
+  return h('section', { class: `widget appdoor${mine.image ? ' appdoor--own' : ''}`, 'data-area': 'app-door', 'data-wide': '', 'aria-labelledby': 'appdoor-t' },
+    mine.image ? sectionBanner({ banner: mine.image }) : null,
+    h('div', { class: 'appdoor__txt' },
+      h('h2', { class: 'appdoor__t', id: 'appdoor-t' }, mine.title || 'أسرتك بقت تطبيق'),
+      h('p', {}, mine.text || 'إشعارات وهو مقفول، وكود حضورك من غير نت، والأسرة على شاشة موبايلك.'),
+      h('a', { class: 'btn btn--primary stretched', href: APP_PAGE }, iconNode('download'), 'شوف التطبيق وحمّله'),
+      h('small', {}, 'للأندرويد، ومجاني')),
+    mine.image ? null : h('div', { class: 'appdoor__art', 'aria-hidden': 'true' }, shot('events'), shot('home'), shot('bread')));
+}
+
+
 /* ---------- the two guides, at the end of the page (Stage 02) ----------
    «اتعرّف على موقع الأسرة»: the home's picture guide (guide/guides/home.js), the whole site in posters and logos.
    «خد جولة في الصفحة»: the spotlight tour (tour/), on this page itself. Both any time, never instead of each other. */
@@ -366,6 +387,7 @@ export function arrangeHome(flow, footer, { content, nowStamp, news }) {
   const mapEl = location && location.el.querySelector('#location-map');
   const member = signedIn();
   const chips = [
+    chip('download', 'تطبيق الأسرة', APP_PAGE),
     meeting ? chip('calendar', 'الاجتماع الجاي', meeting.el) : null,
     mapEl ? chip('map', 'مكان الاجتماع', location.el) : null,
     // site redesign W5: «المسابقات» opens /competitions/ while it has a competition (open, coming or just ended)
@@ -404,6 +426,8 @@ export function arrangeHome(flow, footer, { content, nowStamp, news }) {
   addEventListener('storage', resync);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resync(); });
   if (side.children.length) out.push(side);
+  // content from before «تطبيق الأندرويد» was in the admin's order
+  if (!flow.some(f => f.kind === 'app') && !(content.homeOff || []).includes('app') && !(content.layout || []).some(s => s.key === 'app')) out.push(appDoor());
   // no Suggestions: the quick links still lead the page
   if (!sugg && chips.some(Boolean)) out.unshift(h('nav', { class: 's2-chips s2-chips--alone', 'aria-label': 'اختصارات' }, chips));
 
@@ -411,6 +435,7 @@ export function arrangeHome(flow, footer, { content, nowStamp, news }) {
   let people = null;
   for (const item of flow) {
     if (item.kind === 'featured' || item.kind === 'meeting') continue;
+    if (item.kind === 'app') { out.push(appDoor()); continue; }
     if (item.kind === 'items' && item.section && item.section.key === 'activities') {
       const list = visibleItems(content, 'activities', nowStamp);
       out.push(tabIcon(list.length ? adopt(eventsSection(item.section, list, nowStamp, content.partners), item.el) : item.el, item.section?.icon));
@@ -458,7 +483,9 @@ export function startHome(main) {
   // «خبزنا اليومي»: its slide where the admin put it (after the church's), only while the section is open (bread/gate.js)
   // and its own section where «ترتيب الصفحة» put it (bread/home-slide.js), with or without the Suggestions
   const bread = import('./bread/home-slide.js').then(m => m.placeSlide(main, church)).catch(error => console.warn(error));
-  if (sugg) Promise.allSettled([church, bread]).then(() => { if (!sugg.isConnected) return; if (settleSlides(main)) turnSlides(sugg); else clearInterval(slideTimer); });
+  // the Android app's slide, after those two are in
+  const app = Promise.allSettled([church, bread]).then(() => import('./app/home-slide.js')).then(m => m.placeSlide(main)).catch(error => console.warn(error));
+  if (sugg) app.then(() => { if (!sugg.isConnected) return; if (settleSlides(main)) turnSlides(sugg); else clearInterval(slideTimer); });
   else clearInterval(slideTimer);
 
   // «خبزنا اليومي»: its card beside the greeting, unless the admin turned it off (bread/gate.js, bread.card)

@@ -1080,6 +1080,7 @@ export function renderPage(content, clock, actions, { animate = false } = {}) {
       // filled by the site itself while their own switches are on: a place holder where the admin put them
       case 'bread':
       case 'church':
+      case 'app':
         add(h('div', { class: 'home-slot', 'data-slot': section.kind, hidden: true }), section.kind, null);
         break;
 

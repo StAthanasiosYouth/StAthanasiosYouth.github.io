@@ -7198,7 +7198,9 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     share: { label: 'شارك الصفحة', icon: 'share', bannerHint: 'بيظهر فوق «شارك الصفحة»' },
     // owner 2026-12-03: the two sections the site fills itself, each while its own switch is on («خبزنا اليومي ← الإعدادات»)
     bread: { label: 'خبزنا اليومي', icon: 'book', own: true },
-    church: { label: 'حول كنيستنا', icon: 'church', own: true }
+    church: { label: 'حول كنيستنا', icon: 'church', own: true },
+    // owner 2027-01-01: the Android app's card on the site's home
+    app: { label: 'تطبيق الأندرويد', icon: 'mobile', own: true }
   };
 
   A.KIND_INFO = KIND_INFO;
@@ -7222,7 +7224,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       case 'links': return d.links.filter(function (l) { return !bool(l.featured) && l.section === s.key && on(l); }).length;
       case 'contacts': return d.contacts.filter(function (c) { return c.kind !== 'support' && on(c); }).length;
       case 'support': return d.contacts.filter(function (c) { return c.kind === 'support' && on(c); }).length;
-      case 'bread': case 'church': return 1;   // filled by the site while their own switches are on
+      case 'bread': case 'church': case 'app': return 1;   // filled by the site while their own switches are on
       default: return 1;
     }
 
@@ -7281,7 +7283,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
      the site's list (Settings home.slides) and the phone app's (app.slides) are apart, what is in a card is one. */
   var OWN = {
     bread: { title: 'خبزنا اليومي', img: 'assets/img/bread/home-slide-640.webp' },
-    church: { title: 'تاريخ وحكاية كنيستنا', img: 'assets/media/our-church/cover-church-1280.webp' }
+    church: { title: 'تاريخ وحكاية كنيستنا', img: 'assets/media/our-church/cover-church-1280.webp' },
+    app: { title: 'أسرتك بقت تطبيق', img: 'assets/img/app/home-slide-640.webp' }
   };
 
   A.ownCard = function (key) { return OWN[key] || null; };
@@ -7325,7 +7328,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var services = cards('services', 'من «خدماتنا»', false), acts = cards('activities', 'من «الفعاليات»', true);
     // the first order of each, as they show before anything is saved (slide.js, mobile/lib/screens/home.dart)
     if (app) return [{ key: 'events', title: 'الفعاليات الجاية', what: 'أقرب فعاليتين، بتتغيّر لوحدها', icon: 'calendar' }].concat(services, [own('bread'), own('church')], links, acts);
-    var bread = own('bread'), was = open.slide || 'first', rest = [own('church')];
+    var bread = own('bread'), was = open.slide || 'first', rest = [own('church'), own('app')];
     bread.off = was === 'off';
     return was === 'last' ? rest.concat(links, services, acts, [bread]) : was === 'after' ? rest.concat(links, [bread], services, acts) : [bread].concat(rest, links, services, acts);
   }
@@ -7495,7 +7498,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var count = sectionCount(s);
     var enabled = bool(s.enabled);
     // «خبزنا اليومي» / «حول كنيستنا» (2026-12-03): their row is written on the first move / switch (ensureBuiltinRows_)
-    var locked = s.virtual && s.kind !== 'bread' && s.kind !== 'church';
+    var locked = s.virtual && s.kind !== 'bread' && s.kind !== 'church' && s.kind !== 'app';
     var v = A.visibility(enabled, s.visibleFrom, s.visibleUntil);
     var timed = !!(s.visibleFrom || s.visibleUntil);
     var empty = enabled && count === 0;

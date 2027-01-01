@@ -24,6 +24,7 @@ export const KIND_LABELS = {
   correction: 'تعديل نتيجة',
   manual: 'تعديل من الخدام',
   redeem: 'جايزة',
+  spend: 'جايزة',
   refund: 'استرجاع'
 };
 

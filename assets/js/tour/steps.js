@@ -17,7 +17,7 @@
  *   since    the tour's version that added the step (plan.js news)
  *
  * Steps whose element isn't there and have no stand-in are left out. Nothing here is built before it ships:
- * «الألعاب» says «قريبًا» while its corner has no game, and the apps are not mentioned until they exist. Ordis has his
+ * «الألعاب» says «قريبًا» while its corner has no game, and the Android app has its step since its page opened (8). Ordis has his
  * own step (since 2): what he is today, a companion; his chat is not mentioned until it exists (Stage 04B).
  * Rule: docs/USER-GUIDES.md.
  */
@@ -253,6 +253,14 @@ export const STEPS = [
       : 'الرحلات والمؤتمرات والفعاليات بتظهر هنا أول ما تتعلن. ادخل أي واحدة تشوف تفاصيلها، واحجز مكانك وقت ما الحجز يفتح.'),
     go: (ctx, demo) => (demo ? '' : 'صفحة الفعالية والحجز'),
     note: (ctx, demo) => (demo ? 'ده مثال توضيحي بس، مش حجز مفتوح.' : '')
+  },
+  {
+    key: 'android', group: 'page', icon: 'download', since: 8,
+    find: () => pick('#main [data-area="app-door"]'),
+    kicker: 'جديد',
+    title: 'أسرتك بقت تطبيق',
+    text: 'تطبيق الأسرة للأندرويد: بيبعتلك إشعارات وهو مقفول، وكود حضورك بيفتح من غير نت. دوس هنا تشوفه وتحمّله.',
+    go: 'صفحة التطبيق'
   },
   {
     key: 'news', group: 'page', icon: 'megaphone',

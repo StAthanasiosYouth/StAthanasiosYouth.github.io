@@ -23,6 +23,8 @@
  *    from the keyboard. Nothing in the intro can be selected or highlighted.
  *  - «اعمل حساب» / «ادخل الموقع» fade the music out and open their short guide over the welcome (guide/guides/join.js,
  *    home.js); its end (or «تخطّي») completes the path: the site rises under it, or the account page opens.
+ *  - Under them, «حمّل تطبيق الأسرة للأندرويد» opens /app/ (owner, 2027-01-01). It completes nothing: Back returns to the
+ *    welcome, its two buttons still to choose from. The logo leads the way there (app/door.js).
  *  - A refresh on the welcome or in its guide returns there (<html data-intro-at>, intro.js), without the intro.
  */
 
@@ -54,6 +56,16 @@ function sheet() {
     link.addEventListener('load', resolve, { once: true });
     link.addEventListener('error', resolve, { once: true });
     document.head.append(link);
+  });
+}
+
+/* what the way to the app's page is drawn with, and the page itself, asked for while the logo is on its way */
+function doorSheet() {
+  return new Promise(resolve => {
+    const link = (rel, path) => Object.assign(document.createElement('link'), { rel, href: asset(path) });
+    const css = link('stylesheet', 'assets/css/app-door.css');
+    css.onload = css.onerror = resolve;
+    document.head.append(css, link('prefetch', 'app/'), link('prefetch', 'assets/css/app.css'), link('prefetch', 'assets/js/app/main.js'));
   });
 }
 
@@ -91,7 +103,7 @@ function markup() {
   <p class="ic__sub">لخدمة شعب كنيستها الحبيبة في سفاجا</p>
   <p class="ic__slogan">كل اللي يخص اجتماعنا… في مكان واحد</p>
   <p class="ic__welcome">مرحبًا بك في تطبيق <b>أسرة البابا أثناسيوس</b> لخدمة شعب سفاجا</p>
-  <div class="ic__cta"><p><b>اعمل حسابك في دقيقة</b><span class="ic__cta-more">علشان تتابع حجوزاتك ونقطك والمسابقات، ويوصلك كل جديد.</span></p><div class="ic__row"><a class="is-main" href="${asset('account/')}">اعمل حساب</a><button type="button" data-enter>ادخل الموقع</button></div></div>
+  <div class="ic__cta"><p><b>اعمل حسابك في دقيقة</b><span class="ic__cta-more">علشان تتابع حجوزاتك ونقطك والمسابقات، ويوصلك كل جديد.</span></p><div class="ic__row"><a class="is-main" href="${asset('account/')}">اعمل حساب</a><button type="button" data-enter>ادخل الموقع</button></div><a class="ic__app" href="${asset('app/')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14"/></svg>حمّل تطبيق الأسرة للأندرويد</a></div>
 </div></div>
 <span class="ic__dawn" aria-hidden="true"></span>
 <div class="ic__gate">
@@ -423,6 +435,23 @@ export function playCardIntro({ onEnd } = {}) {
     const plain = e => !(e.ctrlKey || e.metaKey || e.shiftKey || e.button > 0);
     $('.ic__cta a.is-main').addEventListener('click', e => { if (!plain(e)) return; e.preventDefault(); choose('account'); });
     $('[data-enter]').addEventListener('click', () => choose('site'));
+    /* the app's page: the logo goes ahead and the page opens on the same picture. Whatever fails, the link still leads there */
+    $('.ic__app').addEventListener('click', e => {
+      if (!plain(e)) return;
+      e.preventDefault();
+      if (choosing) return;
+      choosing = true;
+      const to = e.currentTarget.href;
+      fadeMusic(0.5);
+      fadeVoice();
+      if (sound) sound.silence();
+      Promise.all([import('./app/door.js'), doorSheet()]).then(([{ leave }]) => {
+        const { back, ready } = leave(root, $('.ic__logo img'), asset('assets/img/logo-512.png'));
+        // Back, from a page the browser kept: the welcome as it was left
+        addEventListener('pageshow', () => { back(); choosing = false; }, { once: true });
+        return ready;
+      }).catch(() => {}).then(() => { location.href = to; });
+    });
 
     /* the music leaves softly (a choice, the end): 1.6 s, never a cut; once */
     fadeMusic = (k = 0.45) => {
