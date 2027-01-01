@@ -89,6 +89,7 @@ import { shopRedeem, shopCancel, adminStoreItems, adminStoreItemSave, adminStore
 import { accountSummary } from './account/summary.js';
 import { adminParticipantMessage, adminMessagePreview, accountMessages, accountMessagesSeen } from './account/messages.js';
 import { appCode, appRedeem } from './account/handoff.js';
+import { accountGoogle } from './account/google.js';
 import {
   accountAttendance, attendanceLook, attendanceRecord, attendanceUndo, attendancePeople, attendanceFace,
   adminAttendance, adminAttendanceAdd, adminAttendanceRemove, adminAttendancePoints, adminAttendanceSettings
@@ -433,6 +434,7 @@ export const ROUTES = [
   // Phase 5 — youth accounts (account/routes.js, docs/YOUTH-ACCOUNTS-PLAN.md): off until accounts_mode = 'on'
   { method: 'GET', path: '/v1/account/config', auth: 'public', handler: accountConfig },
   { method: 'POST', path: '/v1/account/signin', auth: 'public', maxBytes: 8 * 1024, handler: accountSignin },
+  { method: 'POST', path: '/v1/account/google', auth: 'public', maxBytes: 8 * 1024, handler: accountGoogle },
   // the Android app's sign-in from the site's (account/handoff.js)
   { method: 'POST', path: '/v1/account/app/code', auth: 'public', maxBytes: 1024, handler: appCode },
   { method: 'POST', path: '/v1/account/app/redeem', auth: 'public', maxBytes: 1024, handler: appRedeem },

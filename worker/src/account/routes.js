@@ -90,7 +90,7 @@ async function peek(ctx, bucket, who, windowS, nowMs = Date.now()) {
 
 const failHit = async (ctx, bucket, who, max, windowS) => hit(ctx.env.DB, bucket + ':' + await pseudonym(ctx.env, who || 'unknown'), max, windowS);
 
-const findByCanon = (db, canon) => retry(() => db.prepare("SELECT * FROM participants WHERE email_canon = ? AND status <> 'deleted'").bind(canon).first());
+export const findByCanon = (db, canon) => retry(() => db.prepare("SELECT * FROM participants WHERE email_canon = ? AND status <> 'deleted'").bind(canon).first());
 
 /* the member's site colour («لون الموقع», site redesign W2): the ids of assets/js/look.js; none kept = gold */
 export const TINTS = ['gold', 'sea', 'emerald', 'rose', 'ember', 'violet', 'silver'];
@@ -116,7 +116,7 @@ export function accountViewOf(account, settings, now = Date.now()) {
   };
 }
 
-const invalid = (field, message) => new ApiError('invalid', field, { field, message });
+export const invalid = (field, message) => new ApiError('invalid', field, { field, message });
 
 function emailOf(body) {
   const email = cleanEmail(body.email);
@@ -130,6 +130,8 @@ export async function accountConfig(ctx) {
   return {
     mode: settings.accounts_mode === 'on' && configured(ctx.env) ? 'on' : 'off',
     turnstile: turnstileSiteKey(ctx.env),
+    // «كمّل بحساب Google» (google.js): public by nature, the page draws the button with it
+    google: ctx.env.GOOGLE_MEMBER_CLIENT_ID || '',
     support: { name: SUPPORT_NAME, whatsapp: SUPPORT_WHATSAPP, phone: SUPPORT_PHONE, email: SUPPORT_EMAIL, ...(supportOf(settings) || {}) }
   };
 }
@@ -290,7 +292,7 @@ function wrongCode(triesAfter) {
   return new ApiError('otp_bad', 'wrong', { left, message: 'الكود غلط، فاضل لك ' + String(left).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) + ' محاولات.' });
 }
 
-const uniqueField = err => {
+export const uniqueField = err => {
   const m = String(err && err.message);
   if (!/UNIQUE/i.test(m)) return '';
   return /email_canon|participants_email/.test(m) ? 'email' : /phone_norm|participants_phone/.test(m) ? 'phone' : '';
@@ -501,6 +503,29 @@ export async function accountForgot(ctx) {
   });
 }
 
+/* the owner of the address is proven (a code: 'otp', or 'google'): a new password, and every older session ends */
+export async function issuePassword(ctx, account, via, now) {
+  const db = ctx.env.DB;
+  const password = generatePassword();
+  const version = account.pw_version + 1;
+  // §6.5: the first recovery on an admin-entered email proves the mailbox, and is told: to it, and to the Primary Admin
+  const firstRecovery = account.email_verified_via === 'admin';
+  await retry(async () => db.batch([
+    ...(firstRecovery ? [
+      db.prepare("UPDATE participants SET email_verified_via = ? WHERE id = ?").bind(via, account.id),
+      memberEmailStmt(db, { kind: 'acct.rec1', participantId: account.id, dedupeKey: 'acct:rec1:' + account.id, now }),
+      activityStmt(db, { at: now, actor: 'account', action: 'account.recovery.first', entityType: 'participant', entityId: account.id, severity: 'critical', summary: 'أول استرجاع بإيميل دخّله أدمن' })
+    ] : []),
+    db.prepare("UPDATE participants SET pw_hash = ?, pw_enc = ?, pw_version = ?, pw_issued_at = ?, pw_issued_by = 'reset', updated_at = ?, version = version + 1 WHERE id = ?")
+      .bind(await passwordHash(ctx.env, password), await passwordEncrypt(ctx.env, account.id, version, password), version, now, now, account.id),
+    revokeAllStmt(db, account.id, now),
+    db.prepare("DELETE FROM otp_codes WHERE participant_id = ? AND purpose = 'recover'").bind(account.id),
+    db.prepare('INSERT INTO participant_audit (id, participant_id, at, actor, action) VALUES (?, ?, ?, ?, ?)').bind(randomId('pa-', 8), account.id, now, 'self', 'password.reset.self'),
+    activityStmt(db, { at: now, actor: 'account', action: 'account.password.reset', entityType: 'participant', entityId: account.id, summary: via === 'google' ? 'باسورد جديد بحساب جوجل' : 'باسورد جديد بكود الاسترجاع' })
+  ]));
+  return { email: account.email, password, firstName: firstName(account.name) };
+}
+
 /*
  * POST /v1/account/forgot/verify { email, code } → { email, password }
  * A right code issues a new password: pw_version + 1 ends every session on every device.
@@ -531,23 +556,6 @@ export async function accountForgotVerify(ctx) {
       const row = await retry(() => db.prepare("UPDATE otp_codes SET tries = tries + 1 WHERE participant_id = ? AND purpose = 'recover' RETURNING tries").bind(account.id).first());
       throw wrongCode(row ? row.tries : MAX_TRIES);
     }
-    const password = generatePassword();
-    const version = account.pw_version + 1;
-    // §6.5: the first recovery on an admin-entered email proves the mailbox, and is told: to it, and to the Primary Admin
-    const firstRecovery = account.email_verified_via === 'admin';
-    await retry(async () => db.batch([
-      ...(firstRecovery ? [
-        db.prepare("UPDATE participants SET email_verified_via = 'otp' WHERE id = ?").bind(account.id),
-        memberEmailStmt(db, { kind: 'acct.rec1', participantId: account.id, dedupeKey: 'acct:rec1:' + account.id, now }),
-        activityStmt(db, { at: now, actor: 'account', action: 'account.recovery.first', entityType: 'participant', entityId: account.id, severity: 'critical', summary: 'أول استرجاع بإيميل دخّله أدمن' })
-      ] : []),
-      db.prepare("UPDATE participants SET pw_hash = ?, pw_enc = ?, pw_version = ?, pw_issued_at = ?, pw_issued_by = 'reset', updated_at = ?, version = version + 1 WHERE id = ?")
-        .bind(await passwordHash(ctx.env, password), await passwordEncrypt(ctx.env, account.id, version, password), version, now, now, account.id),
-      revokeAllStmt(db, account.id, now),
-      db.prepare("DELETE FROM otp_codes WHERE participant_id = ? AND purpose = 'recover'").bind(account.id),
-      db.prepare('INSERT INTO participant_audit (id, participant_id, at, actor, action) VALUES (?, ?, ?, ?, ?)').bind(randomId('pa-', 8), account.id, now, 'self', 'password.reset.self'),
-      activityStmt(db, { at: now, actor: 'account', action: 'account.password.reset', entityType: 'participant', entityId: account.id, summary: 'باسورد جديد بكود الاسترجاع' })
-    ]));
-    return { email: account.email, password, firstName: firstName(account.name) };
+    return issuePassword(ctx, account, 'otp', now);
   });
 }

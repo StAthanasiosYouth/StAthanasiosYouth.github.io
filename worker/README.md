@@ -37,6 +37,7 @@ All resources live in Cloudflare account `menazakmena@gmail.com` (workers.dev su
 | `ENVIRONMENT` | `production` or `staging` |
 | `ALLOWED_ORIGINS` | CORS allowlist: the site only, plus localhost on staging |
 | `GOOGLE_CLIENT_ID` | the admin's OAuth client, the same one as `admin/config.js` |
+| `GOOGLE_MEMBER_CLIENT_ID` | the members' OAuth client, «أسرة البابا أثناسيوس», in a Google project of its own (src/account/google.js). Empty: the page shows no Google button |
 
 ### Secrets (never in git; `wrangler secret put NAME [--env staging]`)
 

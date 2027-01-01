@@ -5,6 +5,7 @@ import { resetAuthCaches, GOOGLE_JWKS_URL } from '../src/lib/auth.js';
 import { migratedDb } from './d1-sqlite.mjs';
 
 export const CLIENT_ID = 'test-client.apps.googleusercontent.com';
+export const MEMBER_CLIENT_ID = 'member-client.apps.googleusercontent.com';
 export const ORIGIN = 'https://stathanasiosyouth.github.io';
 
 const enc = new TextEncoder();
@@ -31,6 +32,26 @@ export async function fakeGoogle() {
       if (url !== GOOGLE_JWKS_URL) throw new Error('unexpected fetch ' + url);
       jwksCalls++;
       return new Response(JSON.stringify({ keys: [{ ...jwk, kid, alg: 'RS256', use: 'sig' }] }), { headers: { 'cache-control': 'public, max-age=20000' } });
+    }
+  };
+}
+
+/* Google's two answers about an access token (account/google.js): token({ email, … }) makes one, fetch answers for it */
+export function fakeGoogleTokens() {
+  const people = new Map();
+  return {
+    token(person) {
+      const t = 'ya29.test-' + String(people.size).padStart(20, '0');
+      people.set(t, { aud: MEMBER_CLIENT_ID, sub: '1', expires_in: 3599, email_verified: true, ...person });
+      return t;
+    },
+    fetch: async (url, init = {}) => {
+      const u = new URL(url);
+      const info = u.href.startsWith('https://oauth2.googleapis.com/tokeninfo?');
+      if (!info && u.href !== 'https://openidconnect.googleapis.com/v1/userinfo') throw new Error('unexpected fetch ' + url);
+      const p = people.get(info ? u.searchParams.get('access_token') : init.headers.authorization.slice(7));
+      if (!p) return Response.json({ error: 'invalid_token' }, { status: info ? 400 : 401 });
+      return Response.json(info ? { aud: p.aud, sub: p.sub, expires_in: String(p.expires_in) } : { sub: p.otherSub || p.sub, email: p.email, email_verified: p.email_verified, name: p.name, hd: p.hd });
     }
   };
 }
@@ -95,7 +116,7 @@ export function harness({ env: extra = {} } = {}) {
   const db = migratedDb();
   const sent = [];
   const env = {
-    ENVIRONMENT: 'test', ALLOWED_ORIGINS: ORIGIN, GOOGLE_CLIENT_ID: CLIENT_ID, LOG_SALT: 'salt', ADMIN_EMAILS: 'admin@example.com',
+    ENVIRONMENT: 'test', ALLOWED_ORIGINS: ORIGIN, GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_MEMBER_CLIENT_ID: MEMBER_CLIENT_ID, LOG_SALT: 'salt', ADMIN_EMAILS: 'admin@example.com',
     DB: db, JOBS: { sent, send: async m => { sent.push(m); } }, KICK_VIA_QUEUE: '1', PROOFS: fakeR2(), SYNC_SECRET: 'sync-test-secret', ...extra
   };
   const waits = [];
