@@ -2270,7 +2270,7 @@ var SITEMAP_IMAGES = {
   'daily-bread/': ['assets/img/bread/logo-b-512.webp', 'assets/img/bread/church-logo-512.webp'],
   'competitions/': ['assets/img/games-logo-960.webp']
 };
-var SITEMAP_FIXED_PATHS = ['','about/', 'events/', 'services/', 'news/', 'about-site/', 'privacy/', 'terms/', 'daily-bread/', 'your-voice-matters/', 'our-church/'];
+var SITEMAP_FIXED_PATHS = ['','about/', 'events/', 'services/', 'news/', 'about-site/', 'privacy/', 'terms/', 'daily-bread/', 'your-voice-matters/', 'our-church/', 'app/'];
 
 function siteSitemapXml_(content, siteUrl) {
 

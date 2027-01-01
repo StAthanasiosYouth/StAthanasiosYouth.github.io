@@ -65,7 +65,7 @@ async function world({ key = true } = {}) {
   return { h, set, device, jobs, drain, sendRow };
 }
 
-test('the message model: one shape, the web gets data only, a native app its own block; links are paths', () => {
+test('the message model: one shape, the web and the Android app get data only, iOS its own block; links are paths', () => {
   const m = model({ kind: 'public', id: 'n1', title: '  اجتماع   الجمعة ', body: 'تعالوا', url: '/events/trip/', tag: 'n-n1', image: '/media/a.webp', badge: 2, group: 'events' });
   assert.deepEqual(m, { kind: 'public', id: 'n1', title: 'اجتماع الجمعة', body: 'تعالوا', url: '/events/trip/', tag: 'n-n1', image: '/media/a.webp', badge: 2, group: 'events' });
   assert.equal(model({ title: '' }), null);
@@ -78,7 +78,8 @@ test('the message model: one shape, the web gets data only, a native app its own
   assert.equal(web.data.badge, '2', 'data values are strings');
   assert.equal(web.webpush.headers.TTL, '3600');
   const android = fcmMessage({ token: 't', platform: 'android' }, m, 3600);
-  assert.deepEqual([android.android.ttl, android.android.notification.channel_id, android.android.notification.notification_count, android.data.url], ['3600s', 'events', 2, '/events/trip/']);
+  assert.deepEqual([android.android, android.data], [{ priority: 'HIGH', ttl: '3600s' }, web.data], 'the app draws it itself: data only, and it wakes the phone');
+  assert.equal(fcmMessage({ token: 't', platform: 'android' }, { ...m, group: 'occ' }, 60).android.priority, 'NORMAL', 'the phone\'s own clock rings these');
   const ios = fcmMessage({ token: 't', platform: 'ios' }, m, 60, 1000000);
   assert.deepEqual([ios.apns.payload.aps.badge, ios.apns.payload.aps['thread-id'], ios.apns.headers['apns-expiration']], [2, 'events', String(1000 + 60)]);
 });
@@ -351,7 +352,7 @@ test('Phase 6 Step 4d: a Firebase Installation ID registers like a token and is 
   assert.equal(fcmMessage({ token: tok(1), platform: 'web' }, m, 60).token, tok(1));
   const urgent = model({ title: 'x', urgent: true });
   assert.equal(fcmMessage({ token: tok(1), platform: 'android' }, urgent, 60).android.priority, 'HIGH');
-  assert.equal(fcmMessage({ token: tok(1), platform: 'android' }, m, 60).android.priority, 'NORMAL');
+  assert.equal(fcmMessage({ token: tok(1), platform: 'android' }, m, 60).android.priority, 'HIGH');
   assert.equal(fcmMessage({ token: tok(1), platform: 'ios' }, urgent, 60).apns.headers['apns-priority'], '10');
   assert.equal(fcmMessage({ token: tok(1), platform: 'web' }, urgent, 60).data.urgent, undefined, 'not a data field');
   assert.equal(classify(400, { error: { message: 'The provided Firebase Installation ID is not valid' } }), 'dead');

@@ -109,6 +109,8 @@ export function model(m) {
   return out;
 }
 
+const OWN_CLOCK = ['bread', 'occ', 'feast'];
+
 /* one device ({ token, platform }) + the model → FCM's `message` */
 export function fcmMessage(device, m, ttl, now = Date.now()) {
   const data = {};
@@ -116,8 +118,10 @@ export function fcmMessage(device, m, ttl, now = Date.now()) {
   const message = FID.test(device.token) ? { fid: device.token, data } : { token: device.token, data };
   if (device.platform === 'android') {
     message.android = {
-      priority: m.urgent ? 'HIGH' : 'NORMAL', ttl: ttl + 's', collapse_key: m.tag,
-      notification: { title: m.title, body: m.body, tag: m.tag, ...(m.group ? { channel_id: m.group } : {}), ...(m.badge != null ? { notification_count: m.badge } : {}), ...(m.image ? { image: m.image } : {}) }
+      // the app draws it itself (mobile Push.kt): its sender's logo, its picture, its page. HIGH wakes a sleeping phone for
+      // it; the ones the phone mostly rings by its own clock, and then leaves out, are NORMAL: Google slows an app whose
+      // HIGH messages show nothing. No collapse_key: a phone that was off keeps four of them at most
+      priority: !m.urgent && OWN_CLOCK.includes(m.group) ? 'NORMAL' : 'HIGH', ttl: ttl + 's'
     };
   } else if (device.platform === 'ios') {
     message.apns = {

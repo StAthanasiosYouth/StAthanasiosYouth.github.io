@@ -41,7 +41,7 @@ var ICON_NAMES = [
  * item sections ("items": competitions, activities...). A section can be
  * switched off or scheduled; switched off, nothing inside it is published.
  */
-var SECTION_KINDS = ['meeting', 'featured', 'news', 'games', 'items', 'location', 'links', 'contacts', 'support', 'share', 'bread', 'church'];
+var SECTION_KINDS = ['meeting', 'featured', 'news', 'games', 'items', 'location', 'links', 'contacts', 'support', 'share', 'bread', 'church', 'app'];
 
 /* what a link may open first: '' (auto), 'none', or a key of PLATFORMS
    (Platforms.gs, generated from assets/js/platforms.js). A function, not a
@@ -54,11 +54,11 @@ function linkExperiences_() {
 
 /* the cards the site fills itself: in «ترتيب الصفحة», among the Suggestions, and their picture and words are the admin's
    (the section's banner, title and line; owner 2027-01-01) */
-var OWN_CARDS = ['bread', 'church'];
+var OWN_CARDS = ['bread', 'church', 'app'];
 
 /* a card of the Suggestions («السبيشال», Settings home.slides for the site, app.slides for the phone app): one of the
    above, 'events' (the app: what comes next, by itself), 'l.<a featured link>' or 's.<a service or an activity>' */
-var SLIDE_KEY = /^(?:bread|church|events|[ls]\.[a-z0-9][a-z0-9-]{0,60})$/;
+var SLIDE_KEY = /^(?:bread|church|app|events|[ls]\.[a-z0-9][a-z0-9-]{0,60})$/;
 
 /* the sections of the phone app's own home, in its first order (mobile/lib/screens/home.dart); Settings app.layout keeps
    the admin's: 'bread:1,voice:0,…'. Empty = the app follows the site's order */
@@ -72,6 +72,8 @@ var SECTION_SURFACES = ['glass', 'dark', 'filled', 'none'];
 /* today's page order; link groups sit between "before" and "after" */
 var BUILTIN_SECTIONS = [
   { key: 'meeting', kind: 'meeting', title: 'ركن الاجتماع', place: 'before' },
+  // owner 2027-01-01: the card of the Android app (assets/js/home.js appDoor), right under the meeting until it is moved
+  { key: 'app', kind: 'app', title: 'تطبيق الأندرويد', place: 'before', under: 'meeting', lazy: true },
   { key: 'featured', kind: 'featured', title: 'الروابط المميزة', place: 'before' },
   { key: 'news', kind: 'news', title: 'جديد الأسرة', place: 'before' },
   { key: 'games', kind: 'games', title: 'تحديات وألعاب', place: 'before' },
@@ -1233,7 +1235,7 @@ function buildPublicContent(draft, options) {
     if (order.length) content[pair[0]] = order;
   });
 
-  // «خبزنا اليومي» and «حول كنيستنا»: the picture and the words the admin gave them, in the Suggestions
+  // «خبزنا اليومي», «حول كنيستنا» and the app's card: the picture and the words the admin gave them, in the Suggestions
   // and in their own section, on the site and in the app alike
   var cards = {};
   OWN_CARDS.forEach(function (k) {
@@ -1385,7 +1387,7 @@ function builtinOrder_(key, firstLinks, lastLinks) {
     return own.order;
   }
 
-  var before = BUILTIN_SECTIONS.filter(function (b) { return b.place === 'before' && b.order === undefined; }).map(function (b) { return b.key; });
+  var before = BUILTIN_SECTIONS.filter(function (b) { return b.place === 'before' && b.order === undefined && !b.under; }).map(function (b) { return b.key; });
   var after = BUILTIN_SECTIONS.filter(function (b) { return b.place === 'after'; }).map(function (b) { return b.key; });
   var i = before.indexOf(key);
 
@@ -1531,7 +1533,7 @@ function resolveLayout_(rows, setting, error, limited) {
       enabled: b.key === 'meeting' ? contentBool_(setting('meeting.enabled')) : true,
       visibleFrom: '',
       visibleUntil: '',
-      order: builtinOrder_(b.key, firstLinks, lastLinks),
+      order: b.under ? Math.round((Number(byKey[b.under].order || 0) + 0.05) * 100) / 100 : builtinOrder_(b.key, firstLinks, lastLinks),
       index: 10000 + i,
       virtual: true
     };

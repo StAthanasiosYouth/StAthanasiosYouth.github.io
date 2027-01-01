@@ -378,6 +378,9 @@ test('rude words are whole words; the app card needs no account', async () => {
   for (const x of ['الكلب بتاعي اسمه ركس', 'عايز أعرف الحجز', 'كسبت المسابقة', 'نيكولا جه']) assert.equal(rude(x), false, x);
   const { cardsOf } = await import('../src/ordis/mine.js');
   assert.equal(cardsOf('دوس هنا ⟦card:app⟧', {}).cards[0].kind, 'app');
+  // asked from inside the Android app, he says they are already in it
+  const inApp = app => systemPrompt({ site: 'x', page: '/', who: null, today: '2026-12-29', app });
+  assert.ok(inApp(true).includes('من جوه تطبيق الأسرة على موبايله') && !inApp(false).includes('من جوه تطبيق الأسرة على موبايله'));
   assert.match(cardsOf('⟦card:app⟧', {}).cards[0].href, /^\/[\w\-/.#]*$/);     // what the chat draws a button for
 });
 
