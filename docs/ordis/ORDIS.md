@@ -82,7 +82,7 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   brain call): on that competition's page he teases «سمّي الله في قلبك وجاوب… بتغش في الدين يا مؤمن؟», elsewhere
   «إنت فاكرني مش هعرف إن السؤال ده من المسابقة يا ذكي؟». On «حكاية كنيستنا» he follows the parts and the fathers
   with quiet lines (`CALM.churchSpot`, senses.js). The prompt knows the church's fathers (راعي الاجتماع: أبونا القس
-  فيلوباتير روماني), and for what he doesn't know he names Mena (plus the servant leader for meeting questions).
+  فيلوباتير روماني), and for what he doesn't know he offers the technical support's button (plus the servant leader's for meeting questions).
 - **Every part he sees (2026-12-11, night):** the spot detector now covers every page, not only the home: people's
   cards (by name, `personCard`), the team, shows (`show`/`showT`), event and service cards (`card`/`cardT`), month
   groups, a service's «عن الخدمة» / «خدمات تانية», and any other titled part (`part`, with its title). A sacred
@@ -134,10 +134,22 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   choice), and he answers truthfully when asked: never keep talks without them, and no line in the chat may say the
   opposite (`worker/test/ordis.test.mjs` checks). The nightly
   backup leaves the table out; Cloudflare's own D1 Time Travel can still restore its last days.
-- **His maker, in measure (2027-01-01):** `worker/src/ordis/maker.js`. He named him in half his replies, which read as
-  self-praise. The brain now gets the name only when asked about him, when teased, or as one small joke in a long talk;
-  never praise. As the technical support he is named normally when someone needs help. Any other quiet reply that names
-  him loses that sentence. This is for the chat only: the bubbles outside it may name him freely (owner). V=42.
+- **His maker (2027-01-01, the owner's later word):** `worker/src/ordis/maker.js`. Named only when somebody asks straight
+  out who made him or the site (or names him), and always with the group of the family's servants who worked on it. A
+  joke says «اللي برمجني»; help is «الدعم الفني» with a button, no name. `withoutMaker()` is the net under the brain.
+  `/about-site/` keeps the credit. His playful bubbles lost the full name; the first-name jokes on the support card
+  and in his angry moments stay (the owner asked for those, 2026-12-11).
+- **People and their buttons (2027-01-01):** `worker/src/ordis/people.js`. Names come from what is published: the contact
+  cards, a page's team, a booking's servants. The brain sees a key (⟦who:p3⟧), never a number; the card's button is
+  WhatsApp or a call, as the admin registered it. A number kept private has no button, and he says so.
+- **He solves problems (2027-01-01):** `worker/src/ordis/help.js`. Topics (code not arrived, Cloudflare's check, sign-in,
+  notifications, safety, something broken) with true steps, sent to the brain only when the talk is about them; he
+  gives one or two, asks, goes on. ⟦card:spam⟧ opens Gmail's Spam. With every brain resting, a problem or a person to
+  reach is still answered (`plain`). Change the sign-in or its codes → change the steps here.
+- **Full name, and a visitor who signs in (2027-01-01):** ⟦me:full⟧ becomes the account's name on the server; the brain
+  never gets it, and what was said before is sent with the first name alone. `claimTalk()` (`talk.js`) moves the same
+  talk's visitor rows to the account at `/v1/ordis/hello?talk=` and at the next message; signing out starts a new number
+  (`chat.js` `whose()`). The privacy page says both. V=44.
 - **The talk in the admin reads as a chat (2027-01-01):** each side under its name, page buttons under the words
   (not run into them), the page by name and only when it changes (`AdminOrdis.html` `talkLines`).
 - **He says what is not there (2026-12-29):** `worker/src/ordis/now.js` tells him in words that no competition is

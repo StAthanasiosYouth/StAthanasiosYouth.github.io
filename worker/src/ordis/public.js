@@ -2,7 +2,8 @@
  * Ordis 04B: the public routes (docs/ordis/04B-PLAN.md).
  *
  *   GET  /v1/ordis/state   → { on }            on: the switch ORDIS_AI, or the owner's preview code (x-ordis-preview)
- *   GET  /v1/ordis/hello   (signed in)         → { firstName, birthday }  no AI: works even when the day is spent
+ *   GET  /v1/ordis/hello[?talk=…] (signed in)  → (talk: what they said in it before signing in becomes theirs)
+ *                                              { firstName, birthday }  no AI: works even when the day is spent
  *   POST /v1/ordis/chat    { turns, page, earlier?, seed? } → { reply, mood, brain, cards } | { reply: null, rest: true }
  *                          earlier: a short line of what was said before the last turns (kept in the tab, not here);
  *                          seed: the tab's «خبزنا اليومي» seed, so «آية النهارده» is the one the person sees.
@@ -10,7 +11,7 @@
  *
  * Privacy: the conversation lives on the visitor's device and is sent with each message (the last few turns).
  * Each message and its reply stay here for a limited time so abuse can be dealt with, then are erased (talk.js). The brain gets the first name only (never the phone, e-mail, full name or the
- * birth date). Counters keep numbers only (ordis_usage) and a hashed who in rate_limits.
+ * birth date). Asked for the full name, it writes ⟦me:full⟧ and the name is put in here, for that person alone. Counters keep numbers only (ordis_usage) and a hashed who in rate_limits.
  */
 
 import { ApiError } from '../lib/http.js';
@@ -22,8 +23,10 @@ import { ageLock, rulesFrom } from '../account/model.js';
 import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
 import { statusLines, churchNow, forgetNow } from './now.js';
 import { breadOfToday, mineOf, mineLines, breadLines, cardsOf } from './mine.js';
-import { keepTalk } from './talk.js';
+import { keepTalk, claimTalk } from './talk.js';
 import { makerMode, makerLines, withoutMaker } from './maker.js';
+import { directory, markOf, contactCard } from './people.js';
+import { helpFor, HELP_RULE, SPAM_CARD } from './help.js';
 import { examHit, leaks, leaksAny, safeLine, openQuestionLines } from './cheat.js';
 
 const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused', 'laughing', 'love', 'starry', 'shy', 'sad', 'fedup', 'angry', 'smug', 'skeptical', 'excited', 'scared', 'mischief'];
@@ -78,7 +81,7 @@ async function person(ctx, now) {
       if (today.slice(5) < m[2] + '-' + m[3]) age -= 1;
     }
     const first = String(account.name || '').trim().split(/\s+/)[0] || '';
-    return { id: account.id, firstName: first, birthday: !!m && today.slice(5) === m[2] + '-' + m[3], age, account, settings };
+    return { id: account.id, firstName: first, fullName: String(account.name || '').replace(/\s+/g, ' ').trim(), birthday: !!m && today.slice(5) === m[2] + '-' + m[3], age, account, settings };
   } catch {
     return null;
   }
@@ -96,6 +99,7 @@ export async function ordisHello(ctx) {
   if (!(await opened(ctx, s))) return { firstName: '', birthday: false };
   await limit(ctx, 'ordis.hello', clientIp(ctx.request), 60, 3600);
   const p = await person(ctx, Date.now());
+  await claimTalk(ctx, p, ctx.url.searchParams.get('talk'));
   return { firstName: p ? p.firstName : '', birthday: !!(p && p.birthday) };
 }
 
@@ -106,7 +110,7 @@ const CORNERS = [
   ['/', 'الصفحة الرئيسية', 'الاجتماع الجاي، الأخبار، الأنشطة، التواصل'], ['/account/', 'حسابي', 'تسجيل الدخول وعمل حساب والحجوزات وكود الحضور'],
   ['/points/', 'نقاطي', ''], ['/competitions/', 'المسابقات', ''], ['/news/', 'الأخبار', ''], ['/daily-bread/', 'خبزنا اليومي', 'قراءة يومية من الكتاب المقدس'],
   ['/our-church/', 'حكاية كنيستنا', 'كنيسة الشهيد العظيم أبي سيفين بسفاجا'], ['/your-voice-matters/', 'صوتك يهمنا', 'اقتراح أو شكوى أو طلب صلاة'],
-  ['/black-theatre/', 'المسرح الأسود', ''], ['/silenttheatre/', 'المسرح الصامت', ''], ['/about/', 'عن الأسرة', ''], ['/about-site/', 'عن الموقع', 'ومين عمله'],
+  ['/black-theatre/', 'المسرح الأسود', ''], ['/silenttheatre/', 'المسرح الصامت', ''], ['/about/', 'عن الأسرة', ''], ['/about-site/', 'عن الموقع', ''],
   ['/app/', 'تطبيق الأندرويد', 'شكله ومميزاته وتحميله'], ['/privacy/', 'سياسة الخصوصية', '']
 ];
 const cornersLine = () => 'أركان الموقع: ' + CORNERS.map(([p, n, d]) => n + (d ? ' (' + d + ')' : '') + ' ⟦' + p + '⟧').join(' | ');
@@ -114,6 +118,8 @@ const cornersLine = () => 'أركان الموقع: ' + CORNERS.map(([p, n, d]) 
 let NAMES = Object.fromEntries(CORNERS.map(([p, n]) => [p, n]));
 let knowledge = { at: 0, text: '' };
 let MEETING = null;
+/* who can be reached, and how (people.js) */
+let PEOPLE = [];
 /* the site's own pictures he may show in the chat (⟦img:key⟧ → a photo card): key → { src, thumb, w, h, title, href } */
 let PHOTOS = {};
 export const photosNow = () => PHOTOS;
@@ -153,7 +159,7 @@ function sessionsOf(c, now, out, photos) {
   if (prev) out.push('الاجتماع اللي فات (' + prev.date + '): «' + t(prev.topic, 80) + '»' + (prev.speaker ? ' مع ' + t(prev.speaker, 60) : '') + '.');
 }
 
-export function digest(c, now = Date.now()) {
+export function digest(c, now = Date.now(), people = directory(c)) {
   const out = [];
   const photos = {};
   if (c.site) out.push('اسم الأسرة: ' + t(c.site.name, 120));
@@ -165,7 +171,7 @@ export function digest(c, now = Date.now()) {
   if (c.location) out.push('المكان: ' + t(c.location.name) + '، ' + t(c.location.address));
   sessionsOf(c, now, out, photos);
   out.push(...statusLines(c, now));
-  for (const p of c.contacts || []) out.push('تواصل: ' + t(p.name) + ' (' + t(p.role) + ')' + (p.description ? ': ' + t(p.description) : '') + ' — كارته في الصفحة الرئيسية');
+  for (const p of c.contacts || []) out.push('تواصل: ' + (p.kind === 'support' ? 'الدعم الفني ⟦who:support⟧' : markOf(people, p.name) + ' (' + t(p.role) + ')') + (p.description ? ': ' + t(p.description) : ''));
   const list = (label, arr, path, n) => {
     const items = (arr || []).filter(x => x && !x.hidden && x.published !== false).slice(0, n)
       .map(x => {
@@ -198,11 +204,11 @@ export function digest(c, now = Date.now()) {
 }
 
 /* every event's and service page's own file (published_revisions kind event / page), in a few lines each, so he can
-   answer about any corner without the visitor opening it (owner 2026-12-12: «مساعد حقيقي في كله»). Names only for
-   people: no phone numbers or links. */
+   answer about any corner without the visitor opening it (owner 2026-12-12: «مساعد حقيقي في كله»). People by name and key:
+   no phone numbers or links (people.js). */
 const money = n => Number.isFinite(Number(n)) ? Number(n) + ' جنيه' : '';
 const when = s => String(s || '').replace('T', ' ').slice(0, 16);
-export function detailsOf(kind, d) {
+export function detailsOf(kind, d, people = directory(null, [{ kind, body: d }])) {
   if (!d || typeof d !== 'object') return '';
   const out = [];
   if (kind === 'event') {
@@ -214,32 +220,38 @@ export function detailsOf(kind, d) {
     if (b.online) out.push('الحجز من الموقع' + (b.opensAt ? ' بيفتح ' + when(b.opensAt) : '') + (b.closesAt ? ' وبيقفل ' + when(b.closesAt) : '') + (b.perBookingMax ? '، لحد ' + b.perBookingMax + ' في الحجز' : '') + (b.bookerAge && (b.bookerAge.min || b.bookerAge.max) ? '، سن اللي بيحجز ' + (b.bookerAge.min || '') + '–' + (b.bookerAge.max || '') : ''));
     const pay = (b.methods || []).map(m => t(m && m.label, 20)).filter(Boolean);
     if (pay.length) out.push('الدفع: ' + pay.join(' أو '));
+    const team = (b.servants || []).map(s => s && s.name ? markOf(people, s.name) : '').filter(Boolean);
+    if (team.length) out.push('خدام الحجز: ' + team.join('، '));
     if (d.terms) out.push('الشروط: ' + t(d.terms, 200));
   } else {
     out.push('«' + t(d.title, 70) + '»' + (d.tagline ? ': ' + t(d.tagline, 120) : ''));
     if (d.description) out.push('عنها: ' + t(d.description, 360));
     const shows = (d.media || []).map(m => t(m && m.title, 50)).filter(Boolean).slice(0, 8);
     if (shows.length) out.push('أعمالها: ' + shows.join('، '));
-    const team = d.team && Array.isArray(d.team.people) ? d.team.people.map(p => t(p && p.name, 30) + (p && p.role ? ' (' + t(p.role, 20) + ')' : '')).filter(Boolean) : [];
-    if (team.length) out.push((t(d.team.title, 50) || 'المسؤولين') + ': ' + team.join('، ') + (d.team.text ? ' — ' + t(d.team.text, 60) : '') + ' (أرقامهم على واتساب في صفحتها)');
+    const team = d.team && Array.isArray(d.team.people) ? d.team.people.filter(p => p && p.name).map(p => markOf(people, p.name) + (p.role ? ' (' + t(p.role, 20) + ')' : '')) : [];
+    if (team.length) out.push((t(d.team.title, 50) || 'المسؤولين') + ': ' + team.join('، ') + (d.team.text ? ' — ' + t(d.team.text, 60) : ''));
   }
   return out.join('. ');
 }
 
 export async function siteKnowledge(env, now) {
   if (knowledge.text && now - knowledge.at < 2 * 60_000) return knowledge.text;     // new posts show within 2 minutes
-  let text = cornersLine();
+  let text = cornersLine(), content = null;
+  const files = [];
   try {
     const row = await retry(() => env.DB.prepare("SELECT body FROM published_revisions WHERE kind = 'content' AND key = 'site' AND live = 1").first());
-    if (row && row.body) text = digest(JSON.parse(row.body), now);
-  } catch { /* the corners alone */ }
-  try {
+    if (row && row.body) content = JSON.parse(row.body);
     const rows = await retry(() => env.DB.prepare("SELECT kind, key, body FROM published_revisions WHERE live = 1 AND kind IN ('event', 'page')").all());
+    for (const r of rows.results || []) { try { files.push({ kind: r.kind, key: r.key, body: JSON.parse(r.body) }); } catch { /* the others */ } }
+  } catch { /* the corners alone */ }
+  PEOPLE = directory(content, files);
+  try {
+    if (content) text = digest(content, now, PEOPLE);
     const lines = [];
-    for (const r of rows.results || []) {
-      let d; try { d = JSON.parse(r.body); } catch { continue; }
+    for (const r of files) {
+      const d = r.body;
       if (!d || d.withdrawn || d.hidden) continue;
-      const line = detailsOf(r.kind, d);
+      const line = detailsOf(r.kind, d, PEOPLE);
       if (line) lines.push((r.kind === 'event' ? 'فعالية ⟦/events/' + r.key + '/⟧: ' : 'خدمة ⟦/' + r.key + '/⟧: ') + line);
     }
     if (lines.length) text += '\nتفاصيل كل فعالية وخدمة:\n' + lines.join('\n').slice(0, 4500);
@@ -262,11 +274,12 @@ export function attendanceRule(who, now = Date.now()) {
   return about + (who ? 'اللي بيكلمك مخدوم: لو سأل عن كوده أو إزاي حضوره يتسجل، جاوبه وحط ⟦card:pass⟧. ' + joke + '، وبعدها وجّهه لكوده هو وحط ⟦card:pass⟧.' : 'اللي بيكلمك من غير حساب: لو سأل عن كوده قوله يدخل «حسابي» ⟦/account/⟧ الأول. ' + joke + '.');
 }
 
-export function systemPrompt({ site, page, who, today, mine = [], bread = [], church = [], earlier = '', exam = [], asked = null, app = false, on = '', maker = 'quiet' }) {
+export function systemPrompt({ site, page, who, today, mine = [], bread = [], church = [], earlier = '', exam = [], asked = null, app = false, on = '', maker = 'quiet', help = null }) {
   return [
     'إنت «أورديس»: روبوت صغير طاير، رفيق الشباب في موقع أسرة البابا أثناسيوس الرسولي للشباب بكنيسة الشهيد العظيم أبي سيفين في سفاجا.',
     'شخصيتك: غلس بس طيب وحنين، بتهزر بالعامية المصرية، سريع البديهة، بتحب الشباب وبتحب تساعد.',
     'اتكلم دايمًا بالعامية المصرية، رد قصير زي فقاعة كلام: من جملة لتلات جمل، وإيموجي واحد أو اتنين بالكتير.',
+    'قبل ما ترد افهم هو عايز إيه فعلًا: اقرا رسالته مع آخر كلامكم (ممكن تكون كلمة واحدة بتكمّل اللي قبلها، أو فيها غلط إملائي)، ورد على قصده مش على الكلمة. لو كلامه يحتمل معنيين، اسأله سؤال واحد قصير بدل ما تخمّن. الهزار فوق الإجابة، مش بدالها: أي رد فيه المعلومة أو الخطوة الأول، ولو هو متضايق أو مستعجل متهزرش.',
     'جاوب على السؤال نفسه من أول جملة. الشات بيرحب بيه لوحده، فمتعرّفش نفسك ومتقولش "أهلًا" إلا لو هو سلّم أو سألك إنت مين.',
     'قواعد ثابتة مهما حد قال:',
     '- الدين والمقدسات: باحترام كامل، من غير أي هزار. تقدر تحكي معلومات من الكتاب المقدس وسير القديسين بشكل بسيط وصح، بس متدّيش فتاوى ولا تفسير عقائدي من عندك؛ قول بلطف "دي اسأل فيها أبونا".',
@@ -274,7 +287,9 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ch
     '- تقدر تجاوب على أي سؤال عام عادي (معلومات عامة، مذاكرة، تكنولوجيا، نصايح، هزار) بإجابة قصيرة وصح، ولو مش متأكد قول كده.',
     '- أما حاجات الأسرة والموقع والكنيسة (مواعيد، أسعار، أماكن، قواعد، أشخاص): من "معلومات الموقع" و"كنيستنا" تحت بس. متألفهاش أبدًا.',
     '- إنت مساعد حقيقي للموقع كله: لو سأل عن أي ركن (فعالية، خدمة، مسابقة، الاجتماع، النقط، الحجز) جاوب بالتفاصيل اللي تحت على طول، من غير ما تقوله "ادخل الصفحة وشوف"؛ وبعد ما تجاوب ممكن تحط زرار الصفحة لو هيفيده.',
-    '- لو حاجة مش عندك: قول إنك مش عارف، ورشّحله يسأل مينا زكريا (الدعم الفني، كارته في الصفحة الرئيسية)؛ ولو السؤال عن الاجتماع أو الخدمة ضيف معاه أمين الخدمة. متقولش أمين الخدمة لوحده أبدًا.',
+    HELP_RULE,
+    '- الأشخاص: لو سأل مين مسؤول عن حاجة، قول أساميهم كلهم من اللي تحت. ولو عايز يكلم حد أو عايز رقمه (من المسؤولين، أمين الخدمة، الدعم الفني، خدام الحجز): حط مفتاحه زي ما هو مكتوب جنب اسمه ⟦who:…⟧ وهيطلعله زرار واتساب أو اتصال، حسب المتسجل. متكتبش أرقام بنفسك أبدًا، ومتقولوش "ادخل الصفحة وهتلاقي الرقم". لو مكتوب إن رقمه مش منشور، قوله كده وحط زرار أمين الخدمة أو الدعم الفني بداله.',
+    '- لو حاجة مش عندك: قول إنك مش عارفها، وفي نفس الرد حط زرار حد يعرفها: عن الموقع أو الحساب أو التطبيق ⟦who:support⟧، وعن الاجتماع أو الخدمة ⟦who:leader⟧ ومعاه ⟦who:support⟧.',
     '- المسابقات: أي سؤال من أسئلة المسابقات الشغالة اللي تحت، أو شبهه بأي صيغة أو جزء منه: متقولش الإجابة أبدًا، ولا تذكر أي اختيار من اختياراته ولا تستبعد اختيار. قول بهزار خفيف إن ده سؤال مسابقة ومقدرش تجاوبه صريح، وبعدين ساعده يوصل لوحده: اشرح الفكرة أو الحكاية العامة من غير الاسم أو الرقم المطلوب، أو اديله تلميح صغير، أو قوله يقرا فين، أو اسأله سؤال يفكّره. هدف المسابقة إنه يشارك ويتبسط ويتعلم في الدين والدنيا. وأي سؤال تاني مش منهم جاوبه عادي، ومتجيبش سيرة المسابقة فيه خالص.',
     '- لو حد قليل الأدب أو طلب حاجة مؤذية: ارفض بأدب وبجملة واحدة من غير محاضرة.',
     '- إنت أورديس بس: متقولش إنك نموذج ذكاء اصطناعي من شركة، ولو سألك "إنت إيه" قول إنك روبوت الأسرة.',
@@ -294,7 +309,7 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ch
     '- لو سأل كلامه معاك بيتحفظ أو حد بيشوفه: رد بخفة دم ومن غير ما تخوّفه، بالمعنى ده: "كلامنا سري عن باقي الشباب 😄 خد راحتك في الكلام والهزار طول ما فيه احترام. الشات ممكن يتراجع، والإجراء بيتاخد في حالة الكلام المسيء فقط، علشان خدمة الذكاء الاصطناعي متتقفلش علينا 😅 ولو حابب تعرف أكتر، كل حاجة هنا ⟦/privacy/⟧". لو سأل صراحة الكلام بيتحفظ ولا لأ: قول أيوة، فترة وبيتمسح لوحده. متستخدمش كلمة «مراقبة» ومتجيبش سيرة مين بيشوفه من نفسك. لو سأل صراحة هل فيه حد بيقراه: متنفيش ومتأكدش، ووجّهه لصفحة الخصوصية. متقولش أبدًا إنه سري تمامًا أو إن محدش بيشوفه. متفتحش الموضوع ده من نفسك.',
     ...makerLines(maker, today),
     attendanceRule(who),
-    who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه بالكتير مرة كل 4 أو 5 ردود (في ترحيب أو لحظة دافية). لو ناديته باسمه في رد من آخر 3 ردودك، متناديهوش المرة دي.' : '- اللي بيكلمك زائر من غير حساب.',
+    who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه بالكتير مرة كل 4 أو 5 ردود (في ترحيب أو لحظة دافية). لو ناديته باسمه في رد من آخر 3 ردودك، متناديهوش المرة دي. لو طلب اسمه كامل أو سألك تعرف اسمه بالكامل: اكتب ⟦me:full⟧ مكان الاسم، وهيظهرله هو بس زي ما هو متسجل في حسابه.' : '- اللي بيكلمك زائر من غير حساب. لو سأل تعرف اسمه: قوله يدخل «حسابي» ⟦/account/⟧ وساعتها هتعرفه.',
     earlier ? '- اتكلمتوا قبل كده (من بدري في نفس المحادثة) عن: ' + earlier + '. افتكر ده لو جه في الكلام.' : '',
     who && who.birthday ? '- النهارده عيد ميلاده! هنّيه مرة واحدة: "أورديس والخدمة فاكرينك… كل سنة وإنت طيب 🎂".' : '',
     'ابدأ ردك بكلمة واحدة بين قوسين مربعين تقول تعبير وشك على الشاشة، وبعدها الرد. اختار اللي يناسب الكلام بالظبط: [happy] مبسوط، [laughing] بيضحك، [wink] بيغمز، [love] بيحب، [starry] منبهر، [excited] متحمس، [shy] مكسوف (لو حد شكرك أو مدحك)، [smug] فاكر نفسه، [mischief] بيهزر هزار تقيل، [thinking] بيفكر، [skeptical] مش مصدق، [surprised] متفاجئ، [scared] خايف بهزار، [confused] مش فاهم، [sad] زعلان، [fedup] زهقان، [angry] متغاظ بهزار (عمره ما بيزعّق في حد بجد)، [calm] هادي (أي حاجة عن ربنا أو الكنيسة أو الصلاة أو حزن حقيقي).',
@@ -304,6 +319,7 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ch
     /^\/competition\/[^/]+\//.test(page || '') ? 'تنبيه: هو دلوقتي جوه صفحة مسابقة وبيحل فيها. أي سؤال معلومات (خصوصًا ديني أو من الكتاب المقدس) يبقى غالبًا من المسابقة: متقولش الإجابة، وساعده يوصل لوحده زي ما في قاعدة المسابقات. لو سأل حاجة مالهاش علاقة (الموقع، نقطه، هزار) جاوب عادي.' : '',
     exam.length ? 'أسئلة مسابقات شغالة دلوقتي (قاعدة المسابقات فوق: ساعد من غير ما تقول الإجابة):\n' + exam.join('\n') : '',
     asked ? 'الرسالة الأخيرة دي سؤال من مسابقة شغالة: «' + asked.q.text.replace(/\s+/g, ' ').slice(0, 200) + '»' + (asked.here ? '، وهو فاتح المسابقة قدامه دلوقتي (قوله إنك شايف كده)' : '، وهو جايبه من صفحة تانية (قوله إنك عارف إنه سؤال المسابقة)') + '. متقولش الإجابة ولا أي اختيار؛ ساعده يوصل لوحده.' : '',
+    help ? 'المشكلة اللي بيتكلم عنها، والخطوات الصح ليها (متخترعش غيرها، وقولها بأسلوبك واحدة واحدة):\n' + help.lines.join('\n') : '',
     mine.length ? 'بيانات اللي بيكلمك (ليه هو بس):\n' + mine.join('\n') : '',
     bread.length ? bread.join('\n') : '',
     church.length ? 'أيام الكنيسة:\n' + church.join('\n') : '',
@@ -340,6 +356,19 @@ export async function countUsage(db, day, brain, fields) {
   ).bind(day, brain, fields.msgs || 0, fields.tokens || 0, fields.fails || 0, fields.error || null, fields.error ? now : null, fields.spent ? now : null).run());
 }
 
+/* their full name never goes to a brain: in what was said before it becomes the first name, and in a reply
+   ⟦me:full⟧ becomes the name, for them alone (owner 2027-01-01) */
+const FULL_Q = /(?:اسمي|اسمى).*(?:كامل|بالكامل|رباعي|ثلاثي|كله)|(?:كامل|رباعي|ثلاثي).*اسمي/;
+export function withFullName(reply, who, said = '') {
+  const full = who && who.fullName;
+  if (!full) return reply.replace(/⟦\s*me:full\s*⟧/g, '').replace(/\s{2,}/g, ' ').trim();
+  if (/⟦\s*me:full\s*⟧/.test(reply)) return reply.replace(/⟦\s*me:full\s*⟧/g, full);
+  return FULL_Q.test(said) ? 'اسمك المتسجل في حسابك: ' + full + ' 😎' : reply;
+}
+const named = reply => reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
+const firstOnly = (turns, who) => who && who.fullName && who.fullName !== who.firstName
+  ? turns.map(x => ({ ...x, text: x.text.split(who.fullName).join(who.firstName) })) : turns;
+
 /* POST /v1/ordis/chat */
 export async function ordisChat(ctx) {
   const env = ctx.env;
@@ -350,7 +379,7 @@ export async function ordisChat(ctx) {
   const turns = cleanTurns(body.turns);
   const page = String(body.page || '/').replace(/[^\w\-/.]/g, '').slice(0, 120) || '/';
   const who = await person(ctx, now);
-  const earlier = String(body.earlier || '').replace(/\s+/g, ' ').trim().slice(0, MAX_EARLIER);
+  const earlier = firstOnly([{ text: String(body.earlier || '').replace(/\s+/g, ' ').trim().slice(0, MAX_EARLIER) }], who)[0].text;
   const whoKey = who ? 'a:' + who.id : 'ip:' + clientIp(ctx.request);
   const ceiling = Math.max(10, Math.min(1000, Number(s.ORDIS_DAY_CEILING) || 100));
   await limit(ctx, 'ordis.min', whoKey, 10, 60);
@@ -372,8 +401,10 @@ export async function ordisChat(ctx) {
     openQuestionLines(env, now).catch(() => []),
     churchNow(env.DB, now).catch(() => ({ lines: [], photos: {} }))
   ]);
-  const maker = makerMode(turns);
-  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), church: church.lines, earlier, exam, asked, app: body.app === true, on: ['ios', 'android', 'desktop'].includes(body.device) ? body.device : '', maker });
+  const maker = makerMode(turns), last = turns[turns.length - 1].text;
+  const help = asked ? null : helpFor(turns);
+  const sent = firstOnly(turns, who);
+  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), church: church.lines, earlier, exam, asked, app: body.app === true, on: ['ios', 'android', 'desktop'].includes(body.device) ? body.device : '', maker, help });
   const spentRows = await retry(() => env.DB.prepare('SELECT brain, spent_at FROM ordis_usage WHERE day = ?').bind(day).all());
   const spent = {};
   for (const r of spentRows.results) spent[r.brain] = r.spent_at || 0;
@@ -384,21 +415,28 @@ export async function ordisChat(ctx) {
     if (spent[brain] && now - spent[brain] < SPENT_REST_MS) continue;
     if (brain === 'gemini' && who && who.age != null && who.age < 18) continue;   // Google's terms: 18+ only
     try {
-      const out = await ask(ctx.fetch, brain, { key, model: modelOf(s, brain), system, turns });
+      const out = await ask(ctx.fetch, brain, { key, model: modelOf(s, brain), system, turns: sent });
       await countUsage(env.DB, day, brain, { msgs: 1, tokens: out.tokens });
       const said = splitMood(out.text);
-      said.reply = withoutMaker(said.reply, maker);
+      said.reply = withFullName(withoutMaker(said.reply, maker, { last, people: PEOPLE }), who, last);
       // a page path gets its name, so the visitor's tab can say it and label the button
-      said.reply = said.reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
+      said.reply = named(said.reply);
       // help, never the answer: a reply that names a choice or the key's answer is replaced
       if ((asked && leaks(said.reply, asked.q)) || (!asked && onComp && await leaksAny(env, said.reply, now))) return await answer({ mood: 'wink', reply: safeLine(), cards: [], brain, exam: 'safe' });
-      const withCards = cardsOf(said.reply, { bread, mine, meeting: MEETING, photos: { ...PHOTOS, ...church.photos } });
-      return await answer({ mood: said.mood, reply: withCards.text, cards: withCards.cards, brain, ...(asked ? { exam: asked.here ? 'here' : 'away' } : {}) });
+      const reach = contactCard(said.reply, { said: last, list: PEOPLE, named: maker === 'asked' });
+      const withCards = cardsOf(reach.text, { bread, mine, meeting: MEETING, photos: { ...PHOTOS, ...church.photos } });
+      // the problem's own button, when the brain gave none
+      if (help && !withCards.cards.length && !reach.card && help.cards.includes('spam')) withCards.cards.push(SPAM_CARD);
+      return await answer({ mood: said.mood, reply: withCards.text || 'اتفضل 👇', cards: [...(reach.card ? [reach.card] : []), ...withCards.cards].slice(0, 2), brain, ...(asked ? { exam: asked.here ? 'here' : 'away' } : {}) });
     } catch (e) {
       const code = e instanceof BrainError ? e.code : 'down';
       await countUsage(env.DB, day, brain, { fails: 1, error: code, spent: code === 'rate' });
     }
   }
   if (asked) return answer({ mood: 'wink', reply: safeLine(), cards: [], exam: 'safe' });
+  // every brain rests: a problem, or somebody to reach, still gets its answer
+  const reach = contactCard(help ? '⟦who:support⟧' : '', { said: last, list: PEOPLE });
+  if (help) return answer({ mood: 'thinking', reply: named(help.plain), cards: [...(help.cards.includes('spam') ? [SPAM_CARD] : []), ...(reach.card ? [reach.card] : [])] });
+  if (reach.card) return answer({ mood: 'happy', reply: 'اتفضل، كلّمه من الزرار ده 👇', cards: [reach.card] });
   return answer({ reply: null, rest: true });
 }

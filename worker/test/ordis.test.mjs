@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness, fakeGoogle } from './helpers.mjs';
-import { forgetOrdis, digest, splitMood, systemPrompt } from '../src/ordis/public.js';
+import { forgetOrdis, digest, detailsOf, splitMood, systemPrompt, withFullName } from '../src/ordis/public.js';
+import { directory, contactCard } from '../src/ordis/people.js';
+import { helpFor } from '../src/ordis/help.js';
 import { readFileSync } from 'node:fs';
 import { rude, talkSweepStmt } from '../src/ordis/talk.js';
 import { ask, BRAINS } from '../src/ordis/brains.js';
@@ -12,10 +14,10 @@ import { forgetCheat, asks, leaks } from '../src/ordis/cheat.js';
 
 const P = 'p@example.com';
 
-async function world() {
+async function world(env = {}) {
   forgetOrdis();
   const g = await fakeGoogle();
-  const h = harness({ env: { ENVIRONMENT: 'staging', ADMIN_EMAILS: '' } });
+  const h = harness({ env: { ENVIRONMENT: 'staging', ADMIN_EMAILS: '', ...env } });
   await h.db.prepare(`INSERT INTO admins (email, name, role, active, created_at) VALUES ('${P}', 'P', 'primary', 1, 0)`).run();
   const admin = async (method, path, body) => h.call('/v1/admin/' + path, { method, body, headers: { authorization: 'Bearer ' + await g.sign(g.claims({ email: P, sub: 's-p' })) }, fetch: g.fetch });
   return { h, g, admin };
@@ -109,7 +111,7 @@ test('the digest, the mood tag, the prompt\'s rules', () => {
     pages: [{ title: 'خدمة', slug: 'khedma' }]
   });
   assert.match(d, /كل الأحد الساعة 8 بالليل/);
-  assert.match(d, /فادي يوسف \(أمين الخدمة\)/);
+  assert.match(d, /فادي يوسف .*\(أمين الخدمة\)/);
   assert.ok(!d.includes('0122'));
   assert.match(d, /⟦\/khedma\/⟧/);
   assert.deepEqual(splitMood('[thinking] ممم'), { mood: 'thinking', reply: 'ممم' });
@@ -131,26 +133,117 @@ test('OpenRouter: free models only, with room to think, and a spare when one is 
   assert.deepEqual(sent.reasoning, { effort: 'low' });
 });
 
-test('the one who built him: named when asked, a joke when teased, never otherwise', () => {
+test('the one who built him: named only when asked straight out, always with the group; never otherwise', () => {
   const u = text => ({ role: 'user', text }), o = text => ({ role: 'ordis', text });
-  for (const q of ['مين عملك؟', 'مين اللي عملك', 'مين اللي عمل الموقع ده؟', 'مين برمجك', 'مين مينا زكريا؟', 'انت و مينا كمان', 'عايز أكلم الدعم الفني']) assert.equal(makerMode([u(q)]), 'asked', q);
-  for (const q of ['إنت مين؟', 'اسمك إيه', 'تحفة بصراحة عجبني الشغل جداً', 'مين عمل الفلك؟', 'مين هو القديس مينا؟', 'مارمينا العجايبي', 'كود التحقق متبعتش', 'فين الاسئله']) assert.equal(makerMode([u(q)]), 'quiet', q);
+  for (const q of ['مين عملك؟', 'مين اللي عملك', 'مين اللي عمل الموقع ده؟', 'مين اللي عمل الحوار ده', 'الموقع ده مين عمله؟', 'مين المبرمج', 'مين برمجك', 'مين مينا زكريا؟', 'انت و مينا كمان']) assert.equal(makerMode([u(q)]), 'asked', q);
+  for (const q of ['إنت مين؟', 'اسمك إيه', 'تحفة بصراحة عجبني الشغل جداً', 'مين عمل الفلك؟', 'مين هو القديس مينا؟', 'مارمينا العجايبي', 'كود التحقق متبعتش', 'فين الاسئله', 'عايز أكلم الدعم الفني', 'أنا مينا', 'عايز اكلم المبرمج']) assert.equal(makerMode([u(q)]), 'quiet', q);
   assert.equal(makerMode([u('مين عملك؟'), o('مينا زكريا'), u('وعنده كام سنة؟')]), 'asked');
   assert.equal(makerMode([u('إنت رخم')]), 'joke');
-  assert.equal(makerMode([u('إنت رخم'), o('يا رب النت يفصل عند مينا زكريا'), u('إنت غبي')]), 'quiet');      // once is enough
+  assert.equal(makerMode([u('إنت رخم'), o('كان يوم أسود يوم ما عملني'), u('إنت غبي')]), 'quiet');      // once is enough
   const long = Array.from({ length: 6 }, (_, i) => [u('سؤال ' + i), o('رد ' + i)]).flat();
   assert.equal(makerMode([...long, u('وبعدين؟')]), 'joke');      // a small one in a long talk
-  assert.equal(makerMode([...long, o('مينا زكريا 😤'), u('وبعدين؟')]), 'quiet');
   const p = (maker, who = null) => systemPrompt({ site: 'x', page: '/', who, today: '2027-01-01', maker });
-  assert.match(p('quiet'), /متجيبش سيرة اللي برمجك.*الاستثناء الوحيد.*مينا زكريا \(الدعم الفني\)/);
-  assert.doesNotMatch(p('quiet'), /B\.U\.G|2007/);
+  for (const m of ['quiet', 'joke']) assert.doesNotMatch(p(m), /مينا زكريا|B\.U\.G|2007/, m);
   assert.match(p('asked'), /مينا زكريا.*سنه 19 سنة/);
-  assert.match(p('joke'), /مينا زكريا/);
-  // the net: a quiet reply loses the sentence, unless he is named as the one to ask
-  assert.equal(withoutMaker('ذوقك جميل! مينا زكريا هيتبسط أوي 🥰', 'quiet'), 'ذوقك جميل!');
-  assert.equal(withoutMaker('لو المشكلة كملت اسأل مينا زكريا (الدعم الفني).', 'quiet'), 'لو المشكلة كملت اسأل مينا زكريا (الدعم الفني).');
-  assert.match(withoutMaker('مينا زكريا هو اللي عملني', 'quiet'), /^أنا أورديس/);
-  assert.equal(withoutMaker('مينا زكريا هو اللي عملني', 'asked'), 'مينا زكريا هو اللي عملني');
+  assert.match(p('asked'), /مجموعة من خدام الأسرة/);
+  // the net
+  const N = 'مينا زكريا';
+  assert.equal(withoutMaker('ذوقك جميل! ' + N + ' هيتبسط أوي 🥰', 'quiet'), 'ذوقك جميل!');
+  assert.equal(withoutMaker('لو المشكلة كملت اسأل ' + N + ' (الدعم الفني).', 'quiet'), 'لو المشكلة كملت اسأل الدعم الفني.');
+  assert.equal(withoutMaker('ابعت ل' + N + ' على واتساب', 'quiet'), 'ابعت للدعم الفني على واتساب');
+  assert.match(withoutMaker(N + ' هو اللي عملني', 'quiet'), /^أنا أورديس/);
+  assert.equal(withoutMaker('يا رب النت يفصل عند ' + N, 'joke'), 'يا رب النت يفصل عند اللي برمجني');
+  assert.equal(withoutMaker('مسؤولين المسرح: سارة عادل، ' + N, 'quiet', { people: [{ name: 'سارة عادل' }] }), 'مسؤولين المسرح: سارة عادل، ' + N);
+  // asked: the group is said even when the brain forgot it, and not on another question
+  assert.match(withoutMaker(N + ' هو اللي عملني', 'asked', { last: 'مين عملك؟' }), /مينا زكريا.*مجموعة من خدام الأسرة/);
+  assert.equal(withoutMaker('19 سنة', 'asked', { last: 'وعنده كام سنة؟' }), '19 سنة');
+});
+
+const SITE = { contacts: [
+  { kind: 'service', name: 'فادي يوسف', role: 'أمين الخدمة', action: { type: 'call', href: 'tel:+201000000001' } },
+  { kind: 'support', name: 'مينا زكريا', role: 'الدعم الفني', action: { type: 'whatsapp', href: 'https://wa.me/201000000002?text=%D8%A3' } }
+] };
+const THEATRE = { title: 'المسرح الأسود', team: { title: 'المسؤولين', people: [{ name: 'سارة عادل', wa: 'https://wa.me/201000000003' }, { name: 'مارتينا هاني', wa: 'https://wa.me/201000000004' }, { name: 'مارتينا حلمي', wa: 'https://wa.me/201000000005' }, { name: 'كيرلس سمير', wa: null }, { name: 'خطر', wa: 'javascript:alert(1)' }] } };
+
+test('people: names with a key, no number for the brain; the button is WhatsApp or a call as registered', () => {
+  const list = directory(SITE, [{ kind: 'page', body: THEATRE }]);
+  assert.deepEqual(list.map(p => [p.key, p.name, p.way]), [['leader', 'فادي يوسف', 'call'], ['support', 'مينا زكريا', 'whatsapp'], ['p3', 'سارة عادل', 'whatsapp'], ['p4', 'مارتينا هاني', 'whatsapp'], ['p5', 'مارتينا حلمي', 'whatsapp']]);
+  const lines = detailsOf('page', THEATRE, list) + digest(SITE, Date.now(), list);
+  assert.match(lines, /سارة عادل ⟦who:p3⟧/);
+  assert.match(lines, /كيرلس سمير \(رقمه مش منشور/);
+  assert.match(lines, /فادي يوسف ⟦who:leader⟧/);
+  assert.match(lines, /الدعم الفني ⟦who:support⟧/);
+  assert.doesNotMatch(lines, /2010000|wa\.me|tel:|مينا زكريا/);
+  const ask = (reply, said, named) => { const r = contactCard(reply, { said, list, named }); return [r.text.trim(), r.card && r.card.people.map(p => [p.name, p.way])]; };
+  assert.deepEqual(ask('اتفضل ⟦who:p3⟧', 'عايز أكلم سارة'), ['اتفضل', [['سارة عادل', 'whatsapp']]]);
+  // the brain forgot the key
+  assert.deepEqual(ask('حاضر', 'ممكن رقم أمين الخدمة؟')[1], [['فادي يوسف', 'call']]);
+  assert.deepEqual(ask('حاضر', 'عايز اكلم الدعم الفني')[1], [['الدعم الفني', 'whatsapp']]);
+  assert.deepEqual(ask('حاضر', 'عايز أكلم مارتينا')[1].map(x => x[0]), ['مارتينا هاني', 'مارتينا حلمي']);
+  // who is responsible, with no wish to reach them: the names alone
+  assert.equal(ask('سارة عادل ومارتينا هاني', 'مين مسؤول المسرح الأسود؟')[1], null);
+  assert.deepEqual(ask('⟦who:nobody⟧ معرفش', 'أهلا'), ['معرفش', null]);
+  assert.equal(contactCard('⟦who:support⟧', { said: 'مين عملك', list, named: true }).card.people[0].name, 'مينا زكريا');
+});
+
+test('help: the steps come with the problem, go on with a short answer, and leave with a new subject', () => {
+  const u = text => ({ role: 'user', text }), o = text => ({ role: 'ordis', text });
+  for (const [q, key] of [['الكود ما وصلش', 'code'], ['مستني الرسالة على الايميل ومجتش ومش لاقي الكود', 'code'], ['كلاود فلير مش راضي يشتغل', 'robot'], ['بيقولي أنا مش روبوت ومعلق', 'robot'], ['نسيت الباسورد', 'signin'], ['مش عارف ادخل حسابي', 'signin'], ['الإشعارات مش بتيجي', 'push'], ['الموقع ده أمان؟', 'safe'], ['الصفحة مش بتفتح', 'broken']])
+    assert.equal((helpFor([u(q)]) || {}).key, key, q);
+  for (const q of ['أهلا', 'فين كود حضوري', 'الاجتماع الجاي إمتى؟', 'مين مسؤول المسرح', 'احكيلي عن داود النبي']) assert.equal(helpFor([u(q)]), null, q);
+  const more = helpFor([u('الكود ما وصلش'), o('بص في Spam'), u('بصيت ومش موجود')]);
+  assert.equal(more.key, 'code');
+  assert.deepEqual(more.cards, []);
+  assert.equal(helpFor([u('الكود ما وصلش'), o('بص'), u('عايز أكلم مارتينا')]), null);
+  assert.equal(helpFor([u('الكود ما وصلش'), o('بص'), u('خلاص وصل شكرا، قولي بقى إيه حكاية القديس أثناسيوس الرسولي مع أريوس من الأول')]), null);
+  const p = systemPrompt({ site: 'x', page: '/', who: null, today: '2027-01-01', help: helpFor([u('الكود ما وصلش')]) });
+  assert.match(p, /ابعت الكود تاني/);
+  assert.match(p, /ممنوع تقول "مقدرش أساعدك"/);
+  assert.doesNotMatch(systemPrompt({ site: 'x', page: '/', who: null, today: '2027-01-01' }), /تعديل الإيميل/);
+});
+
+test('the full name: for the person alone, never to a brain; a visitor\'s talk becomes theirs once they sign in', async () => {
+  assert.equal(withFullName('اسمك ⟦me:full⟧ 😎', { fullName: 'كيرلس مينا عادل سمير' }), 'اسمك كيرلس مينا عادل سمير 😎');
+  assert.equal(withFullName('اسمك ⟦me:full⟧ 😎', null), 'اسمك 😎');
+  assert.match(withFullName('مش عارف', { fullName: 'كيرلس مينا عادل' }, 'تعرف اسمي رباعي؟'), /كيرلس مينا عادل/);
+  const { h, admin } = await world({ PW_PEPPER: 'pepper-test', PW_KEY: Buffer.alloc(32, 7).toString('base64'), OTP_PEPPER: 'otp-test', ACCOUNT_PAD_MS: '0' });
+  await admin('POST', 'ordis', { on: true, keys: { groq: 'groq-key-1234567890' } });
+  await h.db.prepare("UPDATE settings SET value = 'on' WHERE key = 'accounts_mode'").run();
+  const email = 'ordis-name@staging.invalid';
+  const start = await h.call('/v1/account/register/start', { method: 'POST', body: { email, phone: '01055512345', name: 'كيرلس مينا عادل سمير', birthDate: '2003-03-12' } });
+  const done = await h.call('/v1/account/register/verify', { method: 'POST', body: { pendingId: start.body.pendingId, code: start.body.testCode } });
+  const session = await h.call('/v1/account/signin', { method: 'POST', body: { email, password: done.body.password, device: 'dev-ordis-1' } });
+  const auth = { authorization: 'Bearer ' + session.body.session.token };
+  forgetOrdis();
+  const bodies = [];
+  const brain = text => async (url, init) => { bodies.push(init.body); return Response.json({ choices: [{ message: { content: text } }], usage: { total_tokens: 1 } }); };
+  const say = (turns, headers, reply = '[happy] تمام') => h.call('/v1/ordis/chat', { method: 'POST', headers, fetch: brain(reply), body: { page: '/', talk: 'talk-before-after', turns } });
+  await say([{ role: 'user', text: 'أنا زائر' }]);
+  const whose = async () => (await h.db.prepare('SELECT who, account_id FROM ordis_talk ORDER BY id').all()).results.map(r => r.who.slice(0, 2));
+  assert.deepEqual(await whose(), ['v:']);
+  assert.equal((await h.call('/v1/ordis/hello?talk=another-talk-1', { headers: auth })).body.firstName, 'كيرلس');
+  assert.deepEqual(await whose(), ['v:'], 'another talk is not claimed');
+  await h.call('/v1/ordis/hello?talk=talk-before-after', { headers: auth });
+  assert.deepEqual(await whose(), ['a:']);
+  const r = await say([{ role: 'user', text: 'أنا كيرلس مينا عادل سمير' }, { role: 'ordis', text: 'أهلا كيرلس مينا عادل سمير' }, { role: 'user', text: 'تعرف اسمي الرباعي؟' }], auth, '[wink] طبعًا، ⟦me:full⟧');
+  assert.equal(r.body.reply, 'طبعًا، كيرلس مينا عادل سمير');
+  assert.doesNotMatch(bodies.join('\n'), /مينا عادل سمير/);
+  const people = (await admin('GET', 'ordis/talks')).body.people;
+  assert.deepEqual(people.map(p => [p.name, p.count]), [['كيرلس مينا عادل سمير', 2]]);
+});
+
+test('a problem gets its button, and an answer even when every brain rests', async () => {
+  const { h, admin } = await world();
+  await admin('POST', 'ordis', { on: true, keys: { groq: 'groq-key-1234567890' } });
+  await h.db.prepare("INSERT INTO published_revisions (id, kind, key, rev, hash, body, live, publish_id, published_at) VALUES ('rev-1', 'content', 'site', 1, 'x', ?, 1, 'p', 0)").bind(JSON.stringify(SITE)).run();
+  forgetOrdis();
+  const say = (text, ok = true) => h.call('/v1/ordis/chat', { method: 'POST', fetch: ok ? brainsFetch([]) : async () => new Response('{}', { status: 500 }), body: { turns: [{ role: 'user', text }] } });
+  assert.deepEqual((await say('الكود ما وصلش')).body.cards.map(c => [c.kind, c.href]), [['spam', 'https://mail.google.com/mail/u/0/#spam']]);
+  const rest = (await say('الكود ما وصلش', false)).body;
+  assert.match(rest.reply, /Spam/);
+  assert.deepEqual(rest.cards.map(c => c.kind), ['spam', 'people']);
+  assert.equal((await say('عايز رقم أمين الخدمة', false)).body.cards[0].people[0].way, 'call');
+  assert.equal((await say('أهلا', false)).body.rest, true);
 });
 
 test('cards, the person\'s lines, the earlier talk', async () => {

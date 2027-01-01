@@ -87,15 +87,19 @@
     var kept = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (kept && Array.isArray(kept.turns)) {
       if (kept.closedAt && Date.now() - kept.closedAt > KEEP_MS) localStorage.removeItem(STORE);
-      else state = { turns: kept.turns.slice(-60), closedAt: kept.closedAt || 0, id: kept.id || '' };
+      else state = { turns: kept.turns.slice(-60), closedAt: kept.closedAt || 0, id: kept.id || '', mine: !!kept.mine };
     }
   } catch (e) { /* a fresh talk */ }
   var turns = state.turns;
   /* this talk's random number: it keeps a visitor's messages together, and goes when the talk is wiped */
   if (!state.id) state.id = newId();
+  /* signed in, the talk is the account's (the server moves what was said before to it). Signed out after that, a new
+     number: what a visitor says next on this device is not that account's, and is not given to whoever signs in next */
+  function whose() { var now = !!token(); if (state.mine && !now) state.id = newId(); state.mine = now; }
+  whose();
   function newId() { return (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 't' + Date.now() + Math.random().toString(36).slice(2)).slice(0, 36); }
   function keep() {
-    try { localStorage.setItem(STORE, JSON.stringify({ turns: turns.slice(-60), closedAt: state.closedAt, id: state.id })); } catch (e) { /* fine */ }
+    try { localStorage.setItem(STORE, JSON.stringify({ turns: turns.slice(-60), closedAt: state.closedAt, id: state.id, mine: !!state.mine })); } catch (e) { /* fine */ }
   }
   /* what was said before the turns that go with a message: the person's lines, newest last, short */
   function earlier() {
@@ -195,7 +199,7 @@
     return a;
   }
 
-  var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪', scanner: '📷', pass: '🔳', app: '📲', site: '🏠' };
+  var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪', scanner: '📷', pass: '🔳', app: '📲', site: '🏠', people: '💬', spam: '📬' };
   /* the full poster over everything: fits the screen, a tap on it zooms to its real size, a tap beside it,
      the close button or Esc closes it (the same as the site's own viewer in sheet.js) */
   function viewer(src, c) {
@@ -419,8 +423,32 @@
     }
     d.appendChild(top);
     if (c.text) d.appendChild(el('p', null, c.text));
+    if (Array.isArray(c.people)) {
+      var list = el('ul', 'ochat-people');
+      c.people.slice(0, 6).forEach(function (p) {
+        var b = p && outTo(p.href, p.way === 'call' ? 'اتصال' : 'واتساب', p.way === 'call' ? 'call' : 'wa');
+        if (!b) return;
+        b.setAttribute('aria-label', (p.way === 'call' ? 'اتصل بـ' : 'كلّم على واتساب: ') + (p.name || ''));
+        var li = el('li'), who = el('div');
+        who.appendChild(el('b', null, p.name || ''));
+        if (p.role) who.appendChild(el('small', null, p.role));
+        li.appendChild(who); li.appendChild(b); list.appendChild(li);
+      });
+      d.appendChild(list);
+    }
     if (c.href && /^\/[\w\-/.#]*$/.test(c.href)) d.appendChild(goTo(c.href, c.spot, (c.go || 'افتح') + ' ←'));
+    else if (c.href) { var away = outTo(c.href, (c.go || 'افتح') + ' ←', ''); if (away) d.appendChild(away); }
     return d;
+  }
+  /* out of the site, to three places only: WhatsApp, a phone call, Gmail */
+  var OUT = /^(?:https:\/\/(?:wa\.me|api\.whatsapp\.com|mail\.google\.com)\/|tel:\+?\d{8,15}$)/;
+  function outTo(href, label, kind) {
+    if (typeof href !== 'string' || !OUT.test(href)) return null;
+    var a = el('a', 'ochat-go' + (kind ? ' ochat-go--' + kind : ''), label);
+    a.href = href;
+    if (!/^tel:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
+    a.addEventListener('click', function () { SND('send'); });
+    return a;
   }
 
   /* a line from Ordis: his words as text; ⟦/x/|name⟧ becomes a page button, cards follow */
@@ -659,6 +687,7 @@
     var plain = wants(text);
     if (plain) { input.value = ''; SND('send'); return here(text, plain); }
     busy = true;
+    whose();
     input.value = '';
     sendBtn.disabled = true;
     sendBtn.classList.add('fly');
@@ -768,7 +797,7 @@
     window.OrdisChat.app = function () { widget.open(); setTimeout(function () { if (chat) { if (DEVICE === 'desktop') askSite(); else askApp(); } }, 900); };
     freshLines();
     if (token()) {
-      call('GET', '/v1/ordis/hello').then(function (h) {
+      call('GET', '/v1/ordis/hello?talk=' + encodeURIComponent(state.id)).then(function (h) {
         if (h.status === 200 && h.data) {
           me.firstName = String(h.data.firstName || '').slice(0, 40); me.birthday = !!h.data.birthday;
           if (window.OrdisLines && OrdisLines.setWho) OrdisLines.setWho(me.firstName);     // his bubbles call you by name

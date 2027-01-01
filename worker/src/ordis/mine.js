@@ -9,6 +9,7 @@
  */
 
 import { retry } from '../lib/db.js';
+import { SPAM_CARD } from './help.js';
 import { ageLock, storeAccess, rulesFrom } from '../account/model.js';
 import { HELD_SQL, activeSeason } from '../points/ledger.js';
 import { accountBookings } from '../book/account.js';
@@ -99,7 +100,7 @@ export function breadLines(b) {
   ].filter(Boolean);
 }
 
-/* the cards a reply may carry: ⟦card:bread⟧ ⟦card:points⟧ ⟦card:booking⟧ ⟦card:meeting⟧
+/* the cards a reply may carry (⟦card:spam⟧ is help.js's, ⟦who:…⟧ people.js's): ⟦card:bread⟧ ⟦card:points⟧ ⟦card:booking⟧ ⟦card:meeting⟧
    ⟦card:scanner⟧ (a servant's only) ⟦card:pass⟧ (the person's own attendance code) → data the tab draws */
 export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
   const cards = [];
@@ -119,6 +120,7 @@ export function cardsOf(reply, { bread, mine, meeting, photos = {} }) {
     } else if (kind === 'scanner' && mine && mine.servant) cards.push({ kind, title: 'سكانر الحضور', sub: 'وجّه الكاميرا على كود المخدوم', href: '/account/#me/scanner', go: 'افتح السكانر' });
     // never the scanner for a member, whatever the brain wrote: their own code instead (none while it is locked)
     else if ((kind === 'pass' || kind === 'scanner') && mine && !mine.locked && !cards.some(c => c.kind === 'pass')) cards.push({ kind: 'pass', title: 'كود حضوري', sub: 'وريه للخادم وإنت داخل أو وإنت خارج', href: '/account/#me/attendance', go: 'افتح الكود' });
+    else if (kind === 'spam') cards.push(SPAM_CARD);
     // the Android app, and the site itself on the screen: chat.js draws both by the device. A page opened before
     // it knew them draws a plain link, and takes no «?» in it
     else if (kind === 'app') cards.push({ kind, title: 'تطبيق الأندرويد', sub: 'شكله ومميزاته وتحميله', href: '/app/', go: 'افتح صفحة التطبيق' });

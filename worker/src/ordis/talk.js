@@ -9,7 +9,7 @@
  * Kept as long as the Primary Admin chose (KEEP: 7 hours, a day, a week, a month at most); then erased by the cron.
  * Erasing here never touches the person's own device: their copy goes 7 hours after they close the chat, or by 🗑.
  * Signed in: the row carries the account, so the admin sees whose it is. A visitor: only a hash of the talk's random
- * number, never an address. The privacy page (#ordis) says the chat is kept and may
+ * number, never an address. The same talk going on after they sign in moves to their account (claimTalk, owner 2027-01-01). The privacy page (#ordis) says the chat is kept and may
  * be reviewed (there only, owner 2026-12-29), and no line in the chat says the opposite. The nightly backup leaves this table out (scripts/backup.mjs).
  */
 
@@ -29,11 +29,24 @@ const one = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);  
 const HOURS_SQL = "MIN(720, MAX(1, COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'ORDIS_TALK_HOURS'), 168)))";
 export const talkSweepStmt = (db, now) => db.prepare('DELETE FROM ordis_talk WHERE at <= ? - ' + HOURS_SQL + ' * 3600000').bind(now);
 
+const TALK = /^[\w-]{8,40}$/;
+const visitorKey = async (env, id) => 'v:' + await pseudonym(env, 'ordis.talk|' + id);
+
+/* a visitor who then signed in: what they said in this same talk is theirs, not «زائر». Only rows without an account */
+export async function claimTalk(ctx, who, talk) {
+  try {
+    if (!who || !TALK.test(String(talk || ''))) return;
+    await ctx.env.DB.prepare('UPDATE ordis_talk SET who = ?, account_id = ? WHERE who = ? AND account_id IS NULL')
+      .bind('a:' + who.id, who.id, await visitorKey(ctx.env, String(talk))).run();
+  } catch { /* they stay a visitor's */ }
+}
+
 /* talk: the device's own random number for this conversation (an older page sends none: the address, hashed) */
 export async function keepTalk(ctx, { who, talk, page, said, reply, now }) {
   try {
-    const id = /^[\w-]{8,40}$/.test(String(talk || '')) ? String(talk) : 'ip|' + clientIp(ctx.request);
-    const key = who ? 'a:' + who.id : 'v:' + await pseudonym(ctx.env, 'ordis.talk|' + id);
+    const id = TALK.test(String(talk || '')) ? String(talk) : 'ip|' + clientIp(ctx.request);
+    const key = who ? 'a:' + who.id : await visitorKey(ctx.env, id);
+    await claimTalk(ctx, who, talk);
     await ctx.env.DB.prepare('INSERT INTO ordis_talk (at, who, account_id, page, said, reply, rude) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(now, key, who ? who.id : null, page, one(said, 500), one(reply, 900), rude(said) ? 1 : 0).run();
   } catch { /* the chat goes on */ }
