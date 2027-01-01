@@ -211,7 +211,7 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
   };
   const firstSteps = (step, eligible) => {
     const list = rows(step(1, !!S.account.avatar, 'حط صورتك', 'اختياري. تقدر تغيّرها أو تمسحها في أي وقت', { onclick: openPhoto, 'data-quiet': '' }));
-    import('./guides.js').then(m => m.openNow(list, step, eligible)).catch(() => {});
+    import('./guides.js').then(m => m.openNow(list, step, eligible, S.account.email)).catch(() => {});
     return list;
   };
 
@@ -633,9 +633,12 @@ export function createMine({ main, S, authed, api, sessionOver, signOut, openFor
           h('span', { class: 'ac-row__body' }, h('span', { class: 'ac-row__t' }, group.label), status),
           h('span', { class: 'ac-sw' }, box, h('span', { class: 'ac-sw__track' }), h('span', { class: 'ac-sw__dot' })));
       };
+      const hello = h('div', { class: 'ac-rows', hidden: true });
+      import('./hello.js').then(m => { hello.append(row({ icon: 'mail', title: m.HELLO.title, sub: m.HELLO.sub, href: '#', attrs: m.helloProps(S.account.email) })); hello.hidden = false; }).catch(() => {});
       return h('div', { class: 'ac-view' }, head('الإشعارات'),
         h('p', { class: 'ac-lead' }, 'الإيميلات اللي تحب توصلك عن حسابك. عمرنا ما هنبعتلك إعلانات.'),
         h('div', { class: 'ac-rows', 'data-prefs': '' }, reply.groups.map(line)),
+        hello,
         section('دول بيوصلوك على طول', h('ul', { class: 'ac-rows ac-always', 'data-always': '' }, reply.always.map(text => h('li', {}, ic('check'), text)))));
     });
   }

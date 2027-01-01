@@ -19,7 +19,7 @@
  */
 
 export const GUIDES = {
-  join: { v: 4, news: [], title: 'مميزات الحساب', load: () => import('./guides/join.js') },
+  join: { v: 5, news: [], title: 'مميزات الحساب', load: () => import('./guides/join.js') },
   home: { v: 1, news: [], title: 'الرئيسية', load: () => import('./guides/home.js') },
   meeting: { v: 1, news: [], title: 'الاجتماع', load: () => import('./guides/meeting.js') },
   events: { v: 2, news: [], title: 'الفعاليات والحجز', load: () => import('./guides/events.js') },
@@ -42,7 +42,7 @@ export const GUIDES = {
   'my-points': { v: 1, news: [], title: 'نقاطي والمتجر', load: () => import('./guides/my-points.js') },
   'my-orders': { v: 1, news: [], title: 'طلباتي', load: () => import('./guides/my-orders.js') },
   'my-profile': { v: 1, news: [], title: 'بياناتي', load: () => import('./guides/my-profile.js') },
-  'my-notify': { v: 2, news: [], title: 'الإشعارات', load: () => import('./guides/my-notify.js') },
+  'my-notify': { v: 3, news: [], title: 'الإشعارات', load: () => import('./guides/my-notify.js') },
   'my-security': { v: 1, news: [], title: 'أمان الحساب', load: () => import('./guides/my-security.js') },
   'my-support': { v: 1, news: [], title: 'الدعم الفني', load: () => import('./guides/my-support.js') }
 };

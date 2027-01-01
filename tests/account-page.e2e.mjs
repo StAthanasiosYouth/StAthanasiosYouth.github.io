@@ -10,7 +10,7 @@ import { extname, join, normalize } from 'node:path';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ROOT } from '../tools/lib/gs.mjs';
-import { harness } from '../worker/test/helpers.mjs';
+import { harness, fakeGoogleTokens, MEMBER_CLIENT_ID } from '../worker/test/helpers.mjs';
 
 const require = createRequire(`${ROOT}tools/package.json`);
 const puppeteer = require('puppeteer-core');
@@ -26,12 +26,13 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const KEYS = { PW_PEPPER: 'pepper', PW_KEY: Buffer.alloc(32, 7).toString('base64'), OTP_PEPPER: 'otp', ACCOUNT_PAD_MS: '0', BOOK_SECRET: 'b'.repeat(40) };
 const SAMPLE = join(ROOT, 'assets/img/og-image.png');
 
-let h, site, apiServer, browser, tick = 0;
+let h, site, apiServer, browser, google, tick = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 test.before(async () => {
   mkdirSync(SHOTS, { recursive: true });
-  h = harness({ env: { ENVIRONMENT: 'staging', ADMIN_EMAILS: '', ALLOWED_ORIGINS: LOCAL, ...KEYS } });
+  google = fakeGoogleTokens();
+  h = harness({ env: { ENVIRONMENT: 'staging', GOOGLE_MEMBER_CLIENT_ID: '', ADMIN_EMAILS: '', ALLOWED_ORIGINS: LOCAL, ...KEYS } });
   await h.db.prepare("UPDATE settings SET value = 'on' WHERE key = 'accounts_mode'").run();
   await h.db.prepare("UPDATE settings SET value = 'open' WHERE key = 'SHOP_MODE'").run();
   await h.db.prepare("UPDATE settings SET value = '1' WHERE key = 'SHOP_ALLOW_CANCEL'").run();
@@ -65,7 +66,7 @@ test.before(async () => {
     const init = { method: req.method, headers };
     if (chunks.length) init.body = Buffer.concat(chunks);
     const { handle } = await import('../worker/src/index.js');
-    const reply = await handle(new Request('https://api.test' + req.url, init), h.env, { waitUntil: () => {} });
+    const reply = await handle(new Request('https://api.test' + req.url, init), h.env, { waitUntil: () => {} }, { fetch: google.fetch });
     const out = {};
     reply.headers.forEach((v, k) => { out[k] = v; });
     res.writeHead(reply.status, out);
@@ -103,9 +104,21 @@ async function seed(m) {
   return { ref, rid };
 }
 
-async function open(path = '/account/', { width = 390, height = 844, reduced = false, context = null } = {}) {
+/* Google's own script, stood in for: its window says yes at once with `credential`; null = Google can't be reached */
+async function gsi(page, credential) {
+  await page.setRequestInterception(true);
+  page.on('request', r => {
+    if (!r.url().startsWith('https://accounts.google.com/')) return r.continue();
+    if (credential === null) return r.abort();
+    return r.respond({ contentType: 'text/javascript', body: `window.google = { accounts: { oauth2: { initTokenClient: o => ({ requestAccessToken() { o.callback({ access_token: ${JSON.stringify(credential)} }); } }) } } };` });
+  });
+}
+
+async function open(path = '/account/', { width = 390, height = 844, reduced = false, context = null, credential = '', agent = '' } = {}) {
   const ctx = context || await browser.createBrowserContext();
   const page = await ctx.newPage();
+  if (credential !== '') await gsi(page, credential);
+  if (agent) await page.setUserAgent(agent);
   const problems = [];
   page.on('pageerror', e => problems.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/404|401|Failed to load resource/.test(m.text())) problems.push(m.text()); });
@@ -141,6 +154,8 @@ const route = async (page, hash, selector) => {
 
 const press = async (page, selector) => {
   await sleep(500);
+  // a page takes no press while it is still moving between screens
+  await page.waitForFunction(() => !document.documentElement.dataset.vt, { timeout: 8000 });
   await page.$eval(selector, n => n.scrollIntoView({ block: 'center' }));
   await sleep(80);
   await page.click(selector);
@@ -168,6 +183,100 @@ async function axe(page, name) {
   assert.deepEqual(result.violations.map(v => v.id + ': ' + v.nodes[0].target.join(' ')), [], name);
 }
 
+/* the button is on only here: the other tests read the page as it is without it, and never call Google */
+const withButton = async fn => {
+  h.env.GOOGLE_MEMBER_CLIENT_ID = MEMBER_CLIENT_ID;
+  try { await fn(); }
+  finally { h.env.GOOGLE_MEMBER_CLIENT_ID = ''; }
+};
+const GO = '[data-google-go]';
+
+test('«كمّل بحساب Google»: no code; the site\'s own password, the first time, the next time and when forgotten', () => withButton(async () => {
+  for (const width of [390, 1280]) {
+    const email = `google${width}@gmail.com`;
+    const credential = google.token({ email, name: 'Mina Zakaria' });
+    const { page, ctx, problems } = await open('/account/', { width, credential });
+    await page.waitForSelector(GO, { timeout: 8000 });
+    await sleep(500);
+    await fits(page, 'sign-in with Google ' + width);
+    await axe(page, 'sign-in with Google ' + width);
+    await page.screenshot({ path: SHOTS + `google-1-signin-${width}.png` });
+    await page.click('[data-create-new]');
+    await page.waitForSelector('#acct-reg-email');
+    await page.waitForSelector(GO);
+    await sleep(500);
+    assert.match(await text(page, '[data-two-ways]'), /معاك Gmail/);
+    await page.$eval('[data-two-ways] details', d => { d.open = true; });
+    await fits(page, 'the two ways ' + width);
+    await axe(page, 'the two ways ' + width);
+    await page.screenshot({ path: SHOTS + `google-2-create-${width}.png`, fullPage: true });
+    await press(page, GO);
+    await page.waitForSelector('[data-google-ok]', { timeout: 8000 });
+    assert.equal(await text(page, '[data-reg-email]'), email);
+    assert.equal(await page.$eval('#acct-name', n => n.value), 'Mina Zakaria');
+    assert.equal(await page.$(GO), null, 'asked once');
+    await set(page, '#acct-phone', '0111000' + String(width).padStart(4, '0'));
+    await set(page, '#acct-name', 'مينا زكريا فؤاد');
+    await page.select('#acct-day', '12');
+    await page.select('#acct-month', '3');
+    await page.select('#acct-year', '2000');
+    await fits(page, 'the rest of the form ' + width);
+    await axe(page, 'the rest of the form ' + width);
+    await page.screenshot({ path: SHOTS + `google-3-form-${width}.png`, fullPage: true });
+    await page.$eval('form', f => f.requestSubmit());
+    await page.waitForSelector('[data-send]');
+    assert.equal(await text(page, '[data-send]'), 'اعمل حسابي');
+    assert.equal(await page.$('[data-spam-note]'), null);
+    assert.equal(await page.$('[data-mail-hello]'), null, 'no code, so nothing to send first');
+    await press(page, '[data-send]');
+    await page.waitForSelector('[data-password]', { timeout: 8000 });
+    const password = await text(page, '[data-password]');
+    await sleep(400);
+    await page.screenshot({ path: SHOTS + `google-4-password-${width}.png` });
+    await press(page, '[data-enter]');
+    await page.waitForSelector('[data-home], [data-tour], dialog', { timeout: 8000 });
+    assert.deepEqual(problems, []);
+    await ctx.close();
+
+    // a new phone: one press and in, nothing to type
+    const phone = await open('/account/', { width, credential });
+    await phone.page.waitForSelector(GO, { timeout: 8000 });
+    await press(phone.page, GO);
+    await phone.page.waitForSelector('[data-home], [data-tour], dialog', { timeout: 8000 });
+    assert.equal(await phone.page.$('#acct-password'), null);
+    await phone.ctx.close();
+    const next = await open('/account/', { width, credential });
+    await next.page.waitForSelector(GO, { timeout: 8000 });
+    // forgotten: a new one, no code
+    await press(next.page, '[data-forgot]');
+    await next.page.waitForSelector(GO);
+    await press(next.page, GO);
+    await next.page.waitForSelector('[data-google-reset]');
+    await sleep(400);
+    await next.page.screenshot({ path: SHOTS + `google-5-forgot-${width}.png` });
+    await fits(next.page, 'a new password by Google ' + width);
+    await press(next.page, '[data-google-reset]');
+    await next.page.waitForSelector('[data-password]', { timeout: 8000 });
+    assert.notEqual(await text(next.page, '[data-password]'), password);
+    await press(next.page, '[data-enter]');
+    await next.page.waitForSelector('[data-home], [data-tour], dialog', { timeout: 8000 });
+    await next.ctx.close();
+  }
+}));
+
+test('the Google button steps aside: unreachable → gone, inside Facebook → told where to open it; the code path stays', () => withButton(async () => {
+  const away = await open('/account/', { credential: null });
+  await away.page.waitForFunction(() => document.querySelector('#acct-email') && !document.querySelector('[data-google]'), { timeout: 8000 });
+  await away.page.click('[data-create-new]');
+  await away.page.waitForSelector('#acct-reg-email');
+  await away.ctx.close();
+  const fb = await open('/account/', { credential: null, agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/22A Safari/604.1 [FBAN/FBIOS;FBAV/480.0]' });
+  await fb.page.waitForSelector('[data-google-app]', { timeout: 8000 });
+  assert.equal(await fb.page.$(GO), null);
+  await fits(fb.page, 'inside Facebook');
+  await fb.ctx.close();
+}));
+
 test('registration name hint is advisory and Arabic and English names still proceed', async () => {
   for (const [width, name] of [[390, 'Mina Sami Fawzi'], [1280, 'مينا سامي فوزي']]) {
     const { page, ctx, problems } = await open('/account/', { width });
@@ -179,6 +288,7 @@ test('registration name hint is advisory and Arabic and English names still proc
     }));
     assert.equal(hint.text, 'يُفضّل كتابة اسمك باللغة العربية لتسهيل البحث عن حسابك والتعرّف عليك.');
     assert.notEqual(hint.display, 'none');
+    assert.equal(await page.$eval('.hp', n => getComputedStyle(n).position + getComputedStyle(n).opacity), 'absolute0', 'the bait for bots is out of sight');
     assert.ok(hint.color);
     await set(page, '#acct-reg-email', `hint${width}@example.com`);
     await set(page, '#acct-phone', '01234567890');
@@ -209,13 +319,19 @@ test('the code may be in Spam: said before the send and on the code screen, then
     await page.$eval('form', f => f.requestSubmit());
     await page.waitForSelector('[data-send]');
     assert.match(await text(page, '[data-spam-note]'), /Spam/);
+    const hello = async () => { await page.waitForSelector('[data-mail-hello]'); assert.match(decodeURIComponent(await page.$eval('[data-mail-hello]', a => a.href)), /^mailto:athanasius\.youth\.safaga@gmail\.com[^]*تفعيل وصول/); };
+    await hello();
+    await sleep(500);
     await fits(page, 'confirm ' + width);
+    await axe(page, 'confirm ' + width);
     await page.screenshot({ path: SHOTS + `confirm-${width}.png` });
     await page.click('[data-send]');
     await page.waitForSelector('#acct-code', { timeout: 8000 });
     assert.match(await text(page, '[data-spam-note]'), /مش لاقي الرسالة؟.*Spam/);
+    await hello();
     const help = await page.$('[data-support]');
     if (help) assert.match(await page.$eval('[data-support]', n => n.parentElement.textContent), /بصيت في Spam/);
+    await sleep(500);
     await fits(page, 'code ' + width);
     await axe(page, 'code ' + width);
     await page.screenshot({ path: SHOTS + `code-${width}.png` });
@@ -286,6 +402,10 @@ test('a new member: first steps, no empty numbers, every section teaches what to
   assert.match(await text(page, '.ac-hero__hi'), /أهلاً بيك يا مارك/);
   assert.match(await text(page, '[data-home]'), /تبدأ منين/);
   assert.equal(await page.$('.ac-band'), null, 'no row of zeros');
+  await page.waitForSelector('[data-mail-hello]');
+  const hello = new URL(await page.$eval('[data-mail-hello]', a => a.href));
+  assert.match(hello.href, /^(mailto:|https:\/\/mail\.google\.com\/)/);
+  assert.match(decodeURIComponent(hello.href), /athanasius\.youth\.safaga@gmail\.com[^]*تفعيل وصول/);
   await fits(page, 'new home');
   await axe(page, 'new home');
   await page.screenshot({ path: SHOTS + 'new-mobile.png', fullPage: true });
@@ -405,6 +525,7 @@ test('settings: a switch saves and says so; a failure puts it back; signing out 
   await signIn(page, m);
   await home(page);
   await route(page, '#me/notifications', '[data-prefs]');
+  await page.waitForSelector('[data-mail-hello]');
   await axe(page, 'prefs');
   await page.screenshot({ path: SHOTS + 'prefs-mobile.png' });
   await page.evaluate(() => document.getElementById('pref-security').click());

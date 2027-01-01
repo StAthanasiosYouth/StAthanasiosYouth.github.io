@@ -16,7 +16,7 @@ import { cue, soundToggle, uiSounds } from '../ui-sound.js';
 import { bookApiUrl } from '../page/book-config.js';
 import { mountTurnstile } from '../page/turnstile.js';
 import {
-  validEmail, emailTypo, maskEmail, submitLabel, arDigits, monthNames, dateText, birthDateOf, birthYears,
+  validEmail, maskEmail, submitLabel, arDigits, birthDateOf,
   readHints, addHint, removeHint, writeHints, readSession, writeSession, clearSession, cleanRoute, keepDest, takeDest, RETURN_KEY, cleanReturn, SESSION_KEY, DEST_KEY, FROM_KEY, MODE_KEY, readFace, writeFace
 } from './model.js';
 import { createMine, brokenHome } from './home.js';
@@ -63,6 +63,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
     pendingId: '',
     fieldErrors: {},
     otp: { kind: '', minutes: 10, wait: 0 },
+    google: null,          // { credential, email }: Google said whose address it is, so no code
     issued: null,          // { email, password, firstName, lock, first }
     account: null,
     photo: { url: '', version: 0 }
@@ -145,6 +146,14 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       error ? h('p', { class: 'field__error', role: 'alert' }, error) : null);
   }
 
+  /* «كمّل بحساب Google» (google.js): above the form; typing the email stays under it */
+  function googleBox(or, forgot = false) {
+    if (!(S.config && S.config.google)) return null;
+    const box = h('div', { class: 'acct__google', 'data-google': '', hidden: true });
+    import('./google.js').then(g => g.fillBox(kit, box, or, forgot)).catch(() => box.remove());
+    return box;
+  }
+
   function support(lead = 'مش قادر توصل للإيميل بتاعك؟') {
     const s = S.config && S.config.support;
     if (!s) return null;
@@ -172,6 +181,12 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
     if (kind) transition(kind, change);
     else change();
   }
+
+  /* what register.js and google.js draw with */
+  const kit = {
+    S, card, title, field, errorLine, check, textBtn, support, show, showError, call, turnstileToken, googleBox,
+    resetCheck: () => { if (captcha) captcha.reset(); }, viewSignin, viewOtp, viewPassword, viewForgot, openRegister, signedIn, deviceId
+  };
 
   /* ---------- the two-field form (§8.1, §8.2) ---------- */
 
@@ -307,6 +322,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       title('سجّل دخولك'),
       h('p', { class: 'acct__lead' }, 'سجّل دخولك بالإيميل والباسورد بتوعك.'),
       noticeLine(),
+      googleBox('أو بالإيميل والباسورد'),
       form,
       create,
       h('div', { class: 'acct__row' },
@@ -379,122 +395,22 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
 
   function openRegister(email) {
     S.email = String(email || S.email).trim();
+    if (S.google && S.google.email !== S.email) S.google = null;
     S.fieldErrors = {};
     S.error = '';
     viewRegister();
   }
 
-  function viewRegister() {
-    const F = S.form;
-    const errs = S.fieldErrors;
-    const phone = h('input', { class: 'field__input', type: 'tel', name: 'phone', id: 'acct-phone', autocomplete: 'tel', inputmode: 'tel', dir: 'ltr', value: F.phone });
-    const name = h('input', { class: 'field__input', type: 'text', name: 'name', id: 'acct-name', autocomplete: 'name', maxlength: '80', value: F.name });
-    const options = (list, chosen, none) => [
-      h('option', { value: '' }, none),
-      ...list.map(([value, label]) => h('option', { value, selected: String(chosen) === String(value) || null }, label))
-    ];
-    const day = h('select', { class: 'field__input', id: 'acct-day', name: 'bday-day', autocomplete: 'bday-day', 'aria-label': 'اليوم' },
-      ...options(Array.from({ length: 31 }, (_, i) => [i + 1, arDigits(i + 1)]), F.day, 'اليوم'));
-    const month = h('select', { class: 'field__input', id: 'acct-month', name: 'bday-month', autocomplete: 'bday-month', 'aria-label': 'الشهر' },
-      ...options(monthNames().map((m, i) => [i + 1, m]), F.month, 'الشهر'));
-    const year = h('select', { class: 'field__input', id: 'acct-year', name: 'bday-year', autocomplete: 'bday-year', 'aria-label': 'السنة' },
-      ...options(birthYears().map(y => [y, arDigits(y)]), F.year, 'السنة'));
-    const hp = h('div', { class: 'hp', 'aria-hidden': 'true' }, h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off' }));
+  let register = null;
 
-    const needEmail = !validEmail(S.email);
-    const address = needEmail ? h('input', {
-      class: 'field__input', type: 'email', name: 'email', id: 'acct-reg-email', autocomplete: 'username', inputmode: 'email',
-      autocapitalize: 'off', spellcheck: 'false', dir: 'ltr', value: S.email
-    }) : null;
-    const typo = needEmail ? null : emailTypo(S.email);
-    const form = h('form', { class: 'form', method: 'post', novalidate: true },
-      needEmail
-        ? field('الإيميل', address, { id: 'email', error: errs.email })
-        : h('div', { class: 'acct__email' },
-          h('span', { dir: 'ltr', 'data-reg-email': '' }, S.email),
-          textBtn('تعديل', () => viewSignin({ prefill: S.email }))),
-      typo ? h('p', { class: 'acct__notice', role: 'status' }, 'قصدك ', h('span', { dir: 'ltr' }, typo), '؟ ', textBtn('أيوه، صلّحه', () => { S.email = typo; viewRegister(); })) : null,
-      errs.email && !needEmail ? h('p', { class: 'field__error', role: 'alert' }, errs.email) : null,
-      field('رقم الموبايل', phone, { id: 'phone', error: errs.phone }),
-      field('الاسم الثلاثي أو الرباعي', name, { id: 'name', hint: 'يُفضّل كتابة اسمك باللغة العربية لتسهيل البحث عن حسابك والتعرّف عليك.', error: errs.name }),
-      h('fieldset', { class: 'acct__dob', 'data-field': 'birthDate' },
-        h('legend', { class: 'field__label' }, 'تاريخ الميلاد'),
-        h('div', { class: 'acct__dobrow' }, day, month, year),
-        h('p', { class: 'field__hint' }, 'التاريخ مش هيتغير بعد إنشاء الحساب، فاكتبه صح.'),
-        errs.birthDate ? h('p', { class: 'field__error', role: 'alert' }, errs.birthDate) : null),
-      hp,
-      errorLine(),
-      h('div', { class: 'actions' }, h('button', { class: 'btn btn--primary', type: 'submit' }, 'متابعة')));
-
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      Object.assign(F, { phone: phone.value, name: name.value, day: day.value, month: month.value, year: year.value });
-      S.hp = hp.querySelector('input').value;
-      S.fieldErrors = {};
-      S.error = '';
-      if (needEmail) {
-        S.email = address.value.trim();
-        if (!validEmail(S.email)) {
-          S.fieldErrors = { email: 'اكتب إيميلك صح.' };
-          viewRegister();
-          return;
-        }
-        // the form's own hint: «قصدك …؟» once, with a way to fix it
-        if (emailTypo(S.email)) {
-          viewRegister();
-          return;
-        }
-      }
-      if (!birthDateOf(F.year, F.month, F.day)) {
-        S.fieldErrors = { birthDate: 'اختار اليوم والشهر والسنة.' };
-        viewRegister();
-        return;
-      }
-      viewConfirm();
-    });
-
-    show(card(title('إنشاء حساب جديد'), form,
-      h('p', { class: 'acct__support' }, 'بنتعامل مع بياناتك حسب ', h('a', { href: '../privacy/#accounts' }, 'سياسة الخصوصية'), '.'),
-      textBtn('عندي حساب، سجّل دخول', () => viewSignin({ prefill: validEmail(S.email) ? S.email : '' }), { 'data-have-account': '' }),
-      support('محتاج مساعدة؟')), needEmail ? '#acct-reg-email' : errs.phone ? '#acct-phone' : errs.name ? '#acct-name' : '#acct-phone');
-  }
-
-  function viewConfirm() {
-    const F = S.form;
-    const birth = birthDateOf(F.year, F.month, F.day);
-    const go = h('button', { class: 'btn btn--primary', type: 'button', 'data-send': '' }, 'ابعت كود التحقق');
-    go.addEventListener('click', async () => {
-      go.disabled = true;
-      go.textContent = 'بنبعت…';
-      const token = await turnstileToken();
-      const reply = await call('POST', '/v1/account/register/start', { email: S.email, phone: F.phone, name: F.name, birthDate: birth, hp: S.hp || '', turnstile: token });
-      go.disabled = false;
-      go.textContent = 'ابعت كود التحقق';
-      if (captcha) captcha.reset();
-      if (reply.ok) {
-        S.pendingId = reply.pendingId;
-        S.otp = { kind: 'register', minutes: reply.minutes, wait: reply.resendAfter, testCode: reply.testCode || '' };
-        S.error = '';
-        viewOtp();
-        return;
-      }
-      if (reply.code === 'invalid' && reply.field) {
-        S.fieldErrors = { [reply.field]: reply.message };
-        viewRegister();
-        return;
-      }
-      showError([reply.message, reply.hint].filter(Boolean).join(' '));
-    });
-    show(card(
-      title('راجع بياناتك'),
-      h('p', { class: 'acct__lead', 'data-confirm': '' }, 'تاريخ ميلادك ' + dateText(birth) + ' ورقمك ', h('span', { dir: 'ltr' }, F.phone), ' — صح؟'),
-      h('p', { class: 'field__hint' }, 'تاريخ الميلاد مش هيتغير بعد كده.'),
-      h('p', { class: 'field__hint', 'data-spam-note': '' }, 'هنبعتلك كود على إيميلك. ممكن الرسالة توصل في Spam (الرسائل غير المرغوب فيها)، فبص هناك كمان.'),
-      errorLine(),
-      check(),
-      h('div', { class: 'actions' }, go, h('button', { class: 'btn', type: 'button', onclick: viewRegister }, 'تعديل')),
-      support('محتاج مساعدة؟')
-    ));
+  async function viewRegister() {
+    try {
+      if (!register) register = (await import('./register.js')).registerViews(kit);
+      register();
+    }
+    catch {
+      showError('النت قطع. اتأكد من الاتصال وجرّب تاني.');
+    }
   }
 
   /* ---------- the code (§6.6): registration and recovery share it ---------- */
@@ -564,6 +480,8 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       showError(reply.message || 'حصلت مشكلة. جرّب تاني.');
     });
 
+    const hello = h('div', { class: 'acct__hellobox', hidden: true });
+    import('./hello.js').then(m => m.helloFirst(hello, S.email, 'الكود لسه ما وصلش؟', 'ابعت الكود تاني')).catch(() => {});
     show(card(
       title(O.kind === 'register' ? 'تأكيد الإيميل' : 'كود الاسترجاع'),
       h('p', { class: 'acct__lead' }, O.kind === 'register'
@@ -574,6 +492,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       O.testCode ? h('p', { class: 'acct__notice', 'data-test-code': O.testCode }, 'Staging: الكود ', h('span', { dir: 'ltr' }, O.testCode)) : null,
       form,
       resend,
+      hello,
       textBtn(O.kind === 'register' ? 'تعديل الإيميل' : 'ارجع لتسجيل الدخول', () => viewSignin({ prefill: S.email })),
       support('بصيت في Spam والكود لسه ما وصلش؟')
     ), '#acct-code');
@@ -636,6 +555,10 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
     const email = h('input', {
       class: 'field__input', type: 'email', name: 'email', id: 'acct-forgot', autocomplete: 'username', inputmode: 'email', autocapitalize: 'off', spellcheck: 'false', dir: 'ltr', value: S.email
     });
+    if (S.google && S.google.email === S.email) {
+      import('./google.js').then(g => g.resetView(kit)).catch(viewBroken);
+      return;
+    }
     const submit = h('button', { class: 'btn btn--primary', type: 'submit' }, 'ابعت الكود');
     const form = h('form', { class: 'form', method: 'post', novalidate: true },
       field('الإيميل', email), errorLine(), check(), h('div', { class: 'actions' }, submit));
@@ -662,6 +585,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
     show(card(
       title('نسيت الباسورد؟'),
       h('p', { class: 'acct__lead' }, 'اكتب إيميلك وهنبعتلك كود تعمل بيه باسورد جديد. الباسورد القديم هيفضل شغال لحد ما تأكد الكود.'),
+      googleBox('أو بالإيميل والكود', true),
       form,
       S.account
         ? h('a', { class: 'acct__link', href: '#me/security', onclick: () => mine.openRoute({ kind: 'back' }) }, 'ارجع لحسابك')

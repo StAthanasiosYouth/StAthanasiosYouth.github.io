@@ -19480,7 +19480,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
     var emailState = !p.emailVerified ? A.chip('الإيميل مش متأكد', 'danger') : A.chip('إيميل متأكد', 'info');
     // how it was confirmed (the design has no row for it): the chip's title, and the history says it too
-    if (p.emailVerified) emailState.title = p.emailVia === 'admin' ? 'متأكد من الأدمن' : 'متأكد بالكود';
+    if (p.emailVerified) emailState.title = p.emailVia === 'admin' ? 'متأكد من الأدمن' : p.emailVia === 'google' ? 'متأكد بحساب جوجل' : 'متأكد بالكود';
     var profile = el('section', { class: 'card p8-card card--glow y8-profile' },
       face,
       el('h2', { class: 'y8-profile__name', dir: 'auto', text: p.name }),

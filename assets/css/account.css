@@ -418,6 +418,15 @@ a.ac-item:hover { background: rgba(var(--gold-hi-rgb), .05); }
 .acct__lead { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
 .acct__notice { margin: 0; padding: 10px 14px; border: 1px solid var(--gold-line-strong); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
 .acct__notice:empty { display: none; }
+.acct__hellobox, .acct__how { text-align: start; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--gold-line); border-radius: var(--radius-sm); }
+.acct__how-t { margin: 0; font-weight: 700; }
+.acct__how-l { margin: 0; padding-inline-start: 24px; list-style: arabic-indic; display: grid; gap: 6px; }
+.acct__ask summary { min-height: 44px; display: flex; align-items: center; color: var(--accent-hi); font-weight: 700; cursor: pointer; }
+.acct__ask dl, .acct__ask dd { margin: 0; }
+.acct__ask dt { margin-top: 8px; font-weight: 700; }
+.acct__ask dd { color: var(--text-2); }
+.acct__hellobox[hidden], .acct__hellobox p:empty { display: none; }
+.acct__hello { border-color: var(--gold-line); }
 .acct__pwrow { display: flex; align-items: stretch; gap: 8px; }
 .acct__pwrow .field__input { flex: 1 1 auto; min-width: 0; }
 .acct__eye { flex: none; min-height: 52px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .2); border-radius: var(--radius-sm); background: rgba(255, 255, 255, .05); font-weight: 700; color: var(--text-2); cursor: pointer; }
@@ -431,6 +440,17 @@ a.ac-item:hover { background: rgba(var(--gold-hi-rgb), .05); }
 .acct__none[hidden], .acct__pw[hidden], .btn[hidden] { display: none; }
 .acct__row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .acct__row input[type="checkbox"] { flex: none; width: 22px; height: 22px; accent-color: var(--gold); }
+.acct__google[hidden] { display: none; }
+.acct__google { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.acct__gbtn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; border-color: var(--gold-line); }
+.acct__gbtn:hover:not(:disabled) { border-color: var(--accent-hi); }
+.acct__gmark { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #fff; }
+.acct__gmark svg { width: 18px; height: 18px; }
+.acct__gbtn:disabled .acct__gmark { opacity: .6; }
+/* the bait for bots (the server refuses a form that fills it): out of everyone's sight */
+.hp { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+.acct__or { display: flex; align-items: center; gap: 12px; width: 100%; margin: 6px 0 0; font-size: .92rem; color: var(--text-2); }
+.acct__or::before, .acct__or::after { content: ''; flex: 1; height: 1px; background: var(--gold-line); }
 .acct__link { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; font-weight: 700; color: var(--accent-hi); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .acct__link:disabled { color: var(--text-3); text-decoration: none; cursor: default; }
 .acct__support { margin: 0; font-size: .92rem; color: var(--text-2); }
