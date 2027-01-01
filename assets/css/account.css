@@ -412,7 +412,7 @@ a.ac-item:hover { background: rgba(var(--gold-hi-rgb), .05); }
 .ac-gate__name { font: 700 1.8rem / 1.35 var(--font-display); color: var(--gold-hi); }
 .ac-panel { padding: 20px; border: 1px solid var(--gold-line); border-radius: var(--radius-lg); background: linear-gradient(180deg, var(--navy-850), var(--navy-900)); }
 
-.acct { display: grid; gap: 16px; }
+.acct { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .acct__title { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.4; }
 .acct__title:focus { outline: none; }
 .acct__lead { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
@@ -461,7 +461,10 @@ a.ac-item:hover { background: rgba(var(--gold-hi-rgb), .05); }
 .acct__dobrow { display: grid; grid-template-columns: 1fr 1.4fr 1.1fr; gap: 8px; }
 .acct__dobrow select.field__input { padding-inline-start: 26px; padding-inline-end: 6px; background-position: 14px 50%, 8px 50%; font-size: 1rem; }
 .acct__password { margin: 0; padding: 14px; border: 1px solid var(--gold-line-strong); border-radius: var(--radius-sm); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: clamp(1.15rem, 6vw, 1.6rem); font-weight: 700; letter-spacing: .06em; text-align: center; overflow-wrap: anywhere; user-select: all; }
-.acct__check:empty { display: none; }
+/* never display: none while empty: page/turnstile.js measures it to choose a size that fits. At 360 px the 300 px check
+   needs 7 px of the panel's own padding on each side */
+.acct__check:empty { margin-top: -16px; }
+@media (max-width: 374px) { .acct__check { margin-inline: -7px; } }
 .acct__hints { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
 .acct__hint { display: grid; gap: 14px; }
 

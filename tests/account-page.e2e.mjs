@@ -342,6 +342,28 @@ test('the code may be in Spam: said before the send and on the code screen, then
   await h.db.prepare("DELETE FROM rate_limits WHERE key LIKE 'acct.%' OR key LIKE 'otp%'").run();
 });
 
+test('the security check is measured before it is drawn: 300 px at 360, compact below; the panel stays centred', async () => {
+  for (const [width, fitsWide] of [[320, false], [360, true], [390, true]]) {
+    const { page, ctx } = await open('/account/', { width });
+    await page.waitForSelector('#acct-email');
+    await sleep(400);
+    const m = await page.evaluate(() => {
+      const box = document.querySelector('[data-check]');
+      const room = box.clientWidth;
+      const wide = document.createElement('div');
+      wide.style.width = (room >= 300 ? 300 : 150) + 'px';
+      wide.style.height = '65px';
+      box.append(wide);
+      const r = document.querySelector('.ac-panel').getBoundingClientRect();
+      return { room, left: Math.round(r.left), right: Math.round(document.documentElement.clientWidth - r.right) };
+    });
+    assert.ok(m.room > 0, 'measured, not hidden');
+    assert.equal(m.room >= 300, fitsWide, width + ': ' + m.room);
+    assert.equal(m.left, m.right, width + ': centred');
+    await ctx.close();
+  }
+});
+
 test('a valid session opens the account at once; the question comes only when the session ended', async () => {
   const m = await member();
   const { page, ctx, problems } = await open();
