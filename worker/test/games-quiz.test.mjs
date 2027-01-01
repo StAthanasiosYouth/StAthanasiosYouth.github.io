@@ -30,6 +30,14 @@ test('the phone: shapes only, unless the host put the words on it', () => {
   f.go(READ_MS); assert.deepEqual(f.see(0).choices, ['أ', 'ب', 'ج']);
 });
 
+test('an answer changes nothing on the other phones, so no button is redrawn under a finger', () => {
+  const g = game(); g.host({ type: 'start' }); g.go(READ_MS);
+  const before = JSON.stringify(view(g.room, quiz, C, { role: 'player', seat: g.seats[1] }, { now: g.now }));
+  g.pick(0, 1);
+  assert.equal(JSON.stringify(view(g.room, quiz, C, { role: 'player', seat: g.seats[1] }, { now: g.now })), before);
+  assert.equal(g.see('host').answered, 1);
+});
+
 test('the score: 1000 to 500 by speed, 0 when wrong; the phone is believed only near the server\'s clock', () => {
   assert.deepEqual([points(0, 20000), points(10000, 20000), points(20000, 20000), points(99999, 20000)], [1000, 750, 500, 500]);
   const g = game(); g.host({ type: 'start' }); g.go(READ_MS); g.go(10000);
@@ -61,6 +69,20 @@ test('the round: shown, every score, the next question, the winners; equal score
 test('someone removed while the rest have answered: the question closes', () => {
   const g = game(); g.host({ type: 'start' }); g.go(READ_MS); g.pick(0, 1); g.pick(1, 0); g.host({ type: 'remove', seat: g.seats[2] });
   assert.equal(g.see().step, 'shown');
+});
+
+test('past the scores straight to the next question', () => {
+  const g = game(); g.host({ type: 'start' }); g.go(READ_MS); assert.throws(() => g.host({ type: 'on' }));
+  assert.deepEqual(g.see('host').coming, { text: 'س٢', choices: ['أ', 'ب'] }); assert.ok(!('coming' in g.see()) && !('coming' in g.see(0)));
+  g.pick(0, 1); g.host({ type: 'reveal' }); g.host({ type: 'on' });
+  assert.deepEqual([g.see().step, g.see().text, g.see().board[0].score], ['read', 'س٢', 1000]);
+  g.go(READ_MS); g.host({ type: 'reveal' }); assert.throws(() => g.host({ type: 'on' }));
+});
+
+test('a skipped question earns nothing', () => {
+  const g = game(); g.host({ type: 'start' }); g.go(READ_MS); g.pick(0, 1); g.host({ type: 'skip' });
+  assert.deepEqual([g.see().step, g.see().text], ['read', 'س٢']); g.go(READ_MS); g.host({ type: 'skip' });
+  assert.equal(g.see().step, 'podium'); assert.ok(g.see().board.every(b => b.score === 0));
 });
 
 test('what may be published', () => {

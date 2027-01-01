@@ -11,6 +11,7 @@ const shown = (g, i) => (g.step === 'shown' ? (i === g.right ? ' is-right' : ' i
 const board = g => choices(g, (text, i) => h('div', { class: `gm-choice gm-choice--${i}${shown(g, i)}` }, sign(i), h('span', {}, text), g.counts ? h('b', { class: 'gm-choice__n' }, ar(g.counts[i])) : null));
 
 export default {
+  wall: false,          // the host's screen only: it shows what each one chose, which nobody else may see
   player(v, act) {
     const g = v.game;
     if (g.step === 'shown') {
@@ -30,7 +31,13 @@ export default {
   },
   host(v, act) {
     const g = v.game;
-    return { key: key(g), nodes: [head(v), h('h2', { class: 'gm-h' }, g.text), board(g), answered(g),
-      h('div', { class: 'gm-acts' }, g.step === 'ask' ? button('اظهر الإجابة', 'main', () => act({ type: 'reveal' })) : button(g.at + 1 < g.of ? 'السؤال اللي بعده' : 'خلّص اللعبة', 'main', () => act({ type: 'next' })))] };
+    return {
+      key: key(g),
+      main: g.step === 'ask' ? { label: 'اظهر الإجابة', go: () => act({ type: 'reveal' }) } : { label: g.at + 1 < g.of ? 'السؤال اللي بعده' : 'خلّص اللعبة', go: () => act({ type: 'next' }) },
+      more: [],
+      steps: { at: g.at, of: g.of },
+      side: Object.fromEntries(Object.entries(g.picks || {}).map(([id, c]) => [id, { tag: 'اختار ' + g.choices[c] }])),
+      notes: [h('h2', { class: 'gm-h' }, g.text), h('p', { class: 'hc-coming' }, h('b', {}, 'الإجابة الصح: '), g.choices[g.right]), answered(g)]
+    };
   }
 };

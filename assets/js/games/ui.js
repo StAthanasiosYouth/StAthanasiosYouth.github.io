@@ -1,6 +1,7 @@
 /** THE LIVE GAMES' shared pieces: the four signs, the clock, the code, the notes. */
 
 import { h } from '../dom.js';
+import { qrSvg } from '../attendance/qr.js';
 
 export const ar = v => String(v).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 export const count = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? ar(n) + ' ' + few : ar(n) + ' ' + many);
@@ -48,6 +49,16 @@ export function runClocks(now) {
 
 export const digitsRow = code => h('bdi', { class: 'gm-code', dir: 'ltr', role: 'img', 'aria-label': 'كود اللعبة ' + String(code).split('').join(' ') },
   String(code).split('').map(d => h('span', { class: 'gm-code__d', 'aria-hidden': 'true' }, d)));
+
+/** the way in: the QR on its arch. Called from games/screen/ and games/host/ alike. */
+export function door(code) {
+  const url = new URL('../', location.href);
+  url.hash = '';
+  url.search = '?c=' + code;
+  const t = document.createElement('template');
+  t.innerHTML = qrSvg(url.href, { logo: '../../assets/img/logo-128.webp' });
+  return { url, node: h('div', { class: 'gm-door', role: 'img', 'aria-label': 'كود QR للدخول' }, t.content.firstElementChild) };
+}
 
 export function button(label, kind, onclick, attrs = {}) {
   const b = h('button', { class: 'gm-btn' + (kind ? ' gm-btn--' + kind : ''), type: 'button', ...attrs }, label);

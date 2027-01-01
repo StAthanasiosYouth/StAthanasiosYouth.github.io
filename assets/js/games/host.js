@@ -1,20 +1,25 @@
 /** /games/host/ — the console of who runs a game (docs/PHASE10-PLAN.md): sign in, choose, preview, open, run. */
 import { h } from '../dom.js';
 import { call, connect, keep, stayAwake } from './net.js';
-import { questionsText, button, digitsRow, link, message, note, runClocks, scene, playersText } from './ui.js';
+import { ar, questionsText, button, digitsRow, door, link, message, note, runClocks, scene } from './ui.js';
 import { drawing } from './kinds/index.js';
+import { onScreens, openOn, screens, screensNow, talk } from './stage.js';
+import { shipArt, signArt, towerArt, world } from './world.js';
 
 const root = document.getElementById('gm');
+world({ tower: false, fleet: false, moving: false, horizon: .16 });
 let me = keep.get('host'), line = null;
 const api = (path, body) => call('/host' + path, body, me && me.token).catch(err => {
   if (err.code === 'session' && me) { me = null; keep.drop('host'); signin('الدخول انتهى. ادخل تاني.'); }
   throw err;
 });
 
+let leave = () => {};       // ends what the open session keeps running on this page
+
 function signin(say = '') {
-  if (line) { line.close(); line = null; }
+  leave();
   const bad = h('p', { class: 'gm-bad', role: 'alert' }, say);
-  const f = h('form', { class: 'gm-card', novalidate: true }, h('h1', { class: 'gm-h' }, 'إدارة الألعاب'), h('p', { class: 'gm-p' }, 'الحساب ده بيعمله الأدمن. لو مش معاك، اطلبه منه.'),
+  const f = h('form', { class: 'gm-card gm-card--door', novalidate: true }, h('h1', { class: 'gm-h' }, 'إدارة الألعاب'), h('p', { class: 'gm-p' }, 'الحساب ده بيعمله الأدمن. لو مش معاك، اطلبه منه.'),
     h('label', { class: 'gm-field' }, h('span', {}, 'اسم المستخدم'), h('input', { class: 'gm-input', name: 'username', dir: 'ltr', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' })),
     h('label', { class: 'gm-field' }, h('span', {}, 'الباسورد'), h('input', { class: 'gm-input', name: 'password', type: 'password', dir: 'ltr', autocomplete: 'current-password' })),
     bad, h('button', { class: 'gm-btn gm-btn--main', type: 'submit' }, 'ادخل'));
@@ -33,20 +38,25 @@ function signin(say = '') {
 }
 
 async function library() {
-  if (line) { line.close(); line = null; }
+  leave();
   const L = await api('/library');
   scene(root, 'library',
     h('header', { class: 'gm-head' }, h('h1', { class: 'gm-h' }, 'أهلًا ' + L.host.name), button('اخرج', 'quiet', async () => { await api('/signout', {}).catch(() => {}); me = null; keep.drop('host'); signin(); })),
-    L.sessions.length ? h('section', { class: 'gm-block' }, h('h2', { class: 'gm-h2' }, 'جلسات مفتوحة'), h('ul', { class: 'gm-list' }, L.sessions.map(s => h('li', { class: 'gm-item' }, h('div', {}, h('b', {}, s.title), h('small', {}, 'كود ', h('bdi', { dir: 'ltr' }, s.code))), button('ارجعلها', 'main', () => run(s.id)))))) : null,
-    h('section', { class: 'gm-block' }, h('h2', { class: 'gm-h2' }, 'الألعاب الجاهزة'),
-      L.games.length ? h('ul', { class: 'gm-list' }, L.games.map(g => h('li', { class: 'gm-item' }, h('div', {}, h('b', {}, g.title), h('small', {}, g.kindLabel + (g.facts.rounds ? ' · ' + questionsText(g.facts.rounds) : ''))), button('افتح', '', () => setup(g)))))
+    L.sessions.length ? h('section', { class: 'hc-box' }, h('h2', { class: 'gm-h2' }, 'جلسات مفتوحة'), h('ul', { class: 'gm-list' }, L.sessions.map(s => h('li', { class: 'gm-item' }, h('div', {}, h('b', {}, s.title), h('small', {}, 'كود ', h('bdi', { dir: 'ltr' }, s.code))), button('ارجعلها', 'main', () => run(s.id)))))) : null,
+    h('section', {}, h('h2', { class: 'gm-h2' }, 'الألعاب الجاهزة'),
+      L.games.length ? h('ul', { class: 'hc-games' }, L.games.map(g => h('li', { class: 'hc-game' }, g.kind === 'quiz' ? h('img', { src: towerArt, alt: '', width: 860, height: 1290 }) : null, h('div', {}, h('b', {}, g.title), h('small', {}, g.kindLabel + (g.facts.rounds ? ' · ' + questionsText(g.facts.rounds) : ''))), button('افتح', 'main', () => setup(g)))))
         : h('p', { class: 'gm-p' }, 'لسه مفيش ألعاب منشورة لحسابك. الأدمن بينشرها من «الألعاب».')));
 }
 
 async function setup(g) {
   const { game } = await api('/games/' + g.id);
   const set = { mode: 'solo', phone: 'signs' };
-  const pick = (name, key, label, text) => h('label', { class: 'gm-mode' }, h('input', { type: 'radio', name, value: key, checked: key === set[name], onchange: () => { set[name] = key; } }), h('span', {}, h('b', {}, label), h('small', {}, text)));
+  const pad = (cls, kids) => () => h('i', { class: 'hc-phone ' + cls, 'aria-hidden': 'true' }, kids());
+  const phoneArt = {
+    phonesigns: pad('', () => [0, 1, 2, 3].map(i => h('img', { src: signArt(i), alt: '' }))),
+    phonefull: pad('is-full', () => [h('u'), ...[0, 1, 2, 3].map(i => h('img', { src: new URL(`../../img/games/tile-${i}.webp`, import.meta.url).href, alt: '' }))])
+  };
+  const pick = (name, key, label, text) => h('label', { class: 'gm-mode' }, phoneArt[name + key] ? phoneArt[name + key]() : null, h('input', { type: 'radio', name, value: key, checked: key === set[name], onchange: () => { set[name] = key; } }), h('span', {}, h('b', {}, label), h('small', {}, text)));
   scene(root, 'setup',
     h('header', { class: 'gm-head' }, h('h1', { class: 'gm-h' }, game.title), button('رجوع', 'quiet', library)),
     g.teams ? h('fieldset', { class: 'gm-modes' }, h('legend', { class: 'gm-h2' }, 'هنلعب إزاي؟'), pick('mode', 'solo', 'فردي', 'كل واحد بموبايله'), pick('mode', 'team', 'فرق', 'موبايل واحد لكل فريق')) : null,
@@ -56,49 +66,144 @@ async function setup(g) {
       h('ol', { class: 'gm-preview' }, (game.content.rounds || []).map(r => h('li', {}, h('b', {}, r.text), h('ul', {}, r.choices.map((c, i) => h('li', { class: i === r.right ? 'is-right' : '' }, c, i === r.right ? ' ✓' : ''))))))));
 }
 
+/**
+ * The open session: a presenter's view, the same for every game. A live copy of the projector,
+ * beside it what only the host may see, and the one next step always at the bottom.
+ */
 async function run(id) {
+  leave();
   const { token, code } = await api(`/sessions/${id}/ticket`, { role: 'host' });
+  const ticket = async name => {             // one for the copy and one for the projector's window, kept: each new one pushes the oldest out
+    const kept = keep.get(name + id);
+    if (kept) return kept.token;
+    const t = await api(`/sessions/${id}/ticket`, { role: 'display' });
+    keep.set(name + id, { token: t.token }, 12);
+    return t.token;
+  };
+  const wallAt = async () => new URL('../screen/', location.href).href + '#' + code + '.' + await ticket('wall-');
+  const copyAt = new URL('../screen/', location.href).href + '#' + code + '.' + await ticket('copy-') + '.copy';
   stayAwake();
-  let kind = null, last = null, pin = null, sure = 0;
-  const act = a => line.act(a);
+  let kind = null, last = null, pin = null, sure = 0, now = {}, wall = null, other = window.opener;
+  const act = a => line.act(a), out = {};
+  const tell = err => note(err.message || 'حصلت مشكلة. جرّب تاني.', true);
 
-  const screens = () => h('section', { class: 'gm-block' }, h('h2', { class: 'gm-h2' }, 'شاشة العرض'),
-    h('div', { class: 'gm-acts' },
-      button('افتحها على الجهاز ده', '', async () => {
-        const tab = open('', '_blank');        // opened on the press itself, or the browser blocks it
-        try {
-          const t = await api(`/sessions/${id}/ticket`, { role: 'display' });
-          const to = new URL('../screen/', location.href).href + '#' + t.code + '.' + t.token;
-          if (tab) { tab.opener = null; tab.location.replace(to); } else location.href = to;
-        } catch (err) { tab?.close(); throw err; }
-      }),
-      button('على جهاز تاني', '', async () => { pin = (await api(`/sessions/${id}/pin`, {})).pin; draw(last); })),
-    pin ? h('p', { class: 'gm-p' }, 'افتح هناك ', h('bdi', { dir: 'ltr' }, new URL('../screen', location.href).href.replace(/^https?:\/\//, '')), '، واكتب كود اللعبة ورقم الشاشة ده. بيتستعمل مرة واحدة، في خلال ١٠ دقايق.') : null,
-    pin ? h('bdi', { class: 'gm-pin', dir: 'ltr' }, pin) : null);
+  /* ----- the projector's window on this computer ----- */
+  const bar = () => stage.say({ t: 'bar', main: now.main ? now.main.label : '', live: last && last.phase === 'live', paused: !!(last && last.paused) });
+  const stage = talk(code, m => {
+    if (m.t === 'hello') stage.say({ t: 'who' });
+    else if (m.t === 'here') { const was = wall; wall = m; fit(); bar(); if (!was || was.full !== m.full) where(); }
+    else if (m.t === 'bye') { wall = null; fit(); where(); }
+    else if (m.t === 'press') { if (m.what === 'main') now.main?.go()?.catch?.(tell); else if (m.what === 'pause') act({ type: 'pause' }).catch(tell); else window.focus(); }
+  });
+  const heard = e => { if (e.origin === location.origin && e.data === 'games-wall') other = e.source; };
+  const lend = () => { if (wall && !wall.full && other && !other.closed) try { other.postMessage('games-full', { targetOrigin: location.origin, delegate: 'fullscreen' }); } catch { /* it fills on its own click */ } };
+  addEventListener('message', heard);
+  addEventListener('click', lend);
 
-  const people = v => h('section', { class: 'gm-block' }, h('h2', { class: 'gm-h2' }, v.players ? playersText(v.players, v.mode === 'team') : 'لسه محدش دخل'),
-    h('ul', { class: 'gm-people' }, v.seats.map(s => h('li', { class: s.online ? 'is-on' : '' }, h('span', {}, h('b', {}, s.name), h('small', {}, s.online ? (s.members.join('، ') || 'معانا') : 'النت قاطع عنده')),
-      button('خرّجه', 'quiet', async b => {
-        if (b.dataset.sure) return act({ type: 'remove', seat: s.id });
-        b.dataset.sure = '1'; b.textContent = 'متأكد؟';
-      }, { 'aria-label': 'خرّج ' + s.name })))));
+  async function project(front) {
+    const s = screensNow() === 2 ? await screens() : null, url = await wallAt();
+    if (front && front !== true) return opened(openOn(url, front));
+    if (!front) return opened(openOn(url, s ? s.others[0] : screensNow() === 1 ? { availLeft: 0, availTop: 0, availWidth: screen.availWidth, availHeight: screen.availHeight } : null));
+    // the projector here, the console there: this page becomes the projector
+    if (!opened(openOn(new URL('#s=' + id, location.href).href, s ? s.others[0] : null))) return;
+    leave();
+    location.replace(url);
+  }
+  const opened = w => { if (w) other = w; else note('المتصفح محتاج إذنك. دوس عليها مرة كمان.'); return !!w; };
+  async function swap() {
+    const url = await wallAt();
+    stage.say({ t: 'swap', id });
+    leave();
+    location.replace(url);
+  }
 
-  const controls = v => h('div', { class: 'gm-acts gm-acts--foot' },
-    v.phase === 'live' ? button(v.paused ? 'كمّل' : 'وقفة', '', () => act({ type: v.paused ? 'resume' : 'pause' })) : null,
-    v.phase === 'live' && v.timer ? button('زوّد ١٥ ثانية', '', () => act({ type: 'extend', seconds: 15 })) : null,
-    button(Date.now() - sure < 5000 ? 'متأكد؟ اقفلها' : 'اقفل الجلسة', 'danger', async () => { if (Date.now() - sure < 5000) return act({ type: 'end' }); sure = Date.now(); draw(last); }));
+  /* ----- the parts of the page; they stay, only what is in them changes ----- */
+  const part = (tag, cls, attrs = {}) => h(tag, { class: cls, ...attrs });
+  const steps = part('ol', 'hc-steps'), notes = part('section', 'hc-box hc-notes'), place = part('section', 'hc-box'), people = part('section', 'hc-box hc-people'), foot = part('div', 'hc-foot'), nav = part('nav', 'hc-bar', { 'aria-label': 'التحكم في اللعبة' }), codeTag = part('p', 'hc-code');
+  const frame = h('iframe', { title: 'اللي معروض على الشاشة دلوقتي', tabindex: '-1' }), peek = h('div', { class: 'hc-peek' }, frame);
+  let shell = null;
+  const alone = () => kind.wall === false, way = part('section', 'hc-box hc-way');       // a game without a projector: the way in is here
+  const fit = () => { const w = wall ? wall.w : 1600, t = wall ? wall.h : 900; peek.style.setProperty('--w', w); peek.style.setProperty('--h', t); peek.style.setProperty('--k', peek.clientWidth / w); };
+  const size = new ResizeObserver(fit);
+  size.observe(peek);
+
+  /* where it is shown */
+  const where = () => {
+    const n = screensNow();
+    const elsewhere = button('على جهاز تاني', 'quiet', async () => { pin = (await api(`/sessions/${id}/pin`, {})).pin; where(); });
+    place.replaceChildren(h('h2', { class: 'gm-h2' }, 'شاشة المخدومين'), ...(wall ? [
+      h('p', { class: 'hc-live' }, wall.full ? 'شغالة ومالية الشاشة' : 'مفتوحة. هتملى الشاشة مع أول دوسة ليك هنا'),
+      h('div', { class: 'gm-acts' }, n === 1 ? null : button('بدّل الشاشتين', '', swap), button('اقفلها', 'quiet', () => stage.say({ t: 'close' })))]
+      : n === 2 ? [h('p', { class: 'gm-p' }, 'متوصل بالجهاز أكتر من شاشة. تعرض على أنهي واحدة؟'),
+        h('div', { class: 'hc-screens' }, button('الشاشة التانية', 'main', () => project()), button('الشاشة اللي قدامي', '', () => project(true))), elsewhere]
+      : n === 1 ? [h('p', { class: 'gm-p' }, 'متوصل شاشة واحدة بس. العرض هيملاها، وتكمّل بالمسطرة أو الريموت، ولو حرّكت الماوس الزراير تظهر.'),
+        h('div', { class: 'gm-acts' }, button('اعرض', 'main', () => project()), elsewhere)]
+      : [h('p', { class: 'gm-p' }, 'افتحها واسحبها للشاشة التانية.'), h('div', { class: 'gm-acts' }, button('افتح شاشة العرض', 'main', () => project()), elsewhere)]),
+    ...(pin && !wall ? [h('p', { class: 'gm-p' }, 'على الجهاز التاني افتح ', h('bdi', { dir: 'ltr' }, new URL('../screen', location.href).href.replace(/^https?:\/\//, '')), '، واكتب كود اللعبة ورقم الشاشة ده. بيتستعمل مرة واحدة، في خلال ١٠ دقايق.'), h('bdi', { class: 'gm-pin', dir: 'ltr' }, pin)] : []));
+  };
+
+  /* everyone in the room, in the order of their places once there are any */
+  const list = (v, side = {}) => {
+    const of = s => side[s.id] || {}, all = [...v.seats].sort((a, b) => (of(a).place || 0) - (of(b).place || 0) || a.n - b.n);
+    people.replaceChildren(h('h2', { class: 'gm-h2' }, v.players ? (v.mode === 'team' ? 'الفرق: ' : 'اللاعبين: ') + ar(v.players) : 'لسه محدش دخل'),
+      h('ul', {}, all.map(s => { const k = of(s); return h('li', { class: (s.online ? 'is-on' : 'is-away') + (k.done ? ' is-done' : '') },
+        k.place ? h('span', { class: 'hc-place' }, ar(k.place)) : null,
+        h('img', { src: shipArt(s.n), alt: '', width: 40, height: 40 }),
+        h('span', { class: 'hc-name' }, h('b', {}, s.name), !s.online ? h('small', {}, 'النت قاطع عنده') : k.done ? h('small', { class: 'is-ok' }, 'جاوب') : s.members.length ? h('small', {}, s.members.join('، ')) : null, k.tag ? h('small', { class: 'hc-tag' }, k.tag) : null),
+        k.score ? h('span', { class: 'hc-score' }, h('b', {}, k.score), k.gain ? h('small', {}, k.gain) : null) : null,
+        button(Date.now() - (out[s.id] || 0) < 5000 ? 'متأكد؟' : 'خرّجه', 'quiet', async b => {
+          if (Date.now() - (out[s.id] || 0) < 5000) return act({ type: 'remove', seat: s.id });
+          out[s.id] = Date.now(); b.textContent = 'متأكد؟';
+        }, { 'aria-label': 'خرّج ' + s.name })); })));
+  };
+  const closing = () => foot.replaceChildren(button(Date.now() - sure < 5000 ? 'متأكد؟ اقفلها' : 'اقفل الجلسة', 'danger', async () => { if (Date.now() - sure < 5000) return act({ type: 'end' }); sure = Date.now(); closing(); }));
 
   const draw = async v => {
     last = v;
-    if (v.phase === 'live' && !kind) { kind = await drawing(v.kind); if (last !== v) return; }
-    const top = h('header', { class: 'gm-head' }, h('div', {}, h('h1', { class: 'gm-h' }, v.title), h('p', { class: 'gm-p' }, 'كود ', h('bdi', { dir: 'ltr' }, v.code))), button('كل الألعاب', 'quiet', library));
-    if (v.phase === 'ended') return scene(root, 'ended', message('الجلسة خلصت', 'النتيجة محفوظة عند الأدمن.', button('ارجع للألعاب', 'main', library)));
-    if (v.phase === 'lobby') return scene(root, 'lobby', top, digitsRow(v.code), h('div', { class: 'gm-acts' }, button('ابدأ اللعبة', 'main', () => act({ type: 'start' }))), screens(), people(v), controls(v));
-    const d = kind.host(v, act);
-    scene(root, d.key, top, v.paused ? h('p', { class: 'gm-paused' }, 'اللعبة واقفة') : null, d.nodes, controls(v), people(v), screens());
+    if (!kind) { kind = await drawing(v.kind); if (last !== v) return; }
+    if (v.phase === 'ended') {
+      shell = null; now = {}; bar(); delete document.body.dataset.step;
+      return scene(root, 'ended', message('الجلسة خلصت', 'النتيجة محفوظة عند الأدمن.', button('ارجع للألعاب', 'main', library)));
+    }
+    if (!shell) {
+      document.body.dataset.step = 'run';
+      shell = h('div', { class: 'hc' }, ...(alone()
+        ? [h('div', { class: 'hc__main' }, steps, way, notes), h('div', { class: 'hc__side' }, people, foot)]
+        : [h('div', { class: 'hc__main' }, h('h2', { class: 'gm-h2' }, 'المعروض دلوقتي على الشاشة'), peek, steps), h('div', { class: 'hc__side' }, notes, place, people, foot)]));
+      scene(root, 'run', h('header', { class: 'gm-head' }, h('h1', { class: 'hc-title' }, v.title), codeTag, button('كل الألعاب', 'quiet', library)), shell, nav);
+      if (!alone()) frame.src = copyAt;
+      where(); closing(); fit();
+    }
+    const lobby = v.phase === 'lobby';
+    way.hidden = !lobby;
+    if (alone() && lobby && !way.firstChild) way.append(door(v.code).node, h('div', {}, h('p', { class: 'gm-p' }, 'خليهم يصوّروا الكود، أو يكتبوا الرقم:'), digitsRow(v.code)));
+    const d = now = lobby ? { key: 'lobby', main: { label: v.players ? 'ابدأ اللعبة' : 'مستنيين حد يدخل', go: () => act({ type: 'start' }) }, notes: null } : { ...kind.host(v, act) };
+    if (v.paused) d.main = { label: 'كمّل اللعبة', go: () => act({ type: 'resume' }) };
+    codeTag.replaceChildren('كود الدخول ', h('bdi', { dir: 'ltr' }, v.code));
+    steps.hidden = !d.steps;
+    if (d.steps) steps.replaceChildren(...Array.from({ length: d.steps.of }, (_, k) => h('li', { class: k === d.steps.at && !d.steps.done ? 'is-now' : k <= d.steps.at ? 'is-past' : '' }, ar(k + 1))));
+    notes.hidden = !d.notes;
+    if (d.notes) notes.replaceChildren(h('h2', { class: 'gm-h2' }, 'ليك إنت بس'), ...d.notes.filter(Boolean));
+    list(v, d.side);
+    // the same buttons stay the same elements: answers pour in, and a press must not fall on a button that was just replaced
+    const same = [d.key, d.main && d.main.label, v.paused, !!v.timer, lobby && !v.players].join();
+    if (nav.dataset.same !== same) nav.replaceChildren(...[
+      d.main ? button(d.main.label, 'main', () => now.main.go(), lobby && !v.players ? { disabled: true } : {}) : h('p', { class: 'hc-wait' }, 'الإجابات هتظهر لوحدها…'),
+      h('div', { class: 'hc-bar__more' }, v.timer ? button('زوّد ١٥ ثانية', '', () => act({ type: 'extend', seconds: 15 })) : null, v.paused ? null : d.more, !lobby && !v.paused ? button('وقفة', '', () => act({ type: 'pause' })) : null)]);
+    nav.dataset.same = same;
+    bar();
   };
-  line = connect({ code, token, onState: draw, onLink: link, onGone: () => { link('on'); if (last && last.phase === 'ended') return; library().catch(err => note(err.message, true)); } });
+
+  /* a presenter's remote */
+  const keys = e => { if (e.key === 'PageDown' && !e.repeat) { e.preventDefault(); nav.querySelector('.gm-btn--main:not(:disabled)')?.click(); } };
+  addEventListener('keydown', keys);
+  onScreens(where);
+  leave = () => { leave = () => {}; delete document.body.dataset.step; line?.close(); line = null; stage.close(); size.disconnect(); removeEventListener('message', heard); removeEventListener('click', lend); removeEventListener('keydown', keys); };
+  stage.say({ t: 'who' });
+  line = connect({ code, token, onState: draw, onLink: link, onGone: () => { link('on'); if (last && last.phase === 'ended') return; library().catch(tell); } });
 }
 
 runClocks(() => (line ? line.now() : Date.now()));
-if (me) library().catch(err => { if (me) scene(root, 'bad', message('مش قادرين نوصل', err.message, button('جرّب تاني', 'main', () => location.reload()))); }); else signin();
+const back = /^#s=(ses-[\w-]+)$/.exec(location.hash);       // the two screens were swapped: this window is the console now
+if (back) history.replaceState(null, '', location.pathname);
+if (me) (back ? run(back[1]) : library()).catch(err => { if (me) scene(root, 'bad', message('مش قادرين نوصل', err.message, button('جرّب تاني', 'main', () => location.reload()))); }); else signin();

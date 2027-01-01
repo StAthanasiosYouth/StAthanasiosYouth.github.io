@@ -1,7 +1,7 @@
 /** «المنارة», the Quiz, drawn (worker/src/games/kinds/quiz.js): question · choices · who was right · every score now · the winners. */
 import { h } from '../../dom.js';
-import { ar, sign, SIGNS, clock, button, count, playersText } from '../ui.js';
-import { shipArt } from '../world.js';
+import { ar, SIGNS, clock, button, count, playersText } from '../ui.js';
+import { shipArt, signArt, towerArt } from '../world.js';
 
 const num = n => ar(Number(n).toLocaleString('en-US').replace(/,/g, '٬'));
 const pts = n => num(n) + ' نقطة';
@@ -21,10 +21,19 @@ function runUp(el, from, to, wait = 500) {
   return el;
 }
 
+/* its answer is on the screen */
+const isOpen = g => g.step === 'shown';
+
 const size = (text, steps) => steps.findIndex(n => String(text).length <= n) + 1 || steps.length + 1;
 
-const plaque = (g, text, i, tag = 'div', attrs = {}) => h(tag, { class: `qz-tile qz-tile--${i}` + (g.step === 'shown' ? (i === g.right ? ' is-right' : ' is-out') : ''), 'data-size': size(text, [16, 30, 50]), ...attrs },
-  h('span', { class: 'qz-tile__t' }, text), g.counts && g.step === 'shown' ? h('b', { class: 'qz-tile__n' }, ar(g.counts[i])) : null);
+const plaque = (g, text, i, tag = 'div', attrs = {}) => h(tag, { class: `qz-tile qz-tile--${i}` + (isOpen(g) ? (i === g.right ? ' is-right' : ' is-out') : ''), 'data-size': size(text, [16, 30, 50]), ...attrs },
+  h('span', { class: 'qz-tile__t' }, text), g.counts && isOpen(g) ? h('b', { class: 'qz-tile__n' }, ar(g.counts[i])) : null);
+
+/* the next question as the screen will show it, small, for the host */
+function soon(g) {
+  const n = { ...g, ...g.coming, at: g.at + 1, step: 'ask', counts: null };
+  return h('div', { class: 'hc-next' }, h('img', { class: 'hc-next__t', src: towerArt, alt: '' }), h('section', { class: 'qz-stage is-ask' }, ask(n, false), h('div', { class: 'qz-tiles' }, n.choices.map((t, i) => plaque(n, t, i)))));
+}
 
 /* one answer on a phone: its words when the host put them there, its shape alone when they are on the screen */
 const mine = (g, i) => (g.choices ? plaque(g, g.choices[i], i) : h('div', { class: `qz-sign qz-sign--${i}`, role: 'img', 'aria-label': SIGNS[i].name }));
@@ -83,10 +92,10 @@ export default {
     sail(w, g);
     if (g.step === 'podium') return { key, nodes: [podium(g)] };
     if (g.step === 'board') return { key, nodes: [h('section', { class: 'qz-scores' }, h('h1', { class: 'qz-title' }, 'النقط دلوقتي'), scores(g))] };
-    const shown = g.step === 'shown', tiles = g.choices ? h('div', { class: 'qz-tiles' }, g.choices.map((t, i) => plaque(g, t, i))) : null;
-    return { key, light: shown ? tiles.children[g.right] : null, nodes: [h('section', { class: 'qz-stage is-' + g.step }, ask(g, shown),
+    const shown = isOpen(g), tiles = g.choices ? h('div', { class: 'qz-tiles' }, g.choices.map((t, i) => plaque(g, t, i))) : null;
+    return { key, light: shown ? tiles.children[g.right] : null, nodes: [h('section', { class: 'qz-stage is-' + (shown ? 'shown' : g.step) }, ask(g, shown),
       v.timer && g.step === 'ask' ? h('div', { class: 'qz-dial' }, clock(v.timer, g.total), h('p', {}, h('b', {}, ar(g.answered)), ' من ', ar(v.players), ' جاوبوا')) : null,
-      tiles, shown ? winners(g) : null)] };
+      tiles, g.step === 'shown' ? winners(g) : null)] };
   },
 
   player(v, act, w) {
@@ -113,14 +122,19 @@ export default {
   },
 
   host(v, act) {
-    const g = v.game, last = g.at + 1 >= g.of;
-    const next = { ask: ['اظهر الإجابة', 'reveal'], shown: [last ? 'اعرض الفايزين' : 'اعرض النقط', 'next'], board: ['السؤال اللي بعده', 'next'], podium: ['خلّص اللعبة', 'next'] }[g.step];
-    return { key: g.at + g.step, nodes: [
-      h('header', { class: 'gm-round' }, h('span', { class: 'gm-round__n' }, where(g)), v.timer ? clock(v.timer, g.total) : null),
-      h('h2', { class: 'gm-h' }, g.text),
-      h('ul', { class: 'qz-keys' }, g.choices.map((t, i) => h('li', { class: i === g.right ? 'is-right' : '' }, sign(i), h('span', {}, t), i === g.right ? h('em', {}, 'الصح') : null, g.counts ? h('b', {}, ar(g.counts[i])) : null))),
-      h('p', { class: 'gm-p gm-answered' }, g.answered ? `جاوب ${ar(g.answered)} من ${ar(v.players)}` : 'لسه مفيش إجابات'),
-      h('div', { class: 'gm-acts' }, next ? button(next[0], 'main', () => act({ type: next[1] })) : h('p', { class: 'gm-p' }, 'الاختيارات هتظهر لوحدها…')),
-      g.step === 'ask' || g.step === 'read' ? null : h('ol', { class: 'qz-hostboard' }, g.board.map(b => h('li', {}, h('span', {}, ar(b.place)), h('b', {}, b.name), h('small', {}, b.gain ? '+' + num(b.gain) : '٠'), h('strong', {}, num(b.score)))))] };
+    const g = v.game, last = g.at + 1 >= g.of, go = type => () => act({ type });
+    const main = { ask: ['اقفل التصويت واظهر الإجابة', 'reveal'], shown: [last ? 'اعرض الفايزين' : 'اعرض الترتيب', 'next'], board: ['السؤال اللي بعده', 'next'], podium: ['خلّص اللعبة', 'next'] }[g.step];
+    return {
+      key: g.at + g.step,
+      main: main && { label: main[0], go: go(main[1]) },
+      more: g.step === 'read' || g.step === 'ask' ? [button('عدّي السؤال', '', go('skip'))] : g.step === 'shown' && !last ? [button('السؤال اللي بعده على طول', '', go('on'))] : [],
+      steps: { at: g.at, of: g.of, done: g.step === 'podium' },
+      side: Object.fromEntries(g.board.map(b => [b.id, { place: b.place, score: num(b.score), gain: b.gain ? '+' + num(b.gain) : '', done: g.step === 'ask' && g.picked.includes(b.id) }])),
+      notes: [
+        g.step === 'podium' ? null : h('div', { class: 'hc-right' }, h('img', { src: signArt(g.right), alt: SIGNS[g.right].name, width: 78, height: 72 }), h('p', {}, h('small', {}, 'الإجابة الصح'), h('b', {}, g.choices[g.right]))),
+        g.step === 'ask' ? h('div', { class: 'hc-meter' }, h('progress', { max: Math.max(1, v.players), value: g.answered, 'aria-label': 'اللي جاوبوا' }), h('p', {}, g.answered >= v.players ? 'كلهم جاوبوا' : `جاوب ${ar(g.answered)} من ${ar(v.players)}`)) : null,
+        h('p', { class: 'hc-coming' }, h('b', {}, g.step === 'podium' ? 'الفايزين على الشاشة.' : g.coming ? 'السؤال الجاي' : 'ده آخر سؤال.')),
+        g.coming && g.step !== 'podium' ? soon(g) : null]
+    };
   }
 };

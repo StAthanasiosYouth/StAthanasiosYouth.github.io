@@ -7,6 +7,7 @@
  *   shown   the right answer, how many chose each, who was right and what each of them earned
  *   board   every score now, and who moved
  *   podium  after the last question
+ * The host may also skip a question that is being read or asked: nobody earns from it.
  *
  * The phones carry the shapes only; the question and the choices are on the screen. The host may put them on the phones
  * too (settings.phone = 'full'). Without it the words never leave the server for a phone.
@@ -22,6 +23,7 @@ export const SLACK_MS = 1500;
 const SECONDS = { min: 5, max: 120, usual: 20 };
 
 const round = g => g.content.rounds[g.mod.at];
+const counts = (r, picks) => r.choices.map((_, i) => Object.values(picks).filter(p => p.choice === i).length);
 const number = seat => Number(seat.id.slice(1));
 
 function open(g, at) {
@@ -100,6 +102,13 @@ export default {
     }
     if (me.role !== 'host') throw no('ده للخادم اللي بيدير اللعبة بس.', 'denied');
     if (a.type === 'reveal' && m.step === 'ask') return reveal(g);
+    if (a.type === 'on' && m.step === 'shown' && m.at + 1 < g.content.rounds.length) return open(g, m.at + 1);      // past the scores
+    if (a.type === 'skip' && (m.step === 'read' || m.step === 'ask')) {
+      g.stopTimer();
+      if (m.at + 1 < g.content.rounds.length) return open(g, m.at + 1);
+      m.picks = {}; m.step = 'podium';
+      return;
+    }
     if (a.type === 'next') {
       const last = m.at + 1 >= g.content.rounds.length;
       if (m.step === 'shown') { m.step = last ? 'podium' : 'board'; return; }
@@ -118,17 +127,18 @@ export default {
   left(g) { if (g.mod.step === 'ask' && g.seats.length && g.seats.every(s => g.mod.picks[s.id])) reveal(g); },
 
   view(g, me) {
-    const r = round(g), m = g.mod, after = m.step === 'shown' || m.step === 'board' || m.step === 'podium';
-    const out = { step: m.step, at: m.at, of: g.content.rounds.length, n: r.choices.length, total: m.step === 'read' ? READ_MS : m.total, answered: Object.keys(m.picks).length };
+    const m = g.mod, r = round(g), after = m.step === 'shown' || m.step === 'board' || m.step === 'podium';
+    const out = { step: m.step, at: m.at, of: g.content.rounds.length, n: r.choices.length, total: m.step === 'read' ? READ_MS : m.total };
+    if (me.role !== 'player') out.answered = Object.keys(m.picks).length;      // a phone is not redrawn under its owner's finger each time someone answers
     if (me.role !== 'player' || g.settings.phone === 'full') {
       out.text = r.text;
       if (m.step !== 'read' || me.role === 'host') out.choices = r.choices;
     }
     if (after) {
       out.right = r.right;
-      out.counts = r.choices.map((_, i) => Object.values(m.picks).filter(p => p.choice === i).length);
+      out.counts = counts(r, m.picks);
     }
-    if (me.role === 'host') { out.right = r.right; out.picked = Object.keys(m.picks); }
+    if (me.role === 'host') { out.right = r.right; out.picked = Object.keys(m.picks); const c = g.content.rounds[m.at + 1]; out.coming = c ? { text: c.text, choices: c.choices } : null; }
     if (me.role !== 'player') out.board = after ? board(g) : g.seats.map(s => ({ id: s.id, n: number(s), name: s.name, score: m.scores[s.id] || 0 }));
     else {
       const p = m.picks[me.seat];

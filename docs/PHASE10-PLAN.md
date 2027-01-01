@@ -42,6 +42,16 @@ Rules: `worker/src/games/kinds/quiz.js`. Drawing: `assets/js/games/kinds/quiz.js
 - The pictures are made in code: `tools/games-art/` (Blender), exported to `assets/img/games/`.
 - `node --no-warnings worker/scripts/games-show.mjs [players]` plays a whole game with stand-ins and photographs every stage (`PHONE=full`, `FILM=1`).
 
+## The host's console (every game)
+
+The owner's model is PowerPoint's presenter view (2027-01-02): two separate screens, never a mirror. `assets/js/games/host.js` is the same for every game; a game only fills it (the contract is at the top of `kinds/index.js`).
+
+- A live copy of the projector (the real screen page in a frame, with its own ticket), and beside it what only the host sees: the right answer, who answered, the next question as it will look, the players.
+- One next step at the bottom, as in Kahoot: close the voting and show the answer → the ranking → the next question, or straight to the next question; also pause, 15 more seconds, skip. No going back to an earlier question, no pointer and no pen (owner).
+- `wall: false` = a game without a projector (Mafioso, the different question): one screen, and beside each name what that one secretly is (`side[seat].tag`). The trial game runs this way.
+- `stage.js`: the page knows whether the computer has one screen or more (`screen.isExtended`), asks where to show, opens the projector's window there, fills it on the host's next press, and can swap the two. One screen: the projector fills it, and the keyboard or a remote (PageDown) runs the game. Needs Chrome or Edge; elsewhere the window is dragged by hand.
+- `node --no-warnings worker/scripts/games-views.mjs` films the host and a phone through a whole game.
+
 ## Cloudflare's free plan (pages read 2027-01-01)
 
 Durable Objects: 100,000 requests a day, 20 incoming socket messages counted as one, outgoing free; 100,000 rows written

@@ -194,7 +194,7 @@ export function view(room, module, content, me, { online = new Set(), now = 0 } 
     players: room.seats.length,
     timer: room.timer ? { name: room.timer.name, endsMs: room.paused ? 0 : room.timer.endsMs, leftMs: room.paused ? room.timer.leftMs : 0 } : null
   };
-  if (me.role === 'host') out.seats = room.seats.map(s => ({ id: s.id, name: s.name, members: s.members, online: online.has(s.id) }));
+  if (me.role === 'host') out.seats = room.seats.map(s => ({ id: s.id, n: Number(s.id.slice(1)), name: s.name, members: s.members, online: online.has(s.id) }));
   if (me.role === 'display') out.seats = room.seats.map(s => ({ n: Number(s.id.slice(1)), name: s.name }));
   if (me.role === 'player') {
     const s = seatOf(room, me.seat);

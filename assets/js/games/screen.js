@@ -4,11 +4,11 @@
  * the console shows.
  */
 import { h } from '../dom.js';
-import { qrSvg } from '../attendance/qr.js';
 import { call, connect, keep, stayAwake } from './net.js';
-import { digitsRow, link, message, runClocks, scene, playersText } from './ui.js';
+import { digitsRow, door, link, message, runClocks, scene, playersText } from './ui.js';
 import { drawing } from './kinds/index.js';
 import { world } from './world.js';
+import { onWall } from './stage.js';
 
 const root = document.getElementById('gm');
 let line = null, place = null;
@@ -18,7 +18,11 @@ function harbour(seats) {
   const many = seats.length > 20, wide = many ? 15 : 10;
   return seats.slice(-45).map((s, i) => ({ id: s.n, n: s.n, name: s.name, at: (i % wide) / wide, row: Math.floor(i / wide), tag: true }));
 }
-const sea = () => (place = place || world());
+const sea = () => (place = place || world({ sharp: copy ? .4 : 1 }));
+const m = /^#(\d{6})\.(gd1\.[\w-]{43})(\.copy)?$/.exec(location.hash);
+const copy = !!(m && m[3]);          // the small copy inside the host's console: it only shows
+
+const forget = () => { if (!copy) keep.drop('screen'); };
 
 function pair(say = '') {
   sea().light(null);
@@ -35,18 +39,8 @@ function pair(say = '') {
   scene(root, 'pair', f);
 }
 
-function door(code) {
-  const url = new URL('../', location.href);
-  url.hash = '';
-  url.search = '?c=' + code;
-  const t = document.createElement('template');
-  t.innerHTML = qrSvg(url.href, { logo: '../../assets/img/logo-128.webp' });
-  return { url, node: h('div', { class: 'gm-door', role: 'img', 'aria-label': 'كود QR للدخول' }, t.content.firstElementChild) };
-}
-
 function show({ code, token }) {
-  keep.set('screen', { code, token }, 12);
-  stayAwake();
+  if (!copy) { keep.set('screen', { code, token }, 12); stayAwake(); onWall(code); }
   let kind = null, last = null, way = null;
   const draw = async v => {
     last = v;
@@ -65,8 +59,8 @@ function show({ code, token }) {
           h('p', { class: 'gm-lobby__n' }, v.players ? playersText(v.players, v.mode === 'team') + ' دخلوا' : 'مستنيين أول واحد يدخل')
         )));
     }
-    else if (v.phase === 'ended' && v.game && v.game.step === 'podium') keep.drop('screen');       // the winners stay on the wall
-    else if (v.phase === 'ended') { keep.drop('screen'); step('ended'); place.light(null); scene(root, 'ended', message('خلصت اللعبة', 'شكرًا لكل اللي لعب.')); }
+    else if (v.phase === 'ended' && v.game && v.game.step === 'podium') forget();       // the winners stay on the wall
+    else if (v.phase === 'ended') { forget(); step('ended'); place.light(null); scene(root, 'ended', message('خلصت اللعبة', 'شكرًا لكل اللي لعب.')); }
     else {
       step(v.game.step || 'live');
       const d = kind.screen(v, place);
@@ -74,11 +68,10 @@ function show({ code, token }) {
       place.light(d.light || null);
     }
   };
-  line = connect({ code, token, onState: draw, onLink: link, onGone: () => { link('on'); keep.drop('screen'); if (!last || last.phase !== 'ended') pair('الشاشة دي اتقفلت. هات رقم جديد من الخادم.'); } });
+  line = connect({ code, token, onState: draw, onLink: link, onGone: () => { link('on'); if (copy) return; forget(); if (!last || last.phase !== 'ended') pair('الشاشة دي اتقفلت. هات رقم جديد من الخادم.'); } });
 }
 
 runClocks(() => (line ? line.now() : Date.now()));
-const m = /^#(\d{6})\.(gd1\.[\w-]{43})$/.exec(location.hash);
-if (m) history.replaceState(null, '', location.pathname);
+if (m && !copy) history.replaceState(null, '', location.pathname);
 const kept = m ? { code: m[1], token: m[2] } : keep.get('screen');
 if (kept) show(kept); else pair();

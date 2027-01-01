@@ -4,12 +4,15 @@
  *   dawn(0…1)        the night turns to morning as the questions pass
  *   light(el)        the lighthouse points at an element (the right answer); nothing = it turns slowly
  *   fleet([{ id, n, name, at 0…1, tag }])   a ship for each player; at = how near the harbour
+ * moving: false = a still picture (the host's console, which may share its computer with the projector).
  * Without WebGL the same sky stands still. It sleeps in a hidden tab; reduced motion gets one still picture.
  */
 import { h } from '../dom.js';
 
 const ART = new URL('../../img/games/', import.meta.url).href;
 export const shipArt = n => `${ART}ship-${(n - 1) % 8}.webp`;
+export const signArt = i => `${ART}sign-${i}.webp`;
+export const towerArt = ART + 'tower.webp';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 const FRAG = `precision highp float;
@@ -55,7 +58,7 @@ void main(){
   gl_FragColor = vec4(c, 1.);
 }`;
 
-export function world({ tower = true, horizon = .24, fleet: withFleet = true } = {}) {
+export function world({ tower = true, horizon = .24, fleet: withFleet = true, moving = true, sharp = 1 } = {}) {
   const canvas = h('canvas', { class: 'gw-sky' });
   const house = tower ? h('img', { class: 'gw-tower', src: ART + 'tower.webp', alt: '', width: 860, height: 1290 }) : null;
   const ships = h('div', { class: 'gw-fleet' });
@@ -64,8 +67,8 @@ export function world({ tower = true, horizon = .24, fleet: withFleet = true } =
   document.body.prepend(root);
   document.body.append(ray);
   document.documentElement.style.setProperty('--horizon', String(horizon));
-  const gl = canvas.getContext('webgl', { antialias: false, powerPreference: 'low-power' });
-  let u = null, dawn = 0, dawnTo = 0, angle = .5, target = null, last = 0, frame = 0, slow = 0, scale = Math.min(1, 1280 / innerWidth) * (tower ? 1 : .6);
+  const gl = moving && canvas.getContext('webgl', { antialias: false, powerPreference: 'low-power' });
+  let u = null, dawn = 0, dawnTo = 0, angle = .5, target = null, last = 0, frame = 0, slow = 0, scale = Math.min(1, 1280 / innerWidth) * (tower ? 1 : .6) * sharp;
 
   if (gl) {
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
@@ -111,7 +114,7 @@ export function world({ tower = true, horizon = .24, fleet: withFleet = true } =
   const settle = () => { if (still.matches) { dawn = dawnTo; if (target) { const f = fire(), r = target.getBoundingClientRect(); angle = Math.atan2(-(r.top + r.height / 2 - f.y), r.left + r.width / 2 - f.x); } go(); } };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); go(); } });
   addEventListener('resize', () => { go(); aim(); });
-  go();
+  if (moving) go();
 
   function aim() {
     ray.classList.toggle('is-on', !!target);

@@ -46,7 +46,7 @@ const press = (p, words) => p.evaluate(w => { const b = [...document.querySelect
 async function check(p, name) {
   await sleep(700);
   await p.screenshot({ path: `${SHOTS}${name}.png` });
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ': no sideways scroll');
+  assert.deepEqual(await p.evaluate(() => (document.documentElement.scrollWidth <= innerWidth ? [] : [document.documentElement.scrollWidth, ...[...document.querySelectorAll('body *')].filter(n => n.getBoundingClientRect().right > innerWidth + 1 || n.getBoundingClientRect().left < -1).map(n => n.className + ' ' + JSON.stringify(n.getBoundingClientRect()))])), [], name + ': no sideways scroll');
   await p.evaluate(AXE);
   const bad = await p.evaluate(() => axe.run(document, { resultTypes: ['violations'] }).then(r => r.violations.filter(x => ['serious', 'critical'].includes(x.impact)).map(x => x.id + ' ' + x.nodes.map(n => n.target.join(' ') + ' ' + n.failureSummary).join(' | '))));
   assert.deepEqual(bad, [], name);
@@ -66,7 +66,7 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await check(host, 'host-3-setup');
   await press(host, 'افتح الجلسة');
   await see(host, 'لسه محدش دخل');
-  const code = (await host.$eval('.gm-code', n => n.textContent)).trim();
+  const code = (await host.$eval('.hc-code bdi', n => n.textContent)).trim();
   await press(host, 'على جهاز تاني');
   await host.waitForSelector('.gm-pin');
 
@@ -124,12 +124,20 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await check(host, 'host-5-shown');
 
   await see(wall, 'جاوب صح: ١ من ٢');
-  await press(host, 'اعرض النقط');
+  await press(host, 'اعرض الترتيب');
   await see(wall, 'النقط دلوقتي');
   await sleep(2600);
   await check(wall, 'wall-4-board');
   await press(host, 'السؤال اللي بعده');
   await see(wall, 'البطريرك رقم كام');
+  await host.waitForFunction(() => document.querySelector('.hc-bar').textContent.includes('اقفل التصويت'), { timeout: 8000 });
+  await host.keyboard.press('PageDown');
+  await see(wall, 'محدش جابها');
+  await host.setViewport({ width: 390, height: 844 });
+  await check(host, 'host-7-phone');
+  await host.setViewport(LAPTOP);
+  await press(host, 'السؤال اللي بعده على طول');
+  await see(wall, 'نيقية');
   await press(host, 'وقفة');
   await see(wall, 'وقفة صغيرة');
   await see(a, 'وقفة صغيرة');
@@ -138,4 +146,77 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await see(a, 'خلصت اللعبة');
   await see(wall, 'خلصت اللعبة');
   assert.deepEqual(problems.filter(x => !/404|status of 4/.test(x)), []);
+});
+
+/* the computer with the projector plugged in: Chrome pretends to have two screens */
+test('two screens: the console and the projector talk, the two swap; one screen: the projector runs the game', async () => {
+  const two = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--screen-info={1366x768}{1366,0 1920x1080}'] });
+  try {
+    const wire = await two.target().createCDPSession();
+    await wire.send('Browser.grantPermissions', { origin: SITE, permissions: ['windowManagement'] });
+    const fix = p => p.evaluateOnNewDocument(url => localStorage.setItem('athanasios.book.api', url), api.url.replace('127.0.0.1', 'localhost'));
+    const page = await two.newPage();
+    page.on('pageerror', e => problems.push('two ' + e.message)); page.on('console', m => { if (m.type() === 'error') problems.push('two ' + m.text()); });
+    await page.setViewport(LAPTOP); await fix(page); await page.goto(SITE + '/games/host/');
+    await page.evaluate(url => localStorage.setItem('athanasios.book.api', url), api.url.replace('127.0.0.1', 'localhost'));
+    await page.reload();
+    await see(page, 'إدارة الألعاب');
+    await page.type('[name=username]', api.username); await page.type('[name=password]', api.password);
+    await press(page, 'ادخل');
+    await see(page, 'الألعاب الجاهزة');
+
+    // a game without a projector: one screen, with what only the host may know beside each name
+    await page.evaluate(() => [...document.querySelectorAll('.hc-game')].find(g => g.textContent.includes('تجربة')).querySelector('button').click());
+    await see(page, 'افتح الجلسة'); await press(page, 'افتح الجلسة');
+    await see(page, 'خليهم يصوّروا الكود');
+    assert.equal(await page.$('.hc iframe'), null);
+    assert.ok(!(await page.$eval('#gm', n => n.textContent)).includes('شاشة المخدومين'));
+    const solo = await device('/games/?c=' + (await page.$eval('.hc-code bdi', n => n.textContent)).trim(), PHONE);
+    await solo.waitForSelector('[name=name]'); await solo.type('[name=name]', 'بيشوي'); await press(solo, 'دخّلني');
+    const more = await device('/games/?c=' + (await page.$eval('.hc-code bdi', n => n.textContent)).trim(), PHONE);
+    await more.waitForSelector('[name=name]'); await more.type('[name=name]', 'مارينا'); await press(more, 'دخّلني');
+    await see(page, 'اللاعبين: ٢');
+    await check(page, 'host-8-alone-lobby');
+    await press(page, 'ابدأ اللعبة');
+    await solo.waitForSelector('button.gm-choice'); await solo.click('button.gm-choice');
+    await page.waitForSelector('.hc-tag', { timeout: 8000 });
+    await check(page, 'host-9-alone');
+    await press(page, 'كل الألعاب');
+    await see(page, 'الألعاب الجاهزة');
+
+    await page.evaluate(() => [...document.querySelectorAll('.hc-game')].find(g => g.textContent.includes('إسكندرية')).querySelector('button').click());
+    await see(page, 'افتح الجلسة'); await press(page, 'افتح الجلسة');
+    await see(page, 'تعرض على أنهي واحدة؟');
+    await check(page, 'host-10-two-screens');
+    const born = new Promise(r => two.on('targetcreated', async t => { if (t.type() === 'page') r(await t.page()); }));
+    await (await page.evaluateHandle(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'الشاشة التانية'))).click();
+    const wall = await born;
+    await see(wall, 'مستنيين أول واحد يدخل');
+    await see(page, 'بدّل الشاشتين');
+    assert.ok(await wall.evaluate(() => screenX >= 1366), 'it opened on the other screen');
+
+    const phone = await device('/games/?c=' + (await page.$eval('.hc-code bdi', n => n.textContent)).trim(), PHONE);
+    await phone.waitForSelector('[name=name]'); await phone.type('[name=name]', 'مريم'); await press(phone, 'دخّلني');
+    await see(page, 'مريم');
+    await page.waitForFunction(() => document.querySelector('.hc-bar .gm-btn--main').textContent === 'ابدأ اللعبة');
+    await (await page.$('.hc-bar .gm-btn--main')).click();                       // this click also fills the projector's screen
+    await wall.waitForFunction(() => !!document.fullscreenElement, { timeout: 8000 });
+    await see(wall, 'مين أول شهيد');
+
+    await see(page, 'القديس استفانوس');
+    assert.ok(!(await wall.evaluate(() => document.body.textContent)).includes('ليك إنت بس'));
+    await sleep(3200);
+    await check(page, 'host-11-presenter');
+
+    await wall.keyboard.press('PageDown');                                      // the remote, while the projector has the focus
+    await see(wall, 'محدش جابها');
+    await press(page, 'بدّل الشاشتين');
+    await see(wall, 'ليك إنت بس');
+    await see(page, 'محدش جابها');
+    await see(wall, 'شاشة المخدومين');
+    assert.equal(await page.$('.hc'), null);
+    await press(wall, 'اعرض الترتيب');
+    await see(page, 'النقط دلوقتي');
+    assert.deepEqual(problems.filter(x => !/404|status of 4/.test(x)), []);
+  } catch (e) { e.message += ' ' + problems.join(' · '); throw e; } finally { await two.close(); }
 });
