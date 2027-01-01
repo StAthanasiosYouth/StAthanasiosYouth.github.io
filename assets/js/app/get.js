@@ -4,7 +4,6 @@
  */
 
 const API = 'https://athanasios-api.menazak-lab.workers.dev';
-const digits = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace('.', '٫');
 
 /* old phones only take the 32-bit file; every other one takes arm64 */
 async function abi() {
@@ -41,8 +40,8 @@ export async function download() {
       if (iphone) return;
       state = 'ready';
       buttons.forEach(a => { a.href = `${API}/app/android/${encodeURIComponent(file.file)}`; });
-      document.querySelectorAll('[data-meta]').forEach(p => {
-        p.textContent = `نسخة ${digits(m.name)}، ${digits(Math.round(file.size / 1e6))} ميجا، للأندرويد ٨٫١ أو أحدث، ومجاني`;
+      document.querySelectorAll('[data-meta]').forEach(list => {
+        list.prepend(...[`Version ${m.name}`, `${Math.round(file.size / 1e6)} MB`].map(text => Object.assign(document.createElement('li'), { dir: 'ltr', textContent: text })));
       });
     } catch { state = 'failed'; }
   }

@@ -391,12 +391,12 @@ function live() {
     '.better': [light('#0a5688', '#07204c', '#0f8a94'), light('#123a94', '#100c44', '#6a34b8')], '.get': [light('#045f66', '#05243c', '#1f6cc0'), light('#0a4a8c', '#071a40', '#0f9090')],
     '.safe': [light('#066048', '#05262e', '#1f9068'), light('#0a4a5c', '#0a1c3c', '#2f8a80')], '.end': [light('#6a2c14', '#1e0a34', '#c08028'), light('#4a1c5c', '#0c0a30', '#b0642c')]
   };
-  const WHY = [light('#4a1c94', '#120a3c', '#b03a90'), light('#04684c', '#04242e', '#18987a'), light('#8c4a14', '#2c0c34', '#d08a30'), light('#8c1450', '#1e0834', '#d0582c')];
+  const WHY = [light('#4a1c94', '#120a3c', '#b03a90'), light('#04684c', '#04242e', '#18987a'), light('#123c94', '#06143c', '#1a86d8'), light('#8c4a14', '#2c0c34', '#d08a30'), light('#8c1450', '#1e0834', '#d0582c')];
 
   function lights() {
     const list = SKY.map(([s, c]) => [top0 + s * U, c, [along(s, DRIVE), along(s, LIFT)]]), at = el => el.getBoundingClientRect().top + scrollY;
     for (const [q, [a, b]] of Object.entries(LAND)) { const el = $(q), y = at(el), v = q === '.end' ? [.9, .9] : q === '.better' ? [.7, .15] : [.8, .3]; list.push([y - H * .4, a, v], [y + el.offsetHeight - H * .75, b, v]); }
-    const y = at(why); WHY.forEach((c, i) => list.push([y + (i + .4) / 4 * (why.offsetHeight - H), c, [i * .25, i > 2 ? .7 : 0]]));
+    const y = at(why); WHY.forEach((c, i) => list.push([y + (i + .4) / WHY.length * (why.offsetHeight - H), c, [i / WHY.length, i === WHY.length - 1 ? .7 : 0]]));
     return list.sort((a, b) => a[0] - b[0]);
   }
 
@@ -471,7 +471,7 @@ function live() {
       [6.900, 1.900], [7.150, 1.500], [7.750, 1.700], [8.900, 5], [9.150, 1.600], [9.850, 2], [10.250, 2], [10.650, 2.600], [11.300, 1.700], [13.250, 11.500], [14.050, 2], [14.600, 2.800]].map(([s, sec]) => [top0 + s * U, sec]);
     const from = land.why[0], span = land.why[1] - H;
     stop.push([land.rows[0] - H * .62, 3], ...land.rows.map((y, i) => [y - H * (i ? .5 : .52), 2.700]));
-    stop.push([from, 2.200], ...[.16, .41, .66, .97].map((v, i) => [from + span * v, i ? 3.200 : 2.200]));
+    stop.push([from, 2.200], ...[.13, .33, .53, .73, .97].map((v, i) => [from + span * v, i ? 3.200 : 2.200]));
     const low = Math.max(...land.steps);
     stop.push([land.steps[0] - H * .42, 2.200]); if (low > land.steps[0] + 50) stop.push([low - H * .42, 6]); else stop.push([low - H * .3, 4]);
     stop.push([land.take[0] + land.take[1] / 2 - H * .72, 7]);

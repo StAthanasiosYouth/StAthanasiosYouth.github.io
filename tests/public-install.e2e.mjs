@@ -17,6 +17,7 @@ const puppeteer = require('puppeteer-core');
 const PORT = 4932;
 const SITE = `http://localhost:${PORT}`;
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-G780F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36';
+const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
 const SITE_MANIFEST = 'https://stathanasiosyouth.github.io/manifest.webmanifest';
 const ADMIN_MANIFEST = 'https://stathanasiosyouth.github.io/admin/manifest.webmanifest';
@@ -134,8 +135,12 @@ test('bell: the SITE app installed → «متثبت»; only the ADMIN app instal
   await v.ctx.close();
 });
 
-test('the end of the home page: «حمّل التطبيق» opens Chrome\'s dialog, else Ordis\'s card, else says how; «شارك لينك التحميل» sends /?app=1', async () => {
-  let v = await visit({ prompt: true });
+test('the end of the home page: «حمّل التطبيق» is the Android app\'s page on Android; on a computer Chrome\'s dialog, else Ordis\'s card, else says how; «شارك لينك التحميل» sends /?app=1', async () => {
+  let v = await visit();
+  assert.equal(await v.page.$eval('a[data-app="get"]', x => new URL(x.href).pathname), '/app/');
+  await v.ctx.close();
+
+  v = await visit({ ua: DESKTOP, prompt: true });
   assert.deepEqual(await v.page.$$eval('.share__actions .btn', bs => bs.map(b => b.textContent.trim())), ['شارك اللينك', 'اعرض QR', 'حمّل التطبيق', 'شارك لينك التحميل']);
   const tap = (page, what) => page.$eval(`[data-app="${what}"]`, b => b.click());
   await tap(v.page, 'get');
@@ -147,7 +152,7 @@ test('the end of the home page: «حمّل التطبيق» opens Chrome\'s dial
   assert.deepEqual(v.errors, []);
   await v.ctx.close();
 
-  v = await visit();
+  v = await visit({ ua: DESKTOP });
   await v.page.evaluate(() => { window.OrdisChat = { app: () => { window.__card = true; } }; });
   await tap(v.page, 'get');
   await v.page.waitForFunction(() => window.__card);
@@ -157,7 +162,7 @@ test('the end of the home page: «حمّل التطبيق» opens Chrome\'s dial
   assert.ok(await v.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await v.ctx.close();
 
-  v = await visit({ related: [{ platform: 'webapp', url: SITE_MANIFEST }] });
+  v = await visit({ ua: DESKTOP, related: [{ platform: 'webapp', url: SITE_MANIFEST }] });
   await tap(v.page, 'get');
   await v.page.waitForFunction(() => /متثبت على جهازك/.test(document.getElementById('toast').textContent));
   await v.ctx.close();

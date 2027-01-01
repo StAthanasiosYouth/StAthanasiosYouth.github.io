@@ -120,7 +120,12 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   2.5 s for it (Chrome is ready some 3 s after the page opens, and never in Incognito), else why (already installed,
   a private window, another browser) and «انسخ لينك التحميل», which copies `/?app=1` (V=39);
   the home's «حمّل التطبيق» opens this card when the browser has no dialog ready (`OrdisChat.app`, V=40); another page links to `/?app=1`, which opens the chat on it. Typed in other words, the brain sends
-  ⟦card:app⟧. When the Android app is released, this card (`chat.js` `appCard`) is the place to change.
+  ⟦card:app⟧.
+- **The app and the site on the screen are two answers (owner 2027-01-01, V=43):** «إزاي أحمّل التطبيق؟» is the Android app:
+  on Android and a computer its card leads to `/app/` (`appCard`); on an iPhone he says it is not there yet and gives the
+  site instead. «إزاي أحط الموقع على الشاشة؟» is the install described above (`siteCard`, link `/?app=site`). The same
+  questions typed in plain words are caught by `wants` and answered on the device; anything less plain goes to the brain,
+  which gets `device` and has ⟦card:app⟧ and ⟦card:site⟧. The home's «حمّل التطبيق» is a link to `/app/` on Android (`render.js`).
   The Android app sends `app: true` with a message, so he knows the person is already inside it (`public.js`).
 - **The talks are kept for safety (2026-12-29):** `worker/src/ordis/talk.js`, table `ordis_talk` (migration 0054), the
   admin's «أورديس ← الدردشات» and «كلامه مع أورديس» on a person's page, the Primary Admin only. Kept a week unless

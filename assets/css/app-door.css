@@ -48,3 +48,6 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .adoor__arch { left: 30%; top: 50%; }
 }
+
+/* Ordis and his talk step aside for it (they live in the top layer, over everything); back from the page, they are as they were */
+html:has(> body > .adoor--dive) :is(.ow, .ofx, .ofx-bubble, .ochat) { opacity: 0 !important; transition: opacity .25s !important; pointer-events: none; }

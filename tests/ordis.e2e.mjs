@@ -67,7 +67,7 @@ for (const dev of ['d', 'm']) test(`${dev}: with the bell open he is moved, stay
   await p.close();
 });
 
-test('«إزاي أحمّل التطبيق؟»: the first question; the browser\'s own install dialog, no brain asked', async () => {
+test('«إزاي أحط الموقع على الشاشة؟»: the browser\'s own install dialog, no brain asked', async () => {
   const p = await site('d', '/?ordis=1');
   await ready(p);
   await p.evaluate(() => {
@@ -77,8 +77,8 @@ test('«إزاي أحمّل التطبيق؟»: the first question; the browser\
     OrdisChat.open();
   });
   await sleep(700);
-  assert.equal(await p.$eval('.ochat-chips button', n => n.textContent), 'إزاي أحمّل التطبيق؟');
-  await p.click('.ochat-chips button');
+  assert.deepEqual((await p.$$eval('.ochat-chips button', n => n.map(x => x.textContent))).slice(0, 2), ['إزاي أحمّل التطبيق؟', 'إزاي أحط الموقع على الشاشة؟']);
+  await p.click('.ochat-chips button:nth-child(2)');
   await p.waitForSelector('.ochat-app button.ochat-go');
   await sleep(1500);
   await shot(p, 'app-card');
@@ -93,15 +93,15 @@ test('«إزاي أحمّل التطبيق؟»: the first question; the browser\
   await ready(n);
   await n.evaluate(() => { addEventListener('beforeinstallprompt', e => { if (e.isTrusted) e.stopImmediatePropagation(); }, true); OrdisChat.open(); });
   await sleep(700);
-  await n.click('.ochat-chips button');
+  await n.click('.ochat-chips button:nth-child(2)');
   await n.waitForSelector('.ochat-app button.ochat-go');
   if (!await n.evaluate(async () => (await import('/assets/js/install.js')).canPrompt())) {
     await n.click('.ochat-app button.ochat-go');
     await n.waitForSelector('.ochat-app .ochat-steps', { timeout: 5000 });
-    assert.match(await n.$eval('.ochat-app', x => x.textContent), /متثبت عندك أصلًا.*Incognito.*انسخ لينك التحميل/s);
+    assert.match(await n.$eval('.ochat-app', x => x.textContent), /متثبت عندك أصلًا.*Incognito.*انسخ لينك الموقع/s);
     await n.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); });
     await n.click('.ochat-app button.ochat-go');
-    assert.match(await n.evaluate(() => window.__copied), /\/\?app=1$/, 'the link opens on the download');
+    assert.match(await n.evaluate(() => window.__copied), /\/\?app=site$/, 'the link opens on this card');
     assert.ok(await n.$eval('.ochat-log', x => x.scrollHeight - x.scrollTop - x.clientHeight < 80), 'the talk follows the steps');
     await sleep(600);
     await shot(n, 'app-card-manual');
@@ -113,12 +113,30 @@ test('«إزاي أحمّل التطبيق؟»: the first question; the browser\
   } else assert.fail('the dialog should not be ready here');
   await n.close();
   // from another page, the home opens the chat on the download by itself
-  const q = await site('m', '/index.html?ordis=1#app');
+  const q = await site('m', '/index.html?ordis=1#app-site');
   await q.waitForSelector('.ochat.open .ochat-app', { timeout: 15000 });
   await q.waitForFunction(() => document.querySelector('.ochat-app').children.length > 0);
   await sleep(1500);
   await shot(q, 'app-card-phone');
   await q.close();
+});
+
+test('the Android app, the site on the screen and the iPhone are three answers, told apart in plain words', async () => {
+  const p = await site('d', '/?ordis=1');
+  await ready(p);
+  const said = {
+    app: ['عايز أحمّل التطبيق', 'فين لينك تطبيق الأندرويد؟', 'عايز apk', 'نزّلي تطبيق الأسرة'],
+    site: ['عايز أحط الموقع من بره', 'إزاي أضيف الموقع على الشاشة الرئيسية', 'أحمل الموقع إزاي'],
+    iphone: ['فيه تطبيق للآيفون؟', 'عايز التطبيق على iPhone'],
+    '': ['إيه الفرق بين التطبيق والموقع؟', 'التطبيق مش شغال عندي', 'عايز تطبيق واتساب', 'الاجتماع الجاي إمتى؟', 'الموقع فيه إيه؟', 'عايز التطبيق من بره']
+  };
+  for (const [what, list] of Object.entries(said)) for (const x of list) assert.equal(await p.evaluate(t => OrdisChat.wants(t), x), what, x);
+  await p.evaluate(() => OrdisChat.open());
+  await sleep(700);
+  await p.click('.ochat-chips button');
+  await p.waitForSelector('.ochat-app a.ochat-go[href="/app/"]');
+  assert.equal((await s.env.DB.prepare('SELECT COUNT(*) AS n FROM ordis_talk').first()).n, 0);
+  await p.close();
 });
 
 for (const dev of ['d', 'm']) test(`${dev}: the admin's «الدردشات»: the list, a talk, erasing`, async () => {

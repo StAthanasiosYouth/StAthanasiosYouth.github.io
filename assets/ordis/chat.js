@@ -64,8 +64,12 @@
   var me = { firstName: '', birthday: false };
   var FACE = window.OrdisFace;
   var APP_Q = 'إزاي أحمّل التطبيق؟';
-  var APP_CARD = { kind: 'app', title: 'تطبيق الأسرة', sub: 'على شاشة جهازك زي أي تطبيق' };
-  var CHIPS = [APP_Q, 'آية النهارده إيه؟', 'معايا كام نقطة؟', 'الاجتماع الجاي إمتى؟', 'عندي حجز؟', 'إنت مين يا أورديس؟'];
+  var SITE_Q = 'إزاي أحط الموقع على الشاشة؟';
+  // two different things (owner 2027-01-01): the Android app (an APK, /app/), and the site itself put on the screen
+  var APP_CARD = { kind: 'app', title: 'تطبيق الأندرويد', sub: 'ملف APK، لموبايلات أندرويد' };
+  var SITE_CARD = { kind: 'site', title: 'الموقع على شاشتك', sub: 'أيقونة تفتحه زي أي تطبيق، من غير ملفات' };
+  var DEVICE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop';
+  var CHIPS = [APP_Q, SITE_Q, 'آية النهارده إيه؟', 'معايا كام نقطة؟', 'الاجتماع الجاي إمتى؟', 'عندي حجز؟', 'إنت مين يا أورديس؟'];
   var NOTES = [
     'أورديس ممكن يغلط 🤖 — المواعيد والحاجات المهمة اتأكد منها مع الخدمة.',
     'متكتبش رقم تليفونك أو الباسورد أو أي بيانات شخصية هنا 🔒',
@@ -191,7 +195,7 @@
     return a;
   }
 
-  var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪', scanner: '📷', pass: '🔳', app: '📲' };
+  var ICON = { bread: '📖', points: '⭐', booking: '🎟️', meeting: '⛪', scanner: '📷', pass: '🔳', app: '📲', site: '🏠' };
   /* the full poster over everything: fits the screen, a tap on it zooms to its real size, a tap beside it,
      the close button or Esc closes it (the same as the site's own viewer in sheet.js) */
   function viewer(src, c) {
@@ -226,7 +230,26 @@
     SND('open');
   }
 
-  /* «إزاي أحمّل التطبيق؟»: the site's own app (assets/js/install.js). The browser's install dialog when it is ready
+  /* the Android app: its page, with everything about it and its download (nav.js opens it with the entrance) */
+  function appCard() {
+    var d = el('div', 'ochat-card ochat-card--app');
+    d.appendChild(cardTop(APP_CARD, ICON.app));
+    var body = el('div', 'ochat-app');
+    body.appendChild(goTo('/app/', '', DEVICE === 'android' ? 'حمّل التطبيق ←' : 'شوف صفحته ←'));
+    d.appendChild(body);
+    return d;
+  }
+  function cardTop(c, icon) {
+    var top = el('div', 'ochat-card__top');
+    top.appendChild(el('span', 'ochat-card__icon', icon));
+    var head = el('div');
+    head.appendChild(el('b', null, c.title));
+    head.appendChild(el('small', null, c.sub));
+    top.appendChild(head);
+    return top;
+  }
+
+  /* «إزاي أحط الموقع على الشاشة؟»: the site itself as an app (assets/js/install.js). The browser's install dialog when it is ready
      (the home page only: the app's manifest covers it alone); else how to install it on this device */
   var onHome = function () { return /^\/(index\.html)?$/.test(location.pathname); };
   var mod = function (file) { return import('/assets/js/' + file); };
@@ -241,23 +264,17 @@
     });
   }
   function copyLink() {
-    var b = el('button', 'ochat-go', 'انسخ لينك التحميل'); b.type = 'button';
+    var b = el('button', 'ochat-go', 'انسخ لينك الموقع'); b.type = 'button';
     b.addEventListener('click', function () {
-      var url = location.origin + '/?app=1';                    // opens on the download itself, never the bare home
+      var url = location.origin + '/?app=site';                 // opens on this card itself, never the bare home
       Promise.resolve().then(function () { return navigator.clipboard.writeText(url); })
         .then(function () { b.textContent = 'اتنسخ ✓'; }, function () { b.textContent = url; });
     });
     return b;
   }
-  function appCard() {
+  function siteCard() {
     var d = el('div', 'ochat-card ochat-card--app');
-    var top = el('div', 'ochat-card__top');
-    top.appendChild(el('span', 'ochat-card__icon', ICON.app));
-    var head = el('div');
-    head.appendChild(el('b', null, APP_CARD.title));
-    head.appendChild(el('small', null, APP_CARD.sub));
-    top.appendChild(head);
-    d.appendChild(top);
+    d.appendChild(cardTop(SITE_CARD, ICON.site));
     var body = el('div', 'ochat-app');
     body.setAttribute('aria-live', 'polite');
     d.appendChild(body);
@@ -271,8 +288,8 @@
         if (on === 'ios') return fill(steps(['افتح الموقع في Safari.', 'دوس زرار المشاركة (المربع اللي طالع منه سهم).', 'اختار «إضافة إلى الشاشة الرئيسية» ← «إضافة».']));
         // Chrome never says which: it offers no install in a private window, nor for an app already on the device
         fill(el('p', null, 'المتصفح مش عارض التثبيت هنا، وده غالبًا لسبب من دول:'),
-          steps(['التطبيق متثبت عندك أصلًا: ' + (on === 'android' ? 'دوّر على أيقونة «أسرة البابا أثناسيوس» وسط تطبيقات موبايلك.' : 'اكتب «أسرة البابا» في بحث جهازك وافتحه.'),
-            'إنت في نافذة متخفية (Incognito)، والتاب الجديدة فيها متخفية برضه: ' + (on === 'android' ? 'افتح Chrome العادي' : 'افتح نافذة عادية (Ctrl+N)') + ' والصق فيها اللينك ده، وهيفتحلك على زرار التحميل.',
+          steps(['الموقع متثبت عندك أصلًا: ' + (on === 'android' ? 'دوّر على أيقونة «أسرة البابا أثناسيوس» وسط تطبيقات موبايلك.' : 'اكتب «أسرة البابا» في بحث جهازك وافتحه.'),
+            'إنت في نافذة متخفية (Incognito)، والتاب الجديدة فيها متخفية برضه: ' + (on === 'android' ? 'افتح Chrome العادي' : 'افتح نافذة عادية (Ctrl+N)') + ' والصق فيها اللينك ده، وهيفتحلك على نفس الزرار.',
             'متصفحك مش بيثبّت تطبيقات: افتح اللينك في Chrome' + (on === 'android' ? '.' : ' أو Edge.')]), copyLink());
       }
       function paint() {
@@ -282,14 +299,14 @@
         var mine = ++turn;
         app.installState().then(function (state) {
           if (mine !== turn || asking) return;                       // an older look at it
-          if (state === 'running') return fill(el('p', null, 'إنت فاتح التطبيق دلوقتي ✓'));
-          if (state === 'installed') return fill(el('p', null, 'التطبيق متثبت على جهازك ✓ افتحه من أيقونته «أسرة البابا أثناسيوس - سفاجا».'));
+          if (state === 'running') return fill(el('p', null, 'الموقع على شاشتك، وإنت فاتحه منها دلوقتي ✓'));
+          if (state === 'installed') return fill(el('p', null, 'الموقع على جهازك أصلًا ✓ افتحه من أيقونته «أسرة البابا أثناسيوس - سفاجا».'));
           if (told && state !== 'prompt') return;                    // the steps are open: they stay
           told = false;
           var on = env.platformOf(), inapp = env.pushSupport() === 'inapp';
-          if (state !== 'prompt' && !inapp && on !== 'ios' && !onHome()) { var a = el('a', 'ochat-go', 'حمّل التطبيق ←'); a.href = '/?app=1'; return fill(a); }
+          if (state !== 'prompt' && !inapp && on !== 'ios' && !onHome()) { var a = el('a', 'ochat-go', 'حط الموقع على الشاشة ←'); a.href = '/?app=site'; return fill(a); }
           // always a button (owner 2026-12-29): the browser's dialog when it has one, else the way for this device
-          var b = el('button', 'ochat-go', 'حمّل التطبيق'); b.type = 'button';
+          var b = el('button', 'ochat-go', 'حط الموقع على الشاشة'); b.type = 'button';
           b.addEventListener('click', function () {
             b.disabled = asking = true;
             (inapp || on === 'ios' ? Promise.resolve(false) : dialogReady(app)).then(function (ready) {
@@ -302,22 +319,44 @@
       }
       off = app.onInstallChange(paint);
       paint();
-    }).catch(function () { fill(el('p', null, 'مش قادر أفتح التحميل دلوقتي. جرّب تاني كمان شوية.')); });
+    }).catch(function () { fill(el('p', null, 'مش قادر أفتحه دلوقتي. جرّب تاني كمان شوية.')); });
     return d;
   }
-  /* answered here, with no brain: it never costs the day's free share */
-  function askApp() {
+  /* answered here, with no brain: it never costs the day's free share, and never mixes the two up */
+  var SAY = {
+    android: 'تطبيقنا جاهز لموبايلك 📲 دوس على الزرار، وصفحته فيها شكله وتحميله خطوة خطوة.',
+    desktop: 'التطبيق لموبايلات أندرويد 📲 شوف صفحته من هنا، وافتحها من موبايلك علشان تحمّله.',
+    ios: 'التطبيق لسه مش متاح للآيفون دلوقتي، هو للأندرويد بس 😅 بس تقدر تحط الموقع نفسه على شاشتك، ويفتح زي أي تطبيق:',
+    friend: 'التطبيق لسه مش متاح للآيفون دلوقتي، هو للأندرويد بس 😅 اللي معاه آيفون يستعمل الموقع بداله: يفتحه في Safari، يدوس زرار المشاركة، ويختار «إضافة إلى الشاشة الرئيسية».',
+    site: 'هنحط الموقع نفسه على شاشتك، أيقونة بتفتحه على طول 🏠'
+  };
+  function here(said, what) {
     if (busy) return;
-    var text = 'دوس على الزرار اللي تحت وهنحمّل التطبيق على جهازك 📲';
-    userLine(APP_Q);
-    turns.push({ role: 'user', text: APP_Q });
-    ordisLine(text, [APP_CARD]);
-    turns.push({ role: 'ordis', text: text, cards: [APP_CARD] });
+    var key = what === 'app' ? DEVICE : what === 'iphone' ? (DEVICE === 'ios' ? 'ios' : 'friend') : 'site';
+    var cards = key === 'friend' ? [] : [key === 'site' || key === 'ios' ? SITE_CARD : APP_CARD];
+    userLine(said);
+    turns.push({ role: 'user', text: said });
+    ordisLine(SAY[key], cards);
+    turns.push({ role: 'ordis', text: SAY[key], cards: cards });
     keep();
-    setFace('excited');
+    setFace(key === 'ios' || key === 'friend' ? 'shy' : 'excited');
+  }
+  function askApp() { here(APP_Q, 'app'); }
+  function askSite() { here(SITE_Q, 'site'); }
+  /* typed in plain words: 'app' (the Android app), 'site' (the site on the screen), 'iphone', or '' (the brain's) */
+  function wants(text) {
+    var t = String(text || '').toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ');
+    if (t.length > 70 || /مش (شغال|راضي|بيفتح|بينزل|بيشتغل)|مشكل|بيقفل|امسح|احذف|اشيل|امان|فيروس|خطر|تحديث|حجم|مميز|فرق|ليه/.test(t)) return '';
+    var app = /التطبيق|تطبيق (الاسره|الاندرويد|الموقع|الكنيسه|بتاع|لل?اندرويد|اندرويد|لل?ايفون|ايفون)|الابلي?كيشن|(^|[^a-z])apk([^a-z]|$)|اي بي كي/.test(t);
+    var get = /حمل|نزل|تنزيل|تحميل|ثبت|تثبيت|سطب|لينك|رابط|فين|عايز|عاوز|محتاج|هات|ابعت|متاح|موجود|ينفع|في تطبيق|فيه تطبيق/.test(t);
+    var screen = /شاش|(^| )(من )?(بره|برا)( |$|[؟?.!])|ايقون|اختصار/.test(t);
+    if (app && /ايفون|iphone|ios|ابل ستور|app ?store/.test(t)) return get || /[؟?]/.test(t) ? 'iphone' : '';
+    if (/الموقع/.test(t) && !app && ((screen && /حط|ضيف|ثبت|خلي|عمل|يبقي|يكون|نزل|حمل/.test(t)) || /(حمل|نزل|ثبت|سطب)\S* الموقع/.test(t))) return 'site';
+    return app && get && !screen ? 'app' : '';
   }
 
   function card(c) {
+    if (c.kind === 'site' || (c.kind === 'app' && DEVICE === 'ios')) return siteCard();
     if (c.kind === 'app') return appCard();
     // a picture from the site itself (the Worker sends only its own media paths; the pages allow 'self' images only)
     if (c.kind === 'photo' && /^\/media\/[\w\-/.]+\.(webp|jpe?g|png)$/i.test(String(c.thumb || ''))) {
@@ -514,7 +553,7 @@
     CHIPS.forEach(function (q) {
       var b = el('button', null, q);
       b.type = 'button';
-      b.addEventListener('click', function () { if (q === APP_Q) askApp(); else send(q); });
+      b.addEventListener('click', function () { if (q === APP_Q) askApp(); else if (q === SITE_Q) askSite(); else send(q); });
       chips.appendChild(b);
     });
     chat.querySelector('.ochat-x').addEventListener('click', close);
@@ -617,6 +656,8 @@
   function send(text) {
     text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
     if (!text || busy) return;
+    var plain = wants(text);
+    if (plain) { input.value = ''; SND('send'); return here(text, plain); }
     busy = true;
     input.value = '';
     sendBtn.disabled = true;
@@ -633,7 +674,7 @@
     setTimeout(function () { if (busy) showTyping(true); }, 250);
     var body = {
       turns: turns.slice(-SEND_TURNS).map(function (x) { return { role: x.role, text: x.text }; }),
-      earlier: earlier(), page: location.pathname, seed: breadSeed(), talk: state.id
+      earlier: earlier(), page: location.pathname, seed: breadSeed(), talk: state.id, device: DEVICE
     };
     call('POST', '/v1/ordis/chat', body).then(function (r) {
       showTyping(false);
@@ -701,19 +742,20 @@
     }).catch(function () { /* his own lines are enough */ });
   }
 
-  /* /?app=1 or /#app (the app card on another page): the chat opens on the download, once the opening is over */
+  /* /?app=1 or /#app: the chat opens on the app; /?app=site or /#app-site: on putting the site on the screen. Once the opening is over */
   function openForApp() {
-    if (!onHome() || !(/[?&]app=1\b/.test(location.search) || location.hash === '#app')) return;
+    var q = (location.search.match(/[?&]app=(1|site)\b/) || [])[1], h = location.hash, site = q === 'site' || h === '#app-site';
+    if (!onHome() || !(q || site || h === '#app')) return;
     var t = setInterval(function () {
       if (document.documentElement.hasAttribute('data-intro') || document.querySelector('div.ic:not([hidden]), dialog[open]')) return;
       clearInterval(t);
-      history.replaceState(history.state, '', location.pathname + (location.hash === '#app' ? '' : location.hash));
+      history.replaceState(history.state, '', location.pathname + (/^#app(-site)?$/.test(h) ? '' : location.hash));
       widget.open();
-      setTimeout(function () { if (chat) askApp(); }, 900);
+      setTimeout(function () { if (chat) { if (site) askSite(); else askApp(); } }, 900);
     }, 400);
   }
 
-  window.OrdisChat = { open: open };
+  window.OrdisChat = { open: open, wants: wants };
   // «off» is remembered for 5 minutes in this tab, so a visitor's pages do not each ask the server
   var OFF_KEY = 'ordis-ai-off';
   var hasPreview = false;
@@ -723,7 +765,7 @@
     widget.enableChat(open);
     openForApp();
     // the home's «حمّل التطبيق» (assets/js/share.js getApp): there only while he can be talked to
-    window.OrdisChat.app = function () { widget.open(); setTimeout(function () { if (chat) askApp(); }, 900); };
+    window.OrdisChat.app = function () { widget.open(); setTimeout(function () { if (chat) { if (DEVICE === 'desktop') askSite(); else askApp(); } }, 900); };
     freshLines();
     if (token()) {
       call('GET', '/v1/ordis/hello').then(function (h) {

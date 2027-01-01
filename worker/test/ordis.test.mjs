@@ -381,7 +381,14 @@ test('rude words are whole words; the app card needs no account', async () => {
   // asked from inside the Android app, he says they are already in it
   const inApp = app => systemPrompt({ site: 'x', page: '/', who: null, today: '2026-12-29', app });
   assert.ok(inApp(true).includes('من جوه تطبيق الأسرة على موبايله') && !inApp(false).includes('من جوه تطبيق الأسرة على موبايله'));
-  assert.match(cardsOf('⟦card:app⟧', {}).cards[0].href, /^\/[\w\-/.#]*$/);     // what the chat draws a button for
+  for (const k of ['app', 'site']) assert.match(cardsOf('⟦card:' + k + '⟧', {}).cards[0].href, /^\/[\w\-/.#]*$/);     // what the chat draws a button for
+  assert.equal(cardsOf('⟦card:app⟧', {}).cards[0].href, '/app/');
+  // the Android app and the site on the screen are two things, and an iPhone is told the app is not for it yet
+  const on = device => systemPrompt({ site: 'x', page: '/', who: null, today: '2027-01-01', on: device });
+  assert.match(on(''), /حاجتين مختلفتين/);
+  assert.match(on(''), /الآيفون: التطبيق لسه مش متاح/);
+  assert.match(on('ios'), /متبعتلوش ⟦card:app⟧، ابعتله ⟦card:site⟧/);
+  assert.doesNotMatch(on('android'), /متبعتلوش ⟦card:app⟧/);
 });
 
 test('what is on and what is not: an empty corner is said, never left out', async () => {
