@@ -13495,82 +13495,6 @@ html[data-mode="light"] .whenpick__hour.is-on {
   color: var(--acc-hi);
 }
 
-/* ---------- Phase 8B: «الألعاب · قريبًا» (games-soon.png) ---------- */
-.games-soon {
-  display: grid;
-  justify-items: center;
-  max-width: 720px;
-  margin: 30px auto;
-  padding: 70px 24px;
-  text-align: center;
-}
-
-.games-soon__icon {
-  width: 72px;
-  height: 72px;
-  margin-bottom: 16px;
-  border-radius: 16px;
-}
-
-.games-soon__icon .icon {
-  width: 22px;
-  height: 22px;
-}
-
-.games-soon__title {
-  margin: 0 0 6px;
-  font-size: 22px;
-  font-weight: 800;
-}
-
-.games-soon__text {
-  margin: 0 0 6px;
-  color: var(--text-3);
-  font-size: 14px;
-}
-
-.games-soon__note {
-  margin: 0;
-  color: var(--text-3);
-  font-size: 12.5px;
-}
-
-.games-soon .btn {
-  margin-top: 16px;
-}
-
-@media (max-width: 759px) {
-  .games-soon {
-    margin: 30px 0 0;
-  }
-}
-
-.games-soon {
-  position: relative;
-  gap: 0;
-  width: 100%;
-  box-sizing: border-box;
-  background: linear-gradient(180deg, rgb(13 40 73 / .55), rgb(7 26 51 / .75));
-}
-
-.games-soon::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(70% 90% at 100% 0%, rgb(var(--acc-rgb) / .10), transparent 60%);
-}
-
-html[data-mode="light"] .games-soon {
-  background: var(--p-surface);
-}
-
-.games-soon > p.games-soon__text,
-.games-soon > p.games-soon__note {
-  line-height: 1.6;
-}
-
 /* the rail's «قريبًا» (approved): a small warm tag at the row's end; the row a little quieter */
 .nav-soon {
   height: 20px;
@@ -13585,6 +13509,17 @@ html[data-mode="light"] .games-soon {
 .navlink:has(.nav-soon):not([aria-current="page"]):not(.is-active) {
   opacity: .7;
 }
+
+/* ---------- Phase 10: «الألعاب» (AdminGames.html) ---------- */
+.gmx-list { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.gmx-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; padding: 14px 16px; border: 1px solid var(--p-line, var(--line)); border-radius: 16px; }
+.gmx-row__txt { display: grid; gap: 4px; min-width: 0; flex: 1 1 240px; }
+.gmx-row__tags, .gmx-row__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.gmx-check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.gmx-check input { width: 20px; height: 20px; flex: none; }
+.gmx-scope { display: grid; max-height: 220px; overflow: auto; }
+.gmx-pass { display: grid; gap: 10px; justify-items: center; }
+.gmx-pass__pw { font-size: 26px; font-weight: 800; letter-spacing: .06em; }
 
 /* ---------- Phase 8B: the sub-tabs as approved (events.png): pills in a box, the chosen one filled ---------- */
 #subtabs.tabs {

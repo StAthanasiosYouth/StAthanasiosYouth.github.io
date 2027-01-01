@@ -18,6 +18,9 @@ import { consume, consumeDead } from './jobs.js';
 import { scheduled } from './scheduled.js';
 import { memberKick } from './notify/tick.js';
 
+// Phase 10: one live game session = one Durable Object (games/room.js; wrangler.jsonc durable_objects)
+export { GameRoom } from './games/room.js';
+
 /* the routes that can write a member's email: it goes right after the reply instead of waiting for the minute */
 const MAIL_ROUTES = /^\/v1\/(?:book\/|comp\/submit|shop\/|account\/(?:signin|register\/verify|forgot\/verify)|admin\/(?:book\/|participants|store\/|comp\/))/;
 

@@ -981,9 +981,11 @@ test('Phase 8 A6: «إدارة السجل» — the size, an archive to a privat
 });
 
 
-test('Phase 8 A7 + A8: the locked games corner (GAMES_MODULE), and axe (serious / critical) in both themes on the main screens, desktop and phone', async () => {
+test('Phase 10: «الألعاب» behind GAMES_MODULE (library, publish, a host\'s account), and Phase 8 A8: axe (serious / critical) in both themes on the main screens, desktop and phone', async () => {
   await freshWorld();
   env.DB.raw.exec("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('GAMES_MODULE', '1', 0)");
+  env.GAMES = {};               // the binding is there; no session is opened here (tests/games.e2e.mjs plays them)
+  env.PW_PEPPER = env.PW_PEPPER || 'pepper';
   const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
   const found = [];
   for (const [mode, viewport] of [['dark', DESKTOP], ['light', DESKTOP], ['dark', { width: 390, height: 844, isMobile: true, hasTouch: true }], ['light', { width: 390, height: 844, isMobile: true, hasTouch: true }]]) {
@@ -994,9 +996,9 @@ test('Phase 8 A7 + A8: the locked games corner (GAMES_MODULE), and axe (serious 
     await s.page.reload({ waitUntil: 'networkidle0' });
     await signedIn(s.page);
     await s.page.waitForFunction(() => !document.querySelector('.welcome') && A.access, { timeout: 8000 });
-    // A7: the games corner, locked
+    // Phase 10: the live games' area (AdminGames.html)
     await s.page.waitForFunction(() => A.AREAS.some(a => a.key === 'gamescorner'), { timeout: 5000 });
-    for (const [area, sub] of [['home'], ['content', 'news'], ['comps', 'comps'], ['pages', 'events'], ['media'], ['activity'], ['settings'], ['gamescorner']]) {
+    for (const [area, sub] of [['home'], ['content', 'news'], ['comps', 'comps'], ['pages', 'events'], ['media'], ['activity'], ['settings'], ['gamescorner', 'gamelib'], ['gamescorner', 'gamehosts'], ['gamescorner', 'gameruns']]) {
       await s.page.evaluate((a, b) => A.go(a, b), area, sub);
       await sleep(700);
       // (the screen's entrance has to end first: a half-faded row reads as low contrast)
@@ -1007,12 +1009,36 @@ test('Phase 8 A7 + A8: the locked games corner (GAMES_MODULE), and axe (serious 
       v.forEach(x => found.push(`[${mode} ${viewport.width}] ${area}${sub ? '/' + sub : ''} ${x}`));
     }
     if (mode === 'light' && viewport.width > 1000) {
-      await s.page.evaluate(() => A.go('gamescorner'));
+      const press = words => s.page.evaluate(w => { const all = [...document.querySelectorAll('dialog[open] button, #view button')].filter(b => b.textContent.trim() === w); (all.find(b => b.closest('dialog')) || all[0]).click(); }, words);
+      const see = words => s.page.waitForFunction(w => document.body.textContent.includes(w), { timeout: 6000 }, words);
+      await s.page.evaluate(() => A.go('gamescorner', 'gamelib'));
+      await see('لعبة جديدة');
+      await press('لعبة جديدة');
+      await s.page.type('dialog[open] input', 'تجربة الأساس');
+      await press('كمّل');
+      await s.page.waitForSelector('dialog[open] textarea');
+      await s.page.type('dialog[open] textarea', 'أول شهيد؟ | استفانوس | يعقوب');
+      await press('احفظ');
+      await see('مسودة');
+      await sleep(500);
+      await press('انشر');
+      await see('منشورة للـHost');
+      await s.page.evaluate(() => A.go('gamescorner', 'gamehosts'));
+      await see('حساب جديد');
+      await press('حساب جديد');
+      await s.page.waitForSelector('dialog[open] input[dir="ltr"]');
+      await s.page.type('dialog[open] input[aria-label="اسم الخادم"]', 'مينا');
+      await s.page.type('dialog[open] input[dir="ltr"]', 'mina');
+      await press('اعمل الحساب');
+      await s.page.waitForSelector('.gmx-pass__pw');
+      assert.match(await s.page.$eval('.gmx-pass__pw', n => n.textContent), /^[0-9A-Z]{4}(-[0-9A-Z]{4}){2}$/);
+      await press('نسخته');
+      await see('لسه ما دخلش');
       await sleep(400);
-      assert.match(await s.page.$eval('#view', n => n.textContent), /قريبًا/);
-      // Phase 8B (games-soon.png): one card, and the way to today's games
-      assert.match(await s.page.$eval('#view .games-soon', n => n.textContent), /روح لركن الألعاب/);
-      await s.page.screenshot({ path: `${ROOT}tools/.cache/phase8-a3/games-corner-light.png` });
+      await s.page.screenshot({ path: `${ROOT}tools/.cache/phase8-a3/games-hosts-light.png` });
+      await s.page.evaluate(() => A.go('gamescorner', 'gamelib'));
+      await sleep(500);
+      await s.page.screenshot({ path: `${ROOT}tools/.cache/phase8-a3/games-library-light.png` });
     }
     assert.deepEqual(s.problems, []);
     await s.close();

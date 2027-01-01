@@ -40,7 +40,9 @@ const CATALOG = {
   // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): read, handle; private = complaint + prayer (a Primary default)
   voice: ['view', 'manage', 'private'],
   // P7 (2026-12-02): «الأفلام» — publish / unpublish, the files, today's views
-  films: ['manage']
+  films: ['manage'],
+  // Phase 10 (2027-01-01): the live games — the library, giving a version out to the hosts, the hosts' accounts and sessions
+  games: ['view', 'edit', 'publish', 'hosts']
 };
 
 export const PERMS = Object.freeze(Object.entries(CATALOG).flatMap(([m, actions]) => actions.map(a => m + '.' + a)));
@@ -48,7 +50,7 @@ const KNOWN = new Set(PERMS);
 
 /* Never granted by default: the Primary Admin's, until they grant them (§4.3; YOUTH-ACCOUNTS-PLAN §12.2). */
 // bread.reflections: decision 10 (2026-11-14) — the reflections are the Primary Admin's until they grant them
-export const PRIMARY_DEFAULT = Object.freeze(['accounts.manage', 'notifications.manage', 'participants.manage', 'activity.manage', 'accounts.rename', 'bread.reflections', 'voice.private']);
+export const PRIMARY_DEFAULT = Object.freeze(['accounts.manage', 'notifications.manage', 'participants.manage', 'activity.manage', 'accounts.rename', 'bread.reflections', 'voice.private', 'games.hosts']);
 
 /* «الصلاحيات» presets: they only pre-fill the checkboxes (§4.3). perm → scope. */
 const views = PERMS.filter(p => p.endsWith('.view') && p !== 'accounts.view' && p !== 'notifications.view');
@@ -234,6 +236,16 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/bread/talk/clear': 'bread.comments',
   'POST /v1/admin/bread/talk/lock': 'bread.comments',
   'POST /v1/admin/bread/talk/stay': 'bread.comments',
+  'GET /v1/admin/games': 'games.view',
+  'GET /v1/admin/games/:id': 'games.view',
+  'POST /v1/admin/games': 'games.edit',
+  'POST /v1/admin/games/:id': 'games.edit',
+  'POST /v1/admin/games/:id/archive': 'games.edit',
+  'POST /v1/admin/games/:id/publish': 'games.publish',
+  'POST /v1/admin/games/hosts': 'games.hosts',
+  'POST /v1/admin/games/hosts/:id': 'games.hosts',
+  'POST /v1/admin/games/hosts/:id/reset': 'games.hosts',
+  'POST /v1/admin/games/sessions/:id/end': 'games.hosts',
   'GET /v1/admin/voice/messages': 'voice.view',
   'POST /v1/admin/voice/messages/:id': 'voice.manage',
   'POST /v1/admin/voice/messages/:id/delete': 'voice.manage',

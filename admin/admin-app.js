@@ -4656,41 +4656,15 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     A.loadAccess(true);
   };
 
-  /* =======================================================
-     THE GAMES CORNER (Phase 8 A7, §22.1 item 23): a locked «قريبًا» area, shown only while the Worker's
-     GAMES_MODULE switch is on. Phase 10 builds the games (§22.3); nothing here runs a game, keeps a
-     session or reads a table — it only says what is coming. The external game links stay in
-     «المحتوى» ← «الألعاب» as they are.
-  ======================================================= */
-
-  /* Phase 8B (games-soon.png): one card in the middle — the star, «الألعاب · قريبًا», what it is, and the way to
-     today's games («المحتوى» ← «الألعاب») */
-  A.views.gamescorner = function () {
-    return [el('section', { class: 'card games-soon' },
-      el('span', { class: 'chipico games-soon__icon', 'aria-hidden': 'true' }, icon('star')),
-      el('h2', { class: 'games-soon__title', text: 'الألعاب · قريبًا' }),
-      el('p', { class: 'games-soon__text', text: 'قسم مستقل لنظام الألعاب الجديد (Phase 10). مقفول لحد ما نبدأ.' }),
-      el('p', { class: 'games-soon__note', text: 'ألعاب وتحديات الاجتماع موجودة دلوقتي في «المحتوى ← ركن الألعاب».' }),
-      el('button', { class: 'btn', type: 'button', onclick: function () { A.go('content', 'games'); } }, icon('star'), 'روح لركن الألعاب'))];
-  };
-
-  /* the switch from the Worker (A.loadAccess): the area comes only when it is on */
-  A.gamesCorner = function (on) {
-    var has = A.AREAS.some(function (a) { return a.key === 'gamescorner'; });
-    if (on && !has) {
-      // Phase 8B: in «الشغل», right after «المسابقات» («ركن الألعاب» of the content is another thing)
-      var at = A.AREAS.map(function (a) { return a.key; }).indexOf('comps') + 1 || A.AREAS.length - 1;
-      A.AREAS.splice(at, 0, { key: 'gamescorner', label: 'الألعاب', title: 'الألعاب', icon: 'star', group: 'main', soon: true, view: 'gamescorner' });
-    }
-    if (!on && has) A.AREAS = A.AREAS.filter(function (a) { return a.key !== 'gamescorner'; });
-  };
+  /* «الألعاب» (Phase 10): AdminGames.html puts the area in and takes it out with the Worker's GAMES_MODULE switch */
+  A.gamesCorner = function () {};
 
   /* the admin's permissions in a line: «الحجوزات (عرض + حجز كاش بتاعك) والفعاليات (عرض)» */
-  var DENIED_VERBS = { view: 'عرض', add: 'إضافة', edit: 'تعديل', delete: 'مسح', approve: 'اعتماد', publish: 'نشر', export: 'تصدير', export_pii: 'تصدير بالأرقام', manage: 'إدارة', create_cash: 'حجز كاش', rename: 'تغيير الأسماء' };
+  var DENIED_VERBS = { view: 'عرض', add: 'إضافة', edit: 'تعديل', delete: 'مسح', approve: 'اعتماد', publish: 'نشر', export: 'تصدير', export_pii: 'تصدير بالأرقام', manage: 'إدارة', create_cash: 'حجز كاش', rename: 'تغيير الأسماء', hosts: 'حسابات الـHost' };
   var DENIED_MODULES = {
     content: 'المحتوى', publish: 'النشر', events: 'الفعاليات', bookings: 'الحجوزات', finance: 'الفلوس', exports: 'التصدير',
     competitions: 'المسابقات', store: 'المتجر', points: 'النقاط', participants: 'الشباب', media: 'الصور', push: 'الإشعارات',
-    accounts: 'الحسابات', activity: 'سجل النشاط', notifications: 'إعدادات الإشعارات', system: 'النظام'
+    accounts: 'الحسابات', activity: 'سجل النشاط', notifications: 'إعدادات الإشعارات', system: 'النظام', games: 'الألعاب'
   };
   function permsLine(perms) {
     var by = {};
@@ -8009,14 +7983,16 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): voice.view · voice.manage · voice.private
     voice: 'صوتك يهمنا',
     // P7: films.manage («الصور والملفات ← الأفلام»)
-    films: 'الأفلام'
+    films: 'الأفلام',
+    // Phase 10: games.view · games.edit · games.publish · games.hosts
+    games: 'الألعاب'
   };
   var PERM_ACTIONS = {
     view: 'يشوف', add: 'يضيف', edit: 'يعدّل', delete: 'يمسح', approve: 'يعتمد', publish: 'ينشر',
     export: 'يصدّر', export_pii: 'يصدّر بأرقام التليفونات', manage: 'يدير', create_cash: 'يسجّل حجز كاش',
     rename: 'يغيّر أسماء الأدمنز',
     content: 'البرامج', stats: 'الإحصائيات', reflections: 'التأملات',
-    private: 'الشكاوى وطلبات الصلاة'
+    private: 'الشكاوى وطلبات الصلاة', hosts: 'حسابات الـHost'
   };
   var PROTECTED_REASONS = {
     primary: 'ده أدمن أساسي: صلاحياته كاملة ومينفعش تتغير أو يتشال من هنا.',
@@ -8273,12 +8249,13 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     // decision 10: the members' own words about their faith
     'bread.reflections': 'هيقدر يقرا تأملات الشباب الشخصية في «خبزنا اليومي»',
     // the members' own pain and prayer requests
-    'voice.private': 'هيقدر يقرا الشكاوى وطلبات الصلاة في «صوتك يهمنا»'
+    'voice.private': 'هيقدر يقرا الشكاوى وطلبات الصلاة في «صوتك يهمنا»',
+    'games.hosts': 'هيقدر يعمل حسابات الـHost ويغيّر باسورداتها'
   };
   var YOU_VERBS = {
     view: 'تشوف', add: 'تضيف', edit: 'تعدّل', delete: 'تمسح', approve: 'تعتمد', publish: 'تنشر', export: 'تصدّر',
     export_pii: 'تصدّر بأرقام التليفونات', manage: 'تدير', create_cash: 'تسجّل حجز كاش', rename: 'تغيّر أسماء الأدمنز',
-    content: 'تجهّز برامج', stats: 'تشوف إحصائيات', reflections: 'تقرا تأملات', private: 'تقرا الشكاوى وطلبات الصلاة'
+    content: 'تجهّز برامج', stats: 'تشوف إحصائيات', reflections: 'تقرا تأملات', private: 'تقرا الشكاوى وطلبات الصلاة', hosts: 'تدير حسابات الـHost'
   };
   var WEEKDAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -35542,7 +35519,279 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
 })();
 
+/* ---------- AdminGames.html ---------- */
+/*
+ * «الألعاب» — the live games in the admin (docs/PHASE10-PLAN.md; the Worker: worker/src/games/admin.js). Not «ركن
+ * الألعاب» of the content, which stays as it is. The area is there only while the Worker's GAMES_MODULE is on
+ * (A.gamesCorner, called with GET /v1/admin/me). Three tabs:
+ *
+ *   الألعاب          the library: make, write, publish (a frozen version for the hosts), take away
+ *   حسابات الـHost   who runs a game in the meeting: make, which games, stop, a new password (shown once)
+ *   الجلسات          what is open now, and the last results
+ *
+ * Each kind of game brings its own editor: A.gameEditors[kind](draft) → { node, read() } (read throws the words to show).
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+  var ar = A.digits;
+  var AREA = 'gamescorner';
+  var SUBS = [
+    { key: 'gamelib', label: 'الألعاب', perm: 'games.view' },
+    { key: 'gamehosts', label: 'حسابات الـHost', perm: 'games.hosts' },
+    { key: 'gameruns', label: 'الجلسات', perm: 'games.view' }
+  ];
+  var G = A.games = { data: null, error: null, loading: null };
+  A.gameEditors = A.gameEditors || {};
+
+  function W() { return window.AdminWorker && window.AdminWorker.available() ? window.AdminWorker : null; }
+  function api(method, path, body) { return W().call(method, '/v1/admin/games' + path, body, method === 'GET' ? { quiet: true } : undefined); }
+
+  function may(perm) {
+    var a = A.access;
+    if (!a || a.primary) return true;
+    if (perm === 'games.hosts') return !!(a.perms && a.perms[perm]);
+    return !a.enforce || !!(a.perms && a.perms[perm]);
+  }
+
+  /* ---------- the panel's pieces ---------- */
+
+  function btn(label, iconName, kind, onclick, attrs) {
+    var a = { class: 'btn' + (kind ? ' ' + kind : ''), type: 'button', onclick: onclick };
+    Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+    return el('button', a, iconName ? icon(iconName) : null, label);
+  }
+  function tag(text, tone) { return el('span', { class: 'p8-tag p8-tag--' + tone, text: text }); }
+  function empty(iconName, title, text) {
+    return el('div', { class: 'p8-empty empty-state' }, el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)), el('b', { text: title }), el('small', { text: text }));
+  }
+  function card(iconName, title, hint, acts, body) {
+    return el('section', { class: 'card p8-card' },
+      el('div', { class: 'p8-card__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)),
+        el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: title }), hint ? el('p', { class: 'card__hint', text: hint }) : null),
+        acts ? el('div', { class: 'p8-card__acts' }, acts) : null),
+      body);
+  }
+  function row(title, small, tags, acts) {
+    return el('li', { class: 'gmx-row' }, el('div', { class: 'gmx-row__txt' }, el('b', { text: title }), el('small', { text: small }), el('span', { class: 'gmx-row__tags' }, tags)), el('div', { class: 'gmx-row__acts' }, acts));
+  }
+
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function when(ms) {
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = x.value; });
+    return ar(p.day) + ' ' + MONTHS[Number(p.month) - 1] + ' · ' + ar(p.hour + ':' + p.minute) + ' ' + (p.dayPeriod === 'PM' ? 'م' : 'ص');
+  }
+
+  /* ---------- the section's place ---------- */
+
+  A.gamesCorner = function (on) {
+    on = on && !!W();
+    var has = A.AREAS.some(function (a) { return a.key === AREA; });
+    if (on && !has) {
+      var at = A.AREAS.map(function (a) { return a.key; }).indexOf('comps') + 1 || A.AREAS.length - 1;
+      A.AREAS.splice(at, 0, { key: AREA, label: 'الألعاب', title: 'الألعاب', crumb: 'الألعاب', icon: 'star', group: 'main', more: true, subs: SUBS.map(function (s) { return { key: s.key, label: s.label }; }) });
+      A.sub[AREA] = A.sub[AREA] || 'gamelib';
+      if (A.AREA_NEEDS) A.AREA_NEEDS[AREA] = ['games.view'];
+      if (A.SUB_NEEDS) SUBS.forEach(function (s) { A.SUB_NEEDS[s.key] = [s.perm]; });
+    }
+    if (!on && has) A.AREAS = A.AREAS.filter(function (a) { return a.key !== AREA; });
+  };
+
+  function load() {
+    if (G.loading) return G.loading;
+    G.loading = api('GET', '').then(function (r) { G.data = r; G.error = null; }, function (e) { G.error = e; }).then(function () {
+      G.loading = null;
+      if (A.area === AREA && !(document.getElementById('sheet') || {}).open) A.render();
+    });
+    return G.loading;
+  }
+  function done(words) { return function () { if (words) A.toast(words); return load(); }; }
+  function fail(error) { A.fail(error); }
+
+  function page(draw) {
+    return function () {
+      var r = el('div', { class: 'ba ba-stack gmx' });
+      if (G.data) { draw(G.data).forEach(function (n) { r.append(n); }); return [r]; }
+      if (G.error) {
+        var box = A.errorBox();
+        A.fail(G.error, box);
+        r.append(box, el('div', {}, btn('جرّب تاني', 'retry', 'btn--primary', function () { G.error = null; A.render(); })));
+      } else { r.append(el('div', { class: 'skeleton skeleton--card' }), el('div', { class: 'skeleton skeleton--card' })); load(); }
+      return [r];
+    };
+  }
+
+  /* ---------- الألعاب ---------- */
+
+  function create() {
+    var kind = el('select', { class: 'input', 'aria-label': 'نوع اللعبة' }, G.data.kinds.map(function (k) { return el('option', { value: k.kind, text: k.label }); }));
+    var title = el('input', { class: 'input', maxlength: 80, 'aria-label': 'اسم اللعبة' });
+    return A.modal({
+      icon: 'plus', title: 'لعبة جديدة', message: 'مش هتظهر لأي حد غير لما تنشرها.',
+      body: el('div', { class: 'ba-stack' }, el('label', { class: 'field' }, el('span', { text: 'النوع' }), kind), el('label', { class: 'field' }, el('span', { text: 'الاسم' }), title)),
+      validate: function () { return title.value.trim().length < 2 ? 'اكتب اسم للعبة.' : ''; },
+      actions: [{ label: 'كمّل', value: true, kind: 'primary' }, { label: 'رجوع', value: false, kind: 'ghost' }]
+    }).then(function (ok) {
+      if (!ok) return;
+      return api('POST', '', { kind: kind.value, title: title.value.trim() }).then(function (r) { load(); return edit(r.game); }).catch(fail);
+    });
+  }
+
+  function open(id, control) { return A.withBusy(control, api('GET', '/' + id)).then(function (r) { return edit(r.game); }).catch(fail); }
+
+  function edit(game) {
+    var make = A.gameEditors[game.kind];
+    if (!make) { A.toast('النوع ده محتاج تحديث اللوحة. حدّث الصفحة.', 'info'); return; }
+    var editor = make(game.draft);
+    var title = el('input', { class: 'input', maxlength: 80, value: game.title, 'aria-label': 'اسم اللعبة' });
+    return A.modal({
+      icon: 'edit', title: game.title, message: 'الحفظ بيفضل مسودة. الـHost بيشوف آخر نسخة منشورة بس.',
+      body: el('div', { class: 'ba-stack' }, el('label', { class: 'field' }, el('span', { text: 'الاسم' }), title), editor.node),
+      validate: function () {
+        if (title.value.trim().length < 2) return 'اكتب اسم للعبة.';
+        try { editor.read(); return ''; } catch (error) { return error.message; }
+      },
+      actions: [{ label: 'احفظ', value: true, kind: 'primary' }, { label: 'رجوع', value: false, kind: 'ghost' }]
+    }).then(function (ok) {
+      if (!ok) return;
+      return api('POST', '/' + game.id, { rev: game.rev, title: title.value.trim(), draft: editor.read() }).then(done('اتحفظ ✓')).catch(fail);
+    });
+  }
+
+  function gameRow(g) {
+    var edits = may('games.edit'), pubs = may('games.publish');
+    var state = g.archived ? tag('متشالة', 'info') : !g.published ? tag('مسودة', 'warn') : g.changed ? tag('فيها تعديل مش منشور', 'warn') : tag('منشورة للـHost', 'ok');
+    return row(g.title, g.kindLabel + ' · آخر تعديل ' + when(g.updatedMs), state, [
+      edits && !g.archived ? btn('عدّل', 'edit', 'btn--sm', function (e) { open(g.id, e.currentTarget); }, { 'aria-label': 'عدّل ' + g.title }) : null,
+      pubs && !g.archived && (!g.published || g.changed) ? btn('انشر', 'check', 'btn--sm btn--primary', function (e) {
+        A.withBusy(e.currentTarget, api('POST', '/' + g.id + '/publish', { rev: g.rev })).then(done('بقت جاهزة للـHost ✓')).catch(fail);
+      }, { 'aria-label': 'انشر ' + g.title }) : null,
+      edits ? btn(g.archived ? 'رجّعها' : 'شيلها', g.archived ? 'retry' : 'trash', 'btn--sm btn--ghost', function (e) {
+        A.withBusy(e.currentTarget, api('POST', '/' + g.id + '/archive', { on: !g.archived })).then(done(g.archived ? 'رجعت ✓' : 'اتشالت من عند الـHost. تقدر ترجّعها.')).catch(fail);
+      }, { 'aria-label': (g.archived ? 'رجّع ' : 'شيل ') + g.title }) : null
+    ].filter(Boolean));
+  }
+
+  A.views.gamelib = page(function (D) {
+    return [card('star', 'الألعاب', 'جهّز اللعبة هنا، وانشرها للـHost اللي هيديرها في الاجتماع.',
+      may('games.edit') && D.kinds.length ? [btn('لعبة جديدة', 'plus', 'btn--primary', create)] : null,
+      D.games.length ? el('ul', { class: 'gmx-list' }, D.games.map(gameRow)) : empty('star', 'لسه مفيش ألعاب', 'ابدأ بـ«لعبة جديدة».'))];
+  });
+
+  /* ---------- حسابات الـHost ---------- */
+
+  /* the password is in this window only: the server keeps no copy to show later */
+  function showPassword(host, password) {
+    var text = 'اسم المستخدم: ' + host.username + '\nالباسورد: ' + password;
+    return A.modal({
+      icon: 'key', tone: 'warn', title: 'باسورد ' + host.name, message: 'بيظهر مرة واحدة بس. انسخه وابعته ليه دلوقتي.',
+      body: el('div', { class: 'gmx-pass' }, el('bdi', { dir: 'ltr', text: host.username }), el('bdi', { dir: 'ltr', class: 'gmx-pass__pw', text: password }),
+        btn('انسخ الاتنين', 'copy', 'btn--sm', function () { navigator.clipboard.writeText(text).then(function () { A.toast('اتنسخ ✓'); }, function () { A.toast('مقدرناش ننسخ. انسخه بإيدك.', 'info'); }); })),
+      actions: [{ label: 'نسخته', value: true, kind: 'primary' }]
+    });
+  }
+
+  function scopePicker(scope) {
+    var all = el('input', { type: 'checkbox', checked: !scope });
+    var boxes = G.data.games.filter(function (g) { return !g.archived; }).map(function (g) { return el('input', { type: 'checkbox', value: g.id, checked: !!scope && scope.indexOf(g.id) >= 0 }); });
+    var list = el('div', { class: 'gmx-scope', hidden: !scope }, boxes.map(function (b) {
+      return el('label', { class: 'gmx-check' }, b, el('span', { text: G.data.games.filter(function (g) { return g.id === b.value; })[0].title }));
+    }));
+    all.addEventListener('change', function () { list.hidden = all.checked; });
+    return {
+      node: el('div', { class: 'ba-stack' }, el('label', { class: 'gmx-check' }, all, el('span', { text: 'كل الألعاب المنشورة' })), list),
+      read: function () { return all.checked ? null : boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
+    };
+  }
+
+  function hostSheet(h) {
+    var name = el('input', { class: 'input', maxlength: 40, value: h ? h.name : '', 'aria-label': 'اسم الخادم' });
+    var user = h ? null : el('input', { class: 'input', maxlength: 24, dir: 'ltr', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'اسم المستخدم', placeholder: 'mina' });
+    var scope = scopePicker(h ? h.scope : null);
+    return A.modal({
+      icon: 'user', title: h ? h.name : 'حساب Host جديد', message: 'بيدير اللعبة في الاجتماع بس، ومش بيدخل لوحة الأدمن.',
+      body: el('div', { class: 'ba-stack' }, el('label', { class: 'field' }, el('span', { text: 'اسم الخادم' }), name),
+        user ? el('label', { class: 'field' }, el('span', { text: 'اسم المستخدم (إنجليزي)' }), user) : null, el('div', { class: 'field' }, el('span', { text: 'يشغّل إيه؟' }), scope.node)),
+      validate: function () {
+        if (name.value.trim().length < 2) return 'اكتب اسم الخادم.';
+        if (user && !/^[a-z0-9][a-z0-9._-]{2,23}$/i.test(user.value.trim())) return 'اسم المستخدم: من ٣ لـ٢٤ حرف إنجليزي أو رقم، من غير مسافات.';
+        var s = scope.read();
+        return s && !s.length ? 'اختار لعبة واحدة على الأقل، أو «كل الألعاب».' : '';
+      },
+      actions: [{ label: h ? 'احفظ' : 'اعمل الحساب', value: true, kind: 'primary' }, { label: 'رجوع', value: false, kind: 'ghost' }]
+    }).then(function (ok) {
+      if (!ok) return;
+      var body = { name: name.value.trim(), scope: scope.read() };
+      if (user) body.username = user.value.trim();
+      return api('POST', '/hosts' + (h ? '/' + h.id : ''), body).then(function (r) { load(); return r.password ? showPassword(r.host, r.password) : A.toast('اتحفظ ✓'); }).catch(fail);
+    });
+  }
+
+  function hostRow(h) {
+    var over = h.expiresMs && h.expiresMs <= Date.now();
+    var what = h.scope ? (h.scope.length === 1 ? 'لعبة واحدة' : ar(h.scope.length) + ' ألعاب') : 'كل الألعاب';
+    return row(h.name, '@' + h.username + ' · ' + what + (h.lastMs ? ' · آخر دخول ' + when(h.lastMs) : ' · لسه ما دخلش'),
+      !h.active ? tag('موقوف', 'bad') : over ? tag('انتهى', 'bad') : h.locked ? tag('مقفول ربع ساعة', 'warn') : tag('شغال', 'ok'), [
+        btn('عدّل', 'edit', 'btn--sm', function () { hostSheet(h); }, { 'aria-label': 'عدّل ' + h.name }),
+        btn('باسورد جديد', 'key', 'btn--sm', function (e) {
+          var b = e.currentTarget;
+          A.confirm({ title: 'باسورد جديد لـ«' + h.name + '»؟', message: 'القديم هيقف، ولو بيدير لعبة دلوقتي هيخرج ويدخل بالجديد. الجلسة نفسها مش هتقف.', confirmLabel: 'اعمل جديد' }).then(function (ok) {
+            if (ok) return A.withBusy(b, api('POST', '/hosts/' + h.id + '/reset', {})).then(function (r) { load(); return showPassword(r.host, r.password); });
+          }).catch(fail);
+        }, { 'aria-label': 'باسورد جديد لـ' + h.name }),
+        btn(h.active ? 'وقّفه' : 'شغّله', h.active ? 'lock' : 'check', 'btn--sm btn--ghost', function (e) {
+          A.withBusy(e.currentTarget, api('POST', '/hosts/' + h.id, { active: !h.active })).then(done(h.active ? 'الحساب اتوقف ✓' : 'الحساب اشتغل ✓')).catch(fail);
+        }, { 'aria-label': (h.active ? 'وقّف ' : 'شغّل ') + h.name })
+      ]);
+  }
+
+  A.views.gamehosts = page(function (D) {
+    if (!D.hosts) return [card('lock', 'حسابات الـHost', '', null, empty('lock', 'محتاجة صلاحية', 'اطلبها من الأدمن الأساسي.'))];
+    return [card('user', 'حسابات الـHost', 'اللي بيدير اللعبة في الاجتماع. بيدخل من صفحة «إدارة الألعاب» بحسابه.', [btn('حساب جديد', 'plus', 'btn--primary', function () { hostSheet(null); })],
+      D.hosts.length ? el('ul', { class: 'gmx-list' }, D.hosts.map(hostRow)) : empty('user', 'لسه مفيش حسابات', 'اعمل حساب للخادم اللي هيدير اللعبة.'))];
+  });
+
+  /* ---------- الجلسات ---------- */
+
+  function runRow(s) {
+    var live = s.status === 'open';
+    var first = s.result && s.result.places && s.result.places[0];
+    var words = (s.host || 'حساب اتمسح') + ' · ' + when(s.createdMs) + (live ? '' : ' · ' + ar(s.players) + (s.mode === 'team' ? ' فريق' : ' لاعب')) + (first ? ' · الأول: ' + first.name : '');
+    return row(s.title, words, live ? [tag('مفتوحة', 'ok'), tag('كود ' + s.code, 'info')] : tag('خلصت', 'info'), live && may('games.hosts') ? [btn('اقفلها', 'lock', 'btn--sm', function (e) {
+      var b = e.currentTarget;
+      A.confirm({ title: 'تقفل الجلسة؟', message: 'اللعبة هتخلص عند كل اللي فيها دلوقتي.', confirmLabel: 'اقفلها' }).then(function (ok) {
+        if (ok) return A.withBusy(b, api('POST', '/sessions/' + s.id + '/end', {})).then(done('اتقفلت ✓'));
+      }).catch(fail);
+    }, { 'aria-label': 'اقفل جلسة ' + s.title })] : []);
+  }
+
+  A.views.gameruns = page(function (D) {
+    return [card('clock', 'الجلسات', 'المفتوحة دلوقتي وآخر اللي خلص.', [btn('حدّث', 'retry', '', function (e) { A.withBusy(e.currentTarget, load()); })],
+      D.sessions.length ? el('ul', { class: 'gmx-list' }, D.sessions.map(runRow)) : empty('clock', 'لسه مفيش جلسات', 'أول ما Host يفتح لعبة هتظهر هنا.'))];
+  });
+
+  /* the foundation's test game (the Worker never offers it in production) */
+  A.gameEditors.trial = function (draft) {
+    var area = el('textarea', { class: 'input', rows: 8, 'aria-label': 'الأسئلة', placeholder: 'السؤال | الإجابة الصح | غلط | غلط' });
+    area.value = (draft.rounds || []).map(function (r) { return [r.text, r.choices[r.right]].concat(r.choices.filter(function (_, i) { return i !== r.right; })).join(' | '); }).join('\n');
+    return {
+      node: el('label', { class: 'field' }, el('span', { text: 'كل سؤال في سطر: السؤال | الصح | غلط | غلط' }), area),
+      read: function () {
+        var rounds = area.value.split('\n').map(function (l) { return l.split('|').map(function (x) { return x.trim(); }).filter(Boolean); }).filter(function (p) { return p.length; });
+        rounds.forEach(function (p, i) { if (p.length < 3 || p.length > 5) throw new Error('السطر رقم ' + ar(i + 1) + ' محتاج سؤال ومن ٢ لـ٤ إجابات.'); });
+        return { seconds: 20, rounds: rounds.map(function (p, i) { var c = p.slice(2), at = i % p.slice(1).length; c.splice(at, 0, p[1]); return { text: p[0], choices: c, right: at }; }) };
+      }
+    };
+  };
+}());
+
 /* ---------- the permission tables (generated from worker/src/lib/perms.js and apps-script/Grants.gs) ---------- */
-A.ROUTE_PERMS = {"DELETE /v1/admin/book/bookings/:id/lock":"bookings.edit","DELETE /v1/admin/proofs/:id":"bookings.manage","GET /v1/admin/accounts":"accounts.view","GET /v1/admin/activity":"activity.view","GET /v1/admin/activity/manage":"activity.manage","GET /v1/admin/activity/manage/archive/:id":"activity.manage","GET /v1/admin/attendance":"participants.view","GET /v1/admin/avatars":"*","GET /v1/admin/book/bookings":"bookings.view","GET /v1/admin/book/bookings/:id":"bookings.view","GET /v1/admin/book/events":"bookings.view","GET /v1/admin/book/events/:id/handovers":"finance.view","GET /v1/admin/book/events/:id/reminders":"bookings.view","GET /v1/admin/book/export":"exports.export","GET /v1/admin/book/finance":"finance.view","GET /v1/admin/book/module":"bookings.view","GET /v1/admin/book/report":"exports.export","GET /v1/admin/book/summary":"bookings.view","GET /v1/admin/bread/feasts":"bread.content","GET /v1/admin/bread/notify":"bread.content","GET /v1/admin/bread/programs":"bread.content","GET /v1/admin/bread/programs/:id/topics":"bread.content","GET /v1/admin/bread/reflections":"bread.reflections","GET /v1/admin/bread/saints":"bread.saints","GET /v1/admin/bread/saints/feasts":"bread.content","GET /v1/admin/bread/saints/history":"bread.saints","GET /v1/admin/bread/saints/review":"bread.saints","GET /v1/admin/bread/settings":"bread.content","GET /v1/admin/bread/stats":"bread.stats","GET /v1/admin/bread/suggest":"bread.content","GET /v1/admin/bread/talk":"bread.comments","GET /v1/admin/comp":"competitions.view","GET /v1/admin/comp/:id/submissions":"competitions.view","GET /v1/admin/comp/badges":"*","GET /v1/admin/comp/seasons":"competitions.view","GET /v1/admin/comp/submissions/:id":"competitions.view","GET /v1/admin/content/drafts":"content.view","GET /v1/admin/content/export":"system.manage","GET /v1/admin/content/media-status":"system.view","GET /v1/admin/content/media/:id/file":"media.view","GET /v1/admin/content/review-input":"content.view","GET /v1/admin/content/status":"system.view","GET /v1/admin/diag/book-news":"system.view","GET /v1/admin/films":"films.manage","GET /v1/admin/films/:slug/files":"films.manage","GET /v1/admin/greet":"push.view","GET /v1/admin/greet/people":"push.manage","GET /v1/admin/me":"*","GET /v1/admin/notify/me":"*","GET /v1/admin/notify/settings":"notifications.view","GET /v1/admin/notify/status":"notifications.view","GET /v1/admin/ordis":"*","GET /v1/admin/ordis/talk":"system.manage","GET /v1/admin/ordis/talks":"system.manage","GET /v1/admin/participants":"participants.view","GET /v1/admin/participants/:id":"participants.view","GET /v1/admin/participants/:id/avatar":"participants.view","GET /v1/admin/participants/:id/points":"participants.view","GET /v1/admin/participants/export":["participants.view","exports.export_pii"],"GET /v1/admin/participants/review":"participants.view","GET /v1/admin/participants/settings":"participants.view","GET /v1/admin/points/seasons":"points.view","GET /v1/admin/points/seasons/:id/preview":"points.view","GET /v1/admin/proofs/:id":"bookings.view","GET /v1/admin/publish/revisions":"publish.publish","GET /v1/admin/publish/status":"system.view","GET /v1/admin/store/items":"store.view","GET /v1/admin/store/redemptions":"store.view","GET /v1/admin/store/schedule":"store.view","GET /v1/admin/tutorials":"*","GET /v1/admin/voice/messages":"voice.view","GET /v1/admin/voice/settings":"voice.view","GET /v1/admin/whoami":"*","POST /v1/admin/accounts":"accounts.manage","POST /v1/admin/accounts/:email":"accounts.manage","POST /v1/admin/accounts/:email/name":"*","POST /v1/admin/accounts/:email/primary":"accounts.manage","POST /v1/admin/accounts/:email/remove":"accounts.manage","POST /v1/admin/accounts/:email/servant":"accounts.manage","POST /v1/admin/accounts/:email/signout":"accounts.manage","POST /v1/admin/accounts/enforce":"accounts.manage","POST /v1/admin/activity/manage/archive":"activity.manage","POST /v1/admin/activity/manage/delete":"activity.manage","POST /v1/admin/activity/manage/preview":"activity.manage","POST /v1/admin/attendance/add":"participants.edit","POST /v1/admin/attendance/points":"points.edit","POST /v1/admin/attendance/remove":"participants.edit","POST /v1/admin/attendance/settings":"participants.manage","POST /v1/admin/book/bookings":"bookings.create_cash","POST /v1/admin/book/bookings/:id/cancel":"bookings.manage","POST /v1/admin/book/bookings/:id/confirm":"bookings.approve","POST /v1/admin/book/bookings/:id/link":"bookings.manage","POST /v1/admin/book/bookings/:id/lock":"bookings.edit","POST /v1/admin/book/bookings/:id/payments":["bookings.approve","finance.manage"],"POST /v1/admin/book/bookings/:id/reject":"bookings.approve","POST /v1/admin/book/bookings/:id/reopen":"bookings.manage","POST /v1/admin/book/bookings/:id/update":"bookings.edit","POST /v1/admin/book/claims/:id/reject":["bookings.approve","finance.manage"],"POST /v1/admin/book/events/:id/cancel-all":"bookings.manage","POST /v1/admin/book/events/:id/handovers":"finance.manage","POST /v1/admin/book/events/:id/notify":"bookings.manage","POST /v1/admin/book/events/:id/purge":"bookings.manage","POST /v1/admin/book/events/:id/reminders":"bookings.edit","POST /v1/admin/book/events/:slug/refresh":"bookings.edit","POST /v1/admin/book/handovers/:id/void":"finance.manage","POST /v1/admin/book/module":"bookings.manage","POST /v1/admin/book/payments/:id/void":"finance.manage","POST /v1/admin/book/servants/:id/purge":"bookings.manage","POST /v1/admin/bread/feasts":"bread.content","POST /v1/admin/bread/notify":"bread.content","POST /v1/admin/bread/notify/rule":"bread.content","POST /v1/admin/bread/notify/test":"bread.content","POST /v1/admin/bread/programs":"bread.content","POST /v1/admin/bread/programs/:id/activate":"bread.content","POST /v1/admin/bread/programs/:id/delete":"bread.content","POST /v1/admin/bread/programs/:id/stop":"bread.content","POST /v1/admin/bread/programs/:id/topics":"bread.content","POST /v1/admin/bread/saints/item":"bread.saints","POST /v1/admin/bread/saints/item/delete":"bread.saints","POST /v1/admin/bread/saints/item/restore":"bread.saints","POST /v1/admin/bread/saints/item/revert":"bread.saints","POST /v1/admin/bread/saints/publish":"bread.saints","POST /v1/admin/bread/saints/restore":"bread.saints","POST /v1/admin/bread/settings":"bread.content","POST /v1/admin/bread/talk/clear":"bread.comments","POST /v1/admin/bread/talk/delete":"bread.comments","POST /v1/admin/bread/talk/lock":"bread.comments","POST /v1/admin/bread/talk/stay":"bread.comments","POST /v1/admin/comp/:id/regrade":"competitions.approve","POST /v1/admin/comp/submissions/:id/grade":"competitions.edit","POST /v1/admin/comp/submissions/:id/void":"competitions.approve","POST /v1/admin/content/call":"*","POST /v1/admin/devices/forget":"*","POST /v1/admin/devices/trust":"*","POST /v1/admin/diag/echo":"system.manage","POST /v1/admin/diag/event-fixture":"system.manage","POST /v1/admin/diag/gmail-health":"system.manage","POST /v1/admin/diag/housekeeping":"system.manage","POST /v1/admin/diag/mail-sample":"system.manage","POST /v1/admin/diag/retention":"system.manage","POST /v1/admin/films/:slug":"films.manage","POST /v1/admin/films/:slug/file":"films.manage","POST /v1/admin/greet":"push.manage","POST /v1/admin/greet/feast":"push.manage","POST /v1/admin/greet/preview":"push.manage","POST /v1/admin/greet/send":"push.manage","POST /v1/admin/greet/test":"push.manage","POST /v1/admin/me/ask-access":"*","POST /v1/admin/me/avatar":"*","POST /v1/admin/me/avatar/delete":"*","POST /v1/admin/me/prefs":"*","POST /v1/admin/media/upload":"*","POST /v1/admin/notify/me":"*","POST /v1/admin/notify/outbox/:id/dismiss":"notifications.manage","POST /v1/admin/notify/settings":"notifications.manage","POST /v1/admin/ordis":"system.manage","POST /v1/admin/ordis/talks":"system.manage","POST /v1/admin/ordis/test":"system.manage","POST /v1/admin/participants":"participants.add","POST /v1/admin/participants/:id/avatar/delete":"participants.edit","POST /v1/admin/participants/:id/block":"participants.edit","POST /v1/admin/participants/:id/dob":"participants.manage","POST /v1/admin/participants/:id/eligibility":"participants.manage","POST /v1/admin/participants/:id/email":"participants.manage","POST /v1/admin/participants/:id/message":"participants.edit","POST /v1/admin/participants/:id/message/preview":"participants.edit","POST /v1/admin/participants/:id/phone":"participants.manage","POST /v1/admin/participants/:id/points":"points.edit","POST /v1/admin/participants/:id/profile":"participants.edit","POST /v1/admin/participants/:id/resend":"participants.view","POST /v1/admin/participants/:id/reset-password":"participants.manage","POST /v1/admin/participants/:id/role":"participants.manage","POST /v1/admin/participants/:id/sessions/revoke":"participants.manage","POST /v1/admin/participants/:id/transfer":"points.approve","POST /v1/admin/participants/:id/unblock":"participants.manage","POST /v1/admin/participants/:id/view-password":"participants.view","POST /v1/admin/participants/settings":"participants.manage","POST /v1/admin/points/seasons":"points.approve","POST /v1/admin/points/seasons/:id/close":"points.approve","POST /v1/admin/proofs":"bookings.edit","POST /v1/admin/publish/restore":"publish.publish","POST /v1/admin/publish/shadow-check":"system.manage","POST /v1/admin/push/auto":"push.view","POST /v1/admin/push/check":"push.view","POST /v1/admin/push/devices":"*","POST /v1/admin/push/remove":"*","POST /v1/admin/push/schedule":"push.view","POST /v1/admin/push/schedule/cancel":"push.manage","POST /v1/admin/push/send":"push.manage","POST /v1/admin/push/state":"push.view","POST /v1/admin/push/subscribe":"*","POST /v1/admin/push/test":"*","POST /v1/admin/push/unsubscribe":"*","POST /v1/admin/session/end":"*","POST /v1/admin/session/heartbeat":"*","POST /v1/admin/session/renew":"*","POST /v1/admin/session/resume":"*","POST /v1/admin/session/start":"*","POST /v1/admin/store/items":"store.edit","POST /v1/admin/store/items/:id/delete":"store.delete","POST /v1/admin/store/redemptions/:id/status":"store.approve","POST /v1/admin/store/schedule":"store.edit","POST /v1/admin/tools/admins":"accounts.view","POST /v1/admin/tools/fetch-media":"media.add","POST /v1/admin/tools/github":"system.view","POST /v1/admin/tools/live-stage":"content.edit","POST /v1/admin/tools/maps":"content.edit","POST /v1/admin/tools/media":"media.view","POST /v1/admin/tools/migrate":"system.manage","POST /v1/admin/tools/migration":"system.manage","POST /v1/admin/voice/messages/:id":"voice.manage","POST /v1/admin/voice/messages/:id/delete":"voice.manage","POST /v1/admin/voice/settings":"voice.manage"};
+A.ROUTE_PERMS = {"DELETE /v1/admin/book/bookings/:id/lock":"bookings.edit","DELETE /v1/admin/proofs/:id":"bookings.manage","GET /v1/admin/accounts":"accounts.view","GET /v1/admin/activity":"activity.view","GET /v1/admin/activity/manage":"activity.manage","GET /v1/admin/activity/manage/archive/:id":"activity.manage","GET /v1/admin/attendance":"participants.view","GET /v1/admin/avatars":"*","GET /v1/admin/book/bookings":"bookings.view","GET /v1/admin/book/bookings/:id":"bookings.view","GET /v1/admin/book/events":"bookings.view","GET /v1/admin/book/events/:id/handovers":"finance.view","GET /v1/admin/book/events/:id/reminders":"bookings.view","GET /v1/admin/book/export":"exports.export","GET /v1/admin/book/finance":"finance.view","GET /v1/admin/book/module":"bookings.view","GET /v1/admin/book/report":"exports.export","GET /v1/admin/book/summary":"bookings.view","GET /v1/admin/bread/feasts":"bread.content","GET /v1/admin/bread/notify":"bread.content","GET /v1/admin/bread/programs":"bread.content","GET /v1/admin/bread/programs/:id/topics":"bread.content","GET /v1/admin/bread/reflections":"bread.reflections","GET /v1/admin/bread/saints":"bread.saints","GET /v1/admin/bread/saints/feasts":"bread.content","GET /v1/admin/bread/saints/history":"bread.saints","GET /v1/admin/bread/saints/review":"bread.saints","GET /v1/admin/bread/settings":"bread.content","GET /v1/admin/bread/stats":"bread.stats","GET /v1/admin/bread/suggest":"bread.content","GET /v1/admin/bread/talk":"bread.comments","GET /v1/admin/comp":"competitions.view","GET /v1/admin/comp/:id/submissions":"competitions.view","GET /v1/admin/comp/badges":"*","GET /v1/admin/comp/seasons":"competitions.view","GET /v1/admin/comp/submissions/:id":"competitions.view","GET /v1/admin/content/drafts":"content.view","GET /v1/admin/content/export":"system.manage","GET /v1/admin/content/media-status":"system.view","GET /v1/admin/content/media/:id/file":"media.view","GET /v1/admin/content/review-input":"content.view","GET /v1/admin/content/status":"system.view","GET /v1/admin/diag/book-news":"system.view","GET /v1/admin/films":"films.manage","GET /v1/admin/films/:slug/files":"films.manage","GET /v1/admin/games":"games.view","GET /v1/admin/games/:id":"games.view","GET /v1/admin/greet":"push.view","GET /v1/admin/greet/people":"push.manage","GET /v1/admin/me":"*","GET /v1/admin/notify/me":"*","GET /v1/admin/notify/settings":"notifications.view","GET /v1/admin/notify/status":"notifications.view","GET /v1/admin/ordis":"*","GET /v1/admin/ordis/talk":"system.manage","GET /v1/admin/ordis/talks":"system.manage","GET /v1/admin/participants":"participants.view","GET /v1/admin/participants/:id":"participants.view","GET /v1/admin/participants/:id/avatar":"participants.view","GET /v1/admin/participants/:id/points":"participants.view","GET /v1/admin/participants/export":["participants.view","exports.export_pii"],"GET /v1/admin/participants/review":"participants.view","GET /v1/admin/participants/settings":"participants.view","GET /v1/admin/points/seasons":"points.view","GET /v1/admin/points/seasons/:id/preview":"points.view","GET /v1/admin/proofs/:id":"bookings.view","GET /v1/admin/publish/revisions":"publish.publish","GET /v1/admin/publish/status":"system.view","GET /v1/admin/store/items":"store.view","GET /v1/admin/store/redemptions":"store.view","GET /v1/admin/store/schedule":"store.view","GET /v1/admin/tutorials":"*","GET /v1/admin/voice/messages":"voice.view","GET /v1/admin/voice/settings":"voice.view","GET /v1/admin/whoami":"*","POST /v1/admin/accounts":"accounts.manage","POST /v1/admin/accounts/:email":"accounts.manage","POST /v1/admin/accounts/:email/name":"*","POST /v1/admin/accounts/:email/primary":"accounts.manage","POST /v1/admin/accounts/:email/remove":"accounts.manage","POST /v1/admin/accounts/:email/servant":"accounts.manage","POST /v1/admin/accounts/:email/signout":"accounts.manage","POST /v1/admin/accounts/enforce":"accounts.manage","POST /v1/admin/activity/manage/archive":"activity.manage","POST /v1/admin/activity/manage/delete":"activity.manage","POST /v1/admin/activity/manage/preview":"activity.manage","POST /v1/admin/attendance/add":"participants.edit","POST /v1/admin/attendance/points":"points.edit","POST /v1/admin/attendance/remove":"participants.edit","POST /v1/admin/attendance/settings":"participants.manage","POST /v1/admin/book/bookings":"bookings.create_cash","POST /v1/admin/book/bookings/:id/cancel":"bookings.manage","POST /v1/admin/book/bookings/:id/confirm":"bookings.approve","POST /v1/admin/book/bookings/:id/link":"bookings.manage","POST /v1/admin/book/bookings/:id/lock":"bookings.edit","POST /v1/admin/book/bookings/:id/payments":["bookings.approve","finance.manage"],"POST /v1/admin/book/bookings/:id/reject":"bookings.approve","POST /v1/admin/book/bookings/:id/reopen":"bookings.manage","POST /v1/admin/book/bookings/:id/update":"bookings.edit","POST /v1/admin/book/claims/:id/reject":["bookings.approve","finance.manage"],"POST /v1/admin/book/events/:id/cancel-all":"bookings.manage","POST /v1/admin/book/events/:id/handovers":"finance.manage","POST /v1/admin/book/events/:id/notify":"bookings.manage","POST /v1/admin/book/events/:id/purge":"bookings.manage","POST /v1/admin/book/events/:id/reminders":"bookings.edit","POST /v1/admin/book/events/:slug/refresh":"bookings.edit","POST /v1/admin/book/handovers/:id/void":"finance.manage","POST /v1/admin/book/module":"bookings.manage","POST /v1/admin/book/payments/:id/void":"finance.manage","POST /v1/admin/book/servants/:id/purge":"bookings.manage","POST /v1/admin/bread/feasts":"bread.content","POST /v1/admin/bread/notify":"bread.content","POST /v1/admin/bread/notify/rule":"bread.content","POST /v1/admin/bread/notify/test":"bread.content","POST /v1/admin/bread/programs":"bread.content","POST /v1/admin/bread/programs/:id/activate":"bread.content","POST /v1/admin/bread/programs/:id/delete":"bread.content","POST /v1/admin/bread/programs/:id/stop":"bread.content","POST /v1/admin/bread/programs/:id/topics":"bread.content","POST /v1/admin/bread/saints/item":"bread.saints","POST /v1/admin/bread/saints/item/delete":"bread.saints","POST /v1/admin/bread/saints/item/restore":"bread.saints","POST /v1/admin/bread/saints/item/revert":"bread.saints","POST /v1/admin/bread/saints/publish":"bread.saints","POST /v1/admin/bread/saints/restore":"bread.saints","POST /v1/admin/bread/settings":"bread.content","POST /v1/admin/bread/talk/clear":"bread.comments","POST /v1/admin/bread/talk/delete":"bread.comments","POST /v1/admin/bread/talk/lock":"bread.comments","POST /v1/admin/bread/talk/stay":"bread.comments","POST /v1/admin/comp/:id/regrade":"competitions.approve","POST /v1/admin/comp/submissions/:id/grade":"competitions.edit","POST /v1/admin/comp/submissions/:id/void":"competitions.approve","POST /v1/admin/content/call":"*","POST /v1/admin/devices/forget":"*","POST /v1/admin/devices/trust":"*","POST /v1/admin/diag/echo":"system.manage","POST /v1/admin/diag/event-fixture":"system.manage","POST /v1/admin/diag/gmail-health":"system.manage","POST /v1/admin/diag/housekeeping":"system.manage","POST /v1/admin/diag/mail-sample":"system.manage","POST /v1/admin/diag/retention":"system.manage","POST /v1/admin/films/:slug":"films.manage","POST /v1/admin/films/:slug/file":"films.manage","POST /v1/admin/games":"games.edit","POST /v1/admin/games/:id":"games.edit","POST /v1/admin/games/:id/archive":"games.edit","POST /v1/admin/games/:id/publish":"games.publish","POST /v1/admin/games/hosts":"games.hosts","POST /v1/admin/games/hosts/:id":"games.hosts","POST /v1/admin/games/hosts/:id/reset":"games.hosts","POST /v1/admin/games/sessions/:id/end":"games.hosts","POST /v1/admin/greet":"push.manage","POST /v1/admin/greet/feast":"push.manage","POST /v1/admin/greet/preview":"push.manage","POST /v1/admin/greet/send":"push.manage","POST /v1/admin/greet/test":"push.manage","POST /v1/admin/me/ask-access":"*","POST /v1/admin/me/avatar":"*","POST /v1/admin/me/avatar/delete":"*","POST /v1/admin/me/prefs":"*","POST /v1/admin/media/upload":"*","POST /v1/admin/notify/me":"*","POST /v1/admin/notify/outbox/:id/dismiss":"notifications.manage","POST /v1/admin/notify/settings":"notifications.manage","POST /v1/admin/ordis":"system.manage","POST /v1/admin/ordis/talks":"system.manage","POST /v1/admin/ordis/test":"system.manage","POST /v1/admin/participants":"participants.add","POST /v1/admin/participants/:id/avatar/delete":"participants.edit","POST /v1/admin/participants/:id/block":"participants.edit","POST /v1/admin/participants/:id/dob":"participants.manage","POST /v1/admin/participants/:id/eligibility":"participants.manage","POST /v1/admin/participants/:id/email":"participants.manage","POST /v1/admin/participants/:id/message":"participants.edit","POST /v1/admin/participants/:id/message/preview":"participants.edit","POST /v1/admin/participants/:id/phone":"participants.manage","POST /v1/admin/participants/:id/points":"points.edit","POST /v1/admin/participants/:id/profile":"participants.edit","POST /v1/admin/participants/:id/resend":"participants.view","POST /v1/admin/participants/:id/reset-password":"participants.manage","POST /v1/admin/participants/:id/role":"participants.manage","POST /v1/admin/participants/:id/sessions/revoke":"participants.manage","POST /v1/admin/participants/:id/transfer":"points.approve","POST /v1/admin/participants/:id/unblock":"participants.manage","POST /v1/admin/participants/:id/view-password":"participants.view","POST /v1/admin/participants/settings":"participants.manage","POST /v1/admin/points/seasons":"points.approve","POST /v1/admin/points/seasons/:id/close":"points.approve","POST /v1/admin/proofs":"bookings.edit","POST /v1/admin/publish/restore":"publish.publish","POST /v1/admin/publish/shadow-check":"system.manage","POST /v1/admin/push/auto":"push.view","POST /v1/admin/push/check":"push.view","POST /v1/admin/push/devices":"*","POST /v1/admin/push/remove":"*","POST /v1/admin/push/schedule":"push.view","POST /v1/admin/push/schedule/cancel":"push.manage","POST /v1/admin/push/send":"push.manage","POST /v1/admin/push/state":"push.view","POST /v1/admin/push/subscribe":"*","POST /v1/admin/push/test":"*","POST /v1/admin/push/unsubscribe":"*","POST /v1/admin/session/end":"*","POST /v1/admin/session/heartbeat":"*","POST /v1/admin/session/renew":"*","POST /v1/admin/session/resume":"*","POST /v1/admin/session/start":"*","POST /v1/admin/store/items":"store.edit","POST /v1/admin/store/items/:id/delete":"store.delete","POST /v1/admin/store/redemptions/:id/status":"store.approve","POST /v1/admin/store/schedule":"store.edit","POST /v1/admin/tools/admins":"accounts.view","POST /v1/admin/tools/fetch-media":"media.add","POST /v1/admin/tools/github":"system.view","POST /v1/admin/tools/live-stage":"content.edit","POST /v1/admin/tools/maps":"content.edit","POST /v1/admin/tools/media":"media.view","POST /v1/admin/tools/migrate":"system.manage","POST /v1/admin/tools/migration":"system.manage","POST /v1/admin/voice/messages/:id":"voice.manage","POST /v1/admin/voice/messages/:id/delete":"voice.manage","POST /v1/admin/voice/settings":"voice.manage"};
 A.FN_PERMS = {"apiActivity":"activity.view","apiAddAdmin":"accounts.manage","apiAdminPushDevices":"*","apiAdminPushRemoveDevice":"*","apiAdminPushSubscribe":"*","apiAdminPushUnsubscribe":"*","apiAdmins":"accounts.view","apiAgeRules":"competitions.view","apiAgeRulesSave":"competitions.edit","apiBadges":"*","apiCheckGithub":"system.view","apiCheckMedia":"media.view","apiComp":"competitions.view","apiCompArchive":"competitions.edit","apiCompClose":"competitions.edit","apiCompCreate":"competitions.add","apiCompDelete":"competitions.delete","apiCompDuplicate":"competitions.add","apiCompExport":"exports.export","apiCompFinalize":"competitions.approve","apiCompGrade":"competitions.approve","apiCompGradeGroup":"competitions.approve","apiCompImportApply":"competitions.edit","apiCompImportPreview":"competitions.edit","apiCompPreviewDefinition":"competitions.view","apiCompPreviewGrade":"competitions.view","apiCompQuestionDelete":"competitions.delete","apiCompQuestionDuplicate":"competitions.edit","apiCompQuestionSave":"competitions.edit","apiCompQuestionsReorder":"competitions.edit","apiCompRegrade":"competitions.approve","apiCompResults":"competitions.view","apiCompReviewQueue":"competitions.view","apiCompSave":"competitions.edit","apiCompSettings":"competitions.edit","apiCompSubmission":"competitions.view","apiCompSubmissions":"competitions.view","apiCompVoid":"competitions.approve","apiComps":"competitions.view","apiDeleteContact":"content.delete","apiDeleteItem":"content.delete","apiDeleteLink":"content.delete","apiDeleteMedia":"media.delete","apiDeleteSection":"content.delete","apiDuplicateItem":"content.edit","apiEvent":"events.view","apiEventArchive":"events.edit","apiEventDelete":"events.delete","apiEventSave":"events.edit","apiEventSetEnabled":"events.edit","apiEvents":"events.view","apiFetchMediaUrl":"media.add","apiForgetDevice":"*","apiHeartbeat":"*","apiHomeOrder":"content.edit","apiImportApply":"content.edit","apiImportPreview":"content.edit","apiMediaLibrary":"media.view","apiMediaPreview":"media.view","apiMigrate":"system.manage","apiMoveContact":"content.edit","apiMoveLink":"content.edit","apiMoveSection":"content.edit","apiPage":"content.view","apiPageArchive":"content.edit","apiPageDelete":"content.delete","apiPageMediaDelete":"content.delete","apiPageMediaOrder":"content.edit","apiPageMediaSave":"content.edit","apiPagePreview":"content.view","apiPageSave":"content.edit","apiPageSetEnabled":"content.edit","apiPages":"content.view","apiParticipant":"participants.view","apiParticipantCode":"participants.edit","apiParticipantCodes":"participants.edit","apiParticipantResetCode":"participants.edit","apiParticipantSave":"participants.edit","apiParticipantSetActive":"participants.edit","apiParticipants":"participants.view","apiParticipantsAssign":"participants.edit","apiParticipantsImportApply":"participants.add","apiParticipantsImportPreview":"participants.add","apiParticipantsResetCodes":"participants.edit","apiParticipantsUndoImport":"participants.add","apiPayMethodsSave":"finance.manage","apiPlanMigration":"system.manage","apiPreview":"content.view","apiPublish":"publish.publish","apiPublishRefresh":"content.view","apiPurgeMedia":"media.delete","apiPushAuto":"push.manage","apiPushCheck":"push.view","apiPushSchedule":"push.view","apiPushScheduleCancel":"push.manage","apiPushState":"push.view","apiRemoveAdmin":"accounts.manage","apiResolveMapsUrl":"content.edit","apiRestoreMedia":"media.add","apiReview":"content.view","apiSaveContact":"content.edit","apiSaveItem":"content.edit","apiSaveLink":"content.edit","apiSaveSection":"content.edit","apiSaveSettings":"content.edit","apiSeasonClose":"competitions.approve","apiSeasonClosePreview":"competitions.view","apiSeasonSave":"competitions.edit","apiSeasons":"competitions.view","apiSendPush":"push.manage","apiServantDelete":"events.delete","apiServantPayApprove":"finance.manage","apiServantSave":"finance.manage","apiServantSetActive":"events.edit","apiServants":"events.view","apiSessionEnd":"*","apiSessionResume":"*","apiSessionStart":"*","apiSetAdminName":"*","apiSetItemArchived":"content.edit","apiSetItemEnabled":"content.edit","apiSetLinkEnabled":"content.edit","apiSetLiveStage":"content.edit","apiSetMediaAlt":"media.add","apiSetSectionEnabled":"content.edit","apiShopItemDelete":"store.delete","apiShopItemSave":"store.edit","apiShopItems":"store.view","apiShopRedemptionStatus":"store.approve","apiShopRedemptions":"store.view","apiShopSchedule":"store.view","apiShopScheduleSave":"store.edit","apiState":"*","apiTrustDevice":"*","apiUpdateMedia":"media.add","apiUploadMedia":"media.add","apiWallet":"points.view","apiWalletAdjust":"points.edit","apiWalletParticipant":"points.view","apiWalletSync":"points.edit","apiWorkerSession":"*"};
 A.OWN_SCOPE_ROUTES = ["POST /v1/admin/book/bookings"];

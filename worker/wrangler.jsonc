@@ -56,6 +56,11 @@
     ]
   },
 
+  // Phase 10 (docs/PHASE10-PLAN.md): one object per live game session. A Worker version from before this migration cannot be
+  // rolled back to with «wrangler rollback»: close the games with GAMES_MODULE instead, or deploy the older code again.
+  "durable_objects": { "bindings": [{ "name": "GAMES", "class_name": "GameRoom" }] },
+  "migrations": [{ "tag": "games-v1", "new_sqlite_classes": ["GameRoom"] }],
+
   // daily housekeeping 01:17 UTC (≈ 04:17 Cairo)
   "triggers": { "crons": ["17 1 * * *", "* * * * *"] },
 
@@ -96,6 +101,8 @@
           { "queue": "athanasios-jobs-staging-dlq", "max_batch_size": 10, "max_batch_timeout": 30 }
         ]
       },
+      "durable_objects": { "bindings": [{ "name": "GAMES", "class_name": "GameRoom" }] },
+      "migrations": [{ "tag": "games-v1", "new_sqlite_classes": ["GameRoom"] }],
       "triggers": { "crons": ["47 1 * * *", "* * * * *"] }
     }
   }

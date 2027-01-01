@@ -67,7 +67,9 @@ export async function housekeeping(env, now = Date.now()) {
     // P6: a day's notes and their waiting devices after 60 days; a gone device's two switches
     env.DB.prepare('DELETE FROM bread_note_waits WHERE note_id IN (SELECT id FROM bread_notes WHERE day < ?)').bind(new Date(now - 60 * DAY).toISOString().slice(0, 10)),
     env.DB.prepare('DELETE FROM bread_notes WHERE day < ?').bind(new Date(now - 60 * DAY).toISOString().slice(0, 10)),
-    env.DB.prepare('DELETE FROM bread_note_optout WHERE device_id NOT IN (SELECT id FROM push_devices)')
+    env.DB.prepare('DELETE FROM bread_note_optout WHERE device_id NOT IN (SELECT id FROM push_devices)'),
+    // the live games: a host's sign-in that ran out (a session's results stay)
+    env.DB.prepare('DELETE FROM game_host_sessions WHERE expires_ms < ?').bind(now)
   ]);
   const removed = r.map(x => x.meta.changes);
   logLine({ kind: 'cron', job: 'housekeeping', removed });

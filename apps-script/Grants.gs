@@ -27,7 +27,7 @@ var GRANTS_CACHE_S = 60;
 var GRANTS_MISS = 'miss';                         // the Worker didn't answer: last-good until the next minute
 var GRANTS_LAST_GOOD_KEY = 'GRANTS_LAST_GOOD';
 // the fallback when the Worker's snapshot gives none: must equal worker/src/lib/perms.js PRIMARY_DEFAULT (tests/grants.test.mjs)
-var GRANTS_PRIMARY_DEFAULT = ['accounts.manage', 'notifications.manage', 'participants.manage', 'activity.manage', 'accounts.rename', 'bread.reflections', 'voice.private'];  // activity.manage: Phase 8 A6; accounts.rename: owner 2026-11-12; bread.reflections, voice.private: Stage 01 sync
+var GRANTS_PRIMARY_DEFAULT = ['accounts.manage', 'notifications.manage', 'participants.manage', 'activity.manage', 'accounts.rename', 'bread.reflections', 'voice.private', 'games.hosts'];  // activity.manage: Phase 8 A6; accounts.rename: owner 2026-11-12; bread.reflections, voice.private: Stage 01 sync
 var ANY_ADMIN_PERM = '*';
 
 /* api* function → the permission it needs (ANY_ADMIN_PERM: any admin on the allowlist) */

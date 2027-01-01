@@ -68,6 +68,11 @@ import { adminTalk, adminTalkDelete, adminTalkClear, adminTalkLock, adminTalkSta
 import { breadDaily } from './bread/alerts.js';
 import { filmFile, filmsPublicState, filmView } from './films/films.js';
 import { appLatest, appFile } from './app/android.js';
+import { gamesPeek, gamesJoin, gamesScreen, gamesSocket } from './games/public.js';
+import { hostSignin, hostSignout, hostLibrary, hostGame, hostCreate, hostTicket, hostPin } from './games/host.js';
+import {
+  adminGames, adminGame, adminGameCreate, adminGameSave, adminGamePublish, adminGameArchive, adminHostAdd, adminHostSave, adminHostReset, adminSessionEnd, DRAFT_MAX_BYTES
+} from './games/admin.js';
 import { adminTutorials, tutorialFile } from './tutorials/tutorials.js';
 import { adminFilms, adminFilmSave, adminFilmUpload, adminFilmFiles, FILM_UPLOAD_MAX_BYTES } from './films/admin.js';
 import { notesRecent, notesOptout, adminNotify, adminNotifySave, adminNotifyRule, adminNotifyTest } from './bread/notes.js';
@@ -571,6 +576,29 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/films/:slug/view', auth: 'public', maxBytes: 256, handler: filmView },
   // the Android app's own versions (app/android.js)
   { method: 'GET', path: '/v1/app/latest', auth: 'public', handler: appLatest },
+  // Phase 10 (docs/PHASE10-PLAN.md): the live games, all closed while GAMES_MODULE is not '1'
+  { method: 'GET', path: '/v1/games/peek', auth: 'public', handler: gamesPeek },
+  { method: 'POST', path: '/v1/games/join', auth: 'public', maxBytes: 4 * 1024, handler: gamesJoin },
+  { method: 'POST', path: '/v1/games/screen', auth: 'public', maxBytes: 512, handler: gamesScreen },
+  { method: 'GET', path: '/v1/games/ws', auth: 'public', handler: gamesSocket },
+  { method: 'POST', path: '/v1/games/host/signin', auth: 'public', maxBytes: 1024, handler: hostSignin },
+  { method: 'POST', path: '/v1/games/host/signout', auth: 'public', maxBytes: 256, handler: hostSignout },
+  { method: 'GET', path: '/v1/games/host/library', auth: 'public', handler: hostLibrary },
+  { method: 'GET', path: '/v1/games/host/games/:id', auth: 'public', handler: hostGame },
+  { method: 'POST', path: '/v1/games/host/sessions', auth: 'public', maxBytes: 1024, handler: hostCreate },
+  { method: 'POST', path: '/v1/games/host/sessions/:id/ticket', auth: 'public', maxBytes: 256, handler: hostTicket },
+  { method: 'POST', path: '/v1/games/host/sessions/:id/pin', auth: 'public', maxBytes: 256, handler: hostPin },
+  { method: 'GET', path: '/v1/admin/games', auth: 'admin', handler: adminGames },
+  { method: 'POST', path: '/v1/admin/games', auth: 'admin', maxBytes: 1024, handler: adminGameCreate },
+  // before /:id, which would take «hosts» for a game
+  { method: 'POST', path: '/v1/admin/games/hosts', auth: 'admin', maxBytes: 8 * 1024, handler: adminHostAdd },
+  { method: 'POST', path: '/v1/admin/games/hosts/:id', auth: 'admin', maxBytes: 8 * 1024, handler: adminHostSave },
+  { method: 'POST', path: '/v1/admin/games/hosts/:id/reset', auth: 'admin', maxBytes: 256, handler: adminHostReset },
+  { method: 'POST', path: '/v1/admin/games/sessions/:id/end', auth: 'admin', maxBytes: 256, handler: adminSessionEnd },
+  { method: 'GET', path: '/v1/admin/games/:id', auth: 'admin', handler: adminGame },
+  { method: 'POST', path: '/v1/admin/games/:id', auth: 'admin', maxBytes: DRAFT_MAX_BYTES, handler: adminGameSave },
+  { method: 'POST', path: '/v1/admin/games/:id/publish', auth: 'admin', maxBytes: 256, handler: adminGamePublish },
+  { method: 'POST', path: '/v1/admin/games/:id/archive', auth: 'admin', maxBytes: 256, handler: adminGameArchive },
   { method: 'GET', path: '/app/android/:file', auth: 'public', handler: appFile },
   { method: 'GET', path: '/v1/admin/films', auth: 'admin', handler: adminFilms },
   // Stage 03: the admin's tutorial videos (tutorials/tutorials.js) — the list per permissions, the files by signed link

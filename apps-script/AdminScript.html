@@ -4525,41 +4525,15 @@
     A.loadAccess(true);
   };
 
-  /* =======================================================
-     THE GAMES CORNER (Phase 8 A7, §22.1 item 23): a locked «قريبًا» area, shown only while the Worker's
-     GAMES_MODULE switch is on. Phase 10 builds the games (§22.3); nothing here runs a game, keeps a
-     session or reads a table — it only says what is coming. The external game links stay in
-     «المحتوى» ← «الألعاب» as they are.
-  ======================================================= */
-
-  /* Phase 8B (games-soon.png): one card in the middle — the star, «الألعاب · قريبًا», what it is, and the way to
-     today's games («المحتوى» ← «الألعاب») */
-  A.views.gamescorner = function () {
-    return [el('section', { class: 'card games-soon' },
-      el('span', { class: 'chipico games-soon__icon', 'aria-hidden': 'true' }, icon('star')),
-      el('h2', { class: 'games-soon__title', text: 'الألعاب · قريبًا' }),
-      el('p', { class: 'games-soon__text', text: 'قسم مستقل لنظام الألعاب الجديد (Phase 10). مقفول لحد ما نبدأ.' }),
-      el('p', { class: 'games-soon__note', text: 'ألعاب وتحديات الاجتماع موجودة دلوقتي في «المحتوى ← ركن الألعاب».' }),
-      el('button', { class: 'btn', type: 'button', onclick: function () { A.go('content', 'games'); } }, icon('star'), 'روح لركن الألعاب'))];
-  };
-
-  /* the switch from the Worker (A.loadAccess): the area comes only when it is on */
-  A.gamesCorner = function (on) {
-    var has = A.AREAS.some(function (a) { return a.key === 'gamescorner'; });
-    if (on && !has) {
-      // Phase 8B: in «الشغل», right after «المسابقات» («ركن الألعاب» of the content is another thing)
-      var at = A.AREAS.map(function (a) { return a.key; }).indexOf('comps') + 1 || A.AREAS.length - 1;
-      A.AREAS.splice(at, 0, { key: 'gamescorner', label: 'الألعاب', title: 'الألعاب', icon: 'star', group: 'main', soon: true, view: 'gamescorner' });
-    }
-    if (!on && has) A.AREAS = A.AREAS.filter(function (a) { return a.key !== 'gamescorner'; });
-  };
+  /* «الألعاب» (Phase 10): AdminGames.html puts the area in and takes it out with the Worker's GAMES_MODULE switch */
+  A.gamesCorner = function () {};
 
   /* the admin's permissions in a line: «الحجوزات (عرض + حجز كاش بتاعك) والفعاليات (عرض)» */
-  var DENIED_VERBS = { view: 'عرض', add: 'إضافة', edit: 'تعديل', delete: 'مسح', approve: 'اعتماد', publish: 'نشر', export: 'تصدير', export_pii: 'تصدير بالأرقام', manage: 'إدارة', create_cash: 'حجز كاش', rename: 'تغيير الأسماء' };
+  var DENIED_VERBS = { view: 'عرض', add: 'إضافة', edit: 'تعديل', delete: 'مسح', approve: 'اعتماد', publish: 'نشر', export: 'تصدير', export_pii: 'تصدير بالأرقام', manage: 'إدارة', create_cash: 'حجز كاش', rename: 'تغيير الأسماء', hosts: 'حسابات الـHost' };
   var DENIED_MODULES = {
     content: 'المحتوى', publish: 'النشر', events: 'الفعاليات', bookings: 'الحجوزات', finance: 'الفلوس', exports: 'التصدير',
     competitions: 'المسابقات', store: 'المتجر', points: 'النقاط', participants: 'الشباب', media: 'الصور', push: 'الإشعارات',
-    accounts: 'الحسابات', activity: 'سجل النشاط', notifications: 'إعدادات الإشعارات', system: 'النظام'
+    accounts: 'الحسابات', activity: 'سجل النشاط', notifications: 'إعدادات الإشعارات', system: 'النظام', games: 'الألعاب'
   };
   function permsLine(perms) {
     var by = {};

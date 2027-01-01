@@ -1325,14 +1325,16 @@
     // «صوتك يهمنا» (docs/VOICE-MOVE-PLAN.md): voice.view · voice.manage · voice.private
     voice: 'صوتك يهمنا',
     // P7: films.manage («الصور والملفات ← الأفلام»)
-    films: 'الأفلام'
+    films: 'الأفلام',
+    // Phase 10: games.view · games.edit · games.publish · games.hosts
+    games: 'الألعاب'
   };
   var PERM_ACTIONS = {
     view: 'يشوف', add: 'يضيف', edit: 'يعدّل', delete: 'يمسح', approve: 'يعتمد', publish: 'ينشر',
     export: 'يصدّر', export_pii: 'يصدّر بأرقام التليفونات', manage: 'يدير', create_cash: 'يسجّل حجز كاش',
     rename: 'يغيّر أسماء الأدمنز',
     content: 'البرامج', stats: 'الإحصائيات', reflections: 'التأملات',
-    private: 'الشكاوى وطلبات الصلاة'
+    private: 'الشكاوى وطلبات الصلاة', hosts: 'حسابات الـHost'
   };
   var PROTECTED_REASONS = {
     primary: 'ده أدمن أساسي: صلاحياته كاملة ومينفعش تتغير أو يتشال من هنا.',
@@ -1589,12 +1591,13 @@
     // decision 10: the members' own words about their faith
     'bread.reflections': 'هيقدر يقرا تأملات الشباب الشخصية في «خبزنا اليومي»',
     // the members' own pain and prayer requests
-    'voice.private': 'هيقدر يقرا الشكاوى وطلبات الصلاة في «صوتك يهمنا»'
+    'voice.private': 'هيقدر يقرا الشكاوى وطلبات الصلاة في «صوتك يهمنا»',
+    'games.hosts': 'هيقدر يعمل حسابات الـHost ويغيّر باسورداتها'
   };
   var YOU_VERBS = {
     view: 'تشوف', add: 'تضيف', edit: 'تعدّل', delete: 'تمسح', approve: 'تعتمد', publish: 'تنشر', export: 'تصدّر',
     export_pii: 'تصدّر بأرقام التليفونات', manage: 'تدير', create_cash: 'تسجّل حجز كاش', rename: 'تغيّر أسماء الأدمنز',
-    content: 'تجهّز برامج', stats: 'تشوف إحصائيات', reflections: 'تقرا تأملات', private: 'تقرا الشكاوى وطلبات الصلاة'
+    content: 'تجهّز برامج', stats: 'تشوف إحصائيات', reflections: 'تقرا تأملات', private: 'تقرا الشكاوى وطلبات الصلاة', hosts: 'تدير حسابات الـHost'
   };
   var WEEKDAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
