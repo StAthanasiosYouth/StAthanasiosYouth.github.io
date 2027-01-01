@@ -348,3 +348,9 @@ Everything except data and secrets is in git. To move:
 | `src/lib/proofs.js`, `src/lib/image.js` | private proofs in R2, image checks |
 | `src/lib/sync.js` | signed Apps Script → Worker sync |
 | `test/` | `node --test` on `node:sqlite` (`d1-sqlite.mjs` adapter) |
+
+## The Android app's files
+
+`GET /v1/app/latest` and `GET /app/android/:file` (`src/app/android.js`) read the R2 binding `FILMS`, under `app/android/`:
+`latest.json` and the APKs it names. Nothing is written there by a request. Without `latest.json` the answer is `code: 0`
+and the download page says the version is not ready yet; taking that file away is how a version is withdrawn.
