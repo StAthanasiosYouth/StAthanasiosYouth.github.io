@@ -55,7 +55,7 @@ if (typeof addEventListener === 'function') {
     if (!vt) return;
     quiet(vt);
     const to = event.activation && event.activation.entry && event.activation.entry.url;
-    if ((event.activation && event.activation.navigationType === 'replace') || ownMotion(location.href) || (to && ownMotion(to))) vt.skipTransition();
+    if ((event.activation && event.activation.navigationType === 'replace') || ownMotion(location.href) || diving || (to && ownMotion(to))) vt.skipTransition();
   });
   addEventListener('pagereveal', event => {
     if (event.viewTransition) quiet(event.viewTransition);
@@ -106,6 +106,43 @@ const sectionOf = (path = location.pathname) => {
   const rest = path.startsWith(ROOT.pathname) ? path.slice(ROOT.pathname.length) : path.replace(/^\//, '');
   return /^account\//.test(rest) ? 'account' : /^points\//.test(rest) ? 'points' : '';
 };
+
+/* to the app's page, from any link to it: in through the phone (app/door.js dive). What it is drawn with is fetched on
+   intent; whatever fails or is late, the link still leads there */
+let diving = false;
+function appDoorway() {
+  const APP = new URL('app/', ROOT).href;
+  const link = e => { const a = e.target.closest?.('a[href]'); return a && a.href === APP && !a.target ? a : null; };
+  let sheet = null;
+  const ready = () => sheet ||= new Promise(resolve => {
+    const add = (rel, path) => Object.assign(document.createElement('link'), { rel, href: new URL(path, ROOT).href });
+    const css = add('stylesheet', 'assets/css/app-door.css');
+    css.onload = css.onerror = resolve;
+    document.head.append(css, add('prefetch', 'app/'), add('prefetch', 'assets/css/app.css'), add('prefetch', 'assets/js/app/main.js'));
+    import('./app/door.js').catch(() => {});
+  });
+  for (const type of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(type, e => { if (link(e)) ready(); }, { passive: true });
+  document.addEventListener('click', e => {
+    const a = link(e);
+    if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (diving) return;
+    diving = true;
+    let went = false;
+    const open = () => { if (!went) { went = true; location.href = APP; } };
+    const late = setTimeout(open, 1500);
+    addEventListener('pageshow', () => { diving = false; }, { once: true });
+    Promise.all([import('./app/door.js'), ready()]).then(async ([{ dive }]) => {
+      if (went) return;
+      clearTimeout(late);
+      setTimeout(open, 4000);
+      import('./sound.js').then(m => m.play('enter')).catch(() => {});
+      const { back, ready: done } = await dive(a, ROOT);
+      addEventListener('pageshow', back, { once: true });
+      await done;
+    }).catch(() => {}).then(open);
+  });
+}
 
 function leaveThen(go) {
   const from = sectionOf();
@@ -685,6 +722,7 @@ export function mountNav() {
 
   // «نقاطي» and the account: a light arrival each time you come in (the account's arch plays too, DESIGN.md
   // «العتبة»); and the page you reach when you leave them rises in, so going back to the site is one movement
+  appDoorway();
   const own = !!sectionOf();
   if (own || arrivedFromOwn()) arrive();
   addEventListener('pageshow', event => { if (event.persisted && (own || arrivedFromOwn())) arrive(); });

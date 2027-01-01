@@ -26,8 +26,25 @@
   .adoor__t { inset: 50% 6% auto 46%; translate: 0 -50%; }
 }
 
+/* in through the phone, from anywhere on the site (door.js dive) */
+.adoor--dive { width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; }
+.adoor--dive::backdrop { background: none; }
+.adoor__bloom { position: absolute; inset: 0; overflow: hidden; will-change: clip-path; }
+.adoor--dive:not(.is-calm) .adoor__icon { opacity: 0; }
+.adoor__ph { --w: min(56vw, 30vh); position: absolute; left: 50%; top: 50%; width: var(--w); margin: calc(var(--w) * -1.111) calc(var(--w) / -2); padding: calc(var(--w) * .03); border-radius: calc(var(--w) * .13); background: #03060f; will-change: transform, scale;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .2), 0 30px 70px -14px rgb(0 0 0 / .75), 0 0 90px rgb(124 92 255 / .35); }
+.adoor__ph img { display: block; width: 100%; aspect-ratio: 360 / 800; border-radius: calc(var(--w) * .105); }
+.adoor__light { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 42%, #fff 0, #cfd8ff 16%, #6d6bff 42%, #0d4a9c 78%); }
+.adoor__arch { position: absolute; left: 50%; top: 42%; width: 60vmin; height: 86vmin; margin: -43vmin -30vmin; border-radius: 30vmin 30vmin 0 0; opacity: 0; box-shadow: inset 0 0 0 2px rgba(var(--g), .8), inset 0 0 40px rgb(124 120 255 / .35);
+  mask-image: linear-gradient(#000 45%, transparent 92%); -webkit-mask-image: linear-gradient(#000 45%, transparent 92%); }
+.is-calm :is(.adoor__ph, .adoor__arch) { display: none; }
+:is(.adoor--dive, .arriving--dive) :is(.adoor__phone, .adoor__t) { display: none; }   /* the icon alone: it is the page's own, on its way to its place */
+
 /* on /app/ */
 [data-door] { display: none; }
 .arriving [data-door] { display: block; animation: adoor-gone .4s 7s forwards; }   /* should main.js never come, the page is not held */
 @keyframes adoor-gone { to { opacity: 0; visibility: hidden; } }
 .arriving .hero .icon { visibility: hidden; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .adoor__arch { left: 30%; top: 50%; }
+}
