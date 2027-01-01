@@ -137,6 +137,7 @@ export function registerViews({ S, card, title, field, errorLine, check, textBtn
       h('p', { class: 'acct__lead', 'data-confirm': '' }, 'تاريخ ميلادك ' + dateText(birth) + ' ورقمك ', h('span', { dir: 'ltr' }, F.phone), ' — صح؟'),
       h('p', { class: 'field__hint' }, 'تاريخ الميلاد مش هيتغير بعد كده.'),
       S.google ? null : h('p', { class: 'field__hint', 'data-spam-note': '' }, 'هنبعتلك كود من ٦ أرقام على إيميلك. لو مش لاقيه، بص في Spam (الرسائل غير المرغوب فيها).'),
+      S.google ? null : h('p', { class: 'acct__notice', 'data-space-note': '' }, h('b', {}, 'اتأكد إن إيميلك فيه مساحة'), ' عشان يستقبل الرسالة. لو مليان، الكود مش هيوصلك.' + (S.config.google ? ' ساعتها دوس «تعديل» واختار «كمّل بحساب Google»، من غير كود.' : '')),
       hello,
       errorLine(),
       S.google ? null : check(),

@@ -487,7 +487,7 @@ export function mountAccount(main, { onSignedIn = null } = {}) {
       h('p', { class: 'acct__lead' }, O.kind === 'register'
         ? 'بعتنالك كود من ٦ أرقام على '
         : 'لو الإيميل ده متأكد وعليه حساب، هيوصلك كود من ٦ أرقام خلال دقايق على ', h('span', { dir: 'ltr' }, S.email)),
-      h('p', { class: 'acct__notice', 'data-spam-note': '' }, h('b', {}, 'مش لاقي الرسالة؟'), ' ممكن تتأخر دقيقة، وممكن توصل في Spam (الرسائل غير المرغوب فيها). ادخل عليه في إيميلك واتأكد إن الكود وصلك.'),
+      h('p', { class: 'acct__notice', 'data-spam-note': '' }, h('b', {}, 'مش لاقي الرسالة؟'), ' ممكن تتأخر دقيقة، وممكن توصل في Spam (الرسائل غير المرغوب فيها). ادخل عليه في إيميلك واتأكد إن الكود وصلك. واتأكد كمان إن إيميلك فيه مساحة، لأنه لو مليان مش هيستقبل الرسالة.'),
       h('p', { class: 'acct__notice', 'data-sent': '', role: 'status' }),
       O.testCode ? h('p', { class: 'acct__notice', 'data-test-code': O.testCode }, 'Staging: الكود ', h('span', { dir: 'ltr' }, O.testCode)) : null,
       form,

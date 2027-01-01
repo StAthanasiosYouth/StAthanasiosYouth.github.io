@@ -319,6 +319,7 @@ test('the code may be in Spam: said before the send and on the code screen, then
     await page.$eval('form', f => f.requestSubmit());
     await page.waitForSelector('[data-send]');
     assert.match(await text(page, '[data-spam-note]'), /Spam/);
+    assert.match(await text(page, '[data-space-note]'), /فيه مساحة/);
     const hello = async () => { await page.waitForSelector('[data-mail-hello]'); assert.match(decodeURIComponent(await page.$eval('[data-mail-hello]', a => a.href)), /^mailto:athanasius\.youth\.safaga@gmail\.com[^]*تفعيل وصول/); };
     await hello();
     await sleep(500);
@@ -327,7 +328,7 @@ test('the code may be in Spam: said before the send and on the code screen, then
     await page.screenshot({ path: SHOTS + `confirm-${width}.png` });
     await page.click('[data-send]');
     await page.waitForSelector('#acct-code', { timeout: 8000 });
-    assert.match(await text(page, '[data-spam-note]'), /مش لاقي الرسالة؟.*Spam/);
+    assert.match(await text(page, '[data-spam-note]'), /مش لاقي الرسالة؟.*Spam.*فيه مساحة/);
     await hello();
     const help = await page.$('[data-support]');
     if (help) assert.match(await page.$eval('[data-support]', n => n.parentElement.textContent), /بصيت في Spam/);
