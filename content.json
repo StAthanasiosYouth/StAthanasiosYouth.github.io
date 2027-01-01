@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "revision": "8ab1dfe76005",
-  "publishedAt": "2027-01-01T17:03:28.556Z",
+  "revision": "e0c16628ea11",
+  "publishedAt": "2027-01-01T18:37:08.897Z",
   "timezone": "Africa/Cairo",
   "site": {
     "name": "أسرة البابا أثناسيوس لخدمة شعب كنيستها الحبيبة في سفاجا",
@@ -400,6 +400,17 @@
       "visibleUntil": ""
     },
     {
+      "key": "app",
+      "kind": "app",
+      "title": "تطبيق الأندرويد",
+      "subtitle": "",
+      "icon": "",
+      "theme": "",
+      "banner": null,
+      "visibleFrom": "",
+      "visibleUntil": ""
+    },
+    {
       "key": "news",
       "kind": "news",
       "title": "جديد الأسرة",
@@ -532,6 +543,32 @@
       "banner": null,
       "visibleFrom": "",
       "visibleUntil": ""
+    }
+  ],
+  "slides": [
+    {
+      "key": "app",
+      "on": true
+    },
+    {
+      "key": "bread",
+      "on": true
+    },
+    {
+      "key": "church",
+      "on": true
+    },
+    {
+      "key": "l.your-voice-matters",
+      "on": true
+    },
+    {
+      "key": "s.act-2f7f8204",
+      "on": true
+    },
+    {
+      "key": "s.act-0484d9cb",
+      "on": true
     }
   ],
   "appSlides": [
