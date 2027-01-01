@@ -3,17 +3,21 @@ import { h } from '../dom.js';
 import { call, connect, keep, stayAwake } from './net.js';
 import { button, link, message, note, runClocks, scene, playersText } from './ui.js';
 import { drawing } from './kinds/index.js';
+import { shipArt, world } from './world.js';
 
 const root = document.getElementById('gm');
 const given = new URLSearchParams(location.search).get('c') || '';
 let line = null;
+const place = world({ horizon: .3, fleet: false });
+const step = name => { document.body.dataset.step = name; };
 
 const field = (label, attrs) => h('label', { class: 'gm-field' }, h('span', {}, label), h('input', { class: 'gm-input', autocomplete: 'off', ...attrs }));
 
 function form(key, title, text, fields, label, send) {
   const bad = h('p', { class: 'gm-bad', role: 'alert' });
   const go = h('button', { class: 'gm-btn gm-btn--main', type: 'submit' }, label);
-  const f = h('form', { class: 'gm-card', novalidate: true }, h('h1', { class: 'gm-h' }, title), text ? h('p', { class: 'gm-p' }, text) : null, fields, bad, go);
+  step('door');
+  const f = h('form', { class: 'gm-card gm-card--door', novalidate: true }, h('h1', { class: 'gm-h' }, title), text ? h('p', { class: 'gm-p' }, text) : null, fields, bad, go);
   f.addEventListener('submit', async event => {
     event.preventDefault();
     go.disabled = true;
@@ -52,16 +56,19 @@ function play({ code, token }) {
     last = v;
     if (v.phase === 'live' && !kind) { kind = await drawing(v.kind); if (last !== v) return; }
     if (v.phase === 'lobby') {
-      scene(root, 'lobby', h('section', { class: 'gm-card gm-card--say' }, h('p', { class: 'gm-p' }, v.title), h('h1', { class: 'gm-h gm-h--name' }, v.me.name),
+      step('lobby');
+      scene(root, 'lobby', h('section', { class: 'qz-me' }, h('p', { class: 'qz-me__at' }, v.title), h('h1', { class: 'qz-title' }, 'مركبك جاهز'), h('div', { class: 'qz-mine' }, h('img', { class: 'qz-ship', src: shipArt(v.me.n), alt: '', width: 420, height: 420 }), h('b', {}, v.me.name)),
         v.me.members.length ? h('p', { class: 'gm-p' }, v.me.members.join('، ')) : null,
-        h('p', { class: 'gm-wait' }, h('i'), h('i'), h('i')), h('p', { class: 'gm-p' }, `إنت جوه. في الجلسة ${playersText(v.players, v.mode === 'team')}، ومستنيين البداية.`)));
+        h('p', { class: 'qz-me__say' }, `إنت جوه. في الجلسة ${playersText(v.players, v.mode === 'team')}، ومستنيين البداية.`)));
     }
     else if (v.phase === 'ended') {
       keep.drop('seat');
+      step('ended');
       scene(root, 'ended', message('خلصت اللعبة', 'شكرًا إنك لعبت معانا. بص على الشاشة للنتيجة.', button('العب تاني', 'main', () => { line.close(); askCode(); })));
     }
     else {
-      const d = kind.player(v, a => line.act(a));
+      step(v.game.step || 'live');
+      const d = kind.player(v, a => line.act(a), place);
       scene(root, d.key + (v.paused ? '-p' : ''), v.paused ? h('p', { class: 'gm-paused' }, 'وقفة صغيرة…') : null, d.nodes);
     }
   };

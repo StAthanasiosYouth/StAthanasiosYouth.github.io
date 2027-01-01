@@ -77,7 +77,7 @@ export async function hostLibrary(ctx) {
   ]);
   return {
     host: hostView(h),
-    games: games.map(r => { const k = kindOf(r.kind); return { id: r.id, kind: r.kind, kindLabel: k.label, title: r.title, teams: !!k.teams, facts: k.facts(JSON.parse(r.content)) }; }),
+    games: games.map(r => { const k = kindOf(r.kind); return { id: r.id, kind: r.kind, kindLabel: k.label, title: r.title, teams: !!k.teams, phones: !!k.phones, facts: k.facts(JSON.parse(r.content)) }; }),
     sessions: sessions.results.map(s => ({ id: s.id, code: s.code, title: s.title, kind: s.kind, createdMs: s.created_ms }))
   };
 }
@@ -104,7 +104,7 @@ export async function hostCreate(ctx) {
   const db = ctx.env.DB, now = Date.now();
   const open = await db.prepare("SELECT COUNT(*) AS n FROM game_sessions WHERE host_id = ? AND status = 'open'").bind(h.id).first();
   if (open.n >= OPEN_MAX) throw new ApiError('limit', 'sessions', { message: 'عندك ٥ جلسات مفتوحة. اقفل واحدة الأول.' });
-  const id = randomId('ses-', 8), settings = { mode };
+  const id = randomId('ses-', 8), settings = { mode, phone: module.phones && ctx.body.phone === 'full' ? 'full' : 'signs' };
   let code = '';
   for (let i = 0; !code; i++) {
     const tryCode = digits(6);

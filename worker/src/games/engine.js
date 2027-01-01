@@ -154,6 +154,7 @@ const HOST_ACTIONS = {
     const s = Number(a.seconds);
     if (!g.room.timer) throw no('مفيش وقت شغال دلوقتي.');
     if (!Number.isInteger(s) || s < 5 || s > 600) throw no('المدة مش مفهومة.', 'invalid');
+    g.room.timer.addedMs = (g.room.timer.addedMs || 0) + s * 1000;
     if (g.room.paused) g.room.timer.leftMs += s * 1000; else g.room.timer.endsMs += s * 1000;
   },
   remove(g, module, a) {
@@ -194,10 +195,10 @@ export function view(room, module, content, me, { online = new Set(), now = 0 } 
     timer: room.timer ? { name: room.timer.name, endsMs: room.paused ? 0 : room.timer.endsMs, leftMs: room.paused ? room.timer.leftMs : 0 } : null
   };
   if (me.role === 'host') out.seats = room.seats.map(s => ({ id: s.id, name: s.name, members: s.members, online: online.has(s.id) }));
-  if (me.role === 'display') out.seats = room.seats.map(s => ({ name: s.name }));
+  if (me.role === 'display') out.seats = room.seats.map(s => ({ n: Number(s.id.slice(1)), name: s.name }));
   if (me.role === 'player') {
     const s = seatOf(room, me.seat);
-    out.me = { name: s.name, members: s.members };
+    out.me = { n: Number(s.id.slice(1)), name: s.name, members: s.members };
   }
   out.game = room.mod ? module.view(g, me) : null;
   return out;

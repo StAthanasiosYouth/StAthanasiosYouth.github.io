@@ -45,12 +45,13 @@ async function library() {
 
 async function setup(g) {
   const { game } = await api('/games/' + g.id);
-  let mode = 'solo';
-  const pick = (key, label, text) => h('label', { class: 'gm-mode' }, h('input', { type: 'radio', name: 'mode', value: key, checked: key === mode, onchange: () => { mode = key; } }), h('span', {}, h('b', {}, label), h('small', {}, text)));
+  const set = { mode: 'solo', phone: 'signs' };
+  const pick = (name, key, label, text) => h('label', { class: 'gm-mode' }, h('input', { type: 'radio', name, value: key, checked: key === set[name], onchange: () => { set[name] = key; } }), h('span', {}, h('b', {}, label), h('small', {}, text)));
   scene(root, 'setup',
     h('header', { class: 'gm-head' }, h('h1', { class: 'gm-h' }, game.title), button('رجوع', 'quiet', library)),
-    g.teams ? h('fieldset', { class: 'gm-modes' }, h('legend', { class: 'gm-h2' }, 'هنلعب إزاي؟'), pick('solo', 'فردي', 'كل واحد بموبايله'), pick('team', 'فرق', 'موبايل واحد لكل فريق')) : null,
-    h('div', { class: 'gm-acts' }, button('افتح الجلسة', 'main', async () => { const { session } = await api('/sessions', { gameId: g.id, mode }); await run(session.id); })),
+    g.teams ? h('fieldset', { class: 'gm-modes' }, h('legend', { class: 'gm-h2' }, 'هنلعب إزاي؟'), pick('mode', 'solo', 'فردي', 'كل واحد بموبايله'), pick('mode', 'team', 'فرق', 'موبايل واحد لكل فريق')) : null,
+    g.phones ? h('fieldset', { class: 'gm-modes' }, h('legend', { class: 'gm-h2' }, 'يظهر إيه على الموبايلات؟'), pick('phone', 'signs', 'الأشكال بس', 'السؤال والإجابات على الشاشة الكبيرة'), pick('phone', 'full', 'السؤال والإجابات كمان', 'لو الشاشة بعيدة أو مفيش شاشة')) : null,
+    h('div', { class: 'gm-acts' }, button('افتح الجلسة', 'main', async () => { const { session } = await api('/sessions', { gameId: g.id, ...set }); await run(session.id); })),
     h('details', { class: 'gm-block' }, h('summary', { class: 'gm-h2' }, 'بص على المحتوى (فيه الإجابات)'),
       h('ol', { class: 'gm-preview' }, (game.content.rounds || []).map(r => h('li', {}, h('b', {}, r.text), h('ul', {}, r.choices.map((c, i) => h('li', { class: i === r.right ? 'is-right' : '' }, c, i === r.right ? ' ✓' : ''))))))));
 }

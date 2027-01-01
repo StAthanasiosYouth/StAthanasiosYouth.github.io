@@ -17,6 +17,12 @@ export const TRIAL = { seconds: 20, rounds: [
   { text: 'يونان كان في بطن الحوت كام يوم؟', choices: ['تلات أيام', 'سبع أيام'], right: 0 }
 ] };
 
+export const QUIZ = { seconds: 20, rounds: [
+  { text: 'مين أول شهيد في المسيحية؟', choices: ['القديس استفانوس', 'القديس يعقوب الرسول', 'القديس بولس الرسول', 'القديس مرقس الرسول'], right: 0 },
+  { text: 'البابا أثناسيوس الرسولي هو البطريرك رقم كام؟', choices: ['الـ ١٨', 'الـ ٢٠', 'الـ ٢٤', 'الـ ٣٠'], right: 1 },
+  { text: 'اجتمع مجمع نيقية المسكوني سنة كام؟', choices: ['٣٢٥', '٣٨١', '٤٣١'], right: 0 }
+] };
+
 export async function start({ port = 8791, origins = 'http://localhost:8080', on = true, seconds = 20 } = {}) {
   const out = await build({ entryPoints: [at('../src/index.js')], bundle: true, format: 'esm', target: 'es2022', write: false, external: ['cloudflare:*', 'node:*'], logLevel: 'error' });
   const pepper = crypto.randomUUID();
@@ -41,13 +47,16 @@ export async function start({ port = 8791, origins = 'http://localhost:8080', on
     }
   }
   const now = Date.now(), password = generatePassword(), content = JSON.stringify({ ...TRIAL, seconds }), snap = 'snp-' + await sha256(content);
+  const quiz = JSON.stringify({ ...QUIZ, seconds }), qsnap = 'snp-' + await sha256(quiz);
   await db.batch([
+    db.prepare("INSERT INTO games (id, kind, title, draft, snapshot_id, created_ms, updated_ms) VALUES ('gam-00000002', 'quiz', 'ليلة في إسكندرية', ?, ?, ?, ?)").bind(quiz, qsnap, now, now),
+    db.prepare("INSERT INTO game_snapshots (id, game_id, kind, title, content, created_ms) VALUES (?, 'gam-00000002', 'quiz', 'ليلة في إسكندرية', ?, ?)").bind(qsnap, quiz, now),
     db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('GAMES_MODULE', ?, 0)").bind(on ? '1' : '0'),
     db.prepare("INSERT INTO games (id, kind, title, draft, snapshot_id, created_ms, updated_ms) VALUES ('gam-00000001', 'trial', 'تجربة الأساس', ?, ?, ?, ?)").bind(content, snap, now, now),
     db.prepare("INSERT INTO game_snapshots (id, game_id, kind, title, content, created_ms) VALUES (?, 'gam-00000001', 'trial', 'تجربة الأساس', ?, ?)").bind(snap, content, now),
     db.prepare("INSERT INTO game_hosts (id, username, name, pw_hash, created_ms) VALUES ('hst-00000001', 'host', 'الخادم', ?, ?)").bind(await passwordHash({ PW_PEPPER: pepper }, password), now)
   ]);
-  return { mf, db, url: 'http://127.0.0.1:' + port, username: 'host', password, gameId: 'gam-00000001', stop: () => mf.dispose() };
+  return { mf, db, url: 'http://127.0.0.1:' + port, username: 'host', password, gameId: 'gam-00000001', quizId: 'gam-00000002', stop: () => mf.dispose() };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -67,7 +67,7 @@ export async function adminGames(ctx) {
     db.prepare('SELECT s.*, h.name AS host_name FROM game_sessions s LEFT JOIN game_hosts h ON h.id = s.host_id ORDER BY s.created_ms DESC LIMIT 60')
   ]));
   return {
-    kinds: kindsFor(ctx.env).map(k => ({ kind: k.kind, label: k.label, teams: !!k.teams })),
+    kinds: kindsFor(ctx.env).map(k => ({ kind: k.kind, label: k.label, teams: !!k.teams, phones: !!k.phones })),
     games: games.results.map(gameRow),
     hosts: hosts ? people.results.map(hostRow) : null,
     sessions: sessions.results.map(s => ({

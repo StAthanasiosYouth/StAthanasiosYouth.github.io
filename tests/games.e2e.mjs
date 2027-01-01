@@ -41,7 +41,7 @@ async function device(path, viewport) {
   await page.goto(SITE + path);
   return page;
 }
-const see = (p, words) => p.waitForFunction(w => document.getElementById('gm').textContent.includes(w), { timeout: 8000 }, words).catch(async () => { throw new Error(`never saw «${words}» in: ` + await p.$eval('#gm', n => n.textContent)); });
+const see = (p, words) => p.waitForFunction(w => document.body.textContent.includes(w), { timeout: 8000 }, words).catch(async () => { throw new Error(`never saw «${words}» in: ` + await p.$eval('#gm', n => n.textContent)); });
 const press = (p, words) => p.evaluate(w => { const b = [...document.querySelectorAll('#gm button')].find(x => x.textContent.trim().includes(w)); if (!b) throw new Error('no button ' + w); b.click(); }, words);
 async function check(p, name) {
   await sleep(700);
@@ -106,24 +106,30 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
 
   await press(host, 'ابدأ اللعبة');
   await see(wall, 'مين أول شهيد');
-  await a.waitForSelector('.gm-choice');
+  await a.waitForSelector('button.qz-sign');
+  assert.ok(!(await a.$eval('#gm', n => n.textContent)).includes('استفانوس'), 'the words are on the screen only');
   await check(a, 'phone-3-ask');
   await check(wall, 'wall-2-ask');
-  await press(a, 'استفانوس');
+  await a.click('button.qz-sign--0');
   await see(a, 'إجابتك وصلت');
   assert.ok(!(await b.$eval('#gm', n => n.innerHTML)).includes('is-right'));
 
   await b.reload();                                        // the phone slept and the page was thrown away
-  await b.waitForSelector('button.gm-choice:not(:disabled)');
-  await press(b, 'يعقوب');
+  await b.waitForSelector('button.qz-sign:not(:disabled)');
+  await b.click('button.qz-sign--1');
   await see(a, 'صح!');
   await check(a, 'phone-4-right');
   await check(b, 'phone-5-wrong');
   await check(wall, 'wall-3-shown');
   await check(host, 'host-5-shown');
 
+  await see(wall, 'جاوب صح: ١ من ٢');
+  await press(host, 'اعرض النقط');
+  await see(wall, 'النقط دلوقتي');
+  await sleep(2600);
+  await check(wall, 'wall-4-board');
   await press(host, 'السؤال اللي بعده');
-  await see(wall, 'كام إنجيل');
+  await see(wall, 'البطريرك رقم كام');
   await press(host, 'وقفة');
   await see(wall, 'وقفة صغيرة');
   await see(a, 'وقفة صغيرة');

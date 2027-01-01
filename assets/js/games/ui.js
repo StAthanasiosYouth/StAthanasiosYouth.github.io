@@ -15,12 +15,12 @@ const svg = (body, cls, box = '0 0 48 48') => {
   return t.content.firstElementChild;
 };
 
-/** An answer is a colour AND a sign, so nobody needs to tell the colours apart. The signs are the early church's own. */
+/** An answer is a colour AND a plain shape (owner 2027-01-01: shapes everyone can name), so nobody needs to tell the colours apart. */
 export const SIGNS = [
-  { name: 'السمكة', body: '<path d="M4 24C11 11 27 9 36 22l8-8c-2 7-2 13 0 20l-8-8C27 39 11 37 4 24Z"/><circle class="hole" cx="14.500" cy="21.500" r="2.300"/>' },
-  { name: 'التاج', body: '<path d="M6 37h36v5H6zM6 33 4 13l11 9 9-15 9 15 11-9-2 20z"/>' },
-  { name: 'المرساة', body: '<path d="M24 4a6 6 0 0 0-2.500 11.450V19H14v5h7.500v14.600C15.600 37.700 11.300 33.600 10.300 28.300L14 31l1-7-10-3c0 13 7.500 22 19 23 11.500-1 19-10 19-23l-10 3 1 7 3.700-2.700c-1 5.300-5.300 9.400-11.200 10.300V24H34v-5h-7.500v-3.550A6 6 0 0 0 24 4Zm0 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/>' },
-  { name: 'السراج', body: '<path d="M24 3c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 2-7 7-13ZM5 27h32c1-3 3-5 7-5-1 10-6 16-14 17v3h4v3H14v-3h4v-3C10 38 5 34 5 27Z"/>' }
+  { name: 'الدايرة', body: '<path d="M24 6a18 18 0 1 1 0 36a18 18 0 0 1 0-36Z"/>' },
+  { name: 'المربع', body: '<path d="M8.500 8.500h31v31h-31Z"/>' },
+  { name: 'المعين', body: '<path d="M24 3.500 44.500 24 24 44.500 3.500 24Z"/>' },
+  { name: 'المثلث', body: '<path d="M24 5 44 40.500H4Z"/>' }
 ];
 export const sign = i => svg(SIGNS[i].body, 'gm-sign');
 

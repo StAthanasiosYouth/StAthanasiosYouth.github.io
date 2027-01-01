@@ -8,11 +8,22 @@ import { qrSvg } from '../attendance/qr.js';
 import { call, connect, keep, stayAwake } from './net.js';
 import { digitsRow, link, message, runClocks, scene, playersText } from './ui.js';
 import { drawing } from './kinds/index.js';
+import { world } from './world.js';
 
 const root = document.getElementById('gm');
-let line = null;
+let line = null, place = null;
+const step = name => { document.body.dataset.step = name; };
+/* the harbour before the game: two rows of ten, or three smaller rows of fifteen; past that the newest ones */
+function harbour(seats) {
+  const many = seats.length > 20, wide = many ? 15 : 10;
+  return seats.slice(-45).map((s, i) => ({ id: s.n, n: s.n, name: s.name, at: (i % wide) / wide, row: Math.floor(i / wide), tag: true }));
+}
+const sea = () => (place = place || world());
 
 function pair(say = '') {
+  sea().light(null);
+  place.fleet([]);
+  step('pair');
   const bad = h('p', { class: 'gm-bad', role: 'alert' }, say);
   const input = (name, label) => h('label', { class: 'gm-field' }, h('span', {}, label), h('input', { class: 'gm-input gm-input--code', name, inputmode: 'numeric', maxlength: 9, dir: 'ltr', autocomplete: 'off' }));
   const f = h('form', { class: 'gm-card', novalidate: true }, h('h1', { class: 'gm-h' }, 'شاشة العرض'), h('p', { class: 'gm-p' }, 'الرقمين دول عند الخادم اللي بيدير اللعبة، في «شاشة العرض».'), input('code', 'كود اللعبة'), input('pin', 'رقم الشاشة'), bad, h('button', { class: 'gm-btn gm-btn--main', type: 'submit' }, 'اعرض'));
@@ -39,23 +50,28 @@ function show({ code, token }) {
   let kind = null, last = null, way = null;
   const draw = async v => {
     last = v;
-    if (v.phase === 'live' && !kind) { kind = await drawing(v.kind); if (last !== v) return; }
+    if (!kind) { kind = await drawing(v.kind); if (last !== v) return; }
+    sea();
     if (v.phase === 'lobby') {
+      step('lobby');
+      place.fleet(harbour(v.seats), v.seats.length > 20 ? 'harbour-many' : 'harbour');
       way = way || door(v.code);
-      const old = new Set([...root.querySelectorAll('.gm-name')].map(n => n.textContent));
       scene(root, 'lobby', h('section', { class: 'gm-lobby' },
         way.node,
         h('div', { class: 'gm-lobby__in' },
           h('h1', { class: 'gm-title' }, v.title),
-          h('p', { class: 'gm-lobby__how' }, 'صوّر الكود بالموبايل، أو افتح ', h('bdi', { dir: 'ltr' }, way.url.host + way.url.pathname.replace(/\/$/, '')), ' واكتب:'),
+          h('p', { class: 'gm-lobby__how' }, 'صوّر الكود بالموبايل،', h('br'), 'أو افتح ', h('bdi', { dir: 'ltr' }, way.url.host + way.url.pathname.replace(/\/$/, '')), ' واكتب:'),
           digitsRow(v.code),
-          h('p', { class: 'gm-lobby__n' }, v.players ? playersText(v.players, v.mode === 'team') + ' دخلوا' : 'مستنيين أول واحد يدخل'),
-          h('ul', { class: 'gm-names' }, v.seats.map(s => h('li', { class: 'gm-name' + (old.has(s.name) ? '' : ' is-new') }, s.name))))));
+          h('p', { class: 'gm-lobby__n' }, v.players ? playersText(v.players, v.mode === 'team') + ' دخلوا' : 'مستنيين أول واحد يدخل')
+        )));
     }
-    else if (v.phase === 'ended') { keep.drop('screen'); scene(root, 'ended', message('خلصت اللعبة', 'شكرًا لكل اللي لعب.')); }
+    else if (v.phase === 'ended' && v.game && v.game.step === 'podium') keep.drop('screen');       // the winners stay on the wall
+    else if (v.phase === 'ended') { keep.drop('screen'); step('ended'); place.light(null); scene(root, 'ended', message('خلصت اللعبة', 'شكرًا لكل اللي لعب.')); }
     else {
-      const d = kind.screen(v);
+      step(v.game.step || 'live');
+      const d = kind.screen(v, place);
       scene(root, d.key + (v.paused ? '-p' : ''), v.paused ? h('p', { class: 'gm-paused' }, 'وقفة صغيرة…') : null, d.nodes);
+      place.light(d.light || null);
     }
   };
   line = connect({ code, token, onState: draw, onLink: link, onGone: () => { link('on'); keep.drop('screen'); if (!last || last.phase !== 'ended') pair('الشاشة دي اتقفلت. هات رقم جديد من الخادم.'); } });

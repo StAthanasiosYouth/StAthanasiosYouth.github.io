@@ -49,7 +49,7 @@ test('secrets: the right answer and who chose what reach only the host until the
   assert.equal(see(r, P(2)).game.mine, null, 'nobody else\'s choice');
   assert.deepEqual(see(r, HOST).game.picks, { p1: 2 });
   assert.ok(!('seats' in see(r, P(1))), 'a player gets no list of the others');
-  assert.deepEqual(see(r, SCREEN).seats[0], { name: 'مينا' }, 'the screen: names only');
+  assert.deepEqual(see(r, SCREEN).seats[0], { n: 1, name: 'مينا' }, 'the screen: names and ship numbers only');
   assert.doesNotMatch(JSON.stringify([see(r, HOST), see(r, SCREEN), see(r, P(1))]), /hash\d/, 'no token hash in any view');
   go(r, HOST, { type: 'reveal' });
   assert.equal(see(r, SCREEN).game.right, 0);
