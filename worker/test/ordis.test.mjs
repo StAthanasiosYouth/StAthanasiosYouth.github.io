@@ -142,12 +142,13 @@ test('the one who built him: named when asked, a joke when teased, never otherwi
   assert.equal(makerMode([...long, u('وبعدين؟')]), 'joke');      // a small one in a long talk
   assert.equal(makerMode([...long, o('مينا زكريا 😤'), u('وبعدين؟')]), 'quiet');
   const p = (maker, who = null) => systemPrompt({ site: 'x', page: '/', who, today: '2027-01-01', maker });
-  assert.doesNotMatch(p('quiet'), /مينا/);
+  assert.match(p('quiet'), /متجيبش سيرة اللي برمجك.*الاستثناء الوحيد.*مينا زكريا \(الدعم الفني\)/);
+  assert.doesNotMatch(p('quiet'), /B\.U\.G|2007/);
   assert.match(p('asked'), /مينا زكريا.*سنه 19 سنة/);
   assert.match(p('joke'), /مينا زكريا/);
-  // the net: a quiet reply loses the sentence, and «الدعم الفني» stands in where help is meant
+  // the net: a quiet reply loses the sentence, unless he is named as the one to ask
   assert.equal(withoutMaker('ذوقك جميل! مينا زكريا هيتبسط أوي 🥰', 'quiet'), 'ذوقك جميل!');
-  assert.equal(withoutMaker('لو المشكلة كملت اسأل مينا زكريا (الدعم الفني).', 'quiet'), 'لو المشكلة كملت اسأل الدعم الفني.');
+  assert.equal(withoutMaker('لو المشكلة كملت اسأل مينا زكريا (الدعم الفني).', 'quiet'), 'لو المشكلة كملت اسأل مينا زكريا (الدعم الفني).');
   assert.match(withoutMaker('مينا زكريا هو اللي عملني', 'quiet'), /^أنا أورديس/);
   assert.equal(withoutMaker('مينا زكريا هو اللي عملني', 'asked'), 'مينا زكريا هو اللي عملني');
 });
@@ -214,7 +215,7 @@ test('fresh lines: one brain call a day, unsafe lines dropped, served to the sit
     hero: ['أنا أول حاجة حلوة في الموقع 😏', 'ربنا يباركك يا حبيبي 💛', 'الاجتماع الساعة 8 بالليل 🤩', 'ابعتلي رقمك 😈'],
     meeting: ['متتأخرش على الاجتماع يا بطل 😤', 'الاجتماع ده فيه ناس حلوة 💛'],
     idle: ['أنا زهقت… حد يدوس عليا؟ 😩', 'بتدرب على وش زعلان 🥺', 'شوف https://x.com 😎'],
-    tap: ['بتزغزغني كده ليه 😆', 'كمان دوسة وهزعل منك 😏', 'كمان دوسة وهقول لمينا 😏', 'دوسة حلوة 😳'],
+    tap: ['بتزغزغني كده ليه 😆', 'كمان دوسة وهقول لمينا 😏', 'دوسة حلوة 😳'],
     nope: ['مفتاح مش معروف']
   };
   let calls = 0;
@@ -234,7 +235,7 @@ test('fresh lines: one brain call a day, unsafe lines dropped, served to the sit
   const view = (await admin('GET', 'ordis')).body;
   assert.equal(view.fresh.lines.tap.length, 3);
   const after = (await admin('POST', 'ordis', { freshDrop: { key: 'tap', text: 'دوسة حلوة 😳' } })).body;
-  assert.deepEqual(after.fresh.lines.tap, ['بتزغزغني كده ليه 😆', 'كمان دوسة وهزعل منك 😏']);     // nobody's name in a bubble
+  assert.deepEqual(after.fresh.lines.tap, ['بتزغزغني كده ليه 😆', 'كمان دوسة وهقول لمينا 😏']);
   // an answer that is not JSON, or too few good lines, is not kept
   assert.equal(cleanFresh('ok'), null);
   assert.equal(cleanFresh('{"hero":["جملة واحدة حلوة 😎"]}'), null);

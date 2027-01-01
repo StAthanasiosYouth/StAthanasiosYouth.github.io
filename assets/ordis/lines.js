@@ -283,16 +283,7 @@
     nayrouz: { text: ['عيد النيروز! سنة قبطية جديدة سعيدة 🌴'] },
     cross: { text: ['عيد الصليب! كل سنة وإنت طيب ✝️'] }
   };
-  // the one who built him is named once a visit at most, and not again (owner 2027-01-01)
-  const MAKER = /مينا(?!ء)/;
-  let told = false;
-  try { told = sessionStorage.getItem('ordis-maker') === '1'; } catch { /* this page only */ }
-  const pick = a => {
-    const rest = told ? a.filter(t => !MAKER.test(String(t))) : a;
-    const t = (rest.length ? rest : a)[Math.floor(Math.random() * (rest.length || a.length))];
-    if (typeof t === 'string' && MAKER.test(t)) { told = true; try { sessionStorage.setItem('ordis-maker', '1'); } catch { /* this page only */ } }
-    return t;
-  };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
   function seasonLine() { const k = season(); return k && SEASON[k] ? { key: k, text: pick(SEASON[k].text) } : null; }
   const calmNow = () => season() === 'holyWeek';      // Holy Week: calm on every page
 
@@ -357,7 +348,8 @@
 
   /* merge the GPT lines (ordis-lines-gpt.js) into ours: arrays are added, never replaced */
   let ignoredSets = [IGNORED.slice()];
-  ignoredSets.push(['بس بس… أنا هنا! 👋', 'هو أنا شفاف؟ ولا إيه؟ 👀', 'ماشي… هفتكرلك إنك مطنشني 😒']);
+  // he tells on you to the one who built him
+  ignoredSets.push(['بس بس… أنا هنا! 👋', 'هو أنا شفاف؟ ولا إيه؟ 👀', 'ماشي… هقول لمينا زكريا إنك مطنشني 😒']);
   const G = window.OrdisLinesGPT;
   if (G) {
     const add = (to, from) => { for (const t of from || []) if (!to.includes(t)) to.push(t); };
@@ -402,7 +394,7 @@
   PLAY.grumble = ((window.OrdisSpots && window.OrdisSpots.grumble) || []).slice();
   const play = kind => {
     if (who && NAMED[kind] && Math.random() < .5) return named(kind);
-    if (!told && MENA.length && (kind === 'enough' || kind === 'grumble' || kind === 'dizzy') && Math.random() < .25) return pick(MENA);
+    if (MENA.length && (kind === 'enough' || kind === 'grumble' || kind === 'dizzy') && Math.random() < .45) return pick(MENA);
     return PLAY[kind] && PLAY[kind].length ? pick(PLAY[kind]) : null;
   };
 

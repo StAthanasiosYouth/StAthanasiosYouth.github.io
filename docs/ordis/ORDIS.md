@@ -130,8 +130,8 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   backup leaves the table out; Cloudflare's own D1 Time Travel can still restore its last days.
 - **His maker, in measure (2027-01-01):** `worker/src/ordis/maker.js`. He named him in half his replies, which read as
   self-praise. The brain now gets the name only when asked about him, when teased, or as one small joke in a long talk;
-  never praise; «الدعم الفني» is who to ask. A quiet reply that names him anyway loses that sentence. Bubbles outside
-  the chat: once a visit at most (`lines.js` `pick`), and the day's fresh lines name nobody. V=41.
+  never praise. As the technical support he is named normally when someone needs help. Any other quiet reply that names
+  him loses that sentence. This is for the chat only: the bubbles outside it may name him freely (owner). V=42.
 - **The talk in the admin reads as a chat (2027-01-01):** each side under its name, page buttons under the words
   (not run into them), the page by name and only when it changes (`AdminOrdis.html` `talkLines`).
 - **He says what is not there (2026-12-29):** `worker/src/ordis/now.js` tells him in words that no competition is

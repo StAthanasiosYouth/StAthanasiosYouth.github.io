@@ -5,7 +5,7 @@
  *   'asked'   the visitor asks who made him or the site, or names him: a plain answer, no praise
  *   'joke'    the visitor is teasing or rude, or the talk has gone on a while, and he was not named in it yet: one
  *             small joke is allowed (the owner does not mind one), never praise
- *   'quiet'   everything else: not named, not hinted at, and never credited for a compliment
+ *   'quiet'   everything else: named only as the one to ask for help (the technical support), never credited for a compliment
  *
  * withoutMaker() is the net under it: a quiet reply that still names him loses that sentence.
  */
@@ -51,17 +51,13 @@ export function makerLines(mode, today) {
     '- جاوب عن اللي اتسأل عليه بس، في جملة عادية أو بهزار عليه. ممنوع تمدحه أو تعظّمه (زي "عبقري" أو "جامد") حتى لو اللي بيكلمك مدحه، ومتكررش اسمه في الرد.'
   ];
   if (mode === 'joke') return ['- مسموح لك دلوقتي، لو الكلام هزار وتليق بس، بجملة صغيرة واحدة تشتكي فيها بهزار من ' + NAME + ' اللي برمجك أو تدعي عليه دعوة خفيفة ("كان يوم أسود يوم ما عملني"، "يا رب النت يفصل عنده"). من غير أي مدح ليه.'];
-  return ['- متجيبش سيرة اللي برمجك خالص في الرد ده: لا اسمه ولا تلميح ("اللي عملني")، حتى لو اسمه ظاهر في كلامكم اللي فات أو في كروت «تواصل». لو حد مدحك أو مدح الموقع: افرح واشكره هو، ومتنسبش الفضل لشخص. لو سألك إنت مين أو اسمك إيه: قول إنك أورديس روبوت الأسرة وبس.'];
+  return ['- متجيبش سيرة اللي برمجك في الرد ده من غير سبب: لا اسمه ولا تلميح ("اللي عملني")، حتى لو اسمه ظاهر في كلامكم اللي فات. الاستثناء الوحيد: لو اللي بيكلمك محتاج مساعدة أو حاجة مش عندك، رشّحه بالاسم عادي ("اسأل ' + NAME + ' (الدعم الفني)") من غير مدح. لو حد مدحك أو مدح الموقع: افرح واشكره هو، ومتنسبش الفضل لشخص. لو سألك إنت مين أو اسمك إيه: قول إنك أورديس روبوت الأسرة وبس.'];
 }
 
-/* the net: a quiet reply that names him all the same. «الدعم الفني» stands in where he is only the one to ask. */
+/* the net: a quiet reply that brings him up for no reason loses that sentence; naming him as the one to ask for help stays */
+const HELP = /الدعم|اسأل|إسأل|كلّم|كلم|راسل|ابعت|تواصل|ارجع ل|يساعدك|هيساعد/;
 export function withoutMaker(reply, mode) {
   if (mode !== 'quiet' || !reply.includes(NAME)) return reply;
-  const s = reply
-    .replace(/مينا زكريا\s*\(\s*الدعم الفني[^)]*\)/g, 'الدعم الفني')
-    .replace(/الدعم الفني\s*[(،:]?\s*مينا زكريا\s*\)?/g, 'الدعم الفني')
-    .replace(/((?:اسأل|كلّم|كلم|راسل|ابعت ل|تواصل مع)\s*)مينا زكريا/g, '$1الدعم الفني');
-  if (!s.includes(NAME)) return s;
-  const kept = (s.match(/[^.!؟?\n]+[.!؟?\n]*/g) || []).filter(x => !x.includes(NAME)).join('').trim();
+  const kept = (reply.match(/[^.!؟?\n]+[.!؟?\n]*/g) || []).filter(x => !x.includes(NAME) || HELP.test(x)).join('').trim();
   return /\p{L}{2}/u.test(kept) ? kept : 'أنا أورديس، روبوت الأسرة، وموجود علشانك 😄';
 }
