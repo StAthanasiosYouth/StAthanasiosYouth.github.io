@@ -482,6 +482,19 @@
     });
     var run = 0;
     var timer = 0;
+    // working on the app: its own list with this card in it (options.app), and the page's drawing isn't needed
+    var inApp = A.onApp() && options.app ? A.appView({ small: true, height: split ? 620 : 560, label: 'الكارت في التطبيق', route: options.app.route, source: appDraft }) : null;
+    if (inApp) { stage = inApp.node; tabs.hidden = true; }
+
+    function appDraft() {
+      var d = options.draft();
+      d.display = mode.value();
+      d.displayMobile = mobile.value;
+      return Promise.all([A.appContent(), A.appPicture(d.image), siteModules()]).then(function (got) {
+        var card = options.build(got[2], d, got[1].image, stamp(A.cairoNow())).card;
+        return { images: got[1].images, content: Object.assign({}, got[0], options.app.put(got[0], card, d)) };
+      });
+    }
 
     function refresh() {
       clearTimeout(timer);
@@ -489,6 +502,7 @@
     }
 
     function draw() {
+      if (inApp) { if (run++) inApp.load('data'); return; }
       var mine = ++run;
       var d = options.draft();
       d.display = mode.value();
@@ -574,7 +588,15 @@
   /* competitions / activities: the site's items section with this one card */
   A.itemDisplay = function (item, sectionKey, draft, extra) {
 
+    var services = sectionKey === 'services';
     return A.cardDisplay(item, {
+      app: { route: services ? '/services' : '/', put: function (content, card) {
+        var list = (content.activities || []).filter(function (a) { return a.id !== card.id; });
+        var was = (content.activities || []).findIndex(function (a) { return a.id === card.id; });
+        list.splice(was < 0 ? 0 : was, 0, card);
+        var has = (content.types || []).some(function (t) { return t.key === card.type; });
+        return { activities: list, types: has ? content.types : (content.types || []).concat({ key: card.type, label: (typeByKey(card.type) || {}).label || '', icon: '', theme: '' }) };
+      } },
       split: !!(extra && extra.split),
       label: sectionKey === 'competitions' ? 'شكل عرض المسابقة' : 'شكل عرض الفعالية',
       draft: draft,

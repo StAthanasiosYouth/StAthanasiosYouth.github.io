@@ -864,26 +864,13 @@ test('preview: the draft on the real page, phone/computer, time travel; nothing 
   assert.equal(await page.$eval('.preview-frame', f => f.style.width), '390px');
   assert.equal(await frame.evaluate(() => innerWidth), 390);
 
-  // «التطبيق»: the same draft in the phone app's look, at the same moment
+  // «التطبيق»: the app's own frame takes the place, and back (this old world has no app files; the app in every preview: tests/admin-app-view.e2e.mjs)
   const seg = text => page.evaluate(t => [...document.querySelectorAll('.segment')].find(b => b.textContent.includes(t)).click(), text);
+  const both = () => page.evaluate(() => [!!document.querySelector('.sheet .app-view')?.offsetParent, !!document.querySelector('.preview-site').offsetParent]);
   await seg('التطبيق');
-  const app = () => page.evaluate(() => ({ shown: !document.querySelector('.appv').hidden, site: !document.querySelector('.preview-frame').hidden, light: document.querySelector('.appv').classList.contains('appv--light'), text: document.querySelector('.appv-scroll').innerText, pic: document.querySelector('.appv-row img, .appv-lead img')?.src || '', order: [...document.querySelectorAll('.appv section')].map(s => s.dataset.section).join() }));
-  let look = await app();
-  assert.deepEqual([look.shown, look.site, look.light], [true, false, false]);
-  assert.ok(look.text.includes('خبر المعاينة') && look.text.includes('خبر بكره الصبح'), 'the draft, tomorrow morning');
-  assert.match(look.pic, /^blob:/, 'the picture that is not on the site yet');
-  assert.match(look.order, /^featured,voice,news,games,competitions,activities/);
-  await seg('فاتح');
-  await page.evaluate(() => [...document.querySelectorAll('.appv-row, .appv-lead')].find(b => b.textContent.includes('خبر المعاينة')).click());
-  look = await app();
-  assert.equal(look.light, true);
-  assert.ok(look.text.includes('شارك الخبر'), 'one piece of news, whole');
-  await page.click('.appv-back');
-  await seg('دلوقتي');
-  await page.waitForFunction(() => !document.querySelector('.appv-scroll')?.innerText.includes('خبر بكره الصبح'), { timeout: 20000 });
-  assert.ok((await page.$('.appv input, .appv textarea, .appv [contenteditable]')) === null, 'a look only');
+  assert.deepEqual(await both(), [true, false]);
   await seg('موبايل');
-  assert.deepEqual(await app().then(x => [x.shown, x.site]), [false, true]);
+  assert.deepEqual(await both(), [false, true]);
 
   assert.deepEqual(world.github.requests.slice(githubCalls).filter(r => (r.method || 'get').toLowerCase() !== 'get').map(r => r.url), [], 'nothing sent to GitHub');
   assert.deepEqual(Object.keys(world.github.files()).filter(f => f.includes(media.id)), [], 'the draft image stays private');

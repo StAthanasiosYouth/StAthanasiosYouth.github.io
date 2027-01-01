@@ -1553,9 +1553,91 @@
     return result;
   };
 
+  /* the competition in the app itself: the same draft, the same trial marked by the same key, and nothing kept */
+  function previewInApp(id) {
+
+    var definition = null;
+    var problems = el('div', { class: 'note note--warn', hidden: true });
+    var last = el('div', { class: 'comp-preview__result', 'aria-live': 'polite', hidden: true });
+    var tries = 0;
+    var results = {};
+
+    function dated(def) {
+      var out = Object.assign({}, def);
+      var now = A.wallMinutes(A.cairoNow());
+      var at = function (days) { return A.wallFromMinutes(now + days * 1440).replace(' ', 'T'); };
+      if (preview.state === 'scheduled') { out.startAt = at(1); if (!(def.endAt > out.startAt)) out.endAt = def.endAt ? at(8) : ''; }
+      if (preview.state === 'open') { out.startAt = ''; if (def.endAt && def.endAt.replace(' ', 'T') <= at(0)) out.endAt = at(7); }
+      if (preview.state === 'closed') { out.endAt = at(-1); if (def.startAt && !(def.startAt.replace(' ', 'T') < out.endAt)) out.startAt = at(-8); }
+      return out;
+    }
+
+    var view = A.appView({ label: 'المسابقة في التطبيق', member: true,
+      source: function () {
+        return Promise.all([A.call('apiCompPreviewDefinition', id), previewImages().catch(function () { return {}; }), A.appContent()]).then(function (got) {
+          var reply = got[0];
+          definition = Object.assign({}, reply.comp, { questions: reply.questions || [] });
+          problems.hidden = !(reply.problems || []).length;
+          if (!problems.hidden) {
+            A.fill(problems, el('p', { class: 'note__title', text: 'لسه فيه حاجات ناقصة قبل النشر (المعاينة شغالة عادي):' }),
+              el('ul', {}, reply.problems.slice(0, 6).map(function (p) { return el('li', { text: p }); })));
+          }
+          var comp = dated(reply.comp);
+          // every look is a fresh one: the app keeps what it read under the version it came with
+          comp.v = (comp.v || '') + '-' + (++tries);
+          var files = {};
+          files['public/comp/' + comp.slug] = comp;
+          return { files: files, images: got[1], route: '/comps/' + comp.slug,
+            content: Object.assign({}, got[2], { competitions: (got[2].competitions || []).filter(function (c) { return c.slug !== comp.slug; }).concat(comp) }) };
+        });
+      },
+      post: function (path, body) {
+        if (path === '/v1/comp/start') {
+          var now = Date.now();
+          var limit = Number(definition.timeLimit) || 0;
+          return Promise.resolve({ status: 200, data: { ok: true, attempt: { token: 'preview-' + now, clientKey: body.clientKey, deadlineMs: limit ? now + limit * 60000 : 0, serverNow: now, resumed: false },
+            comp: { layout: definition.layout, showPoints: definition.showPoints, timeLimit: limit }, questions: definition.questions } });
+        }
+        if (path === '/v1/comp/result') return Promise.resolve(results[body.submissionId] ? { status: 200, data: { ok: true, receipt: body.submissionId, result: results[body.submissionId] } } : null);
+        if (path !== '/v1/comp/submit') return null;
+        return A.call('apiCompPreviewGrade', id, body.answers || {}).then(function (graded) {
+          var receipt = 'preview-' + Date.now();
+          results[receipt] = C.previewResult(graded, definition, preview.full);
+          showLast(last, graded, definition);
+          return { status: 200, data: { ok: true, receipt: receipt, result: results[receipt] } };
+        });
+      }
+    });
+
+    var states = A.segmented([{ value: 'auto', label: 'تلقائي' }, { value: 'scheduled', label: 'قبل البداية' }, { value: 'open', label: 'مفتوحة' }, { value: 'closed', label: 'مقفولة' }], preview.state || 'auto', 'حالة المسابقة', function () {
+      preview.state = states.value;
+      A.dirty = false;
+      view.load();
+    });
+    var full = A.checkbox('في المعاينة: اعرض الدرجة والإجابات الصحيحة دايمًا', preview.full, 'علشان تتأكد من الإجابات. شيلها علشان تشوف اللي المشترك هيشوفه فعلًا حسب «النتيجة»');
+    full.input.addEventListener('change', function () { preview.full = full.input.checked; A.dirty = false; });
+
+    return [el('section', { class: 'card comp-preview' },
+      el('div', { class: 'card__head' }, el('div', {},
+        el('h2', { class: 'card__title', text: 'المعاينة في التطبيق' }),
+        el('p', { class: 'card__hint', text: 'المسودة في التطبيق نفسه. جرّب تحل وتبعت: التصحيح على الإجابات الصحيحة في المسودة، ومفيش حاجة بتتسجل.' }))),
+      el('div', { class: 'comp-preview__tools' }, states), full.node, problems, last, view.node)];
+
+  }
+
+  /* what the last trial came to, in words */
+  function showLast(box, graded, definition) {
+    A.fill(box,
+      el('p', { class: 'comp-preview__result-title', text: 'آخر تجربة: ' + (definition && definition.scoring ? ar(graded.score) + ' من ' + ar(graded.maxScore) + ' (' + ar(graded.correctCount) + ' صح من ' + ar(graded.gradableCount) + ')' : 'اتبعتت (من غير درجات)') }),
+      graded.pendingCount ? el('p', { class: 'field__hint', text: ar(graded.pendingCount) + ' إجابة محتاجة مراجعة يدوي.' }) : null,
+      (graded.problems || []).length ? el('p', { class: 'field__hint', text: 'ملاحظات على الإجابات: ' + graded.problems.map(function (p) { return p.message; }).join('، ') }) : null);
+    box.hidden = false;
+  }
+
   tabBuilders.preview = function () {
 
     var id = C.open;
+    if (A.onApp()) return previewInApp(id);
     var device = preview.device || (matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone');
     var frame = el('iframe', { class: 'comp-preview__frame', title: 'معاينة المسابقة على صفحتها الحقيقية', src: new URL('../competition/index.html?preview', location.href).href, referrerpolicy: 'no-referrer' });
     var holder = el('div', { class: 'comp-preview__holder' }, frame);
@@ -1628,13 +1710,7 @@
         if (!frame.isConnected || !frame.contentWindow) return;
         var result = C.previewResult(graded, definition || { questions: [] }, preview.full);
         frame.contentWindow.postMessage({ type: 'athanasios:comp-preview-result', id: data.id, result: result }, location.origin);
-        var scored = definition && definition.scoring;
-        A.fill(last,
-          el('p', { class: 'comp-preview__result-title', text: 'آخر تجربة: ' + (scored ? ar(graded.score) + ' من ' + ar(graded.maxScore) + ' (' + ar(graded.correctCount) + ' صح من ' + ar(graded.gradableCount) + ')' : 'اتبعتت (من غير درجات)') }),
-          graded.pendingCount ? el('p', { class: 'field__hint', text: ar(graded.pendingCount) + ' إجابة محتاجة مراجعة يدوي.' }) : null,
-          (graded.problems || []).length ? el('p', { class: 'field__hint', text: 'ملاحظات على الإجابات: ' + graded.problems.map(function (p) { return p.message; }).join('، ') }) : null
-        );
-        last.hidden = false;
+        showLast(last, graded, definition);
         setStatus('النتيجة اتعرضت ✓ (المعاينة مبتسجلش أي مشاركة)', 'ok');
       }).catch(function (error) {
         setStatus('مقدرناش نصحح: ' + A.parseError(error).message, 'error');

@@ -1368,6 +1368,7 @@
     // «شكل العرض»: the «مميز» card (the big one, first in the list)
     display = A.cardDisplay(item, {
       label: 'شكل عرض الخبر',
+      app: { route: '/news', put: function (content, card, d) { card.featured = d.featured; card.body = body.input.value; return { news: [card].concat((content.news || []).filter(function (n) { return n.id !== card.id; })) }; } },
       draft: function () { return { title: title.input.value, summary: summary.input.value, image: image.value(), badge: badge.value, publishAt: publishAt.value(), featured: featured.input.checked }; },
       build: function (site, d, picture, now) {
         var card = { id: item.id || 'preview', title: d.title || 'العنوان', summary: d.summary || '', body: '', image: picture, link: null, badge: d.badge || '', featured: true, pinned: false, tone: 'info', publishAt: String(d.publishAt || now).replace(' ', 'T').slice(0, 16), expireAt: '', display: d.display, displayMobile: d.displayMobile };
@@ -1650,6 +1651,7 @@
     // «شكل العرض»: its card (a game that's on now: the big card)
     display = A.cardDisplay(game, {
       label: 'شكل عرض اللعبة',
+      app: { route: '/games', put: function (content, card) { return { games: [card].concat((content.games || []).filter(function (g) { return g.id !== card.id; })) }; } },
       draft: function () { return { title: title.input.value, description: description.input.value, image: image.value(), url: url.value.trim(), buttonLabel: buttonLabel.input.value, startAt: start.value(), endAt: end.value() }; },
       build: function (site, d, picture, now) {
         var at = function (v) { return String(v || '').replace(' ', 'T').slice(0, 16); };

@@ -4790,127 +4790,19 @@ dialog .toasts[popover] {
   transform-origin: top right;
 }
 
-/* «التطبيق» in the preview: the app's own colours (mobile/lib/ui/theme.dart), dark and light; the panel's look stays outside. */
-.appv {
-  --a-ink: #020914; --a-navy: #061a31; --a-navy2: #0b2a4c; --a-navy3: #12385f; --a-gold: #d7aa50; --a-gold-hi: #f2d28b;
-  --a-text: #f5f7fb; --a-text2: #b9c5d5; --a-text3: #8d9db3; --a-sea: #4cc3cb; --a-sea-ink: #03161b; --a-carmine: #c8433a;
-  --a-line: rgb(215 170 80 / .22); --a-glow: #0b2f59; --a-door: #071d37; --a-now: #7a5b22;
-  position: absolute; inset: 0 0 auto; width: 390px; overflow: hidden; transform-origin: top right;
-  display: flex; flex-direction: column; background: var(--a-ink); color: var(--a-text); font-family: "Cairo", sans-serif; font-size: 15px; line-height: 1.6; text-align: start;
-}
-.appv[hidden], .preview-frame[hidden] { display: none; }
-.appv--light {
-  --a-ink: #f5ecdb; --a-navy: #fffaf0; --a-navy2: #f2e5cb; --a-navy3: #e7d4ae; --a-gold: #a87823; --a-gold-hi: #7a4e0c;
-  --a-text: #14263e; --a-text2: #43546a; --a-text3: #5f6b7c; --a-sea: #177e88; --a-sea-ink: #fff; --a-carmine: #b8362d;
-  --a-line: rgb(168 120 35 / .34); --a-glow: #fffdf6; --a-door: #fbf1dd; --a-now: #e9c983;
-}
-.appv-scroll { flex: 1; min-height: 0; overflow: hidden auto; padding: 18px 0 32px; background: radial-gradient(90% 420px at 5% 0, var(--a-glow), transparent); scrollbar-width: none; }
-.appv-scroll:focus-visible { outline: 2px solid var(--a-gold); outline-offset: -2px; }
-.appv button { font: inherit; color: inherit; text-align: start; border: 0; background: none; cursor: pointer; }
-.appv button:focus-visible { outline: 2px solid var(--a-gold-hi); outline-offset: 2px; }
-.appv p, .appv h3 { margin: 0; color: inherit; }
-.appv b { font-weight: 800; }
-.appv small { font-size: 13px; font-weight: 600; color: var(--a-text3); }
-.appv .icon { width: 22px; height: 22px; flex: none; color: var(--a-gold-hi); }
-.appv-soft { color: var(--a-text2) !important; font-size: 14px; }
-.appv-strong { font-weight: 700; font-size: 17px; }
-.appv-body { white-space: pre-line; font-size: 16px; line-height: 1.95; }
-.appv-grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.appv-ruqaa { font: 700 32px/1.4 "Aref Ruqaa", "Cairo", serif !important; color: var(--a-text); }
-.appv-ruqaa--small { font-size: 26px !important; }
-.appv-ruqaa--name { font-size: 23px !important; }
-.appv-side { padding: 0 16px; display: grid; gap: 14px; }
-.appv-side > .appv-btn { width: 100%; }
-.appv section > .appv-side:first-child { margin-top: 16px; }
-.appv-pic { display: block; max-width: 100%; height: auto; }
-.appv-wide { width: 100%; object-fit: cover; }
-.appv-whole { margin: 0 auto; border-radius: 22px; box-shadow: 0 0 0 1px var(--a-line), 0 16px 30px -12px rgb(0 0 0 / .45); }
-.appv-stand { display: block; padding: 16px 16px 0; }
-.appv-panel { background: var(--a-navy) !important; border: 1px solid var(--a-line) !important; border-radius: 22px; overflow: hidden; }
-.appv button.appv-panel { display: block; width: 100%; padding: 0; }
-.appv-pad { padding: 13px 16px 16px; display: grid; gap: 4px; justify-items: start; align-content: center; }
-.appv-pad > b { font-size: 18px; line-height: 1.5; }
-.appv-tile { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--a-navy2); }
-.appv-tile--big { width: 56px; height: 56px; border-radius: 17px; border: 1px solid rgb(215 170 80 / .26); background: linear-gradient(var(--a-navy3), var(--a-navy2)); }
-.appv-title { display: flex; align-items: center; justify-content: space-between; padding: 28px 20px 12px; }
-.appv-title h3 { font: 800 18px/1.4 "Cairo", sans-serif; }
-.appv .appv-link { padding: 8px 0; font-size: 14px; font-weight: 700; color: var(--a-gold); }
-.appv .appv-link:disabled { cursor: default; }
-.appv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 20px; border-radius: 16px; font-weight: 800; color: #1a1205; background: linear-gradient(#f2d28b, #d7aa50); }
-.appv .appv-btn .icon { color: inherit; width: 20px; height: 20px; }
-.appv-pad > .appv-btn, .appv-page > .appv-btn { justify-self: stretch; }
-.appv-btn--quiet { color: var(--a-gold-hi); background: var(--a-navy2); }
-.appv-badge { flex: none; padding: 2px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; color: var(--a-sea-ink); background: var(--a-sea); }
-.appv-chip { padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 800; color: #1a1205; background: #f2d28b; }
-.appv-more { margin-top: 6px; font-weight: 800; color: var(--a-gold); }
-.appv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
-.appv-hello { display: flex; align-items: center; gap: 14px; padding: 0 20px 14px; }
-.appv-hello small { color: var(--a-text2); }
-.appv-face { flex: none; width: 60px; height: 70px; object-fit: cover; object-position: top; border-radius: 30px 30px 14px 14px; border: 1.5px solid var(--a-gold); }
-.appv-face--me { display: grid; place-items: center; width: 42px; height: 50px; border-radius: 21px 21px 11px 11px; font-weight: 800; color: var(--a-gold-hi); background: var(--a-navy2); }
-.appv button.appv-band { display: flex; align-items: center; gap: 13px; width: 100%; margin-bottom: 16px; padding: 13px 14px; border: 1px solid var(--a-gold); border-radius: 22px; background: linear-gradient(to left, color-mix(in srgb, var(--a-gold) 20%, var(--a-navy)), var(--a-navy)); }
-.appv button.appv-band--alert { border-color: var(--a-carmine); background: linear-gradient(to left, color-mix(in srgb, var(--a-carmine) 22%, var(--a-navy)), var(--a-navy)); }
-.appv-band b { font-size: 16px; line-height: 1.5; }
-.appv-band small, .appv-topic small, .appv-game--on small { color: var(--a-gold-hi); font-weight: 800; }
-.appv-meeting { position: relative; width: 346px; margin: 0 auto 16px; }
-.appv-arch { display: block; width: 100%; }
-.appv-door { fill: var(--a-door); }
-.appv-leg { fill: var(--a-navy2); }
-.appv-cross { stroke: var(--a-gold); stroke-opacity: .3; fill: none; }
-.appv-stone { fill: var(--a-navy2); stroke: var(--a-line); }
-.appv-stone--now { fill: var(--a-now); }
-.appv-stone--key { fill: #e7bd66; }
-.appv-day { font: 700 11.5px "Cairo", sans-serif; fill: var(--a-text2); }
-.appv-day--key { font-size: 13px; font-weight: 800; fill: #1a1205; }
-.appv-meeting__words { position: absolute; inset: 74px 46px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.appv-meeting__words p { font-weight: 600; font-size: 14px; }
-.appv-meeting__words .appv-ruqaa { font-size: 38px !important; line-height: 1.35 !important; }
-.appv-meeting__words .appv-ruqaa--small { font-size: 28px !important; }
-.appv-meeting__words .appv-btn { margin-top: auto; }
-.appv-logo { width: 62px; margin-bottom: 6px; }
-.appv button.appv-topic { display: flex; align-items: center; gap: 14px; padding: 12px; }
-.appv-topic__pic { width: 92px; border-radius: 14px; }
-.appv-topic__pic--tall { width: 72px; }
-.appv-quick { display: grid; grid-template-columns: repeat(4, 1fr); padding: 22px 12px 0; }
-.appv-quick > span { display: grid; justify-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; text-align: center; }
-.appv-lead__words { display: flex; gap: 14px; padding: 14px 16px 16px; }
-.appv-lead__words b { font-size: 19px; line-height: 1.5; }
-.appv-row { display: flex !important; align-items: center; gap: 14px; width: 100%; padding: 12px 14px !important; }
-.appv-row + .appv-row { border-top: 1px solid var(--a-line) !important; }
-.appv-row b { font-size: 16px; line-height: 1.45; }
-.appv-small { flex: none; border-radius: 12px; }
-.appv-strip { display: flex; gap: 12px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
-.appv-strip > * { flex: none; }
-.appv-card { width: 292px; }
-.appv-event { width: 296px; }
-.appv-event--tall { display: flex; width: 310px; }
-.appv-event--tall .appv-event__pic { width: 150px; height: auto; align-self: start; }
-.appv-event__pic { width: 100%; }
-.appv-date { display: grid; justify-items: center; padding: 4px 12px; border: 1px solid var(--a-line); border-radius: 14px; font-size: 11.5px; font-weight: 800; color: var(--a-gold-hi); background: rgb(215 170 80 / .16); }
-.appv-date b { font-size: 19px; line-height: 1.25; }
-.appv-game--on { border-color: var(--a-gold-hi) !important; box-shadow: 0 0 26px -4px rgb(215 170 80 / .3); }
-.appv-quiet { display: grid; justify-items: center; gap: 12px; padding: 22px 18px; text-align: center; font-weight: 700; }
-.appv-games { width: 190px; }
-.appv-person { display: flex; align-items: center; gap: 14px; padding: 16px; }
-.appv-person b { font-size: 18px; }
-.appv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; justify-self: stretch; margin-top: 10px; }
-.appv-brands { grid-template-columns: repeat(5, 1fr); justify-items: center; gap: 8px; }
-.appv-bar { display: flex; align-items: center; gap: 10px; padding: 0 16px 14px; }
-.appv .appv-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-.appv-go { flex: none; display: grid; transform: rotate(90deg); }
-.appv .appv-back .icon { transform: rotate(-90deg); }
-.appv-intro { padding: 0 20px 14px; }
-.appv-page { justify-items: start; gap: 10px; }
-.appv-page > .appv-pic, .appv-page > .appv-sign, .appv-page > .appv-panel { justify-self: stretch; }
-.appv-page > .appv-whole { justify-self: center; }
-.appv-sign { display: grid; place-items: center; }
-.appv .appv-sign .icon { width: 74px; height: 74px; }
-.appv-dock { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); padding: 9px 6px 12px; border-top: 1px solid var(--a-line); background: var(--a-navy); }
-.appv-dock span { display: grid; justify-items: center; gap: 2px; font-size: 11.5px; font-weight: 700; color: var(--a-text3); }
-.appv-dock span .icon { color: inherit; }
-.appv-dock .is-on { color: var(--a-gold-hi); }
-.preview-tools__app { display: flex; flex-wrap: wrap; gap: 8px; }
-.preview-tools__app[hidden] { display: none; }
+/* the app itself in a phone (AdminAppView.html): the frame is drawn at a phone's own size and scaled to the room */
+.preview-site { display: grid; gap: 12px; }
+.preview-site[hidden], .preview-frame[hidden] { display: none; }
+.app-view { display: grid; gap: 12px; min-width: 0; }
+.app-view__side { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.app-view__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.app-view__status { margin: 0; }
+.app-view__phone { justify-self: center; padding: 8px; background: #0a1422; box-shadow: 0 0 0 1px var(--line-strong), 0 30px 60px -30px rgb(var(--shade) / calc(.9 * var(--shade-k))); }
+.app-view__screen { position: relative; overflow: hidden; background: #020914; }
+.app-view__frame { position: absolute; top: 0; left: 0; width: 390px; height: 844px; border: 0; transform-origin: top left; }
+.app-view__bell { width: 100%; margin-top: 10px; }
+.app-view--small .app-view__tools { justify-content: center; }
+.app-view--small .app-view__status { justify-content: center; text-align: center; }
 
 
 /* =========================================================

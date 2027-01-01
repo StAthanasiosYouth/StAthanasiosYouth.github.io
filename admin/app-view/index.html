@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <base href="/admin/app-view/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- framed by the admin only; the program is ours, and it asks the page around it for everything (preview.dart).
+       fonts.gstatic.com: Flutter takes the drawing of an emoji from there (a phone has its own) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' data: blob: https://fonts.gstatic.com; base-uri 'self'; form-action 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>معاينة التطبيق</title>
+  <link rel="stylesheet" href="view.css">
+</head>
+<body>
+  <p id="wait" role="status">التطبيق بيفتح…</p>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

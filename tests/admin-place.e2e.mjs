@@ -13,7 +13,7 @@ const look = page => page.evaluate(() => ({
   place: A.place,
   areas: [...document.querySelectorAll('#rail-nav .navlink')].map(b => b.dataset.area),
   on: [...document.querySelectorAll('.places8__one[aria-pressed="true"]')].map(b => b.dataset.place),
-  app: !!document.querySelector('#view .app8 .appv'),
+  app: !!document.querySelector('#view .app8 .app-view'),
   light: Math.abs(document.querySelector('.rail__light').getBoundingClientRect().top - document.querySelector('#rail-nav [aria-current="page"]').getBoundingClientRect().top) < 2
 }));
 

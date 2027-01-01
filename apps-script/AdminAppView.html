@@ -1,0 +1,235 @@
+<script>
+/*
+ * THE APP ITSELF IN «معاينة» (owner, 2027-01-01): while the admin works on the Android app (A.place), what they look at is
+ * the app, not the site. The frame (../admin/app-view/, built from mobile/lib/preview.dart by tools/build-app-view.mjs)
+ * runs the app's own screens; it has no server, and every question it asks comes to this file:
+ *
+ *   the draft first (what the place that opened it gave), then the site's published files, then the few public things the
+ *   Worker says to anyone. Nothing is ever sent from it: a booking, a like or a message gets «دي معاينة».
+ *
+ * A.appView({ route, source, post, member, label, tools }) → { node, load(only), show(route) }
+ *   source()  → a promise of { content, files, images, at }: what the draft changes. `files` by the app's own address
+ *               ('public/event/<slug>', 'bread/file/index'…; a function may answer a whole family), `images` by site path
+ *   post(path, body) → a promise of { status, data } for what the draft can answer (a competition's trial), or null
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+
+  var SIZE = { width: 390, height: 844 };
+  var NOTHING = { ok: false, code: 'not_found' };
+  var LOOK = { ok: false, code: 'preview', message: 'دي معاينة بس، مفيش حاجة بتتبعت من هنا.' };
+  // what the Worker tells anyone, asked as it is (never a write)
+  var PUBLIC = /^\/v1\/(films\/state|book\/state|voice\/state|bread\/notes\/recent|greet\/recent)$/;
+
+  A.onApp = function () { return A.place === 'android'; };
+  // the look chosen once stays for the next preview
+  A.appLight = false;
+
+  function site() {
+    var url = (A.state.config && A.state.config.siteUrl) || new URL('../', location.href).href;
+    // the same files from this page's own origin when it has them
+    return new URL(url).origin === location.origin ? url.replace(/\/?$/, '/') : new URL('../', location.href).href;
+  }
+  function worker() { return String((window.ADMIN_CONFIG && window.ADMIN_CONFIG.workerUrl) || '').replace(/\/$/, ''); }
+
+  function json(url) {
+    return fetch(url, { cache: 'no-cache', credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+
+  /* a picture of the draft → its bytes: a data: URL is decoded here (the policy lets no page fetch one) */
+  function bytes(src) {
+    var m = /^data:[^,]*?(;base64)?,(.*)$/.exec(src || '');
+    if (!m) return fetch(src).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; });
+    var text = m[1] ? atob(m[2]) : decodeURIComponent(m[2]);
+    var out = new Uint8Array(text.length);
+    for (var i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 255;
+    return Promise.resolve(out.buffer);
+  }
+
+  /* library pictures that are not on the site yet → { site path: where it can be read }. rows: [{ id, path, thumb }] */
+  A.appImages = function (rows) {
+    var map = {};
+    return Promise.all((rows || []).map(function (m) {
+      return A.mediaPreview(m.id).then(function (src) {
+        if (!src) return;
+        if (m.kind !== 'video' && !/^vid-/.test(m.id)) map[m.path] = src;
+        if (m.thumb) map[m.thumb] = src;
+      }).catch(function () {});
+    })).then(function () { return map; });
+  };
+  /* one library picture as a card holds it, and its entry for the map above */
+  A.appPicture = function (id) {
+    var m = id && (A.state.draft.media || []).filter(function (x) { return x.id === id; })[0];
+    if (!m) return Promise.resolve({ image: null, images: {} });
+    var image = { src: m.path, thumb: m.thumb || m.path, w: Number(m.width) || 0, h: Number(m.height) || 0, color: m.color || '', alt: m.alt || '' };
+    return (m.publishedAt ? Promise.resolve({}) : A.appImages([m])).then(function (images) { return { image: image, images: images }; });
+  };
+  /* what is published now: the ground every draft is laid on */
+  A.appContent = function () { return json(site() + 'content.json').then(function (c) { return c || {}; }); };
+
+  A.appView = function (o) {
+
+    var frame = el('iframe', { class: 'app-view__frame', title: o.label || 'معاينة التطبيق', referrerpolicy: 'no-referrer' });
+    var screen = el('div', { class: 'app-view__screen' }, frame);
+    var phone = el('div', { class: 'app-view__phone' }, screen);
+    var status = el('p', { class: 'preview-status app-view__status', role: 'status' });
+    var route = o.route || '/';
+    var draft = {};
+    var ready = false;
+    var loaded = false;
+    var turn = 0;
+    var slow = 0;
+
+    function say(text, kind) {
+      clearTimeout(slow);
+      status.className = 'preview-status app-view__status' + (kind ? ' preview-status--' + kind : '');
+      A.fill(status, kind === 'busy' ? el('span', { class: 'spinner spinner--inline', 'aria-hidden': 'true' }) : null, text);
+    }
+    function wait(text) {
+      say(text, 'busy');
+      slow = setTimeout(function () { say('التطبيق بيتحمّل لأول مرة هنا، ثواني…', 'busy'); slow = setTimeout(function () { say('التطبيق مفتحش. اتأكد من النت ودوس «حدّث».', 'error'); }, 45000); }, 6000);
+    }
+
+    /* ---------- the questions ---------- */
+
+    function file(address) {
+      var u;
+      try { u = new URL(address); } catch (error) { return Promise.resolve(null); }
+      var path = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+      if (draft.images && draft.images[path]) return bytes(draft.images[path]);
+      // another site's picture (the saints of st-takla.org): only the phone may read those
+      if (u.hostname === 'st-takla.org') return Promise.resolve(null);
+      return fetch(site() + path.split('/').map(encodeURIComponent).join('/'), { credentials: 'omit' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; });
+    }
+    function own(key) {
+      var files = draft.files || {};
+      if (Object.prototype.hasOwnProperty.call(files, key)) return files[key];
+      return draft.find ? draft.find(key) : undefined;
+    }
+    function get(address) {
+      var path = address.split('?')[0];
+      var key = path.replace(/^\/v1\//, '');
+      var mine = own(key);
+      if (mine !== undefined) return Promise.resolve(mine);
+      var m;
+      if (key === 'public/content') return draft.content ? Promise.resolve(draft.content) : A.appContent();
+      if ((m = /^public\/(page|event|comp)\/([a-z0-9-]+)$/.exec(key))) return json(site() + { page: '', event: 'events/', comp: 'competition/' }[m[1]] + m[2] + '/' + m[1] + '.json');
+      if ((m = /^bread\/file\/([a-z0-9/-]+)$/.exec(key))) return json(site() + 'daily-bread/data/' + m[1] + '.json');
+      if (PUBLIC.test(path) && worker()) return json(worker() + address);
+      return Promise.resolve(null);
+    }
+    function answer(q) {
+      if (q.method === 'FILE') return file(q.path);
+      if (q.method === 'GET') return get(q.path).then(function (d) { return { status: d ? 200 : 404, json: JSON.stringify(d || NOTHING) }; });
+      var body = {};
+      try { body = JSON.parse(q.body || '{}'); } catch (error) { /* a picture: nothing takes it here */ }
+      return Promise.resolve(o.post ? o.post(q.path, body) : null).then(function (r) { return { status: r ? r.status : 403, json: JSON.stringify(r ? r.data : LOOK) }; });
+    }
+
+    function post(message, move) { if (frame.contentWindow) frame.contentWindow.postMessage(message, location.origin, move || []); }
+    function show(only) {
+      if (ready && loaded) post({ type: 'athanasios:app-show', route: route, light: A.appLight, at: draft.at || null, member: !!o.member, only: only || null });
+    }
+
+    function heard(event) {
+      if (event.source !== frame.contentWindow || event.origin !== location.origin || !event.data) return;
+      var q = event.data;
+      if (q.type === 'athanasios:app-ready') { ready = true; show(); }
+      else if (q.type === 'athanasios:app-shown') say(o.said ? o.said(draft) : 'ده التطبيق نفسه بالمسودة، ومحدش شايفها غيرك.', 'ok');
+      else if (q.type === 'athanasios:app-visit') A.toast('في الموبايل الزرار ده بيفتح لينك برّه التطبيق.');
+      else if (q.type === 'athanasios:app-ask') {
+        answer(q).catch(function () { return q.method === 'FILE' ? null : { status: 500, json: JSON.stringify(NOTHING) }; }).then(function (data) {
+          post({ type: 'athanasios:app-answer', id: q.id, data: data }, data instanceof ArrayBuffer ? [data] : []);
+        });
+      }
+    }
+    window.addEventListener('message', heard);
+
+    /* ---------- its size: the whole phone in the room there is ---------- */
+
+    function fit() {
+      var room = phone.parentNode === node ? node.clientWidth : 0;
+      if (!room) return;
+      var tall = o.height || Math.max(520, window.innerHeight - 330);
+      var scale = Math.min(1, room / (SIZE.width + 16), tall / (SIZE.height + 16));
+      screen.style.width = Math.round(SIZE.width * scale) + 'px';
+      screen.style.height = Math.round(SIZE.height * scale) + 'px';
+      frame.style.transform = 'scale(' + scale + ')';
+      // the corners shrink with it, so they never take a letter of the app's own bar
+      screen.style.borderRadius = Math.round(38 * scale) + 'px';
+      phone.style.borderRadius = Math.round(38 * scale) + 8 + 'px';
+    }
+    var sizes = new ResizeObserver(function () { fit(); });
+    window.addEventListener('resize', fit);
+
+    /* ---------- the draft ---------- */
+
+    function load(only) {
+      var mine = ++turn;
+      if (!loaded) wait('التطبيق بيفتح…'); else if (!only) wait('بنجهز المعاينة…');
+      return Promise.resolve(o.source ? o.source() : {}).then(function (got) {
+        if (mine !== turn) return;
+        draft = got || {};
+        if (draft.route) route = draft.route;
+        loaded = true;
+        if (!frame.getAttribute('src')) frame.src = new URL('app-view/index.html', new URL('../admin/', location.href)).href;
+        show(only);
+      }).catch(function (error) { if (mine === turn) say(A.parseError(error).message, 'error'); });
+    }
+
+    var looks = el('div', { class: 'segmented', role: 'group', 'aria-label': 'شكل التطبيق' }, [[false, 'غامق'], [true, 'فاتح']].map(function (x) {
+      return el('button', { class: 'segment', type: 'button', 'aria-pressed': String(A.appLight === x[0]), onclick: function (e) {
+        A.appLight = x[0];
+        Array.prototype.forEach.call(e.currentTarget.parentNode.children, function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
+        show('look');
+      } }, x[1]);
+    }));
+    var again = el('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: function () { if (!ready) frame.removeAttribute('src'); load(); } }, icon('retry'), 'حدّث');
+    var node = el('div', { class: 'app-view' + (o.small ? ' app-view--small' : ''), 'data-app-view': '' }, el('div', { class: 'app-view__side' }, el('div', { class: 'app-view__tools' }, looks, again), status), phone);
+    sizes.observe(node);
+
+    // gone from the page for good: nobody listens any more (it may be put in place a moment after it is made)
+    var seen = false;
+    var watch = setInterval(function () {
+      if (node.isConnected) { seen = true; return; }
+      if (!seen) return;
+      clearInterval(watch); clearTimeout(slow); sizes.disconnect();
+      window.removeEventListener('message', heard);
+      window.removeEventListener('resize', fit);
+    }, 1500);
+
+    load();
+
+    return { node: node, load: load, show: function (to) { route = to; draft.route = ''; show(); } };
+
+  };
+
+  /* a notification in the app's own bell, over the editor it is written in (the phone's notice beside the words is
+     Android's own drawing, the same for the site and the app). words() → { id, title, body }: an item of the bell keeps
+     its sender's logo and its picture */
+  A.appBell = function (words) {
+    if (!A.onApp()) return null;
+    return el('button', { class: 'btn btn--sm btn--ghost app-view__bell', type: 'button', 'data-act': 'app-bell', onclick: function () {
+      var w = words();
+      var view = A.appView({ small: true, height: 620, label: 'الإشعار في التطبيق', route: '/notes', source: function () {
+        return A.call('apiPreview', '').then(function (r) {
+          var now = A.cairoNow().replace(' ', 'T').slice(0, 16);
+          var mine = (r.content.notifications || []).filter(function (n) { return n.id === w.id; })[0];
+          return A.appImages(r.pending).then(function (images) {
+            return { images: images,
+              content: Object.assign({}, r.content, { notifications: mine ? [Object.assign({}, mine, { title: w.title, message: w.body, publishAt: now, expireAt: '' })] : [] }),
+              files: { 'bread/notes/recent': { on: true, notes: [] }, 'greet/recent': { notes: mine ? [] : [{ id: 'greet-preview', title: w.title, body: w.body, stamp: now }] } } };
+          });
+        });
+      } });
+      A.modal({ tone: 'info', icon: 'bell', title: 'شكله في جرس التطبيق', body: view.node, actions: [{ label: 'تمام', value: true, kind: 'primary' }], setup: function (d) { d.classList.add('modal--form'); } });
+    } }, icon('device'), 'شوفه جوه التطبيق');
+  };
+
+})();
+</script>

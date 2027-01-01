@@ -1,0 +1,2 @@
+html, body { margin: 0; height: 100%; background: #020914; overflow: hidden; }
+#wait { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; font: 700 16px Cairo, sans-serif; color: #d7aa50; }

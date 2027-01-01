@@ -205,11 +205,12 @@
     title.addEventListener('input', sync);
     text.addEventListener('input', sync);
     sync();
-    return el('div', { class: 'push8-phone', 'aria-label': 'شكل الإشعار على الموبايل' },
+    return el('div', { class: 'greet-look' }, el('div', { class: 'push8-phone', 'aria-label': 'شكل الإشعار على الموبايل' },
       el('div', { class: 'push8-phone__clock', text: ar(((now.getHours() % 12) || 12) + ':' + ('0' + now.getMinutes()).slice(-2)) }),
       el('div', { class: 'push-phone' },
         el('div', { class: 'push-phone__head' }, el('img', { class: 'push-phone__icon', src: '../assets/img/icon-192.png', alt: '' }), el('span', { text: 'أسرة البابا أثناسيوس - سفاجا · دلوقتي' })),
-        t, x));
+        t, x)),
+      A.appBell(function () { return { title: bare(title.value) || 'العنوان', body: bare(text.value) || 'الكلام بيظهر هنا' }; }));
   }
   function words(title, body) {
     var L = GR.data.limits;

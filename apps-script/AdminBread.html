@@ -1019,6 +1019,29 @@
     return feastsBlock(w.suggest.month);
   }
 
+  /* the chosen saint's day as the app asks for it: that month holds this one alone, and no topic is running */
+  function feastDraft() {
+    var day = BR.previewDay;
+    var files = { 'bread/file/index': { schema: 1, programs: [] } };
+    files['bread/file/feasts/' + day.date.slice(0, 7)] = { schema: 1, month: day.date.slice(0, 7), feasts: [Object.assign({ date: day.date }, day.feast)] };
+    return { files: files, at: day.date + 'T10:00' };
+  }
+  /* the chosen day of the file as the app asks for it: a program of that length, whatever page the app opens is this one */
+  var PREVIEW_ID = 'brd-0000000000';
+  function dayDraft() {
+    var day = BR.previewDay;
+    if (!day) return {};
+    var base = day.date || cairoToday();
+    var start = new Date(Date.parse(base + 'T00:00:00Z') - (day.n - 1) * 86400000).toISOString().slice(0, 10);
+    var end = new Date(Date.parse(start + 'T00:00:00Z') + (day.days - 1) * 86400000).toISOString().slice(0, 10);
+    var files = { 'bread/file/index': { schema: 1, programs: [{ id: PREVIEW_ID, name: BR.wiz.name || 'خبزنا اليومي', days: day.days, startsOn: start, endsOn: end }] } };
+    files['bread/file/feasts/' + base.slice(0, 7)] = { schema: 1, month: base.slice(0, 7), feasts: day.feast ? [Object.assign({ date: base }, day.feast)] : [] };
+    return { files: files, at: base + 'T10:00', find: function (key) {
+      var m = new RegExp('^bread/file/' + PREVIEW_ID + '/(\\d+)$').exec(key);
+      return m ? { schema: 1, program: PREVIEW_ID, n: +m[1], title: day.title, verseRef: day.verseRef, verse: day.verse, verseNote: day.psalmNote || '', readingRef: day.readingRef, reading: day.reading, meditation: day.meditation, question: day.question, source: day.source } : undefined;
+    } };
+  }
+
   /* «الأعياد»: a tab of its own, no program needed */
   A.views.breadfeasts = function () {
     var r = root();
@@ -1038,10 +1061,11 @@
     else {
       // owner 2026-11-25: the live page itself (its ?preview=feast mode), so the phone is always today's design: an
       // occasion's day shows its «مناسبات كنيستنا» card, any other its «نحب نفكّرك»
-      var frame = el('iframe', { src: '../daily-bread/?preview=feast', title: 'معاينة', tabindex: '-1' });
+      var inApp = A.onApp() ? A.appView({ small: true, height: 620, label: 'العيد في التطبيق', route: '/bread', source: feastDraft }) : null;
+      var frame = el('iframe', { src: inApp ? null : '../daily-bread/?preview=feast', title: 'معاينة', tabindex: '-1' });
       frame.addEventListener('load', function () { if (frame.contentWindow && BR.previewDay) frame.contentWindow.postMessage({ type: 'bread:feast-preview', day: BR.previewDay.date, feast: BR.previewDay.feast }, location.origin); });
-      r.append(cols('ba-cols--review', block, card('phone', 'معاينة ' + dateWord(chosen.date), chosen.name + ' · من غير موضوع', null,
-        el('div', { class: 'ba-phone' }, el('div', { class: 'ba-phone__screen' }, frame)), 'ba-pv')));
+      r.append(cols('ba-cols--review', block, card('phone', (inApp ? 'في التطبيق ' : 'معاينة ') + dateWord(chosen.date), chosen.name + ' · من غير موضوع', null,
+        inApp ? inApp.node : el('div', { class: 'ba-phone' }, el('div', { class: 'ba-phone__screen' }, frame)), 'ba-pv')));
     }
     r.append(note('info', 'الأعياد منفصلة عن البرامج: تقدر تنشرها لوحدها. اللي مش متعلّم مبيظهرش. ولو غيّرت حاجة بعد النشر، الزرار بيرجع «انشر التعديل».'));
     return [r];
@@ -1304,12 +1328,13 @@
       el('thead', {}, el('tr', {}, ['اليوم', 'العنوان', 'الآية', 'القراءة', 'سؤال'].map(function (h) { return el('th', { scope: 'col', text: h }); }))),
       el('tbody', {}, body)));
     var day = rows.filter(function (x) { return x.n === w.day; })[0];
-    var frame = el('iframe', { src: 'bread/preview.html', title: 'معاينة', tabindex: '-1' });
-    frame.addEventListener('load', preview);
+    var inApp = BR.inApp = A.onApp() ? A.appView({ small: true, height: 620, label: 'اليوم في التطبيق', route: '/bread', source: function () { preview(true); return dayDraft(); } }) : null;
+    var frame = el('iframe', { src: inApp ? null : 'bread/preview.html', title: 'معاينة', tabindex: '-1' });
+    if (!inApp) frame.addEventListener('load', function () { preview(); });
     r.append(cols('ba-cols--review',
       card('sheet', 'المراجعة', 'دوس على أي يوم تشوفه زي ما الشباب هيشوفوه', null, table),
       card('phone', 'معاينة يوم ' + ar(w.day || 0), (day && (day.title || '— فاضي —')) || ' ', null, [
-        el('div', { class: 'ba-phone' }, el('div', { class: 'ba-phone__screen' }, frame)),
+        inApp ? inApp.node : el('div', { class: 'ba-phone' }, el('div', { class: 'ba-phone__screen' }, frame)),
         el('div', { class: 'ba-cmp' },
           btn('قارن بالأنبا تكلا', 'external', 'btn--sm', { onclick: function () {
             var now = chosen();
@@ -1345,7 +1370,7 @@
   }
 
   /* hand the chosen day to the preview frame (admin/bread/preview.html) */
-  function preview() {
+  function preview(only) {
     var w = BR.wiz;
     var row = (w.rows || []).filter(function (x) { return x.n === w.day; })[0];
     BR.previewDay = row ? {
@@ -1355,6 +1380,8 @@
       date: wizDate(row.n), feast: feastOnDate(wizDate(row.n)),
       source: row.sourceUrl ? { url: row.sourceUrl, refs: row.sourceRefs || '' } : null
     } : null;
+    if (only === true) return;
+    if (BR.inApp && BR.inApp.node.isConnected) { BR.inApp.load(); return; }
     var frame = document.querySelector('.ba-phone iframe');
     if (frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'bread-preview' }, location.origin);
   }

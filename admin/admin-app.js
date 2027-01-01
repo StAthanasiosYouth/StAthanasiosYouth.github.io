@@ -11338,6 +11338,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     // «شكل العرض»: the «مميز» card (the big one, first in the list)
     display = A.cardDisplay(item, {
       label: 'شكل عرض الخبر',
+      app: { route: '/news', put: function (content, card, d) { card.featured = d.featured; card.body = body.input.value; return { news: [card].concat((content.news || []).filter(function (n) { return n.id !== card.id; })) }; } },
       draft: function () { return { title: title.input.value, summary: summary.input.value, image: image.value(), badge: badge.value, publishAt: publishAt.value(), featured: featured.input.checked }; },
       build: function (site, d, picture, now) {
         var card = { id: item.id || 'preview', title: d.title || 'العنوان', summary: d.summary || '', body: '', image: picture, link: null, badge: d.badge || '', featured: true, pinned: false, tone: 'info', publishAt: String(d.publishAt || now).replace(' ', 'T').slice(0, 16), expireAt: '', display: d.display, displayMobile: d.displayMobile };
@@ -11620,6 +11621,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     // «شكل العرض»: its card (a game that's on now: the big card)
     display = A.cardDisplay(game, {
       label: 'شكل عرض اللعبة',
+      app: { route: '/games', put: function (content, card) { return { games: [card].concat((content.games || []).filter(function (g) { return g.id !== card.id; })) }; } },
       draft: function () { return { title: title.input.value, description: description.input.value, image: image.value(), url: url.value.trim(), buttonLabel: buttonLabel.input.value, startAt: start.value(), endAt: end.value() }; },
       build: function (site, d, picture, now) {
         var at = function (v) { return String(v || '').replace(' ', 'T').slice(0, 16); };
@@ -14215,6 +14217,19 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     });
     var run = 0;
     var timer = 0;
+    // working on the app: its own list with this card in it (options.app), and the page's drawing isn't needed
+    var inApp = A.onApp() && options.app ? A.appView({ small: true, height: split ? 620 : 560, label: 'الكارت في التطبيق', route: options.app.route, source: appDraft }) : null;
+    if (inApp) { stage = inApp.node; tabs.hidden = true; }
+
+    function appDraft() {
+      var d = options.draft();
+      d.display = mode.value();
+      d.displayMobile = mobile.value;
+      return Promise.all([A.appContent(), A.appPicture(d.image), siteModules()]).then(function (got) {
+        var card = options.build(got[2], d, got[1].image, stamp(A.cairoNow())).card;
+        return { images: got[1].images, content: Object.assign({}, got[0], options.app.put(got[0], card, d)) };
+      });
+    }
 
     function refresh() {
       clearTimeout(timer);
@@ -14222,6 +14237,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     }
 
     function draw() {
+      if (inApp) { if (run++) inApp.load('data'); return; }
       var mine = ++run;
       var d = options.draft();
       d.display = mode.value();
@@ -14307,7 +14323,15 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   /* competitions / activities: the site's items section with this one card */
   A.itemDisplay = function (item, sectionKey, draft, extra) {
 
+    var services = sectionKey === 'services';
     return A.cardDisplay(item, {
+      app: { route: services ? '/services' : '/', put: function (content, card) {
+        var list = (content.activities || []).filter(function (a) { return a.id !== card.id; });
+        var was = (content.activities || []).findIndex(function (a) { return a.id === card.id; });
+        list.splice(was < 0 ? 0 : was, 0, card);
+        var has = (content.types || []).some(function (t) { return t.key === card.type; });
+        return { activities: list, types: has ? content.types : (content.types || []).concat({ key: card.type, label: (typeByKey(card.type) || {}).label || '', icon: '', theme: '' }) };
+      } },
       split: !!(extra && extra.split),
       label: sectionKey === 'competitions' ? 'شكل عرض المسابقة' : 'شكل عرض الفعالية',
       draft: draft,
@@ -16171,9 +16195,91 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     return result;
   };
 
+  /* the competition in the app itself: the same draft, the same trial marked by the same key, and nothing kept */
+  function previewInApp(id) {
+
+    var definition = null;
+    var problems = el('div', { class: 'note note--warn', hidden: true });
+    var last = el('div', { class: 'comp-preview__result', 'aria-live': 'polite', hidden: true });
+    var tries = 0;
+    var results = {};
+
+    function dated(def) {
+      var out = Object.assign({}, def);
+      var now = A.wallMinutes(A.cairoNow());
+      var at = function (days) { return A.wallFromMinutes(now + days * 1440).replace(' ', 'T'); };
+      if (preview.state === 'scheduled') { out.startAt = at(1); if (!(def.endAt > out.startAt)) out.endAt = def.endAt ? at(8) : ''; }
+      if (preview.state === 'open') { out.startAt = ''; if (def.endAt && def.endAt.replace(' ', 'T') <= at(0)) out.endAt = at(7); }
+      if (preview.state === 'closed') { out.endAt = at(-1); if (def.startAt && !(def.startAt.replace(' ', 'T') < out.endAt)) out.startAt = at(-8); }
+      return out;
+    }
+
+    var view = A.appView({ label: 'المسابقة في التطبيق', member: true,
+      source: function () {
+        return Promise.all([A.call('apiCompPreviewDefinition', id), previewImages().catch(function () { return {}; }), A.appContent()]).then(function (got) {
+          var reply = got[0];
+          definition = Object.assign({}, reply.comp, { questions: reply.questions || [] });
+          problems.hidden = !(reply.problems || []).length;
+          if (!problems.hidden) {
+            A.fill(problems, el('p', { class: 'note__title', text: 'لسه فيه حاجات ناقصة قبل النشر (المعاينة شغالة عادي):' }),
+              el('ul', {}, reply.problems.slice(0, 6).map(function (p) { return el('li', { text: p }); })));
+          }
+          var comp = dated(reply.comp);
+          // every look is a fresh one: the app keeps what it read under the version it came with
+          comp.v = (comp.v || '') + '-' + (++tries);
+          var files = {};
+          files['public/comp/' + comp.slug] = comp;
+          return { files: files, images: got[1], route: '/comps/' + comp.slug,
+            content: Object.assign({}, got[2], { competitions: (got[2].competitions || []).filter(function (c) { return c.slug !== comp.slug; }).concat(comp) }) };
+        });
+      },
+      post: function (path, body) {
+        if (path === '/v1/comp/start') {
+          var now = Date.now();
+          var limit = Number(definition.timeLimit) || 0;
+          return Promise.resolve({ status: 200, data: { ok: true, attempt: { token: 'preview-' + now, clientKey: body.clientKey, deadlineMs: limit ? now + limit * 60000 : 0, serverNow: now, resumed: false },
+            comp: { layout: definition.layout, showPoints: definition.showPoints, timeLimit: limit }, questions: definition.questions } });
+        }
+        if (path === '/v1/comp/result') return Promise.resolve(results[body.submissionId] ? { status: 200, data: { ok: true, receipt: body.submissionId, result: results[body.submissionId] } } : null);
+        if (path !== '/v1/comp/submit') return null;
+        return A.call('apiCompPreviewGrade', id, body.answers || {}).then(function (graded) {
+          var receipt = 'preview-' + Date.now();
+          results[receipt] = C.previewResult(graded, definition, preview.full);
+          showLast(last, graded, definition);
+          return { status: 200, data: { ok: true, receipt: receipt, result: results[receipt] } };
+        });
+      }
+    });
+
+    var states = A.segmented([{ value: 'auto', label: 'تلقائي' }, { value: 'scheduled', label: 'قبل البداية' }, { value: 'open', label: 'مفتوحة' }, { value: 'closed', label: 'مقفولة' }], preview.state || 'auto', 'حالة المسابقة', function () {
+      preview.state = states.value;
+      A.dirty = false;
+      view.load();
+    });
+    var full = A.checkbox('في المعاينة: اعرض الدرجة والإجابات الصحيحة دايمًا', preview.full, 'علشان تتأكد من الإجابات. شيلها علشان تشوف اللي المشترك هيشوفه فعلًا حسب «النتيجة»');
+    full.input.addEventListener('change', function () { preview.full = full.input.checked; A.dirty = false; });
+
+    return [el('section', { class: 'card comp-preview' },
+      el('div', { class: 'card__head' }, el('div', {},
+        el('h2', { class: 'card__title', text: 'المعاينة في التطبيق' }),
+        el('p', { class: 'card__hint', text: 'المسودة في التطبيق نفسه. جرّب تحل وتبعت: التصحيح على الإجابات الصحيحة في المسودة، ومفيش حاجة بتتسجل.' }))),
+      el('div', { class: 'comp-preview__tools' }, states), full.node, problems, last, view.node)];
+
+  }
+
+  /* what the last trial came to, in words */
+  function showLast(box, graded, definition) {
+    A.fill(box,
+      el('p', { class: 'comp-preview__result-title', text: 'آخر تجربة: ' + (definition && definition.scoring ? ar(graded.score) + ' من ' + ar(graded.maxScore) + ' (' + ar(graded.correctCount) + ' صح من ' + ar(graded.gradableCount) + ')' : 'اتبعتت (من غير درجات)') }),
+      graded.pendingCount ? el('p', { class: 'field__hint', text: ar(graded.pendingCount) + ' إجابة محتاجة مراجعة يدوي.' }) : null,
+      (graded.problems || []).length ? el('p', { class: 'field__hint', text: 'ملاحظات على الإجابات: ' + graded.problems.map(function (p) { return p.message; }).join('، ') }) : null);
+    box.hidden = false;
+  }
+
   tabBuilders.preview = function () {
 
     var id = C.open;
+    if (A.onApp()) return previewInApp(id);
     var device = preview.device || (matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone');
     var frame = el('iframe', { class: 'comp-preview__frame', title: 'معاينة المسابقة على صفحتها الحقيقية', src: new URL('../competition/index.html?preview', location.href).href, referrerpolicy: 'no-referrer' });
     var holder = el('div', { class: 'comp-preview__holder' }, frame);
@@ -16246,13 +16352,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         if (!frame.isConnected || !frame.contentWindow) return;
         var result = C.previewResult(graded, definition || { questions: [] }, preview.full);
         frame.contentWindow.postMessage({ type: 'athanasios:comp-preview-result', id: data.id, result: result }, location.origin);
-        var scored = definition && definition.scoring;
-        A.fill(last,
-          el('p', { class: 'comp-preview__result-title', text: 'آخر تجربة: ' + (scored ? ar(graded.score) + ' من ' + ar(graded.maxScore) + ' (' + ar(graded.correctCount) + ' صح من ' + ar(graded.gradableCount) + ')' : 'اتبعتت (من غير درجات)') }),
-          graded.pendingCount ? el('p', { class: 'field__hint', text: ar(graded.pendingCount) + ' إجابة محتاجة مراجعة يدوي.' }) : null,
-          (graded.problems || []).length ? el('p', { class: 'field__hint', text: 'ملاحظات على الإجابات: ' + graded.problems.map(function (p) { return p.message; }).join('، ') }) : null
-        );
-        last.hidden = false;
+        showLast(last, graded, definition);
         setStatus('النتيجة اتعرضت ✓ (المعاينة مبتسجلش أي مشاركة)', 'ok');
       }).catch(function (error) {
         setStatus('مقدرناش نصحح: ' + A.parseError(error).message, 'error');
@@ -20864,7 +20964,32 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     return URL.createObjectURL(new Blob([bytes], { type: m[1] }));
   }
 
+  /* the same page or event, in the app itself (AdminAppView.html) */
+  function previewApp(kind, id, title) {
+
+    var view = A.appView({ label: 'معاينة في التطبيق: ' + title, source: function () {
+      return Promise.all([A.call('apiPagePreview', kind, id), kind === 'event' ? A.appContent() : null]).then(function (got) {
+        var reply = got[0];
+        var slug = reply.data.slug;
+        var files = {};
+        files['public/' + kind + '/' + slug] = reply.data;
+        var draft = { files: files, route: (kind === 'page' ? '/services/' : '/events/') + slug };
+        if (kind === 'event') {
+          draft.content = Object.assign({}, got[1], { events: (got[1].events || []).filter(function (e) { return e.slug !== slug; }).concat(reply.data) });
+          // its booking is asked about by everyone: what is not published yet has no answer, and says it opens with it
+          if (reply.data.booking) files['book/state'] = { ok: true, open: false, reason: 'not_open', opensAt: reply.data.booking.opensAt || null, left: null, turnstile: '', account: { on: false, required: false } };
+        }
+        return A.appImages((reply.media || []).filter(function (m) { return !m.published && /^img-/.test(m.id); }).map(function (m) { return { id: m.id, path: m.src, thumb: m.thumb }; }))
+          .then(function (images) { draft.images = images; return draft; });
+      });
+    } });
+    A.openSheet('معاينة في التطبيق: ' + title, [view.node], [el('button', { class: 'btn btn--ghost', type: 'button', text: 'قفل', onclick: function () { A.closeSheet(); } })], { wide: true, className: 'sheet--app-view' });
+
+  }
+
   function previewSheet(kind, id, title) {
+
+    if (A.onApp()) { previewApp(kind, id, title); return; }
 
     var device = matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone';
     var frame = el('iframe', { class: 'comp-preview__frame', title: 'معاينة الصفحة', src: new URL('../pages/index.html?preview', location.href).href, referrerpolicy: 'no-referrer' });
@@ -23608,16 +23733,19 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
 })();
 
-/* ---------- AdminPreviewApp.html ---------- */
+/* ---------- AdminAppView.html ---------- */
 /*
- * «التطبيق» inside the preview: the draft as the phone app draws it. A look
- * only: nothing is edited here and the app has no content of its own; it reads
- * the very same published content as the site (mobile/lib/site.dart), so this
- * draws the same draft in the app's own look (mobile/lib/ui/theme.dart,
- * screens/home.dart, screens/news.dart). A change of the app's home, news or
- * meeting page belongs here too.
+ * THE APP ITSELF IN «معاينة» (owner, 2027-01-01): while the admin works on the Android app (A.place), what they look at is
+ * the app, not the site. The frame (../admin/app-view/, built from mobile/lib/preview.dart by tools/build-app-view.mjs)
+ * runs the app's own screens; it has no server, and every question it asks comes to this file:
  *
- * A.appPreview.draw(root, { content, images, at, base }, { screen, light })
+ *   the draft first (what the place that opened it gave), then the site's published files, then the few public things the
+ *   Worker says to anyone. Nothing is ever sent from it: a booking, a like or a message gets «دي معاينة».
+ *
+ * A.appView({ route, source, post, member, label, tools }) → { node, load(only), show(route) }
+ *   source()  → a promise of { content, files, images, at }: what the draft changes. `files` by the app's own address
+ *               ('public/event/<slug>', 'bread/file/index'…; a function may answer a whole family), `images` by site path
+ *   post(path, body) → a promise of { status, data } for what the draft can answer (a competition's trial), or null
  */
 (function () {
 
@@ -23627,384 +23755,216 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   var el = A.el;
   var icon = A.icon;
 
-  var DAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
-  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-  var STONES = ['خميس', 'جمعة', 'سبت', 'الأحد', 'اتنين', 'تلات', 'أربع'];
-  var ORDER = ['featured', 'voice', 'news', 'games', 'competitions', 'activities', 'bread', 'services', 'church', 'location', 'social', 'contacts', 'support', 'share'];
-  var DAY = 1440;
+  var SIZE = { width: 390, height: 844 };
+  var NOTHING = { ok: false, code: 'not_found' };
+  var LOOK = { ok: false, code: 'preview', message: 'دي معاينة بس، مفيش حاجة بتتبعت من هنا.' };
+  // what the Worker tells anyone, asked as it is (never a write)
+  var PUBLIC = /^\/v1\/(films\/state|book\/state|voice\/state|bread\/notes\/recent|greet\/recent)$/;
 
-  var d = null;       // what is drawn: { c, images, base, now, light, screen, go }
+  A.onApp = function () { return A.place === 'android'; };
+  // the look chosen once stays for the next preview
+  A.appLight = false;
 
-
-  /* ---------- the app's own words ---------- */
-
-  function ar(value) { return String(value).replace(/\d/g, function (x) { return String.fromCharCode(0x660 + +x); }); }
-  function line(value) { return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : ''; }
-  function list(key) { return Array.isArray(d.c[key]) ? d.c[key].filter(function (x) { return x && typeof x === 'object'; }) : []; }
-  function mins(value) { return value ? A.wallMinutes(value) : null; }
-  function date(m) { return new Date(m * 60000); }
-  function between(from, to) { return (mins(from) === null || d.now >= mins(from)) && (mins(to) === null || d.now < mins(to)); }
-
-  function clock(m) {
-    var h = date(m).getUTCHours(), min = date(m).getUTCMinutes();
-    return ar(h % 12 || 12) + (min ? ':' + ar((min < 10 ? '0' : '') + min) : '') + ' ' +
-      (h >= 5 && h < 12 ? 'الصبح' : h >= 12 && h < 15 ? 'الضهر' : h >= 15 && h < 18 ? 'العصر' : 'بالليل');
+  function site() {
+    var url = (A.state.config && A.state.config.siteUrl) || new URL('../', location.href).href;
+    // the same files from this page's own origin when it has them
+    return new URL(url).origin === location.origin ? url.replace(/\/?$/, '/') : new URL('../', location.href).href;
   }
-  function dayText(m) { return DAYS[date(m).getUTCDay()] + ' ' + ar(date(m).getUTCDate()) + ' ' + MONTHS[date(m).getUTCMonth()]; }
-  function stamp(m) { return dayText(m) + ' الساعة ' + clock(m); }
-  function count(n, one, two, few) { return n === 1 ? one : n === 2 ? two : ar(n) + ' ' + (n <= 10 ? few : one); }
+  function worker() { return String((window.ADMIN_CONFIG && window.ADMIN_CONFIG.workerUrl) || '').replace(/\/$/, ''); }
 
-  function since(m) {
-    var ago = d.now - m, days = Math.floor(d.now / DAY) - Math.floor(m / DAY);
-    if (ago < 1) return 'دلوقتي';
-    if (ago < 60) return 'من ' + count(ago, 'دقيقة', 'دقيقتين', 'دقايق');
-    if (days === 0) return 'من ' + count(Math.floor(ago / 60), 'ساعة', 'ساعتين', 'ساعات');
-    return days === 1 ? 'امبارح ' + clock(m) : dayText(m);
-  }
-  function wait(n) {
-    return n < 1 ? 'لحظات' : n < 60 ? count(n, 'دقيقة', 'دقيقتين', 'دقايق')
-      : n < DAY ? count(Math.floor(n / 60), 'ساعة', 'ساعتين', 'ساعات') : count(Math.round(n / DAY), 'يوم', 'يومين', 'أيام');
+  function json(url) {
+    return fetch(url, { cache: 'no-cache', credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
 
-
-  /* ---------- the app's own rules on the content (mobile/lib/site.dart) ---------- */
-
-  function news() {
-    return list('news').filter(function (n) { return line(n.title) && between(n.publishAt, n.expireAt); });
+  /* a picture of the draft → its bytes: a data: URL is decoded here (the policy lets no page fetch one) */
+  function bytes(src) {
+    var m = /^data:[^,]*?(;base64)?,(.*)$/.exec(src || '');
+    if (!m) return fetch(src).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; });
+    var text = m[1] ? atob(m[2]) : decodeURIComponent(m[2]);
+    var out = new Uint8Array(text.length);
+    for (var i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 255;
+    return Promise.resolve(out.buffer);
   }
-  function pinned() { return news().filter(function (n) { return n.pinned === true; })[0] || null; }
-  function newest() { return news().sort(function (a, b) { return (mins(b.publishAt) || 0) - (mins(a.publishAt) || 0); }); }
-  function fresh(n) { return mins(n.publishAt) !== null && Math.floor(mins(n.publishAt) / DAY) === Math.floor(d.now / DAY); }
 
-  function sessions() { return list('sessions').filter(function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s.date) && between(s.visibleFrom, ''); }); }
+  /* library pictures that are not on the site yet → { site path: where it can be read }. rows: [{ id, path, thumb }] */
+  A.appImages = function (rows) {
+    var map = {};
+    return Promise.all((rows || []).map(function (m) {
+      return A.mediaPreview(m.id).then(function (src) {
+        if (!src) return;
+        if (m.kind !== 'video' && !/^vid-/.test(m.id)) map[m.path] = src;
+        if (m.thumb) map[m.thumb] = src;
+      }).catch(function () {});
+    })).then(function () { return map; });
+  };
+  /* one library picture as a card holds it, and its entry for the map above */
+  A.appPicture = function (id) {
+    var m = id && (A.state.draft.media || []).filter(function (x) { return x.id === id; })[0];
+    if (!m) return Promise.resolve({ image: null, images: {} });
+    var image = { src: m.path, thumb: m.thumb || m.path, w: Number(m.width) || 0, h: Number(m.height) || 0, color: m.color || '', alt: m.alt || '' };
+    return (m.publishedAt ? Promise.resolve({}) : A.appImages([m])).then(function (images) { return { image: image, images: images }; });
+  };
+  /* what is published now: the ground every draft is laid on */
+  A.appContent = function () { return json(site() + 'content.json').then(function (c) { return c || {}; }); };
 
-  /* the next meeting: the week's rule, the days without one, and the days with an hour of their own */
-  function meeting() {
-    var m = d.c.meeting || {}, at = /^(\d{2}):(\d{2})$/.exec(m.time || ''), own = {}, off = {}, today = Math.floor(d.now / DAY);
-    var usual = at ? +at[1] * 60 + +at[2] : 1200, length = +m.durationMinutes || 120;
-    (m.skipDates || []).forEach(function (x) { off[x] = true; });
-    sessions().forEach(function (s) { if (s.status === 'cancelled') off[s.date] = true; else own[s.date] = s; });
-    for (var i = 0; i < 372; i++) {
-      var day = date((today + i) * DAY), key = day.toISOString().slice(0, 10), mine = own[key], t = mine && /^(\d{2}):(\d{2})$/.exec(mine.time || '');
-      if (off[key] || (!mine && day.getUTCDay() !== m.day)) continue;
-      var start = (today + i) * DAY + (t ? +t[1] * 60 + +t[2] : usual);
-      if (d.now <= start + ((mine && +mine.durationMinutes) || length)) return { start: start, days: i, live: d.now >= start, session: mine || null };
+  A.appView = function (o) {
+
+    var frame = el('iframe', { class: 'app-view__frame', title: o.label || 'معاينة التطبيق', referrerpolicy: 'no-referrer' });
+    var screen = el('div', { class: 'app-view__screen' }, frame);
+    var phone = el('div', { class: 'app-view__phone' }, screen);
+    var status = el('p', { class: 'preview-status app-view__status', role: 'status' });
+    var route = o.route || '/';
+    var draft = {};
+    var ready = false;
+    var loaded = false;
+    var turn = 0;
+    var slow = 0;
+
+    function say(text, kind) {
+      clearTimeout(slow);
+      status.className = 'preview-status app-view__status' + (kind ? ' preview-status--' + kind : '');
+      A.fill(status, kind === 'busy' ? el('span', { class: 'spinner spinner--inline', 'aria-hidden': 'true' }) : null, text);
     }
-    return null;
-  }
-
-  function games() {
-    return list('games').map(function (g) {
-      var a = mins(g.startAt), b = mins(g.endAt), until = g.afterEnd === 'hide' ? null : mins(g.endedUntil);
-      if (!line(g.title) || a === null || b === null || !between(g.visibleFrom, '')) return null;
-      if (d.now < a) return { g: g, on: false, label: 'قريبًا', when: 'تبدأ ' + stamp(a) + '، بعد ' + wait(a - d.now) };
-      if (d.now < b) return { g: g, on: true, label: 'اللعبة جاهزة دلوقتي', when: 'شغالة لحد ' + clock(b) + '، فاضل ' + wait(b - d.now) };
-      return until !== null && d.now < until ? { g: g, on: false, label: 'انتهت', when: 'انتهت ' + stamp(b) } : null;
-    }).filter(Boolean);
-  }
-
-  function layout() {
-    var all = list('layout'), out = {};
-    if (!all.length) return null;
-    all.forEach(function (s) { if (between(s.visibleFrom, s.visibleUntil)) out[s.key] = line(s.title); });
-    return { on: out, known: all.map(function (s) { return s.key; }) };
-  }
-  /* the admin's own order for the app (content.appLayout), else the site's */
-  function own_() { return list('appLayout').filter(function (s) { return ORDER.indexOf(s.key) >= 0; }); }
-  /* the cards of «السبيشال»: [[key, on by itself, node]] in the order of content.appSlides */
-  function slides(all) {
-    var chosen = list('appSlides'), at = function (k) { for (var i = 0; i < chosen.length; i++) if (chosen[i].key === k) return i; return -1; };
-    return all.map(function (x, i) { var n = at(x[0]); return { node: x[2], at: n < 0 ? chosen.length + i : n, on: n < 0 ? x[1] : chosen[n].on !== false }; })
-      .filter(function (x) { return x.on && x.node; }).sort(function (a, b) { return a.at - b.at; }).map(function (x) { return x.node; });
-  }
-  function card(k) { return (d.c.cards && d.c.cards[k]) || {}; }
-  function name(key, otherwise) { var l = layout(); return (l && l.on[key]) || otherwise; }
-  function order() {
-    var l = layout(), mine = own_();
-    if (mine.length) {
-      var off = mine.filter(function (s) { return s.on === false; }).map(function (s) { return s.key; }), keys = mine.map(function (s) { return s.key; });
-      return keys.concat(ORDER.filter(function (k) { return keys.indexOf(k) < 0; }))
-        .filter(function (k) { return off.indexOf(k) < 0 && (!l || k === 'featured' || k in l.on || l.known.indexOf(k) < 0); });
+    function wait(text) {
+      say(text, 'busy');
+      slow = setTimeout(function () { say('التطبيق بيتحمّل لأول مرة هنا، ثواني…', 'busy'); slow = setTimeout(function () { say('التطبيق مفتحش. اتأكد من النت ودوس «حدّث».', 'error'); }, 45000); }, 6000);
     }
-    if (!l) return ORDER.slice();
-    var shown = l.known.filter(function (k) { return k in l.on && ORDER.indexOf(k) >= 0; }), i = 0;
-    return ORDER.map(function (k) { return k in l.on ? shown[i++] : k; })
-      .filter(function (k) { return k === 'featured' || k in l.on || l.known.indexOf(k) < 0; });
-  }
 
+    /* ---------- the questions ---------- */
 
-  /* ---------- the app's own pieces (mobile/lib/ui/parts.dart) ---------- */
+    function file(address) {
+      var u;
+      try { u = new URL(address); } catch (error) { return Promise.resolve(null); }
+      var path = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+      if (draft.images && draft.images[path]) return bytes(draft.images[path]);
+      // another site's picture (the saints of st-takla.org): only the phone may read those
+      if (u.hostname === 'st-takla.org') return Promise.resolve(null);
+      return fetch(site() + path.split('/').map(encodeURIComponent).join('/'), { credentials: 'omit' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; });
+    }
+    function own(key) {
+      var files = draft.files || {};
+      if (Object.prototype.hasOwnProperty.call(files, key)) return files[key];
+      return draft.find ? draft.find(key) : undefined;
+    }
+    function get(address) {
+      var path = address.split('?')[0];
+      var key = path.replace(/^\/v1\//, '');
+      var mine = own(key);
+      if (mine !== undefined) return Promise.resolve(mine);
+      var m;
+      if (key === 'public/content') return draft.content ? Promise.resolve(draft.content) : A.appContent();
+      if ((m = /^public\/(page|event|comp)\/([a-z0-9-]+)$/.exec(key))) return json(site() + { page: '', event: 'events/', comp: 'competition/' }[m[1]] + m[2] + '/' + m[1] + '.json');
+      if ((m = /^bread\/file\/([a-z0-9/-]+)$/.exec(key))) return json(site() + 'daily-bread/data/' + m[1] + '.json');
+      if (PUBLIC.test(path) && worker()) return json(worker() + address);
+      return Promise.resolve(null);
+    }
+    function answer(q) {
+      if (q.method === 'FILE') return file(q.path);
+      if (q.method === 'GET') return get(q.path).then(function (d) { return { status: d ? 200 : 404, json: JSON.stringify(d || NOTHING) }; });
+      var body = {};
+      try { body = JSON.parse(q.body || '{}'); } catch (error) { /* a picture: nothing takes it here */ }
+      return Promise.resolve(o.post ? o.post(q.path, body) : null).then(function (r) { return { status: r ? r.status : 403, json: JSON.stringify(r ? r.data : LOOK) }; });
+    }
 
-  function shot(image) { return image && line(image.src) && image.w && image.h ? image : null; }
-  function address(path) { return d.images[path] || (/^https?:|^blob:/.test(path) ? path : d.base + path); }
-  function picture(src, ratio, cls, alt) {
-    var img = el('img', { class: 'appv-pic' + (cls ? ' ' + cls : ''), src: src, alt: alt || '', loading: 'lazy', referrerpolicy: 'no-referrer' });
-    if (ratio) img.style.aspectRatio = String(ratio);
-    return img;
-  }
-  function pic(image, cls) { return picture(address(image.thumb && d.images[image.thumb] ? image.thumb : image.src), image.w / image.h, cls, image.alt); }
-  /* whole, in its own shape: a tall poster stands in the middle */
-  function whole(image, most) {
-    var node = pic(image, 'appv-whole');
-    node.style.width = 'min(100%, ' + Math.round(most * image.w / image.h) + 'px)';
-    return node;
-  }
-  function own(path, ratio, cls) { return picture(d.base + path, ratio, cls); }
-  function tile(sign) { return el('span', { class: 'appv-tile' }, icon(sign)); }
-  function title(text, action, onclick) {
-    return el('div', { class: 'appv-title' }, el('h3', { text: text }), action ? el('button', { type: 'button', class: 'appv-link', text: action, onclick: onclick || null, disabled: !onclick }) : null);
-  }
-  function gold(text, sign, quiet) { return el('span', { class: 'appv-btn' + (quiet ? ' appv-btn--quiet' : '') }, sign ? icon(sign) : null, text); }
-  function badge(text) { return el('span', { class: 'appv-badge', text: text }); }
-  function sign(n) { return A.ICONS[n.icon] ? n.icon : 'megaphone'; }
-  function arrow() { return el('span', { class: 'appv-go' }, icon('chevron')); }
-  function go(screen, item) { return function () { d.go(screen, item); }; }
+    function post(message, move) { if (frame.contentWindow) frame.contentWindow.postMessage(message, location.origin, move || []); }
+    function show(only) {
+      if (ready && loaded) post({ type: 'athanasios:app-show', route: route, light: A.appLight, at: draft.at || null, member: !!o.member, only: only || null });
+    }
 
+    function heard(event) {
+      if (event.source !== frame.contentWindow || event.origin !== location.origin || !event.data) return;
+      var q = event.data;
+      if (q.type === 'athanasios:app-ready') { ready = true; show(); }
+      else if (q.type === 'athanasios:app-shown') say(o.said ? o.said(draft) : 'ده التطبيق نفسه بالمسودة، ومحدش شايفها غيرك.', 'ok');
+      else if (q.type === 'athanasios:app-visit') A.toast('في الموبايل الزرار ده بيفتح لينك برّه التطبيق.');
+      else if (q.type === 'athanasios:app-ask') {
+        answer(q).catch(function () { return q.method === 'FILE' ? null : { status: 500, json: JSON.stringify(NOTHING) }; }).then(function (data) {
+          post({ type: 'athanasios:app-answer', id: q.id, data: data }, data instanceof ArrayBuffer ? [data] : []);
+        });
+      }
+    }
+    window.addEventListener('message', heard);
 
-  /* ---------- the arch of the week ---------- */
+    /* ---------- its size: the whole phone in the room there is ---------- */
 
-  function svg(tag, attrs, children) {
-    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
-    (children || []).forEach(function (c) { node.appendChild(c); });
-    return node;
-  }
+    function fit() {
+      var room = phone.parentNode === node ? node.clientWidth : 0;
+      if (!room) return;
+      var tall = o.height || Math.max(520, window.innerHeight - 330);
+      var scale = Math.min(1, room / (SIZE.width + 16), tall / (SIZE.height + 16));
+      screen.style.width = Math.round(SIZE.width * scale) + 'px';
+      screen.style.height = Math.round(SIZE.height * scale) + 'px';
+      frame.style.transform = 'scale(' + scale + ')';
+      // the corners shrink with it, so they never take a letter of the app's own bar
+      screen.style.borderRadius = Math.round(38 * scale) + 'px';
+      phone.style.borderRadius = Math.round(38 * scale) + 8 + 'px';
+    }
+    var sizes = new ResizeObserver(function () { fit(); });
+    window.addEventListener('resize', fit);
 
-  function arch(today) {
-    var w = 346, h = 366, lift = 12, stone = 34, rad = w / 2 - 1, inner = rad - stone, cx = w / 2, cy = lift + rad, parts = [];
-    function at(r, a) { return (cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy + r * Math.sin(a)).toFixed(1); }
+    /* ---------- the draft ---------- */
 
-    parts.push(svg('path', { class: 'appv-door', d: 'M' + (cx - inner) + ' ' + h + 'V' + cy + 'A' + inner + ' ' + inner + ' 0 0 1 ' + (cx + inner) + ' ' + cy + 'V' + h + 'Z' }));
-    [1, w - 1 - stone].forEach(function (x) {
-      parts.push(svg('rect', { class: 'appv-leg', x: x, y: cy + 4, width: stone, height: h - cy - 4, rx: 7 }));
-      for (var y = cy + 26; y < h - 12; y += 30) parts.push(svg('path', { class: 'appv-cross', d: 'M' + (x + stone / 2) + ' ' + (y - 7) + 'v14m-7 -7h14' }));
-    });
-    STONES.forEach(function (text, i) {
-      var key = i === 3, a0 = -i * Math.PI / 7 - .034, a1 = -(i + 1) * Math.PI / 7 + .034, mid = (a0 + a1) / 2;
-      var out = key ? rad + 7 : rad - 3, inn = key ? inner - 2 : inner + 3;
-      parts.push(svg('path', {
-        class: 'appv-stone' + (key ? ' appv-stone--key' : i === today ? ' appv-stone--now' : ''),
-        d: 'M' + at(out, a0) + 'A' + out + ' ' + out + ' 0 0 0 ' + at(out, a1) + 'L' + at(inn, a1) + 'A' + inn + ' ' + inn + ' 0 0 1 ' + at(inn, a0) + 'Z'
-      }));
-      var word = svg('text', { class: 'appv-day' + (key ? ' appv-day--key' : ''), transform: 'translate(' + at((out + inn) / 2, mid) + ') rotate(' + (mid * 180 / Math.PI + 90).toFixed(1) + ')', 'text-anchor': 'middle', dy: 4 });
-      word.textContent = i === today && !key ? 'النهارده' : text;
-      parts.push(word);
-    });
-    return svg('svg', { viewBox: '0 0 ' + w + ' ' + h, class: 'appv-arch', 'aria-hidden': 'true' }, parts);
-  }
+    function load(only) {
+      var mine = ++turn;
+      if (!loaded) wait('التطبيق بيفتح…'); else if (!only) wait('بنجهز المعاينة…');
+      return Promise.resolve(o.source ? o.source() : {}).then(function (got) {
+        if (mine !== turn) return;
+        draft = got || {};
+        if (draft.route) route = draft.route;
+        loaded = true;
+        if (!frame.getAttribute('src')) frame.src = new URL('app-view/index.html', new URL('../admin/', location.href)).href;
+        show(only);
+      }).catch(function (error) { if (mine === turn) say(A.parseError(error).message, 'error'); });
+    }
 
-  function door() {
-    var m = meeting(), note = line((d.c.meeting || {}).note);
-    if (!m) return el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-quiet', text: 'مفيش ميعاد اجتماع في المسودة.' }));
-    return el('div', { class: 'appv-meeting' },
-      arch((date(d.now).getUTCDay() + 3) % 7),
-      el('div', { class: 'appv-meeting__words' },
-        own('assets/img/logo-256.webp', 1, 'appv-logo'),
-        el('p', { class: 'appv-soft', text: 'اجتماع الشباب' }),
-        el('strong', { class: 'appv-ruqaa' + (m.live ? ' appv-ruqaa--small' : ''), text: m.live ? 'الاجتماع شغال دلوقتي' : m.days === 0 ? 'النهارده' : m.days === 1 ? 'بكره' : m.days === 2 ? 'فاضل يومين' : 'فاضل ' + ar(m.days) + ' أيام' }),
-        el('p', { text: dayText(m.start) + '، الساعة ' + clock(m.start) }),
-        note ? el('p', { class: 'appv-soft', text: note }) : null,
-        gold(m.live ? 'وريني كود الحضور' : 'فكّرني قبلها', m.live ? 'qr' : 'bell')));
-  }
+    var looks = el('div', { class: 'segmented', role: 'group', 'aria-label': 'شكل التطبيق' }, [[false, 'غامق'], [true, 'فاتح']].map(function (x) {
+      return el('button', { class: 'segment', type: 'button', 'aria-pressed': String(A.appLight === x[0]), onclick: function (e) {
+        A.appLight = x[0];
+        Array.prototype.forEach.call(e.currentTarget.parentNode.children, function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
+        show('look');
+      } }, x[1]);
+    }));
+    var again = el('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: function () { if (!ready) frame.removeAttribute('src'); load(); } }, icon('retry'), 'حدّث');
+    var node = el('div', { class: 'app-view' + (o.small ? ' app-view--small' : ''), 'data-app-view': '' }, el('div', { class: 'app-view__side' }, el('div', { class: 'app-view__tools' }, looks, again), status), phone);
+    sizes.observe(node);
 
+    // gone from the page for good: nobody listens any more (it may be put in place a moment after it is made)
+    var seen = false;
+    var watch = setInterval(function () {
+      if (node.isConnected) { seen = true; return; }
+      if (!seen) return;
+      clearInterval(watch); clearTimeout(slow); sizes.disconnect();
+      window.removeEventListener('message', heard);
+      window.removeEventListener('resize', fit);
+    }, 1500);
 
-  /* ---------- the news ---------- */
+    load();
 
-  function band(n) {
-    var look = n.tone === 'alert' ? ['تنبيه', 'info'] : n.tone === 'celebrate' ? ['مناسبة', 'sparkle'] : ['إعلان', 'megaphone'];
-    return el('button', { type: 'button', class: 'appv-band' + (n.tone === 'alert' ? ' appv-band--alert' : ''), onclick: go('one', n) },
-      tile(look[1]),
-      el('span', { class: 'appv-grow' }, el('small', { text: look[0] }), el('b', { text: line(n.title) }), line(n.summary) ? el('span', { class: 'appv-soft', text: line(n.summary) }) : null),
-      arrow());
-  }
+    return { node: node, load: load, show: function (to) { route = to; draft.route = ''; show(); } };
 
-  function lead(n) {
-    var p = shot(n.image), when = mins(n.publishAt);
-    return el('button', { type: 'button', class: 'appv-panel appv-lead', onclick: go('one', n) },
-      p ? (p.w >= p.h ? pic(p, 'appv-wide') : el('span', { class: 'appv-stand' }, whole(p, 300))) : null,
-      el('span', { class: 'appv-lead__words' },
-        p ? null : tile(sign(n)),
-        el('span', { class: 'appv-grow' },
-          el('span', { class: 'appv-meta' }, line(n.badge) ? badge(line(n.badge)) : null, when !== null ? el('small', { text: since(when) }) : null),
-          el('b', { text: line(n.title) }),
-          line(n.summary) ? el('span', { class: 'appv-soft', text: line(n.summary) }) : null,
-          el('span', { class: 'appv-more', text: 'اقرأ أكتر' }))));
-  }
-
-  function row(n) {
-    var p = shot(n.image), small = p ? pic(p, 'appv-small') : tile(sign(n)), when = mins(n.publishAt);
-    if (p) small.style.width = (p.w >= p.h ? 76 : Math.round(76 * p.w / p.h)) + 'px';
-    return el('button', { type: 'button', class: 'appv-row', onclick: go('one', n) },
-      small,
-      el('span', { class: 'appv-grow' }, el('b', { text: line(n.title) }), el('small', { text: when === null ? line(n.summary) : since(when) })),
-      fresh(n) ? badge('جديد') : null, arrow());
-  }
-  function rows(all) { return all.length ? el('div', { class: 'appv-panel appv-rows' }, all.map(row)) : null; }
-
-  function newsPanel() {
-    var top = pinned(), all = news().filter(function (n) { return n !== top; }), first = all.filter(function (n) { return n.featured === true; })[0];
-    if (!all.length) return null;
-    return [title(name('news', 'جديد الأسرة'), 'الكل', go('news')),
-      el('div', { class: 'appv-side' }, first ? lead(first) : null, rows(all.filter(function (n) { return n !== first; }).slice(0, 3)))];
-  }
-
-
-  /* ---------- the other sections ---------- */
-
-  function gameCard(x) {
-    var p = shot(x.g.image);
-    return el('div', { class: 'appv-panel appv-game' + (x.on ? ' appv-game--on' : '') },
-      p ? (p.w >= p.h ? pic(p, 'appv-wide') : el('span', { class: 'appv-stand' }, whole(p, 260))) : null,
-      el('div', { class: 'appv-pad' }, el('small', { text: x.label }), el('b', { text: line(x.g.title) }),
-        line(x.g.description) ? el('p', { class: 'appv-soft', text: line(x.g.description) }) : null, el('p', { class: 'appv-soft', text: x.when }),
-        x.on ? gold(line(x.g.buttonLabel) || 'ابدأ اللعب') : null));
-  }
-
-  function service(a) {
-    var p = shot(a.image);
-    return el('div', { class: 'appv-panel appv-card' }, p ? pic(p, 'appv-wide') : null,
-      el('div', { class: 'appv-pad' }, el('b', { text: line(a.title) }), line(a.subtitle) ? el('p', { class: 'appv-soft', text: line(a.subtitle) }) : null,
-        el('span', { class: 'appv-more', text: line(a.ctaLabel) || 'التفاصيل' })));
-  }
-  function cards(section) {
-    return list('activities').filter(function (a) { return a.section === section && line(a.title) && between(a.visibleFrom, a.visibleUntil); });
-  }
-
-  function eventCard(e) {
-    var p = shot(e.cover), at = mins(e.startAt), end = mins(e.endAt), b = e.booking, one = end === null || Math.floor(end / DAY) === Math.floor(at / DAY), s = date(at), f = one ? s : date(end);
-    var brief = one ? DAYS[s.getUTCDay()] + (at % DAY ? '، الساعة ' + clock(at) : '')
-      : 'من ' + ar(s.getUTCDate()) + (s.getUTCMonth() === f.getUTCMonth() ? '' : ' ' + MONTHS[s.getUTCMonth()]) + ' لـ ' + ar(f.getUTCDate()) + ' ' + MONTHS[f.getUTCMonth()];
-    var closes = b && (mins(b.closesAt) === null ? at : mins(b.closesAt));
-    var tag = !b ? line(e.kindLabel) : mins(b.opensAt) !== null && d.now < mins(b.opensAt) ? 'الحجز لسه ما فتحش' : d.now <= closes ? 'الحجز مفتوح' : line(e.kindLabel);
-    return el('div', { class: 'appv-panel appv-event' + (p && p.w < p.h ? ' appv-event--tall' : '') }, p ? pic(p, 'appv-event__pic') : null,
-      el('div', { class: 'appv-pad' }, el('span', { class: 'appv-date' }, el('b', { text: ar(s.getUTCDate()) }), MONTHS[s.getUTCMonth()]),
-        el('b', { text: line(e.title) }), el('p', { class: 'appv-soft', text: brief }), tag ? el('span', { class: 'appv-chip', text: tag }) : null));
-  }
-  function events() {
-    return list('events').filter(function (e) { return line(e.title) && mins(e.startAt) !== null && e.withdrawn !== true && d.now <= (mins(e.endAt) || mins(e.startAt)); })
-      .sort(function (a, b) { return mins(a.startAt) - mins(b.startAt); });
-  }
-
-  function cover(src, ratio, text, cta) {
-    return el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel' }, src ? own(src, ratio, 'appv-wide') : null, el('div', { class: 'appv-pad' }, el('p', { text: text }), gold(cta))));
-  }
-  function person(kind) {
-    var c = list('contacts').filter(function (x) { return x.kind === kind && line(x.name); })[0], p = c && shot(c.image);
-    return c ? el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-person' }, p ? pic(p, 'appv-face') : tile('user'),
-      el('span', { class: 'appv-grow' }, el('b', { text: line(c.name) }), el('small', { text: line(c.role) })), gold(kind === 'support' ? 'واتساب' : 'اتصل'))) : null;
-  }
-  function strip(nodes) { return el('div', { class: 'appv-strip' }, nodes); }
-
-  /* what lives beside the content (its own part of the panel): the app's place for it, in its place */
-  function beside(key, otherwise, sign, text) {
-    return [title(name(key, otherwise)), el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-person' }, tile(sign), el('span', { class: 'appv-grow' }, el('small', { text: text }))))];
-  }
-
-  /* a card of our own, with the admin's picture and words when there are (content.cards) */
-  function ours(k, src, text, cta) {
-    var c = card(k), p = shot(c.image);
-    return el('div', { class: 'appv-panel appv-card' }, p ? pic(p, 'appv-wide') : own(src, null, 'appv-wide'),
-      el('div', { class: 'appv-pad' }, el('b', { text: line(c.title) || text }), line(c.text) ? el('p', { class: 'appv-soft', text: line(c.text) }) : null, el('span', { class: 'appv-more', text: cta })));
-  }
-  function linkCard(l) {
-    var s = list('layout').filter(function (x) { return x.key === 'featured'; })[0], p = shot(s && s.banner);
-    return el('div', { class: 'appv-panel appv-card' }, /voice|صوتك/.test(l.id + l.title) ? own('assets/img/voice/banner-1600.webp', 1600 / 584, 'appv-wide') : p ? pic(p, 'appv-wide') : tile('link'),
-      el('div', { class: 'appv-pad' }, el('b', { text: line(l.title) }), line(l.subtitle) ? el('p', { class: 'appv-soft', text: line(l.subtitle) }) : null, el('span', { class: 'appv-more', text: line(l.cta) || 'افتح' })));
-  }
-
-  var SECTIONS = {
-    featured: function () {
-      var all = events().filter(function (e) { var p = shot(e.cover); return p && p.w / p.h > 1.2; }).slice(0, 2);
-      return [title(name('featured', '').replace(/^(الروابط المميزة)?$/, 'مقترح ليك')), strip(slides(all.map(function (e) { return ['events', true, eventCard(e)]; }).concat(
-        cards('services').filter(function (a) { return a.page && shot(a.image); }).map(function (a) { return ['s.' + a.id, true, service(a)]; }),
-        [['bread', true, ours('bread', 'assets/img/bread/home-slide-1280.webp', 'خبزنا اليومي', 'اقرا دلوقتي')], ['church', true, ours('church', 'assets/media/our-church/cover-church-1280.webp', 'تاريخ وحكاية كنيستنا', 'ادخل كنيستنا')]],
-        list('featured').map(function (l) { return ['l.' + l.id, !/voice|صوتك/.test(l.id + l.title), linkCard(l)]; }),
-        cards('activities').filter(function (a) { return (a.page || a.event) && shot(a.image); }).map(function (a) { return ['s.' + a.id, false, service(a)]; }))))];
-    },
-    voice: function () { return [title('صوتك يهمنا'), cover('assets/img/voice/banner-1600.webp', 1600 / 584, 'قول رأيك، اطلب حد يكلمك، أو اطلب صلاة', 'ابعت دلوقتي')]; },
-    news: newsPanel,
-    games: function () {
-      var all = games();
-      return [title(name('games', 'تحديات وألعاب')), el('div', { class: 'appv-side' }, all.length ? all.map(gameCard)
-        : el('div', { class: 'appv-panel appv-quiet' }, own('assets/img/games-logo-480.webp', null, 'appv-games'), 'أول ما لعبة تفتح هتنوّر هنا، وتدخلها بدوسة.'))];
-    },
-    competitions: function () { return beside('competitions', 'المسابقات', 'trophy', 'المسابقات المفتوحة بتظهر هنا من قسم «المسابقات».'); },
-    activities: function () {
-      var all = events().slice(0, 6).map(eventCard).concat(cards('activities').map(service));
-      return all.length ? [title(name('activities', 'الفعاليات'), 'الكل'), strip(all)] : null;
-    },
-    bread: function () { return [title(name('bread', 'خبزنا اليومي'), 'اقرا'), cover('assets/img/bread/home-slide-1280.webp', null, 'كلمة النهارده بتتغيّر لكل واحد حسب يومه.', 'اقرا دلوقتي')]; },
-    services: function () { var all = cards('services'); return all.length ? [title(name('services', 'خدماتنا'), 'الكل'), strip(all.map(service))] : null; },
-    church: function () { return beside('church', 'حول كنيستنا', 'church', 'بوابة «حول كنيستنا» وفيلم «حكاية أب»، ومفتاحهم من قسم «حول كنيستنا».'); },
-    location: function () {
-      var l = d.c.location || {};
-      return [title(name('location', 'مكان الاجتماع')), el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-pad' }, el('b', { text: line(l.name) || 'كنيسة أبي سيفين – سفاجا' }), el('p', { class: 'appv-soft', text: line(l.address) || 'سفاجا، البحر الأحمر' }),
-        el('div', { class: 'appv-two' }, gold('الخريطة', 'map'), gold('الاتجاهات', null, true))))];
-    },
-    social: function () { return [title(name('social', 'تابعنا')), el('div', { class: 'appv-side appv-brands' }, ['youtube', 'facebook', 'instagram', 'tiktok', 'whatsapp'].map(function (k) { return el('span', { class: 'appv-tile appv-tile--big' }, icon(k)); }))]; },
-    contacts: function () { var p = person('service'); return p ? [title(name('contacts', 'تواصل معانا')), p] : null; },
-    support: function () { return person('support'); },
-    share: function () { return el('div', { class: 'appv-side' }, gold('ابعت التطبيق لصاحبك', 'share')); }
   };
 
-
-  /* ---------- the screens ---------- */
-
-  function home() {
-    var top = pinned(), m = meeting(), s = m && m.session, p = s && shot(s.image), hour = date(d.now).getUTCHours(), hidden = layout();
-    return [
-      el('header', { class: 'appv-hello' }, el('span', { class: 'appv-face appv-face--me', text: '؟' }),
-        el('span', { class: 'appv-grow' }, el('small', { text: hour >= 4 && hour < 12 ? 'صباح الخير' : 'مساء الخير' }), el('b', { class: 'appv-ruqaa appv-ruqaa--name', text: 'أهلاً بيك' })),
-        icon('star'), icon('bell')),
-      top ? el('div', { class: 'appv-side' }, band(top)) : null,
-      door(),
-      s && line(s.topic) ? el('div', { class: 'appv-side' }, el('button', { type: 'button', class: 'appv-panel appv-topic', onclick: go('meeting') },
-        p ? pic(p, 'appv-topic__pic' + (p.w < p.h ? ' appv-topic__pic--tall' : '')) : tile('book'),
-        el('span', { class: 'appv-grow' }, el('small', { text: 'موضوع الاجتماع' }), el('b', { class: 'appv-ruqaa appv-ruqaa--name', text: line(s.topic) }), line(s.speaker) ? el('span', { class: 'appv-soft', text: 'مع ' + line(s.speaker) }) : null),
-        arrow())) : null,
-      el('div', { class: 'appv-quick' }, [['qr', 'كود حضوري'], ['ticket', 'احجز مكانك'], ['trophy', 'المسابقات'], ['voice', 'صوتك يهمنا']].map(function (x) { return el('span', {}, el('span', { class: 'appv-tile appv-tile--big' }, icon(x[0])), x[1]); })),
-      order().map(function (k) { return el('section', { 'data-section': k }, SECTIONS[k]()); })
-    ];
-  }
-
-  function back(text) { return el('header', { class: 'appv-bar' }, el('button', { type: 'button', class: 'appv-back', 'aria-label': 'رجوع', onclick: go('home') }, icon('chevron')), el('b', { class: 'appv-ruqaa appv-ruqaa--name', text: text })); }
-
-  function newsPage() {
-    var all = newest(), week = all.slice(1).filter(function (n) { return mins(n.publishAt) === null || d.now - mins(n.publishAt) < 7 * DAY; }), old = all.slice(1).filter(function (n) { return week.indexOf(n) < 0; });
-    return [back('جديد الأسرة'), el('p', { class: 'appv-intro appv-soft', text: 'الإعلانات والأخبار بالترتيب، الأحدث الأول.' }),
-      el('div', { class: 'appv-side' }, all.length ? lead(all[0]) : el('div', { class: 'appv-panel appv-quiet' }, icon('megaphone'), el('b', { class: 'appv-ruqaa appv-ruqaa--name', text: 'مفيش أخبار دلوقتي' }), 'أول ما ننزّل خبر أو إعلان هتلاقيه هنا.')),
-      week.length ? [title('الأسبوع ده'), el('div', { class: 'appv-side' }, rows(week))] : null,
-      old.length ? [title('أقدم'), el('div', { class: 'appv-side' }, rows(old))] : null];
-  }
-
-  function onePage(n) {
-    var p = shot(n.image), when = mins(n.publishAt);
-    return [back('جديد الأسرة'), el('div', { class: 'appv-side appv-page' }, p ? whole(p, 520) : el('span', { class: 'appv-sign' }, icon(sign(n))),
-      el('span', { class: 'appv-meta' }, line(n.badge) ? badge(line(n.badge)) : null, when !== null ? el('small', { text: stamp(when) }) : null),
-      el('b', { class: 'appv-ruqaa', text: line(n.title) }), line(n.summary) ? el('p', { class: 'appv-strong', text: line(n.summary) }) : null,
-      typeof n.body === 'string' && n.body.trim() ? el('p', { class: 'appv-soft appv-body', text: n.body.trim() }) : null,
-      n.link && n.link.url ? gold(line(n.link.label) || 'التفاصيل') : null, gold('شارك الخبر', 'share', true))];
-  }
-
-  function meetingPage() {
-    var m = meeting(), s = m && m.session, p = s && shot(s.image), next = m ? sessions().filter(function (x) { return mins(x.date) > Math.floor(m.start / DAY) * DAY; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 5) : [];
-    return [back('اجتماع الشباب'), el('div', { class: 'appv-side appv-page' }, p ? whole(p, 520) : null, m ? el('small', { text: stamp(m.start) }) : null,
-      el('b', { class: 'appv-ruqaa', text: (s && line(s.topic)) || 'اجتماع الشباب' }), s && line(s.speaker) ? el('p', { class: 'appv-strong', text: 'مع ' + line(s.speaker) }) : null,
-      s && typeof s.description === 'string' ? el('p', { class: 'appv-soft appv-body', text: s.description.trim() }) : null,
-      s && (s.program || []).length ? el('div', { class: 'appv-panel appv-rows' }, s.program.map(function (x) { return el('div', { class: 'appv-row' }, el('b', { class: 'appv-grow', text: line(x.title) }), el('small', { text: clock(mins(x.start)) })); })) : null),
-      next.length ? [title('الاجتماعات الجاية'), el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-rows' }, next.map(function (x) { return el('div', { class: 'appv-row' }, el('span', { class: 'appv-grow' }, el('b', { text: x.status === 'cancelled' ? 'مفيش اجتماع' : line(x.topic) || 'الموضوع قريب' }), el('small', { text: dayText(mins(x.date)) }))); })))] : null];
-  }
-
-  function draw(root, data, look) {
-    var item = look.item || null;
-    d = { c: data.content || {}, images: data.images || {}, base: data.base, now: A.wallMinutes(String(data.at || A.cairoNow()).replace('T', ' ')), go: look.go };
-    var screen = look.screen, page = screen === 'news' ? newsPage() : screen === 'meeting' ? meetingPage() : screen === 'one' && item ? onePage(item) : home();
-    root.className = 'appv' + (look.light ? ' appv--light' : '');
-    A.fill(root, el('div', { class: 'appv-scroll', tabindex: '0', 'aria-label': 'شاشة التطبيق' }, page),
-      el('div', { class: 'appv-dock', 'aria-hidden': 'true' }, [['home', 'الرئيسية'], ['book', 'الخبز'], ['calendar', 'الأحداث'], ['user', 'حسابي'], ['layers', 'المزيد']].map(function (x, i) { return el('span', { class: i ? '' : 'is-on' }, icon(x[0]), x[1]); })));
-  }
-
-  A.appPreview = { draw: draw };
+  /* a notification in the app's own bell, over the editor it is written in (the phone's notice beside the words is
+     Android's own drawing, the same for the site and the app). words() → { id, title, body }: an item of the bell keeps
+     its sender's logo and its picture */
+  A.appBell = function (words) {
+    if (!A.onApp()) return null;
+    return el('button', { class: 'btn btn--sm btn--ghost app-view__bell', type: 'button', 'data-act': 'app-bell', onclick: function () {
+      var w = words();
+      var view = A.appView({ small: true, height: 620, label: 'الإشعار في التطبيق', route: '/notes', source: function () {
+        return A.call('apiPreview', '').then(function (r) {
+          var now = A.cairoNow().replace(' ', 'T').slice(0, 16);
+          var mine = (r.content.notifications || []).filter(function (n) { return n.id === w.id; })[0];
+          return A.appImages(r.pending).then(function (images) {
+            return { images: images,
+              content: Object.assign({}, r.content, { notifications: mine ? [Object.assign({}, mine, { title: w.title, message: w.body, publishAt: now, expireAt: '' })] : [] }),
+              files: { 'bread/notes/recent': { on: true, notes: [] }, 'greet/recent': { notes: mine ? [] : [{ id: 'greet-preview', title: w.title, body: w.body, stamp: now }] } } };
+          });
+        });
+      } });
+      A.modal({ tone: 'info', icon: 'bell', title: 'شكله في جرس التطبيق', body: view.node, actions: [{ label: 'تمام', value: true, kind: 'primary' }], setup: function (d) { d.classList.add('modal--form'); } });
+    } }, icon('device'), 'شوفه جوه التطبيق');
+  };
 
 })();
 
@@ -24022,8 +23982,9 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
  *    (admin/preview-guard.js) swaps the page's storage for memory first;
  *  - the public site keeps refusing to be framed by anyone (unchanged);
  *  - images not on the site yet are shown from Drive previews (blob: URLs).
- * Phone / computer widths, and time travel (Cairo time). «التطبيق» shows the same
- * draft in the phone app's look (AdminPreviewApp.html): a look only, one content.
+ * Phone / computer widths, and time travel (Cairo time). «التطبيق» is the app
+ * itself with the same draft (AdminAppView.html), and what opens first while
+ * the admin works on the app (A.place).
  */
 (function () {
 
@@ -24036,7 +23997,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   var DEVICES = {
     phone: { width: 390, height: 844, label: 'موبايل' },
     desktop: { width: 1280, height: 860, label: 'كمبيوتر' },
-    app: { width: 390, height: 844, label: 'التطبيق' }
+    app: { label: 'التطبيق' }
   };
 
   var view = null;      // the open preview: { frame, stage, status, ... }
@@ -24127,7 +24088,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   /* still on screen? (the sheet may have closed or moved on to the review) */
   function open() {
 
-    return !!(view && !view.alone && view.frame.isConnected);
+    return !!(view && view.frame.isConnected);
 
   }
 
@@ -24143,50 +24104,50 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   function fit() {
 
     if (!view) return;
+    var app = view.device === 'app';
+    view.site.hidden = app;
+    view.app.hidden = !app;
+    if (app) return;
     var device = DEVICES[view.device];
     var room = view.stage.clientWidth;
     var scale = Math.min(1, room / device.width);
     var height = Math.max(420, Math.min(device.height, (window.innerHeight - 260) / scale));
-    [view.frame, view.app].forEach(function (screen) {
-      screen.style.width = device.width + 'px';
-      screen.style.height = height + 'px';
-      screen.style.transform = 'scale(' + scale + ')';
-    });
-    view.frame.hidden = view.device === 'app';
-    view.app.hidden = view.appTools.hidden = view.device !== 'app';
+    view.frame.style.width = device.width + 'px';
+    view.frame.style.height = height + 'px';
+    view.frame.style.transform = 'scale(' + scale + ')';
     view.holder.style.width = Math.round(device.width * scale) + 'px';
     view.holder.style.height = Math.round(height * scale) + 'px';
     view.stage.dataset.device = view.device;
 
   }
 
-  /* the same draft, drawn as the app draws it */
-  function drawApp() {
+  function told(r, at) {
 
-    if (!view || !view.data || view.device !== 'app') return;
-    A.appPreview.draw(view.app, view.data, {
-      screen: view.screen,
-      light: view.light,
-      item: view.item,
-      go: function (screen, item) { view.screen = screen; view.item = item; drawApp(); }
-    });
-    told();
-
-  }
-
-  function told() {
-
-    var r = view.lastResult || {};
-    var when = view.at ? 'زي ما هيبان ' + A.formatWall(r.at.replace('T', ' ')) : 'زي ما هيبان دلوقتي بعد النشر';
+    var when = at ? 'زي ما هيبان ' + A.formatWall(r.at.replace('T', ' ')) : 'زي ما هيبان دلوقتي بعد النشر';
     var issues = (r.errors || []).length ? ' — في ' + r.errors.length + ' خطأ لازم يتصلح قبل النشر' : '';
-    setStatus(when + issues, issues ? 'warn' : 'ok');
+    return { text: when + issues, kind: issues ? 'warn' : 'ok' };
 
   }
+  function tell() { var t = told(view.lastResult || {}, view.at); setStatus(t.text, t.kind); }
+
+  /* the whole draft as the app asks for it (AdminAppView.html): at '' = this moment */
+  A.appDraft = function (at) {
+
+    return A.call('apiPreview', at || '').then(function (result) {
+      return A.appImages(result.pending).then(function (images) {
+        return { content: result.content, images: images, at: at ? result.at : null, told: told(result, at) };
+      });
+    });
+
+  };
+  function saidApp(draft) { return draft.told ? draft.told.text : ''; }
 
   /* fetch the draft as of the chosen moment and hand it to the page */
   function load() {
 
     if (!view) return;
+    if (view.device === 'app') { if (view.appView) view.appView.load(); else openApp(); return; }
+    if (!view.opened) { openSite(); return; }
     var token = view.token = (view.token || 0) + 1;
     setStatus('بنجهز المعاينة…', 'busy');
 
@@ -24201,9 +24162,6 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         // "now" keeps the visitor's real clock; a chosen moment moves it there
         view.pendingMessage = { type: 'athanasios:preview', content: data.content, images: data.images, at: view.at ? data.result.at : null };
         view.lastResult = data.result;
-        view.data = { content: data.content, images: data.images, at: data.result.at, base: siteBase() };
-        if (view.screen === 'one') view.screen = 'home';
-        drawApp();
         send();
       })
       .catch(function (error) {
@@ -24233,7 +24191,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     }
     else if (data.type === 'athanasios:preview-shown') {
       view.shown = true;
-      if (view.device !== 'app') told();
+      tell();
     }
     else if (data.type === 'athanasios:preview-error') {
       setStatus('المعاينة مقدرتش تعرض المسودة: ' + data.message, 'error');
@@ -24283,31 +24241,41 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
   }
 
-  /* the app's own screen by itself (AdminApp.html): the same draft and the same drawing, with no sheet and no site beside it */
+  /* the app by itself (AdminApp.html): the same draft, with no sheet and no site beside it */
   A.appScreen = function () {
 
-    var app = el('div', { class: 'appv', role: 'group', 'aria-label': 'شكل التطبيق' });
-    var holder = el('div', { class: 'preview-holder' }, app);
-    var stage = el('div', { class: 'preview-stage' }, holder);
-    var status = el('p', { class: 'preview-status', role: 'status' });
-    var was = view && view.alone ? view : {};
-
-    view = { alone: true, frame: el('iframe', { hidden: true }), app: app, appTools: el('div'), screen: was.screen || 'home', light: was.light || false, item: was.item || null, data: was.data || null, lastResult: was.lastResult, holder: holder, stage: stage, status: status, device: 'app', at: '' };
-
-    var tools = el('div', { class: 'preview-tools' },
-      segmented('شكل التطبيق', [{ value: '', label: 'غامق' }, { value: 'light', label: 'فاتح' }], view.light ? 'light' : '', function (value) { view.light = value === 'light'; drawApp(); }),
-      segmented('وقت المعاينة', timeOptions(), '', function (value) { view.at = value; load(); }));
-
-    // it is measured once it is on the page
-    var mine = view;
-    requestAnimationFrame(function () { if (view === mine) { fit(); drawApp(); load(); } });
-
-    var box = el('div', { class: 'app8-screen' }, tools, status, stage);
-    // «معاينة» opened over it and closed: the first touch here takes the drawing back
-    box.addEventListener('click', function () { view = mine; }, true);
-    return box;
+    var at = '';
+    var app = A.appView({ label: 'التطبيق بالمسودة', source: function () { return A.appDraft(at); }, said: saidApp });
+    app.node.querySelector('.app-view__tools').append(segmented('وقت المعاينة', timeOptions(), '', function (value) { at = value; app.load(); }));
+    return app.node;
 
   };
+
+  /* each of the two opens when it is first looked at */
+  function openApp() {
+
+    var mine = view;
+    mine.appView = A.appView({ label: 'معاينة التطبيق', source: function () { return A.appDraft(mine.at); }, said: saidApp });
+    mine.app.append(mine.appView.node);
+
+  }
+  function openSite() {
+
+    var current = view;
+    current.opened = true;
+    setStatus('بنجهز المعاينة…', 'busy');
+    previewPage(siteBase())
+      .then(function (html) {
+        if (view !== current) return;
+        current.frame.srcdoc = html;
+        load();
+      })
+      .catch(function (error) {
+        if (view !== current) return;
+        setStatus('مقدرناش نفتح صفحة الموقع للمعاينة (' + error.message + ').', 'error');
+      });
+
+  }
 
   A.openPreview = function () {
 
@@ -24319,45 +24287,47 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     }
 
     var frame = el('iframe', { class: 'preview-frame', title: 'معاينة الموقع', loading: 'eager', referrerpolicy: 'no-referrer' });
-    var app = el('div', { class: 'appv', role: 'group', 'aria-label': 'معاينة التطبيق', hidden: true });
-    var holder = el('div', { class: 'preview-holder' }, frame, app);
+    var app = el('div', { hidden: true });
+    var holder = el('div', { class: 'preview-holder' }, frame);
     var stage = el('div', { class: 'preview-stage' }, holder);
     var status = el('p', { class: 'preview-status', role: 'status' });
 
     var custom = el('input', { class: 'input preview-when', type: 'datetime-local', 'aria-label': 'تاريخ ووقت المعاينة (بتوقيت مصر)' });
 
-    view = { frame: frame, app: app, screen: 'home', light: false, item: null, data: null, holder: holder, stage: stage, status: status, device: A.place === 'android' ? 'app' : matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone', at: '', ready: false };
+    var site = el('div', { class: 'preview-site' }, status, stage);
+
+    view = { frame: frame, app: app, site: site, holder: holder, stage: stage, status: status, device: A.onApp() ? 'app' : matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone', at: '', ready: false };
 
     var devices = segmented('حجم الشاشة', [
       { value: 'phone', label: DEVICES.phone.label, icon: 'phone' },
       { value: 'desktop', label: DEVICES.desktop.label, icon: 'globe' },
       { value: 'app', label: DEVICES.app.label, icon: 'home' }
-    ], view.device, function (value) { view.device = value; fit(); if (value === 'app') drawApp(); else if (view.shown) told(); });
+    ], view.device, function (value) { view.device = value; fit(); if (value === 'app' ? !view.appView || view.appAt !== view.at : !view.opened || view.siteAt !== view.at) { view[value === 'app' ? 'appAt' : 'siteAt'] = view.at; load(); } });
 
-    view.appTools = el('div', { class: 'preview-tools__app', hidden: true },
-      segmented('شكل التطبيق', [{ value: '', label: 'غامق' }, { value: 'light', label: 'فاتح' }], '', function (value) { view.light = value === 'light'; drawApp(); }));
+    // the one on screen takes the moment now, the other when it is looked at
+    function again() { view[view.device === 'app' ? 'appAt' : 'siteAt'] = view.at; load(); }
 
     var times = segmented('وقت المعاينة', timeOptions(), '', function (value) {
       view.at = value;
       custom.value = '';
-      load();
+      again();
     });
 
     custom.addEventListener('change', function () {
       if (!custom.value) return;
       view.at = custom.value.replace('T', ' ');
       times.querySelectorAll('.segment').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
-      load();
+      again();
     });
 
     A.openSheet('معاينة قبل النشر', [
-      el('p', { class: 'note', text: 'دي المسودة على صفحة الموقع نفسها، وفي شكل التطبيق من «التطبيق». محدش شايفها غيرك — الزوار مش هيشوفوا التغييرات غير بعد النشر.' }),
+      el('p', { class: 'note', text: 'دي المسودة على صفحة الموقع نفسها، وفي التطبيق نفسه من «التطبيق». محدش شايفها غيرك — الزوار مش هيشوفوا التغييرات غير بعد النشر.' }),
       el('div', { class: 'preview-tools' },
-        el('div', { class: 'preview-tools__time' }, devices, view.appTools),
+        el('div', { class: 'preview-tools__time' }, devices),
         el('div', { class: 'preview-tools__time' }, times, custom)
       ),
-      status,
-      stage
+      site,
+      app
     ], [
       el('button', { class: 'btn btn--primary', type: 'button', onclick: function () { A.openReview(); } }, icon('send'), 'راجع وانشر'),
       el('button', { class: 'btn btn--ghost', type: 'button', text: 'قفل', onclick: function () { A.closeSheet(); } })
@@ -24368,19 +24338,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     if (heading) heading.focus({ preventScroll: true });
 
     fit();
-    setStatus('بنجهز المعاينة…', 'busy');
-
-    var current = view;
-    previewPage(base)
-      .then(function (html) {
-        if (view !== current) return;
-        frame.srcdoc = html;
-        load();
-      })
-      .catch(function (error) {
-        if (view !== current) return;
-        setStatus('مقدرناش نفتح صفحة الموقع للمعاينة (' + error.message + ').', 'error');
-      });
+    again();
 
   };
 
@@ -24453,7 +24411,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
   A.appHome = function () {
     return el('div', { class: 'app8' },
-      card('mobile', 'شكل التطبيق دلوقتي', 'نفس محتوى الموقع بالمسودة اللي عندك. للفرجة: دوس على خبر أو على موضوع الاجتماع تفتح صفحته.', A.appScreen(), 'app8-look'),
+      card('mobile', 'شكل التطبيق دلوقتي', 'التطبيق نفسه بالمسودة اللي عندك. اتفرج وادخل أي صفحة، ومفيش حاجة بتتبعت.', A.appScreen(), 'app8-look'),
       el('div', { class: 'app8-side' },
         card('layers', 'بتغيّر التطبيق منين؟', 'المحتوى واحد: أي تعديل بيظهر في التطبيق والموقع مع بعض بعد النشر.', places()),
         card('download', 'آخر نسخة نزلت للناس', null, version())));
@@ -25536,7 +25494,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     A.openSheet('ابعت إشعار موبايل', [
       el('div', { class: 'push8-send' },
         el('div', { class: 'form push8-send__fields' }, box, title.node, text.node, picture, opens),
-        el('div', { class: 'push8-send__phone' }, el('span', { class: 'field__label', text: 'شكل الإشعار على الموبايل' }), phone))
+        el('div', { class: 'push8-send__phone' }, el('span', { class: 'field__label', text: 'شكل الإشعار على الموبايل' }), phone,
+          A.appBell(function () { return { id: c.id, title: title.input.value.trim() || c.message.title, body: text.input.value.trim() }; })))
     ], [send, cancel, el('span', { class: 'sp' }), el('span', { class: 'push8__left' }, icon('alert'), 'باقي ' + A.digits(left) + ' إرسالات النهارده')], {
       size: 'md',
       icon: 'send',
@@ -31102,6 +31061,29 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     return feastsBlock(w.suggest.month);
   }
 
+  /* the chosen saint's day as the app asks for it: that month holds this one alone, and no topic is running */
+  function feastDraft() {
+    var day = BR.previewDay;
+    var files = { 'bread/file/index': { schema: 1, programs: [] } };
+    files['bread/file/feasts/' + day.date.slice(0, 7)] = { schema: 1, month: day.date.slice(0, 7), feasts: [Object.assign({ date: day.date }, day.feast)] };
+    return { files: files, at: day.date + 'T10:00' };
+  }
+  /* the chosen day of the file as the app asks for it: a program of that length, whatever page the app opens is this one */
+  var PREVIEW_ID = 'brd-0000000000';
+  function dayDraft() {
+    var day = BR.previewDay;
+    if (!day) return {};
+    var base = day.date || cairoToday();
+    var start = new Date(Date.parse(base + 'T00:00:00Z') - (day.n - 1) * 86400000).toISOString().slice(0, 10);
+    var end = new Date(Date.parse(start + 'T00:00:00Z') + (day.days - 1) * 86400000).toISOString().slice(0, 10);
+    var files = { 'bread/file/index': { schema: 1, programs: [{ id: PREVIEW_ID, name: BR.wiz.name || 'خبزنا اليومي', days: day.days, startsOn: start, endsOn: end }] } };
+    files['bread/file/feasts/' + base.slice(0, 7)] = { schema: 1, month: base.slice(0, 7), feasts: day.feast ? [Object.assign({ date: base }, day.feast)] : [] };
+    return { files: files, at: base + 'T10:00', find: function (key) {
+      var m = new RegExp('^bread/file/' + PREVIEW_ID + '/(\\d+)$').exec(key);
+      return m ? { schema: 1, program: PREVIEW_ID, n: +m[1], title: day.title, verseRef: day.verseRef, verse: day.verse, verseNote: day.psalmNote || '', readingRef: day.readingRef, reading: day.reading, meditation: day.meditation, question: day.question, source: day.source } : undefined;
+    } };
+  }
+
   /* «الأعياد»: a tab of its own, no program needed */
   A.views.breadfeasts = function () {
     var r = root();
@@ -31121,10 +31103,11 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     else {
       // owner 2026-11-25: the live page itself (its ?preview=feast mode), so the phone is always today's design: an
       // occasion's day shows its «مناسبات كنيستنا» card, any other its «نحب نفكّرك»
-      var frame = el('iframe', { src: '../daily-bread/?preview=feast', title: 'معاينة', tabindex: '-1' });
+      var inApp = A.onApp() ? A.appView({ small: true, height: 620, label: 'العيد في التطبيق', route: '/bread', source: feastDraft }) : null;
+      var frame = el('iframe', { src: inApp ? null : '../daily-bread/?preview=feast', title: 'معاينة', tabindex: '-1' });
       frame.addEventListener('load', function () { if (frame.contentWindow && BR.previewDay) frame.contentWindow.postMessage({ type: 'bread:feast-preview', day: BR.previewDay.date, feast: BR.previewDay.feast }, location.origin); });
-      r.append(cols('ba-cols--review', block, card('phone', 'معاينة ' + dateWord(chosen.date), chosen.name + ' · من غير موضوع', null,
-        el('div', { class: 'ba-phone' }, el('div', { class: 'ba-phone__screen' }, frame)), 'ba-pv')));
+      r.append(cols('ba-cols--review', block, card('phone', (inApp ? 'في التطبيق ' : 'معاينة ') + dateWord(chosen.date), chosen.name + ' · من غير موضوع', null,
+        inApp ? inApp.node : el('div', { class: 'ba-phone' }, el('div', { class: 'ba-phone__screen' }, frame)), 'ba-pv')));
     }
     r.append(note('info', 'الأعياد منفصلة عن البرامج: تقدر تنشرها لوحدها. اللي مش متعلّم مبيظهرش. ولو غيّرت حاجة بعد النشر، الزرار بيرجع «انشر التعديل».'));
     return [r];
@@ -31387,12 +31370,13 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       el('thead', {}, el('tr', {}, ['اليوم', 'العنوان', 'الآية', 'القراءة', 'سؤال'].map(function (h) { return el('th', { scope: 'col', text: h }); }))),
       el('tbody', {}, body)));
     var day = rows.filter(function (x) { return x.n === w.day; })[0];
-    var frame = el('iframe', { src: 'bread/preview.html', title: 'معاينة', tabindex: '-1' });
-    frame.addEventListener('load', preview);
+    var inApp = BR.inApp = A.onApp() ? A.appView({ small: true, height: 620, label: 'اليوم في التطبيق', route: '/bread', source: function () { preview(true); return dayDraft(); } }) : null;
+    var frame = el('iframe', { src: inApp ? null : 'bread/preview.html', title: 'معاينة', tabindex: '-1' });
+    if (!inApp) frame.addEventListener('load', function () { preview(); });
     r.append(cols('ba-cols--review',
       card('sheet', 'المراجعة', 'دوس على أي يوم تشوفه زي ما الشباب هيشوفوه', null, table),
       card('phone', 'معاينة يوم ' + ar(w.day || 0), (day && (day.title || '— فاضي —')) || ' ', null, [
-        el('div', { class: 'ba-phone' }, el('div', { class: 'ba-phone__screen' }, frame)),
+        inApp ? inApp.node : el('div', { class: 'ba-phone' }, el('div', { class: 'ba-phone__screen' }, frame)),
         el('div', { class: 'ba-cmp' },
           btn('قارن بالأنبا تكلا', 'external', 'btn--sm', { onclick: function () {
             var now = chosen();
@@ -31428,7 +31412,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   }
 
   /* hand the chosen day to the preview frame (admin/bread/preview.html) */
-  function preview() {
+  function preview(only) {
     var w = BR.wiz;
     var row = (w.rows || []).filter(function (x) { return x.n === w.day; })[0];
     BR.previewDay = row ? {
@@ -31438,6 +31422,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       date: wizDate(row.n), feast: feastOnDate(wizDate(row.n)),
       source: row.sourceUrl ? { url: row.sourceUrl, refs: row.sourceRefs || '' } : null
     } : null;
+    if (only === true) return;
+    if (BR.inApp && BR.inApp.node.isConnected) { BR.inApp.load(); return; }
     var frame = document.querySelector('.ba-phone iframe');
     if (frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'bread-preview' }, location.origin);
   }
@@ -33258,8 +33244,16 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         patrons[d.type] = { id: p.id, name: p.name, days: p.feasts.map(function (fd) { return Object.assign({ kind: fd.kind }, fd.coptic ? { coptic: fd.coptic } : { gregorian: fd.gregorian }); }), img: a && a.media ? '/' + a.media : '', ai: !!a && (a.type === 'ai' || a.type === 'art'), crop: a && a.crop, praise: p.praise || null };
       }
     });
+    var file = { schema: 1, types: Object.fromEntries(OCC_TYPES), occasions: [entry], patrons: patrons };
+    if (A.onApp()) {
+      var files = { 'bread/file/occasions': file };
+      var view = A.appView({ small: true, height: 620, label: 'المناسبة في التطبيق', route: '/occasions', source: function () { return { files: files, at: at + 'T10:00' }; } });
+      A.modal({ tone: 'info', icon: 'eye', title: 'في التطبيق يوم ' + gText(at, true), body: view.node, actions: [{ label: 'تمام', value: true, kind: 'primary' }],
+        setup: function (dialog) { dialog.classList.add('modal--form', 'sa-modal', 'oca-modal--card'); } });
+      return;
+    }
     var frame = el('iframe', { class: 'oca-frame', title: 'الكارت على الموبايل', src: '../daily-bread/?preview=occ&d=' + at });
-    frame.addEventListener('load', function () { frame.contentWindow.postMessage({ type: 'bread:occ-preview', day: at, file: { types: Object.fromEntries(OCC_TYPES), occasions: [entry], patrons: patrons } }, location.origin); });
+    frame.addEventListener('load', function () { frame.contentWindow.postMessage({ type: 'bread:occ-preview', day: at, file: file }, location.origin); });
     A.modal({ tone: 'info', icon: 'eye', title: 'هيبان كده يوم ' + gText(at, true), body: el('div', { class: 'oca-phone' }, frame), actions: [{ label: 'تمام', value: true, kind: 'primary' }],
       setup: function (dialog) { dialog.classList.add('modal--form', 'sa-modal', 'oca-modal--card'); } });
   }
@@ -34196,11 +34190,12 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     title.addEventListener('input', sync);
     text.addEventListener('input', sync);
     sync();
-    return el('div', { class: 'push8-phone', 'aria-label': 'شكل الإشعار على الموبايل' },
+    return el('div', { class: 'greet-look' }, el('div', { class: 'push8-phone', 'aria-label': 'شكل الإشعار على الموبايل' },
       el('div', { class: 'push8-phone__clock', text: ar(((now.getHours() % 12) || 12) + ':' + ('0' + now.getMinutes()).slice(-2)) }),
       el('div', { class: 'push-phone' },
         el('div', { class: 'push-phone__head' }, el('img', { class: 'push-phone__icon', src: '../assets/img/icon-192.png', alt: '' }), el('span', { text: 'أسرة البابا أثناسيوس - سفاجا · دلوقتي' })),
-        t, x));
+        t, x)),
+      A.appBell(function () { return { title: bare(title.value) || 'العنوان', body: bare(text.value) || 'الكلام بيظهر هنا' }; }));
   }
   function words(title, body) {
     var L = GR.data.limits;

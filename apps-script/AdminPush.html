@@ -255,7 +255,8 @@
     A.openSheet('ابعت إشعار موبايل', [
       el('div', { class: 'push8-send' },
         el('div', { class: 'form push8-send__fields' }, box, title.node, text.node, picture, opens),
-        el('div', { class: 'push8-send__phone' }, el('span', { class: 'field__label', text: 'شكل الإشعار على الموبايل' }), phone))
+        el('div', { class: 'push8-send__phone' }, el('span', { class: 'field__label', text: 'شكل الإشعار على الموبايل' }), phone,
+          A.appBell(function () { return { id: c.id, title: title.input.value.trim() || c.message.title, body: text.input.value.trim() }; })))
     ], [send, cancel, el('span', { class: 'sp' }), el('span', { class: 'push8__left' }, icon('alert'), 'باقي ' + A.digits(left) + ' إرسالات النهارده')], {
       size: 'md',
       icon: 'send',

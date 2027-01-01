@@ -1332,8 +1332,16 @@
         patrons[d.type] = { id: p.id, name: p.name, days: p.feasts.map(function (fd) { return Object.assign({ kind: fd.kind }, fd.coptic ? { coptic: fd.coptic } : { gregorian: fd.gregorian }); }), img: a && a.media ? '/' + a.media : '', ai: !!a && (a.type === 'ai' || a.type === 'art'), crop: a && a.crop, praise: p.praise || null };
       }
     });
+    var file = { schema: 1, types: Object.fromEntries(OCC_TYPES), occasions: [entry], patrons: patrons };
+    if (A.onApp()) {
+      var files = { 'bread/file/occasions': file };
+      var view = A.appView({ small: true, height: 620, label: 'المناسبة في التطبيق', route: '/occasions', source: function () { return { files: files, at: at + 'T10:00' }; } });
+      A.modal({ tone: 'info', icon: 'eye', title: 'في التطبيق يوم ' + gText(at, true), body: view.node, actions: [{ label: 'تمام', value: true, kind: 'primary' }],
+        setup: function (dialog) { dialog.classList.add('modal--form', 'sa-modal', 'oca-modal--card'); } });
+      return;
+    }
     var frame = el('iframe', { class: 'oca-frame', title: 'الكارت على الموبايل', src: '../daily-bread/?preview=occ&d=' + at });
-    frame.addEventListener('load', function () { frame.contentWindow.postMessage({ type: 'bread:occ-preview', day: at, file: { types: Object.fromEntries(OCC_TYPES), occasions: [entry], patrons: patrons } }, location.origin); });
+    frame.addEventListener('load', function () { frame.contentWindow.postMessage({ type: 'bread:occ-preview', day: at, file: file }, location.origin); });
     A.modal({ tone: 'info', icon: 'eye', title: 'هيبان كده يوم ' + gText(at, true), body: el('div', { class: 'oca-phone' }, frame), actions: [{ label: 'تمام', value: true, kind: 'primary' }],
       setup: function (dialog) { dialog.classList.add('modal--form', 'sa-modal', 'oca-modal--card'); } });
   }

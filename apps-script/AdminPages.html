@@ -268,7 +268,32 @@
     return URL.createObjectURL(new Blob([bytes], { type: m[1] }));
   }
 
+  /* the same page or event, in the app itself (AdminAppView.html) */
+  function previewApp(kind, id, title) {
+
+    var view = A.appView({ label: 'معاينة في التطبيق: ' + title, source: function () {
+      return Promise.all([A.call('apiPagePreview', kind, id), kind === 'event' ? A.appContent() : null]).then(function (got) {
+        var reply = got[0];
+        var slug = reply.data.slug;
+        var files = {};
+        files['public/' + kind + '/' + slug] = reply.data;
+        var draft = { files: files, route: (kind === 'page' ? '/services/' : '/events/') + slug };
+        if (kind === 'event') {
+          draft.content = Object.assign({}, got[1], { events: (got[1].events || []).filter(function (e) { return e.slug !== slug; }).concat(reply.data) });
+          // its booking is asked about by everyone: what is not published yet has no answer, and says it opens with it
+          if (reply.data.booking) files['book/state'] = { ok: true, open: false, reason: 'not_open', opensAt: reply.data.booking.opensAt || null, left: null, turnstile: '', account: { on: false, required: false } };
+        }
+        return A.appImages((reply.media || []).filter(function (m) { return !m.published && /^img-/.test(m.id); }).map(function (m) { return { id: m.id, path: m.src, thumb: m.thumb }; }))
+          .then(function (images) { draft.images = images; return draft; });
+      });
+    } });
+    A.openSheet('معاينة في التطبيق: ' + title, [view.node], [el('button', { class: 'btn btn--ghost', type: 'button', text: 'قفل', onclick: function () { A.closeSheet(); } })], { wide: true, className: 'sheet--app-view' });
+
+  }
+
   function previewSheet(kind, id, title) {
+
+    if (A.onApp()) { previewApp(kind, id, title); return; }
 
     var device = matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone';
     var frame = el('iframe', { class: 'comp-preview__frame', title: 'معاينة الصفحة', src: new URL('../pages/index.html?preview', location.href).href, referrerpolicy: 'no-referrer' });
