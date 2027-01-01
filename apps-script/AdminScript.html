@@ -4118,7 +4118,7 @@
     ] },
     { key: 'media', label: 'الصور والملفات', short: 'الصور', icon: 'photos', group: 'site' },
     // «سجل النشاط» (AdminActivity.html)
-    { key: 'activity', label: 'سجل النشاط', short: 'النشاط', icon: 'clock', title: 'سجل النشاط', crumb: 'الفريق', group: 'team', subs: [
+    { key: 'activity', label: 'سجل النشاط', short: 'النشاط', icon: 'clock', title: 'سجل النشاط', crumb: 'الفريق', group: 'team', web: true, subs: [
       // Phase 8B (activity.png): the log, its archive files, the admin app
       { key: 'activity', label: 'السجل' },
       { key: 'actarchive', label: 'الأرشيف' },
@@ -4144,6 +4144,50 @@
     layout: ['page', 'layout'],
     location: ['page', 'location'],
     contacts: ['page', 'contacts']
+  };
+
+  /*
+   * Where the admin is working (owner, 2026-12-29): the site or the phone app, chosen once on «الرئيسية». The content is one,
+   * whatever is written in either shows in both; the choice only decides which areas the rail and the dock list, what «الرئيسية»
+   * shows (AdminApp.html) and which shape «معاينة» opens in. Kept on this device. An area only the site has says `web: true`.
+   * The Apple app: one more line here, and its preview in AdminApp.html.
+   */
+  A.PLACES = [
+    { key: 'site', label: 'الموقع', short: 'الموقع', icon: 'globe', hint: 'اللوحة كلها، والمعاينة بشكل الموقع' },
+    { key: 'android', label: 'تطبيق الأندرويد', short: 'أندرويد', icon: 'mobile', hint: 'الأقسام اللي بتظهر في التطبيق، والمعاينة بشكله' }
+  ];
+  var PLACE_KEY = 'athanasios-admin.working-on';
+  A.place = 'site';
+  try { if (A.PLACES.some(function (p) { return p.key === window.localStorage.getItem(PLACE_KEY); })) A.place = window.localStorage.getItem(PLACE_KEY); } catch (ignored) { /* the site */ }
+
+  A.setPlace = function (key) {
+    if (key === A.place) return Promise.resolve(true);
+    return A.confirmLeave().then(function (ok) {
+      if (!ok) return false;
+      A.dirty = false;
+      A.place = key;
+      try { window.localStorage.setItem(PLACE_KEY, key); } catch (ignored) { /* for this visit only */ }
+      var here = areaOf(A.area);
+      if (A.place !== 'site' && here && here.web) A.area = 'home';
+      renderNav();
+      A.render({ animate: true });
+      saveUi();
+      return true;
+    });
+  };
+
+  /* the choice itself: large on «الرئيسية», small at the top of the rail */
+  A.placePicker = function (small) {
+    return el('div', { class: small ? 'places8 places8--rail' : 'places8', role: 'group', 'aria-label': 'شغال على إيه؟' }, A.PLACES.map(function (p) {
+      return el('button', { class: 'places8__one', type: 'button', title: small ? p.label : null, 'data-place': p.key, 'aria-pressed': String(p.key === A.place), onclick: function () {
+        A.setPlace(p.key).then(function (ok) {
+          var again = ok && document.querySelector((small ? '.places8--rail' : '#view .places8') + ' [data-place="' + p.key + '"]');
+          if (again) again.focus({ preventScroll: true });
+        });
+      } },
+      el('span', { class: 'places8__icon', 'aria-hidden': 'true' }, icon(p.icon)),
+      el('span', { class: 'places8__text' }, el('b', { text: small ? p.short : p.label }), small ? null : el('small', { text: p.hint })));
+    }));
   };
 
   A.area = 'home';
@@ -4319,7 +4363,7 @@
     // Phase 8 A2: the rail in its groups, with one light that glides to the current area
     if (!railLight) railLight = el('span', { class: 'rail__light', 'aria-hidden': 'true' });
     var railTop = rail.scrollTop;
-    rail.replaceChildren.apply(rail, [railLight].concat(railNav(A.visibleAreas().filter(function (a) { return a.key !== 'settings'; }))));
+    rail.replaceChildren.apply(rail, [railLight, A.placePicker(true)].concat(railNav(A.placeAreas().filter(function (a) { return a.key !== 'settings'; }))));
     rail.scrollTop = railTop;
     watchRail(rail);
     requestAnimationFrame(function () { moveRailLight(false); showCurrentLink(rail); });
@@ -4345,7 +4389,8 @@
 
     // Phase 8B (activity.png): an area whose tabs are parts of one screen keeps its own name on top
     var keep = sub && current.crumb;
-    document.getElementById('crumb').textContent = keep ? current.crumb : sub ? current.label : 'لوحة التحكم';
+    var crumb = keep ? current.crumb : sub ? current.label : 'لوحة التحكم';
+    document.getElementById('crumb').textContent = A.place === 'site' ? crumb : A.PLACES.filter(function (p) { return p.key === A.place; })[0].label + (sub ? ' · ' + crumb : '');
     document.getElementById('page-title').textContent = keep ? current.title : sub ? sub.label : (current.title || current.label);
     document.title = (sub ? sub.label : (current.title || current.label)) + ' — لوحة التحكم';
 
@@ -4437,6 +4482,11 @@
 
   A.visibleAreas = function () {
     return A.AREAS.filter(function (area) { return A.allowed(area.key); });
+  };
+
+  /* those of them the menu lists where the admin is working now (the search and every link still open them all) */
+  A.placeAreas = function () {
+    return A.visibleAreas().filter(function (area) { return A.place === 'site' || !area.web; });
   };
 
   /* the admin's own home: «الرئيسية» when it is theirs, else the first area they may open */
@@ -4739,7 +4789,7 @@
     var last = '';
     items.forEach(function (area) {
       var g = area.group || 'site';
-      if (g !== last) { nav.push(el('p', { class: 'rail__group', 'aria-hidden': 'true', text: GROUPS[g] || '' })); last = g; }
+      if (g !== last) { nav.push(el('p', { class: 'rail__group', 'aria-hidden': 'true', text: g === 'site' && A.place !== 'site' ? 'محتوى التطبيق' : GROUPS[g] || '' })); last = g; }
       var link = navButton(area, 'navlink');
       link.title = area.label;
       nav.push(link);
@@ -4751,7 +4801,7 @@
     // the admin's own home first (A4), then the rest in their order
     var home = A.allowed('home') ? 'home' : A.homeArea();
     var order = Object.keys(GROUPS);
-    var all = A.visibleAreas().filter(function (a) { return a.key !== 'settings'; }).map(function (a, i) { return { a: a, i: i }; })
+    var all = A.placeAreas().filter(function (a) { return a.key !== 'settings'; }).map(function (a, i) { return { a: a, i: i }; })
       .sort(function (x, y) { return (order.indexOf(x.a.group || 'site') - order.indexOf(y.a.group || 'site')) || (x.i - y.i); }).map(function (x) { return x.a; });
     all = all.filter(function (a) { return a.key === home; }).concat(all.filter(function (a) { return a.key !== home; }));
     // Phase 8B: the dock's own places (الرئيسية · المسابقات · الشباب · الحجوزات), those this admin has, in that

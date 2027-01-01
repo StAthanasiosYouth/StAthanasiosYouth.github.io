@@ -52,6 +52,18 @@ function linkExperiences_() {
 
 }
 
+/* the cards the site fills itself: in «ترتيب الصفحة», among the Suggestions, and their picture and words are the admin's
+   (the section's banner, title and line; owner 2027-01-01) */
+var OWN_CARDS = ['bread', 'church'];
+
+/* a card of the Suggestions («السبيشال», Settings home.slides for the site, app.slides for the phone app): one of the
+   above, 'events' (the app: what comes next, by itself), 'l.<a featured link>' or 's.<a service or an activity>' */
+var SLIDE_KEY = /^(?:bread|church|events|[ls]\.[a-z0-9][a-z0-9-]{0,60})$/;
+
+/* the sections of the phone app's own home, in its first order (mobile/lib/screens/home.dart); Settings app.layout keeps
+   the admin's: 'bread:1,voice:0,…'. Empty = the app follows the site's order */
+var APP_HOME_SECTIONS = ['featured', 'voice', 'news', 'games', 'competitions', 'activities', 'bread', 'services', 'church', 'location', 'social', 'contacts', 'support', 'share'];
+
 var SECTION_THEMES = ['gold', 'ember', 'azure', 'rose', 'emerald', 'night'];
 
 /* the cards' background in a section («شكل الخلفية»); '' = automatic (the site decides) */
@@ -1168,7 +1180,8 @@ function buildPublicContent(draft, options) {
   var banners = Object.create(null);
 
   layout.rows.forEach(function (row) {
-    if (!row.enabled || !row.banner) {
+    // (a card of its own shows its picture among the Suggestions too, with its section off)
+    if ((!row.enabled && OWN_CARDS.indexOf(row.key) === -1) || !row.banner) {
       return;
     }
     if (!mediaById[row.banner]) {
@@ -1208,9 +1221,31 @@ function buildPublicContent(draft, options) {
 
   // «خبزنا اليومي» / «حول كنيستنا» switched off here: the site leaves them out (content without these keys at all is
   // older than them, and the site keeps their old places). Only when there is one: other content stays byte-identical.
-  var homeOff = ['bread', 'church'].filter(function (k) { return layout.byKey[k] && !layout.byKey[k].enabled; });
+  var homeOff = OWN_CARDS.filter(function (k) { return layout.byKey[k] && !layout.byKey[k].enabled; });
   if (homeOff.length) {
     content.homeOff = homeOff;
+  }
+
+  // the Suggestions' cards and their order, the site's and the phone app's, and the app's own sections (owner
+  // 2027-01-01): each only when the admin chose
+  [['slides', 'home.slides'], ['appSlides', 'app.slides'], ['appLayout', 'app.layout']].forEach(function (pair) {
+    var order = (pair[0] === 'appLayout' ? appLayout_ : slidesOrder_)(setting(pair[1]));
+    if (order.length) content[pair[0]] = order;
+  });
+
+  // «خبزنا اليومي» and «حول كنيستنا»: the picture and the words the admin gave them, in the Suggestions
+  // and in their own section, on the site and in the app alike
+  var cards = {};
+  OWN_CARDS.forEach(function (k) {
+    var row = layout.byKey[k], card = {};
+    if (!row) return;
+    if (row.title && row.title !== builtinSection_(k).title) card.title = row.title;
+    if (row.subtitle) card.text = row.subtitle;
+    if (row.banner && mediaById[row.banner]) card.image = mediaById[row.banner];
+    if (Object.keys(card).length) cards[k] = card;
+  });
+  if (Object.keys(cards).length) {
+    content.cards = cards;
   }
 
   // additive (schema stays 3), and only when there is one: content without
@@ -1304,6 +1339,35 @@ function linkExperience_(value, icon, url, where, warn) {
 function builtinSection_(key) {
 
   return BUILTIN_SECTIONS.filter(function (b) { return b.key === key; })[0] || null;
+
+}
+
+
+/* 'bread:1,voice:0' -> [{ key, on }], each one once; the ones it does not name stay out */
+function appLayout_(value) {
+
+  return keyedOrder_(value, function (key) { return APP_HOME_SECTIONS.indexOf(key) !== -1; });
+
+}
+
+function slidesOrder_(value) {
+
+  return keyedOrder_(value, function (key) { return SLIDE_KEY.test(key); });
+
+}
+
+function keyedOrder_(value, known) {
+
+  var seen = Object.create(null);
+
+  return contentLine_(value).toLowerCase().split(',').map(function (part) {
+    var bits = part.trim().split(':');
+    return { key: bits[0], on: bits[1] !== '0' };
+  }).filter(function (item) {
+    if (!known(item.key) || seen[item.key]) return false;
+    seen[item.key] = true;
+    return true;
+  });
 
 }
 

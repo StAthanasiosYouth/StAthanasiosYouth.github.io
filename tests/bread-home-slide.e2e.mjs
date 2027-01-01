@@ -147,6 +147,7 @@ test('«ترتيب الصفحة»: both sections where the admin put them; switc
   await set({ church: '1' });
   // moved: «حول كنيستنا» above «خدماتنا», «خبزنا اليومي» under the map
   layoutPatch = c => {
+    c.layout = c.layout.filter(s => s.key !== 'bread' && s.key !== 'church');   // the published content may have them already
     const at = k => c.layout.findIndex(s => s.key === k);
     c.layout.splice(at('services'), 0, entry('church'));
     c.layout.splice(at('location') + 1, 0, entry('bread'));
@@ -160,12 +161,37 @@ test('«ترتيب الصفحة»: both sections where the admin put them; switc
   assert.equal(await r.page.$('.home-slot'), null, 'no place holder left');
   await done(r);
   // switched off in «ترتيب الصفحة»: not in the layout, named in homeOff → no section (the slide stays: its own setting)
-  layoutPatch = c => { c.layout.splice(c.layout.findIndex(s => s.key === 'services'), 0, entry('church')); c.homeOff = ['bread']; };
+  layoutPatch = c => { c.layout = c.layout.filter(s => s.key !== 'bread' && s.key !== 'church'); c.layout.splice(c.layout.findIndex(s => s.key === 'services'), 0, entry('church')); c.homeOff = ['bread']; };
   r = await home();
   await r.page.waitForSelector('#p7c', { timeout: 8000 });
   await sleep(1000);
   assert.equal(await r.page.$('#brs'), null, JSON.stringify(await r.page.evaluate(() => [document.getElementById('main').dataset.homeKeys, !!document.querySelector('[data-slot]')])));
   assert.equal(r.slides[0], 'bread');
+  await done(r);
+  layoutPatch = null;
+});
+
+test('«السبيشال» (owner 2027-01-01): the admin\'s own list: which cards, in what order, with the picture and words he gave', async () => {
+  await set({ church: '1' });
+  let want = null;
+  layoutPatch = c => {
+    const link = 'l.' + c.featured[0].id;
+    want = [link, 'bread'];
+    c.slides = [{ key: link, on: true }, { key: 'church', on: false }, { key: 'bread', on: true }];
+    for (const a of c.activities || []) c.slides.push({ key: 's.' + a.id, on: false });
+    for (const l of c.featured.slice(1)) c.slides.push({ key: 'l.' + l.id, on: false });
+    c.cards = { bread: { title: 'خبز النهارده', text: 'سطر من الأدمن', image: c.media?.[0] || { type: 'image', src: 'assets/img/og-image.png', thumb: 'assets/img/og-image.png', w: 1200, h: 630, alt: 'x' } } };
+  };
+  let r = await home();
+  assert.deepEqual(await r.page.$$eval('.s2-sugg__track > *', l => l.map(s => s.dataset.key)), want);
+  assert.equal(r.dots, want.length);
+  assert.deepEqual(await r.page.$eval('.br-slide', s => [s.querySelector('a').textContent, s.querySelector('.featured__text').textContent]), ['خبز النهارده', 'سطر من الأدمن']);
+  await done(r);
+  // everything off, but one of the site's own: it stands alone
+  const all = layoutPatch;
+  layoutPatch = c => { all(c); c.slides.forEach(s => { s.on = s.key === 'bread'; }); };
+  r = await home();
+  assert.deepEqual(await r.page.$$eval('.s2-sugg__track > *', l => l.map(s => s.dataset.key)), ['bread']);
   await done(r);
   layoutPatch = null;
 });

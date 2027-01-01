@@ -21,6 +21,7 @@ import { sectionBanner } from './hub.js';
 import { readSession, readFace } from './account/link.js';
 import { bookApiUrl } from './page/book-config.js';
 import { hasCompetitions } from './comp/listing.js';
+import { slideOn, anyChosen, settleSlides } from './slide.js';
 
 const ROOT = new URL('../../', import.meta.url);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -66,7 +67,7 @@ function head(icon, title, id, href, count) {
    banner shape (the slides keep one height) */
 function serviceSlide(item, type, shape) {
   const href = entryHref(item);
-  const card = h('article', { class: 'widget featured', 'data-slide': 'service' },
+  const card = h('article', { class: 'widget featured', 'data-slide': 'service', 'data-key': `s.${item.id}` },
     h('div', { class: 'featured__art', 'aria-hidden': 'true' }, iconNode(type.icon || 'theatre')),
     h('div', { class: 'featured__body' },
       h('h2', { class: 'featured__title' }, h('a', { class: 'stretched', href }, item.title)),
@@ -79,21 +80,25 @@ function serviceSlide(item, type, shape) {
   return card;
 }
 
-function suggestions(featured, services, servicesSection, chips) {
+function suggestions(featured, services, servicesSection, chips, acts = [], actsSection = {}) {
   const track = h('div', { class: 's2-sugg__track' });
   const tag = (icon, word) => h('span', { class: 's2-slide__tag', 'aria-hidden': 'true' }, iconNode(icon), word);
 
   featured.forEach(el => track.append(el));
   services.forEach(el => track.append(el));
+  acts.forEach(el => track.append(el));
   [...track.children].forEach((slide, i) => {
     slide.classList.add('s2-slide');
     slide.dataset.kind = i < featured.length ? 'featured' : 'service';   // «خبزنا اليومي» can stand after the featured ones
-    slide.prepend(i < featured.length ? tag('star', 'مميز') : tag(servicesSection.icon || 'theatre', servicesSection.title || 'خدماتنا'));
+    slide.prepend(i < featured.length ? tag('star', 'مميز') : acts.includes(slide) ? tag(actsSection.icon || 'ticket', actsSection.title || 'الفعاليات') : tag(servicesSection.icon || 'theatre', servicesSection.title || 'خدماتنا'));
   });
 
   const n = track.children.length;
   const dots = h('div', { class: 's2-sugg__dots', hidden: n < 2 },
     [...track.children].map((s, i) => h('button', { type: 'button', class: i ? null : 'on', 'aria-label': `شريحة ${arabicDigits(i + 1)} من ${arabicDigits(n)}` }, h('i'))));
+
+  // what the admin turned off is out at once; the cards the site fills itself join in startHome()
+  [...track.children].filter(s => slideOn(s.dataset.key) === false).forEach(s => s.remove());
 
   return h('section', { class: 's2-sugg', 'data-area': 's2-sugg', 'aria-label': 'مقترحات' }, track, dots,
     h('nav', { class: 's2-chips', 'aria-label': 'اختصارات' }, chips));
@@ -352,6 +357,9 @@ export function arrangeHome(flow, footer, { content, nowStamp, news }) {
   const serviceSlides = servicesItem
     ? visibleItems(content, 'services', nowStamp).filter(item => entryHref(item)).map(item => serviceSlide(item, typeOf(content, item), featuredShape))
     : [];
+  // an activity with its own page: only when the admin put it there
+  const actsSection = flow.find(f => f.kind === 'items' && f.section && f.section.key === 'activities')?.section;
+  const actSlides = !actsSection ? [] : visibleItems(content, 'activities', nowStamp).filter(item => entryHref(item) && slideOn(`s.${item.id}`)).map(item => serviceSlide(item, typeOf(content, item), featuredShape));
 
   if (meeting) meeting.el.id = 's2-meet';
   if (contact) contact.el.id = 's2-contact';
@@ -367,8 +375,8 @@ export function arrangeHome(flow, footer, { content, nowStamp, news }) {
   ];
 
   let sugg = null;
-  if (featured.length || serviceSlides.length) {
-    sugg = suggestions(featured, serviceSlides, servicesSection, chips);
+  if (featured.length || serviceSlides.length || actSlides.length || anyChosen()) {
+    sugg = suggestions(featured, serviceSlides, servicesSection, chips, actSlides, actsSection || {});
     // the bottom bar's icon for it: the admin's choice for the section, else the first featured link's own icon
     tabIcon(sugg, (flow.find(f => f.kind === 'featured') || {}).section?.icon || ((content.featured || [])[0] || {}).icon);
     out.push(sugg);
@@ -450,7 +458,7 @@ export function startHome(main) {
   // «خبزنا اليومي»: its slide where the admin put it (after the church's), only while the section is open (bread/gate.js)
   // and its own section where «ترتيب الصفحة» put it (bread/home-slide.js), with or without the Suggestions
   const bread = import('./bread/home-slide.js').then(m => m.placeSlide(main, church)).catch(error => console.warn(error));
-  if (sugg) Promise.allSettled([church, bread]).then(() => { if (sugg.isConnected) turnSlides(sugg); });
+  if (sugg) Promise.allSettled([church, bread]).then(() => { if (!sugg.isConnected) return; if (settleSlides(main)) turnSlides(sugg); else clearInterval(slideTimer); });
   else clearInterval(slideTimer);
 
   // «خبزنا اليومي»: its card beside the greeting, unless the admin turned it off (bread/gate.js, bread.card)

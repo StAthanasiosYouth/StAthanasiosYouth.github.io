@@ -1,0 +1,75 @@
+<script>
+/*
+ * «الرئيسية» while the admin works on the Android app (A.place in AdminScript.html; owner, 2026-12-29). One panel and one
+ * content for the site and the app: what is written for the site is what the app shows, so there is nothing to save here:
+ *
+ *   the app's screen: the draft as the app draws it (AdminPreview.html A.appScreen, AdminPreviewApp.html)
+ *   what runs the app from this panel, each with the way to its own place
+ *   the version given out last (worker/src/app/android.js, GET /v1/app/latest)
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+
+  // what the app takes from each place: [area, tab, icon, name, what it changes in the app]
+  var RUNS = [
+    ['content', 'meetings', 'megaphone', 'الاجتماعات والأخبار', 'أول الشاشة، وصفحة الأخبار، وعدّاد الاجتماع'],
+    ['page', 'layout', 'layers', 'ترتيب الصفحة', 'الأقسام الظاهرة في الرئيسية وترتيبها'],
+    ['pages', 'events', 'theatre', 'الفعاليات والحجز', 'صفحة الأحداث وحجز المكان'],
+    ['comps', 'comps', 'trophy', 'المسابقات', 'الأسئلة والمواعيد والنتايج'],
+    ['bread', '', 'bread', 'خبزنا اليومي', 'كلمة اليوم والمناسبات والويدجت'],
+    ['media', '', 'photos', 'الأفلام والصور', 'فيلم «حكاية أب» والبرومو بتاعه'],
+    ['content', 'push', 'bell', 'إشعارات الموبايل', 'بترن على التطبيق وهو مقفول'],
+    ['ordis', '', 'sparkle', 'أورديس', 'نفس المخ بيرد في الموقع والتطبيق']
+  ];
+
+  function W() { return window.AdminWorker && window.AdminWorker.available() ? window.AdminWorker : null; }
+
+  function card(iconName, title, hint, body, cls) {
+    return el('section', { class: 'card p8-card' + (cls ? ' ' + cls : '') },
+      el('div', { class: 'p8-card__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(iconName)),
+        el('div', { class: 'p8-card__titles' }, el('h2', { class: 'card__title', text: title }), hint ? el('p', { class: 'card__hint', text: hint }) : null)),
+      body);
+  }
+
+  function places() {
+    var there = A.visibleAreas().map(function (a) { return a.key; });
+    return el('div', { class: 'app8-places' }, RUNS.filter(function (p) { return there.indexOf(p[0]) >= 0; }).map(function (p) {
+      return el('button', { class: 'app8-place', type: 'button', onclick: function () { if (p[1]) A.go(p[0], p[1]); else A.go(p[0]); } },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(p[2])),
+        el('span', { class: 'app8-place__text' }, el('b', { text: p[3] }), el('small', { text: p[4] })),
+        icon('arrow'));
+    }));
+  }
+
+  function version() {
+    var said = el('p', { class: 'card__hint', role: 'status', text: 'بنشوف آخر نسخة…' });
+    var body = el('div', { class: 'app8-version' }, said);
+    if (!W()) { said.textContent = 'رقم النسخة بيظهر من لوحة التحكم الرسمية.'; return body; }
+    W().call('GET', '/v1/app/latest', undefined, { quiet: true }).then(function (v) {
+      if (!v || !v.code) { said.textContent = 'التطبيق لسه ما نزلش للناس. أول نسخة هتنزل هتظهر هنا.'; return; }
+      A.fill(body,
+        el('p', { class: 'app8-version__name' }, el('b', { class: 'ltr', text: v.name }), A.chip(v.kind === 'big' ? 'نسخة جديدة' : 'تحديث صغير', 'ok')),
+        el('ul', { class: 'app8-news' }, (v.news || []).map(function (n) { return el('li', { text: n }); })));
+    }).catch(function (error) {
+      // the address comes with the app itself: not there = nothing was given out yet
+      said.textContent = error && error.code === 'notfound' ? 'التطبيق لسه ما نزلش للناس. أول نسخة هتنزل هتظهر هنا.' : 'مقدرناش نجيب رقم النسخة دلوقتي.';
+    });
+    return body;
+  }
+
+  A.appHome = function () {
+    return el('div', { class: 'app8' },
+      card('mobile', 'شكل التطبيق دلوقتي', 'نفس محتوى الموقع بالمسودة اللي عندك. للفرجة: دوس على خبر أو على موضوع الاجتماع تفتح صفحته.', A.appScreen(), 'app8-look'),
+      el('div', { class: 'app8-side' },
+        card('layers', 'بتغيّر التطبيق منين؟', 'المحتوى واحد: أي تعديل بيظهر في التطبيق والموقع مع بعض بعد النشر.', places()),
+        card('download', 'آخر نسخة نزلت للناس', null, version())));
+  };
+
+})();
+</script>

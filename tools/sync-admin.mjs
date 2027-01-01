@@ -28,6 +28,7 @@ if (missing.length || extra.length) {
 
 // admin-only interface icons (same 24px line style)
 const ADMIN_EXTRA = {
+  mobile: '<path class="duo" d="M9 3h6a2.2 2.2 0 0 1 2.2 2.2v13.6A2.2 2.2 0 0 1 15 21H9a2.2 2.2 0 0 1-2.2-2.2V5.2A2.2 2.2 0 0 1 9 3Z"/><path d="M10.8 18h2.4"/>',
   'chevron-up': '<path d="m6 15 6-6 6 6"/>',
   gear: '<circle class="duo" cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 6.5l2.6 1.5M17.2 16l2.6 1.5M4.2 17.5l2.6-1.5M17.2 8l2.6-1.5"/><circle cx="12" cy="12" r="6.5"/>',
   edit: '<path class="duo" d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',

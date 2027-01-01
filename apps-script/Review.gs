@@ -287,6 +287,22 @@ function describeChanges(previous, next, now, info) {
     }
   }
 
+  // «السبيشال» on the site and in the app, the cards the site fills itself, and the app's own home
+  if (!same(previous.slides || [], next.slides || [])) {
+    add('page', 'change', next.slides ? 'كروت السبيشال في الموقع اتغيرت' : 'السبيشال في الموقع رجع لترتيبه الأصلي');
+  }
+  if (!same(previous.appSlides || [], next.appSlides || [])) {
+    add('page', 'change', next.appSlides ? 'كروت السبيشال في التطبيق اتغيرت' : 'السبيشال في التطبيق رجع لترتيبه الأصلي');
+  }
+  OWN_CARDS.forEach(function (k) {
+    if (!same((previous.cards || {})[k] || null, (next.cards || {})[k] || null)) {
+      add('page', 'change', 'صورة أو كلام كارت «' + builtinSection_(k).title + '» اتغير');
+    }
+  });
+  if (next.layout && !same(previous.appLayout || [], next.appLayout || [])) {
+    add('page', 'change', next.appLayout ? 'ترتيب الرئيسية في تطبيق الأندرويد اتغير' : 'تطبيق الأندرويد رجع يمشي على ترتيب الموقع');
+  }
+
   // types go public with their first item: only edits to them are news
   diffById_(previous.types || [], next.types || [], function (t) { return t.key; }, {
     added: function () {},

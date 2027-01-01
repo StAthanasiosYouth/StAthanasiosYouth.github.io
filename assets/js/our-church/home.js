@@ -7,6 +7,8 @@
  */
 import { churchState } from './state.js';
 import { cleanOccasions, nextDate } from '../bread/occasions.js';
+import { ownWords } from '../bread/home-slide.js';
+import { ownSlide, slideOn, cardOf } from '../slide.js';
 
 const ROOT = new URL('../../../', import.meta.url).href;
 const PAGE = ROOT + 'our-church/';
@@ -56,36 +58,12 @@ export async function placeChurch(main) {
 
   /* 1. the first slide: the whole cover */
   const track = main.querySelector('.s2-sugg__track');
-  const model = track && (track.querySelector('.featured.has-banner') || track.firstElementChild);
-  if (model) {
-    const s = model.cloneNode(true);
-    s.classList.add('has-banner', 'p7-slide');
-    s.classList.remove('is-cur');
-    s.dataset.kind = 'church';
-    const tag = s.querySelector('.s2-slide__tag'); if (tag) tag.innerHTML = CH + 'كنيستنا';
-    const ban = s.querySelector('.section-banner');
-    if (ban) {
-      ban.style.setProperty('--banner-ar', '1.7778');
-      ban.querySelectorAll('img').forEach(i => { i.src = MED + 'cover-church-1280.webp'; i.alt = 'تاريخ وحكاية كنيستنا'; ['srcset', 'data-srcset', 'sizes'].forEach(a => i.removeAttribute(a)); });
-    }
-    s.querySelectorAll('picture source').forEach(x => x.remove());
-    const a = s.querySelector('.featured__title a');
-    if (a) { a.textContent = 'تاريخ وحكاية كنيستنا'; a.href = PAGE; a.removeAttribute('target'); a.removeAttribute('rel'); }
-    let t = s.querySelector('.featured__text');
-    if (!t) { t = document.createElement('p'); t.className = 'featured__text'; s.querySelector('.featured__title')?.after(t); }
-    t.textContent = 'تاريخ من الإيمان... ومسيرة من المحبة';
-    s.querySelectorAll('.featured__meta, .featured__tags').forEach(x => x.remove());
-    const cta = s.querySelector('.featured__cta');
-    if (cta) { if (cta.tagName === 'A') cta.href = PAGE; if (cta.firstChild) cta.firstChild.textContent = 'ادخل كنيستنا'; }
-    const art = s.querySelector('.featured__art'); if (art) art.innerHTML = CH;
-    track.prepend(s);
-    const dots = main.querySelector('.s2-sugg__dots');
-    if (dots && dots.firstElementChild) {
-      dots.prepend(dots.firstElementChild.cloneNode(true));
-      const n = dots.children.length;
-      [...dots.children].forEach((d, i) => { d.className = i ? '' : 'on'; d.setAttribute('aria-label', `شريحة ${i + 1} من ${n}`); });
-      dots.hidden = n < 2;
-    }
+  if (track && slideOn('church') !== false) {
+    const tag = document.createElement('span');
+    tag.className = 's2-slide__tag'; tag.setAttribute('aria-hidden', 'true'); tag.innerHTML = CH + 'كنيستنا';
+    const art = document.createRange().createContextualFragment(CH);
+    track.prepend(ownSlide({ key: 'church', cls: 'p7-slide', title: 'تاريخ وحكاية كنيستنا', text: 'تاريخ من الإيمان... ومسيرة من المحبة', cta: 'ادخل كنيستنا', href: PAGE,
+      img: MED + 'cover-church-1280.webp', alt: 'تاريخ وحكاية كنيستنا', art, tag }));
   }
 
   /* 2. the quick link, first */
@@ -117,6 +95,7 @@ export async function placeChurch(main) {
         <div class="p7c__go"><a class="p7c__btn" href="${PAGE}">ادخل كنيستنا ←</a>${line ? `<span class="p7c__next">${line}</span>` : ''}</div>
       </div></div>`;
   // where «ترتيب الصفحة» put it; content older than that section: under «خدماتنا», as before; switched off there: none
+  ownWords(sec, cardOf('church'));
   const slot = main.querySelector('[data-slot="church"]');
   const known = (main.dataset.homeKeys || '').split(' ').includes('church');
   if (slot) slot.replaceWith(sec);

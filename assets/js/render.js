@@ -26,6 +26,7 @@ import { hasScene } from './xp.js';
 import { play } from './sound.js';
 import { pageUrl } from './share.js';
 import { arrangeHome, startHome } from './home.js';
+import { setSlides } from './slide.js';
 
 
 /* =========================================================
@@ -254,7 +255,7 @@ function announcementWidget(announcement) {
 
 function featuredWidget(link) {
 
-  return h('article', { class: 'widget featured', 'data-area': 'featured' },
+  return h('article', { class: 'widget featured', 'data-area': 'featured', 'data-key': `l.${link.id}` },
     h('div', { class: 'featured__art', 'aria-hidden': 'true' }, iconNode(link.icon)),
     h('div', { class: 'featured__body' },
       h('h2', { class: 'featured__title' },
@@ -995,6 +996,8 @@ export function renderPage(content, clock, actions, { animate = false } = {}) {
   // «خبزنا اليومي» / «حول كنيستنا» (owner 2026-12-03): every key the admin's order knows (shown now or not) and the ones
   // switched off; the two modules use it to tell «not here now» from content older than them (their old places)
   main.dataset.homeKeys = [...pageLayout(content).map(s => s.key), ...(Array.isArray(content.homeOff) ? content.homeOff : [])].join(' ');
+
+  setSlides(content);
 
   const banner = parts.pinned ? bannerWidget(parts.pinned) : parts.announcement ? announcementWidget(parts.announcement) : null;
   const gamesLayout = parts.sections.find(s => s.key === 'games') || {};

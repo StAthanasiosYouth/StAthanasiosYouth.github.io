@@ -117,7 +117,7 @@
   /* still on screen? (the sheet may have closed or moved on to the review) */
   function open() {
 
-    return !!(view && view.frame.isConnected);
+    return !!(view && !view.alone && view.frame.isConnected);
 
   }
 
@@ -273,6 +273,32 @@
 
   }
 
+  /* the app's own screen by itself (AdminApp.html): the same draft and the same drawing, with no sheet and no site beside it */
+  A.appScreen = function () {
+
+    var app = el('div', { class: 'appv', role: 'group', 'aria-label': 'شكل التطبيق' });
+    var holder = el('div', { class: 'preview-holder' }, app);
+    var stage = el('div', { class: 'preview-stage' }, holder);
+    var status = el('p', { class: 'preview-status', role: 'status' });
+    var was = view && view.alone ? view : {};
+
+    view = { alone: true, frame: el('iframe', { hidden: true }), app: app, appTools: el('div'), screen: was.screen || 'home', light: was.light || false, item: was.item || null, data: was.data || null, lastResult: was.lastResult, holder: holder, stage: stage, status: status, device: 'app', at: '' };
+
+    var tools = el('div', { class: 'preview-tools' },
+      segmented('شكل التطبيق', [{ value: '', label: 'غامق' }, { value: 'light', label: 'فاتح' }], view.light ? 'light' : '', function (value) { view.light = value === 'light'; drawApp(); }),
+      segmented('وقت المعاينة', timeOptions(), '', function (value) { view.at = value; load(); }));
+
+    // it is measured once it is on the page
+    var mine = view;
+    requestAnimationFrame(function () { if (view === mine) { fit(); drawApp(); load(); } });
+
+    var box = el('div', { class: 'app8-screen' }, tools, status, stage);
+    // «معاينة» opened over it and closed: the first touch here takes the drawing back
+    box.addEventListener('click', function () { view = mine; }, true);
+    return box;
+
+  };
+
   A.openPreview = function () {
 
     var base = siteBase();
@@ -290,7 +316,7 @@
 
     var custom = el('input', { class: 'input preview-when', type: 'datetime-local', 'aria-label': 'تاريخ ووقت المعاينة (بتوقيت مصر)' });
 
-    view = { frame: frame, app: app, screen: 'home', light: false, item: null, data: null, holder: holder, stage: stage, status: status, device: matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone', at: '', ready: false };
+    view = { frame: frame, app: app, screen: 'home', light: false, item: null, data: null, holder: holder, stage: stage, status: status, device: A.place === 'android' ? 'app' : matchMedia('(min-width: 900px)').matches ? 'desktop' : 'phone', at: '', ready: false };
 
     var devices = segmented('حجم الشاشة', [
       { value: 'phone', label: DEVICES.phone.label, icon: 'phone' },

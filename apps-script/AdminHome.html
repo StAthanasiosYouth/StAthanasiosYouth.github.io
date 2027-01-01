@@ -516,7 +516,7 @@
     var words = {
       error: ['يوجد خطأ يمنع النشر', 'صلّح ' + (s.errors.length === 1 ? 'الخطأ' : 'الأخطاء') + ' الأول، وبعدين انشر', 'danger', 'alert'],
       dirty: ['في تغييرات مستنية النشر', 'الزوار لسه شايفين النسخة القديمة لحد ما تنشر', 'warn', 'send'],
-      clean: ['الموقع متحدث', 'كل اللي في المسودة ظاهر على الموقع', 'ok', 'check']
+      clean: A.place === 'site' ? ['الموقع متحدث', 'كل اللي في المسودة ظاهر على الموقع', 'ok', 'check'] : ['التطبيق والموقع متحدثين', 'كل اللي في المسودة ظاهر في الاتنين', 'ok', 'check']
     }[state];
     var lastAt = el('b', { text: s.publishedAt ? A.formatIso(s.publishedAt) : '…' });
     var lastBy = el('b', { text: '—' });
@@ -628,8 +628,17 @@
     var waiting = A.waitingNow ? A.waitingNow() : [];
     // an admin without the content (denied.png: a bookings servant) gets the cards of their own areas only
     var content = A.allowed('content');
+    if (content && A.place !== 'site') {
+      return el('div', { class: 'home8' },
+        hero8(waiting, content),
+        A.placePicker(),
+        A.criticalBanner ? A.criticalBanner() : null,
+        site8(),
+        A.appHome());
+    }
     return el('div', { class: 'home8' },
       hero8(content ? waiting : [], content),
+      content ? A.placePicker() : null,
       content ? kpis8() : null,
       el('div', { class: 'grid home8__cols' },
         el('div', { class: 'grid home8__main' },

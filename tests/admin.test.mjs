@@ -169,7 +169,7 @@ test('sections: add, guard against deleting a used section, reorder', () => {
   order = state.draft.sections.sort((a, b) => a.order - b.order).map(s => s.key);
   // a move writes the rows of «خبزنا اليومي» (65) and «حول كنيستنا» (75), the built-ins the site fills (owner 2026-12-03)
   assert.ok(['bread', 'church'].every(k => order.includes(k)));
-  assert.deepEqual(order.filter(k => k !== 'bread' && k !== 'church').slice(7, 10), ['social', 'events', 'links']);
+  assert.deepEqual(order.filter(k => !['bread', 'church'].includes(k)).slice(7, 10), ['social', 'events', 'links']);
   // built-in sections can be hidden, not deleted
   assert.throws(() => gs.apiDeleteSection('meeting'), /مينفعش يتمسح/);
   state = plain(gs.apiSetSectionEnabled('meeting', false));
@@ -193,6 +193,30 @@ test('«خبزنا اليومي» switched off before any move: its row is writt
   assert.equal(bread.enabled, false);
   assert.equal(bread.virtual, false);
   assert.deepEqual(plain(gs.apiPreview()).content.homeOff, ['bread']);
+});
+
+test('«السبيشال» and the phone app\'s own order: only when chosen, cleaned, and apart from the site\'s', () => {
+  const gs = configuredWorld().as(ADMIN).gs;
+  const draft = () => plain(gs.apiPreview()).content;
+  let c = draft();
+  for (const k of ['slides', 'appSlides', 'appLayout', 'cards']) assert.equal(c[k], undefined, k);
+  const before = c.layout.map(s => s.key);
+  gs.apiSaveSettings({ 'home.slides': 'church:1,bread:0,l.your-voice-matters:1,church:0,<b>:1,app:1,s.trip:1', 'app.slides': 'events:0,bread:1', 'app.layout': 'news:1,voice:0,nope:1' });
+  c = draft();
+  assert.deepEqual(c.slides, [{ key: 'church', on: true }, { key: 'bread', on: false }, { key: 'l.your-voice-matters', on: true }, { key: 's.trip', on: true }]);
+  assert.deepEqual(c.appSlides, [{ key: 'events', on: false }, { key: 'bread', on: true }]);
+  assert.deepEqual(c.appLayout, [{ key: 'news', on: true }, { key: 'voice', on: false }]);
+  assert.deepEqual(c.layout.map(s => s.key), before, 'the app\'s order leaves the site\'s alone');
+  gs.apiSaveSettings({ 'home.slides': '', 'app.slides': '', 'app.layout': '' });
+  assert.equal(draft().slides, undefined);
+});
+
+test('the cards the site fills itself: the admin\'s words go out, with their section off too', () => {
+  const gs = configuredWorld().as(ADMIN).gs;
+  gs.apiSaveSection({ key: 'bread', title: 'خبزنا', subtitle: 'كلمة كل يوم', enabled: false }, false);
+  assert.deepEqual(plain(gs.apiPreview()).content.cards, { bread: { title: 'خبزنا', text: 'كلمة كل يوم' } });
+  gs.apiSaveSection({ key: 'bread', title: 'خبزنا اليومي', subtitle: '', enabled: true }, false);
+  assert.equal(plain(gs.apiPreview()).content.cards, undefined);
 });
 
 test('contacts: phone validation and normalization', () => {

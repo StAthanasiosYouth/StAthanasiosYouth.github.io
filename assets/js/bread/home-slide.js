@@ -2,8 +2,8 @@
  * «خبزنا اليومي» — its slide among the home's Suggestions (owner 2026-12-03; preview docs/daily-bread/home-slide/, cover
  * A3: the two seals, their names in the logos' lettering, «كلمة تحيينا... وكنيسة تجمعنا»).
  *
- * Only while the section is open (BREAD_MODULE = 1), with or without a program. Where it stands is the admin's («خبزنا اليومي ← الإعدادات»), read with the
- * page's other switches from /v1/films/state (`bread.slide`): first of all, after the featured slides, last, or off.
+ * Only while the section is open (BREAD_MODULE = 1), with or without a program. Where it stands is the admin's («الصفحة ←
+ * ترتيب الصفحة», slide.js); until that was saved once, `bread.slide` of /v1/films/state: first, after the featured, last, off.
  * Unreachable → first. The words under the title: the slogan while a program runs; on a day with no program, the next
  * occasion of «مناسبات كنيستنا» within two weeks («نحب نفكّرك: …»), else the slogan again.
  * Called by assets/js/home.js startHome() after «حول كنيستنا» placed its own slide; the slides turn after both.
@@ -13,6 +13,8 @@ import { AR, cairoDay, programsOn, dayDiff } from './model.js';
 import { loadOccasions } from './api.js';
 import { upcoming } from './occasions.js';
 import { churchState } from '../our-church/state.js';
+import { h } from '../dom.js';
+import { ownSlide, slideOn, cardOf } from '../slide.js';
 
 const ROOT = new URL('../../../', import.meta.url).href;
 const PAGE = ROOT + 'daily-bread/';
@@ -42,15 +44,6 @@ export function placeIn(track, slide, where) {
   track.prepend(slide);
 }
 
-/* one dot per slide again, the first marked */
-function dots(main, n) {
-  const box = main.querySelector('.s2-sugg__dots');
-  if (!box || !box.firstElementChild) return;
-  while (box.children.length < n) box.append(box.firstElementChild.cloneNode(true));
-  [...box.children].forEach((d, i) => { d.className = i ? '' : 'on'; d.setAttribute('aria-label', `شريحة ${AR(i + 1)} من ${AR(n)}`); });
-  box.hidden = n < 2;
-}
-
 let styled = null;
 function styles() {
   // the section wears «حول كنيستنا»'s look (the two sit near each other on the page, owner: «متناسقة»)
@@ -78,6 +71,7 @@ async function placeSection(main, live, file, day) {
   const sec = document.createElement('section');
   sec.className = 'widget p7c br-sec'; sec.id = 'brs'; sec.setAttribute('aria-labelledby', 'brs-t');
   const line = slideText(live, file, day);
+  const mine = cardOf('bread');
   sec.innerHTML = `<div class="p7c__grid">
       <a class="p7c__art" href="${PAGE}" tabindex="-1" aria-hidden="true"><img src="${IMG}home-slide-1280.webp" alt="" loading="lazy"></a>
       <div class="p7c__w">
@@ -93,8 +87,17 @@ async function placeSection(main, live, file, day) {
         </ul>
         <div class="p7c__go"><a class="p7c__btn" href="${PAGE}">ادخل خبزنا اليومي ←</a>${line !== SLOGAN ? `<span class="p7c__next">${line.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])}</span>` : ''}</div>
       </div></div>`;
+  ownWords(sec, mine);
   if (slot) slot.replaceWith(sec);
   else services.before(sec);
+}
+
+/* the admin's own picture and words on a section of ours («خبزنا اليومي», «حول كنيستنا») */
+export function ownWords(sec, mine) {
+  const art = sec.querySelector('.p7c__art');
+  if (mine.image) { art.querySelector('img').src = new URL(mine.image.src, ROOT).href; art.style.aspectRatio = `${mine.image.w} / ${mine.image.h}`; }
+  if (mine.title) sec.querySelector('.p7c__t').textContent = mine.title;
+  if (mine.text) sec.querySelector('.p7c__s').textContent = mine.text;
 }
 
 /** the slide into the home page `main`, after `before` (the church's own slide) settles; quiet when closed or off */
@@ -104,7 +107,9 @@ export async function placeSlide(main, before = Promise.resolve()) {
   // closed: its card and menu link need a program); the Worker unreachable → what gate.js knows
   const open = st.bread ? true : st.offline ? gate.on : false;
   if (!open) return;
-  const where = (st.bread && st.bread.slide) || 'first';
+  // «السبيشال» in «ترتيب الصفحة» has the last word; before it was ever saved, the old setting of the section
+  const named = slideOn('bread');
+  const where = named === undefined ? (st.bread && st.bread.slide) || 'first' : named ? 'first' : 'off';
   const day = cairoDay();
   const { live } = gate.index ? programsOn(gate.index, day) : { live: null };
   const file = live ? null : await loadOccasions().catch(() => null);
@@ -113,40 +118,12 @@ export async function placeSlide(main, before = Promise.resolve()) {
   await placeSection(main, live, file, day);
   if (where === 'off' || main.querySelector('.br-slide')) return;
   const track = main.querySelector('.s2-sugg__track');
-  const model = track && (track.querySelector('.featured.has-banner:not(.p7-slide)') || track.firstElementChild);
-  if (!model) return;
+  if (!track) return;
 
-  const s = model.cloneNode(true);
-  s.classList.add('has-banner', 'br-slide');
-  s.classList.remove('is-cur', 'p7-slide');
-  s.dataset.kind = 'bread';
-  s.querySelector('.s2-slide__tag')?.remove();   // the cover carries the names; a tag would sit on its frame
-  const ban = s.querySelector('.section-banner');
-  if (ban) {
-    ban.style.setProperty('--banner-ar', '1.7778');
-    ban.querySelectorAll('img').forEach(i => {
-      i.src = IMG + 'home-slide-1280.webp';
-      i.srcset = `${IMG}home-slide-640.webp 640w, ${IMG}home-slide-1280.webp 1280w, ${IMG}home-slide-1600.webp 1600w`;
-      i.sizes = '(max-width: 760px) 100vw, 640px';
-      i.alt = 'خبزنا اليومي ومناسبات كنيستنا: كلمة تحيينا... وكنيسة تجمعنا';
-      i.removeAttribute('data-srcset');
-    });
-  }
-  s.querySelectorAll('picture source').forEach(x => x.remove());
-  const a = s.querySelector('.featured__title a');
-  if (a) { a.textContent = 'خبزنا اليومي'; a.href = PAGE; a.removeAttribute('target'); a.removeAttribute('rel'); }
-  let t = s.querySelector('.featured__text');
-  if (!t) { t = document.createElement('p'); t.className = 'featured__text'; s.querySelector('.featured__title')?.after(t); }
-  t.textContent = slideText(live, file, day);
-  s.querySelectorAll('.featured__meta, .featured__tags').forEach(x => x.remove());
-  const cta = s.querySelector('.featured__cta');
-  if (cta) {
-    if (cta.tagName === 'A') { cta.href = PAGE; cta.removeAttribute('target'); cta.removeAttribute('rel'); }
-    if (cta.firstChild) cta.firstChild.textContent = 'ادخل خبزنا اليومي';
-  }
-  const art = s.querySelector('.featured__art');
-  if (art) art.innerHTML = `<img class="br-slide__mark" src="${IMG}mark-128.webp" alt="" width="64" height="64">`;
+  // the cover carries the names; a tag would sit on its frame
+  const s = ownSlide({ key: 'bread', cls: 'br-slide', title: 'خبزنا اليومي', text: slideText(live, file, day), cta: 'ادخل خبزنا اليومي', href: PAGE,
+    img: IMG + 'home-slide-1280.webp', srcset: `${IMG}home-slide-640.webp 640w, ${IMG}home-slide-1280.webp 1280w, ${IMG}home-slide-1600.webp 1600w`,
+    alt: 'خبزنا اليومي ومناسبات كنيستنا: كلمة تحيينا... وكنيسة تجمعنا', art: h('img', { class: 'br-slide__mark', src: IMG + 'mark-128.webp', alt: '', width: 64, height: 64 }) });
 
   placeIn(track, s, where);
-  dots(main, track.children.length);
 }

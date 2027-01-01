@@ -162,6 +162,8 @@ function apiStateFor_(email, built, mode) {
     schema: { data: dataSchema_(), target: DATA_SCHEMA_VERSION },
     // every section in page order; virtual = not a Sheet row yet (before the upgrade)
     layout: adminLayout_(draft),
+    // the services and activities that open a page of their own (only those can be a card of «السبيشال»)
+    paged: ((built.content && built.content.activities) || []).filter(function (x) { return x.page || x.event; }).map(function (x) { return x.id; }),
     // the live meeting's stage as last set from here (live.json, Publish.gs)
     live: liveState_(),
     now: cairoNow_(),
@@ -1055,6 +1057,13 @@ function apiSaveSettings(values) {
       case 'announcement.expiresAt': {
         var date = dateInput_(value, true, 'تاريخ انتهاء الإعلان', problems);
         clean[key] = date;
+        return;
+      }
+
+      case 'home.slides':
+      case 'app.slides':
+      case 'app.layout': {
+        clean[key] = (key === 'app.layout' ? appLayout_ : slidesOrder_)(value).map(function (item) { return item.key + ':' + (item.on ? 1 : 0); }).join(',');
         return;
       }
 

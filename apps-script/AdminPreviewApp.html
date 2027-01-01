@@ -99,13 +99,27 @@
     all.forEach(function (s) { if (between(s.visibleFrom, s.visibleUntil)) out[s.key] = line(s.title); });
     return { on: out, known: all.map(function (s) { return s.key; }) };
   }
+  /* the admin's own order for the app (content.appLayout), else the site's */
+  function own_() { return list('appLayout').filter(function (s) { return ORDER.indexOf(s.key) >= 0; }); }
+  /* the cards of «السبيشال»: [[key, on by itself, node]] in the order of content.appSlides */
+  function slides(all) {
+    var chosen = list('appSlides'), at = function (k) { for (var i = 0; i < chosen.length; i++) if (chosen[i].key === k) return i; return -1; };
+    return all.map(function (x, i) { var n = at(x[0]); return { node: x[2], at: n < 0 ? chosen.length + i : n, on: n < 0 ? x[1] : chosen[n].on !== false }; })
+      .filter(function (x) { return x.on && x.node; }).sort(function (a, b) { return a.at - b.at; }).map(function (x) { return x.node; });
+  }
+  function card(k) { return (d.c.cards && d.c.cards[k]) || {}; }
   function name(key, otherwise) { var l = layout(); return (l && l.on[key]) || otherwise; }
   function order() {
-    var l = layout();
+    var l = layout(), mine = own_();
+    if (mine.length) {
+      var off = mine.filter(function (s) { return s.on === false; }).map(function (s) { return s.key; }), keys = mine.map(function (s) { return s.key; });
+      return keys.concat(ORDER.filter(function (k) { return keys.indexOf(k) < 0; }))
+        .filter(function (k) { return off.indexOf(k) < 0 && (!l || k === 'featured' || k in l.on || l.known.indexOf(k) < 0); });
+    }
     if (!l) return ORDER.slice();
     var shown = l.known.filter(function (k) { return k in l.on && ORDER.indexOf(k) >= 0; }), i = 0;
     return ORDER.map(function (k) { return k in l.on ? shown[i++] : k; })
-      .filter(function (k) { return k in l.on || l.known.indexOf(k) < 0; });
+      .filter(function (k) { return k === 'featured' || k in l.on || l.known.indexOf(k) < 0; });
   }
 
 
@@ -276,11 +290,26 @@
     return [title(name(key, otherwise)), el('div', { class: 'appv-side' }, el('div', { class: 'appv-panel appv-person' }, tile(sign), el('span', { class: 'appv-grow' }, el('small', { text: text }))))];
   }
 
+  /* a card of our own, with the admin's picture and words when there are (content.cards) */
+  function ours(k, src, text, cta) {
+    var c = card(k), p = shot(c.image);
+    return el('div', { class: 'appv-panel appv-card' }, p ? pic(p, 'appv-wide') : own(src, null, 'appv-wide'),
+      el('div', { class: 'appv-pad' }, el('b', { text: line(c.title) || text }), line(c.text) ? el('p', { class: 'appv-soft', text: line(c.text) }) : null, el('span', { class: 'appv-more', text: cta })));
+  }
+  function linkCard(l) {
+    var s = list('layout').filter(function (x) { return x.key === 'featured'; })[0], p = shot(s && s.banner);
+    return el('div', { class: 'appv-panel appv-card' }, /voice|صوتك/.test(l.id + l.title) ? own('assets/img/voice/banner-1600.webp', 1600 / 584, 'appv-wide') : p ? pic(p, 'appv-wide') : tile('link'),
+      el('div', { class: 'appv-pad' }, el('b', { text: line(l.title) }), line(l.subtitle) ? el('p', { class: 'appv-soft', text: line(l.subtitle) }) : null, el('span', { class: 'appv-more', text: line(l.cta) || 'افتح' })));
+  }
+
   var SECTIONS = {
     featured: function () {
-      var show = cards('services')[0], all = events().filter(function (e) { var p = shot(e.cover); return p && p.w / p.h > 1.2; }).slice(0, 2);
-      return [title(name('featured', 'مقترح ليك')), strip(all.map(eventCard).concat(show ? [service(show)] : [],
-        [el('div', { class: 'appv-panel appv-card' }, own('assets/img/bread/home-slide-1280.webp', null, 'appv-wide'), el('div', { class: 'appv-pad' }, el('b', { text: 'خبزنا اليومي' }), el('span', { class: 'appv-more', text: 'اقرا دلوقتي' })))]))];
+      var all = events().filter(function (e) { var p = shot(e.cover); return p && p.w / p.h > 1.2; }).slice(0, 2);
+      return [title(name('featured', '').replace(/^(الروابط المميزة)?$/, 'مقترح ليك')), strip(slides(all.map(function (e) { return ['events', true, eventCard(e)]; }).concat(
+        cards('services').filter(function (a) { return a.page && shot(a.image); }).map(function (a) { return ['s.' + a.id, true, service(a)]; }),
+        [['bread', true, ours('bread', 'assets/img/bread/home-slide-1280.webp', 'خبزنا اليومي', 'اقرا دلوقتي')], ['church', true, ours('church', 'assets/media/our-church/cover-church-1280.webp', 'تاريخ وحكاية كنيستنا', 'ادخل كنيستنا')]],
+        list('featured').map(function (l) { return ['l.' + l.id, !/voice|صوتك/.test(l.id + l.title), linkCard(l)]; }),
+        cards('activities').filter(function (a) { return (a.page || a.event) && shot(a.image); }).map(function (a) { return ['s.' + a.id, false, service(a)]; }))))];
     },
     voice: function () { return [title('صوتك يهمنا'), cover('assets/img/voice/banner-1600.webp', 1600 / 584, 'قول رأيك، اطلب حد يكلمك، أو اطلب صلاة', 'ابعت دلوقتي')]; },
     news: newsPanel,

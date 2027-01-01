@@ -410,13 +410,13 @@
     }
 
     var limits = A.state.meta.limits;
-    var title = A.counted('عنوان القسم', row.title, limits.sectionTitle, info.titleHint, { required: kind === 'links' });
-    var subtitle = A.counted('سطر تحت العنوان', row.subtitle, limits.subtitle, 'اختياري', {});
+    var title = A.counted('عنوان القسم', row.title, limits.sectionTitle, info.own ? 'لو غيّرته، هيظهر بدل «' + OWN[kind].title + '» على الكارت والقسم، في الموقع والتطبيق' : info.titleHint, { required: kind === 'links' });
+    var subtitle = A.counted('سطر تحت العنوان', row.subtitle, limits.subtitle, info.own ? 'سيبه فاضي للجملة الأصلية' : 'اختياري', {});
     var from = A.dateTimeInput(row.visibleFrom, { emptyText: 'يظهر على طول', presets: [A.PRESETS.now, A.PRESETS.thursday8, A.PRESETS.friday] });
     var until = A.dateTimeInput(row.visibleUntil, { emptyText: 'مبيختفيش لوحده', presets: [A.PRESETS.sunday10] });
     var enabled = A.switchInput('القسم ظاهر', isNew ? true : bool(row.enabled));
     // every kind of section can have a banner (no exceptions)
-    var banner = A.imagePicker(row.banner || '', { label: 'بانر القسم (اختياري)', hint: info.bannerHint || 'بيظهر فوق القسم في الموقع، بعرض القسم' });
+    var banner = A.imagePicker(row.banner || '', { label: info.own ? 'صورة الكارت' : 'بانر القسم (اختياري)', hint: info.own ? 'بتظهر في السبيشال وفي القسم، في الموقع والتطبيق. الأحسن بالعرض ١٦:٩ (مثلاً ١٩٢٠×١٠٨٠). لو شلتها بترجع الصورة الأصلية' : info.bannerHint || 'بيظهر فوق القسم في الموقع، بعرض القسم' });
     var theme = A.themePicker(row.theme || '');
     // «شكل الخلفية»: the cards' background in this section, any kind of section
     var surface = A.choices(A.uid('surface'), SURFACES, row.surface || '');
@@ -457,13 +457,14 @@
       el('div', { class: 'form' },
         isNew || kind === 'links' ? A.field('مفتاح القسم', key, isNew ? 'بالإنجليزي الصغير ومن غير مسافات، مثلاً events. مش هيظهر للناس' : 'المفتاح مبيتغيرش بعد الإضافة') : null,
         title.node,
-        info.publicTitle ? subtitle.node : null,
+        info.publicTitle || info.own ? subtitle.node : null,
         el('div', { class: 'form-group' },
           el('p', { class: 'section-label', text: 'الشكل' }),
           info.publicTitle ? A.field('لون القسم', theme.node, 'بيغيّر لمسة اللون والإضاءة بتاعة القسم بس') : null,
+          info.own && !row.banner ? el('figure', { class: 'p8-ownpic' }, el('img', { src: ownPicture(OWN[kind].img), alt: '' }), el('figcaption', { text: 'الصورة اللي ظاهرة دلوقتي' })) : null,
           banner.node,
-          A.field('شكل الخلفية', surface.node, 'خلفية الكروت اللي في القسم ده. «تلقائي» = زي ما الموقع شايف أحسن'),
-          A.field('على الموبايل', surfaceMobile.node, 'لو عايز شكل تاني على الموبايل بس'),
+          info.own ? null : A.field('شكل الخلفية', surface.node, 'خلفية الكروت اللي في القسم ده. «تلقائي» = زي ما الموقع شايف أحسن'),
+          info.own ? null : A.field('على الموبايل', surfaceMobile.node, 'لو عايز شكل تاني على الموبايل بس'),
           A.field('أيقونة القسم في شريط الموبايل', tabIcon.node, 'الأيقونة اللي بتظهر للقسم في الشريط اللي تحت على الموبايل وفي «المزيد». «تلقائي» = أيقونة الموقع العادية للقسم')
         ),
         el('div', { class: 'form-group' },
@@ -512,8 +513,8 @@
     support: { label: 'الدعم الفني', icon: 'info', bannerHint: 'بيظهر فوق الدعم الفني' },
     share: { label: 'شارك الصفحة', icon: 'share', bannerHint: 'بيظهر فوق «شارك الصفحة»' },
     // owner 2026-12-03: the two sections the site fills itself, each while its own switch is on («خبزنا اليومي ← الإعدادات»)
-    bread: { label: 'خبزنا اليومي', icon: 'book', bannerHint: 'القسم بيظهر بغلافه هو، طول ما «خبزنا اليومي» مفتوح' },
-    church: { label: 'حول كنيستنا', icon: 'church', bannerHint: 'القسم بيظهر بغلافه هو، طول ما «حول كنيستنا» مفتوحة' }
+    bread: { label: 'خبزنا اليومي', icon: 'book', own: true },
+    church: { label: 'حول كنيستنا', icon: 'church', own: true }
   };
 
   A.KIND_INFO = KIND_INFO;
@@ -557,6 +558,8 @@
      ظاهر · بميعاد · مخفي, «الميعاد» (the section's editor) and its switch. What visitors see now: data-live. */
   A.views.layout = function () {
 
+    if (A.place !== 'site') return [slidesCard(), appOrderCard()];
+
     var layout = A.state.layout || [];
     var upgraded = A.state.schema.data >= A.state.schema.target;
     var out = [];
@@ -564,6 +567,8 @@
     if (!upgraded) {
       out.push(A.upgradeNotice());
     }
+
+    out.push(slidesCard());
 
     var list = el('ol', { class: 'p8-list layout-list p8-layout' }, layout.map(function (s, index) { return layoutItem(s, index, layout.length, upgraded); }));
     layoutDrag(list, layout);
@@ -577,21 +582,210 @@
         el('div', { class: 'p8-card__acts' },
           el('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: function () { editSection(null); } }, icon('plus'), 'قسم روابط جديد'))),
       list,
-      el('p', { class: 'p8-foot', text: 'الأقسام والترتيب بيبانوا في الموقع بعد «راجع وانشر»؛ المواعيد بتوقيت مصر.' })));
+      el('p', { class: 'p8-foot', text: 'الترتيب ده للموقع لوحده، وبيبان بعد «راجع وانشر»؛ المواعيد بتوقيت مصر. ترتيب التطبيق: اختار «تطبيق الأندرويد» من فوق.' })));
 
     return out;
 
   };
 
+  function saveOne(values, said) {
+    return A.call('apiSaveSettings', values).then(function (state) { A.applyState(state); A.toast(said); })
+      .catch(function (error) { A.fail(error); A.render(); });
+  }
+
+  /* «السبيشال»: the cards that turn by themselves on top of the home (owner, 2027-01-01). Which ones, and in what order;
+     the site's list (Settings home.slides) and the phone app's (app.slides) are apart, what is in a card is one. */
+  var OWN = {
+    bread: { title: 'خبزنا اليومي', img: 'assets/img/bread/home-slide-640.webp' },
+    church: { title: 'تاريخ وحكاية كنيستنا', img: 'assets/media/our-church/cover-church-1280.webp' }
+  };
+
+  A.ownCard = function (key) { return OWN[key] || null; };
+
+  function ownPicture(path) {
+    var url = (A.state.config && A.state.config.siteUrl) || '';
+    return (url ? url.replace(/\/?$/, '/') : '../') + path;
+  }
+
+  /* is a part of the site open at all («خبزنا اليومي ← الإعدادات»)? asked once; not known = said as open */
+  var opened = null;
+  function openParts() {
+    if (opened || !window.AdminWorker || !window.AdminWorker.available()) return opened || {};
+    opened = {};
+    window.AdminWorker.call('GET', '/v1/films/state', undefined, { quiet: true }).then(function (r) {
+      var st = (r && r.data) || r || {};
+      opened = { bread: !!st.bread, church: !!st.church, known: true, slide: st.bread && st.bread.slide };
+      if (A.area === 'page') A.render();
+    }).catch(function () {});
+    return opened;
+  }
+
+  function slideRows() {
+    var d = A.state.draft, app = A.place !== 'site', open = openParts(), paged = A.state.paged || [];
+    var at = function (key) { return (A.state.layout || []).filter(function (s) { return s.key === key; })[0]; };
+    var own = function (key) {
+      var s = at(key) || { key: key };
+      return { key: key, title: (s.title && s.title !== KIND_INFO[key].label ? s.title : OWN[key].title), what: open.known && open[key] === false ? 'القسم نفسه مقفول، فمش هيظهر دلوقتي' : 'كارت ثابت: غيّر صورته وكلامه من «تعديل»', image: s.banner || '', fixed: OWN[key].img,
+        edit: function () { editSection(at(key)); }, shut: open.known && open[key] === false };
+    };
+    var links = A.byOrder(d.links.filter(function (l) { return bool(l.featured) && bool(l.enabled); })).map(function (l) {
+      var banner = (at('featured') || {}).banner || '', voice = /voice|صوتك/.test(l.id + l.title);
+      return { key: 'l.' + l.id, title: l.title, what: 'رابط مميز', image: app && voice ? '' : banner, fixed: voice ? 'assets/img/voice/banner-1600.webp' : '', icon: l.icon || 'link', edit: function () { editLink(l); }, off: app && voice };
+    });
+    var cards = function (section, what, off) {
+      return A.byOrder((d.activities || []).filter(function (x) {
+        var type = (d.types || []).filter(function (y) { return y.key === x.type; })[0];
+        return paged.indexOf(x.id) !== -1 && type && type.section === section;
+      })).map(function (x) { return { key: 's.' + x.id, title: x.title, what: what, image: x.image || '', icon: 'calendar', off: off, edit: function () { A.editors.activities(x); } }; });
+    };
+    var services = cards('services', 'من «خدماتنا»', false), acts = cards('activities', 'من «الفعاليات»', true);
+    // the first order of each, as they show before anything is saved (slide.js, mobile/lib/screens/home.dart)
+    if (app) return [{ key: 'events', title: 'الفعاليات الجاية', what: 'أقرب فعاليتين، بتتغيّر لوحدها', icon: 'calendar' }].concat(services, [own('bread'), own('church')], links, acts);
+    var bread = own('bread'), was = open.slide || 'first', rest = [own('church')];
+    bread.off = was === 'off';
+    return was === 'last' ? rest.concat(links, services, acts, [bread]) : was === 'after' ? rest.concat(links, [bread], services, acts) : [bread].concat(rest, links, services, acts);
+  }
+
+  function slideThumb(r) {
+    var box = el('span', { class: 'p8-shot', 'aria-hidden': 'true' });
+    var none = function () { box.replaceChildren(icon(r.icon || 'photos')); };
+    var show = function (src) { box.replaceChildren(el('img', { src: src, alt: '', loading: 'lazy', onerror: none })); };
+    if (r.image) { none(); A.mediaPreview(r.image).then(function (src) { if (src) show(src); }).catch(function () {}); }
+    else if (r.fixed) show(ownPicture(r.fixed));
+    else none();
+    return box;
+  }
+
+  function slidesCard() {
+    var app = A.place !== 'site', name = app ? 'app.slides' : 'home.slides';
+    var all = slideRows(), saved = readOrder(name);
+    var find = function (key) { return all.filter(function (r) { return r.key === key; })[0]; };
+    var rows = saved.filter(function (s) { return find(s.key); }).map(function (s) { var r = find(s.key); r.on = s.on; return r; })
+      .concat(all.filter(function (r) { return !saved.some(function (s) { return s.key === r.key; }); }).map(function (r) { r.on = !r.off; return r; }));
+    rows.forEach(function (r) { r.media = slideThumb(r); r.small = r.what; });
+    var shown = rows.filter(function (r) { return r.on && !r.shut; }).length;
+    return orderCard({
+      name: name, cls: 'p8-layout--slides', icon: 'star', rows: rows, saved: saved.length,
+      title: app ? 'المميز في التطبيق (السبيشال)' : 'المميز اللي فوق (السبيشال)',
+      hint: (app ? 'كروت «مقترح ليك» في أول التطبيق.' : 'أول كروت في الصفحة، وبتتقلب لوحدها.') + ' شغّل اللي عايزه يظهر، واسحب للترتيب. ظاهر دلوقتي: ' + A.digits(shown) + '.',
+      reset: 'الترتيب الأصلي', first: 'على الترتيب الأصلي', resetSaid: 'السبيشال رجع للترتيب الأصلي',
+      foot: 'عايز تزوّد كارت؟ علّم أي رابط «مميز» من «الروابط»، أو اعمل صفحة في «خدماتنا»، وهيظهر هنا.' + (app ? '' : ' سبيشال التطبيق لوحده: اختار «تطبيق الأندرويد» من فوق.')
+    });
+  }
+
+  function readOrder(name) {
+    return String(A.setting(name) || '').split(',').filter(Boolean).map(function (part) { return { key: part.split(':')[0], on: part.split(':')[1] !== '0' }; });
+  }
+
+  /* «ترتيب الرئيسية في التطبيق»: the phone app's own order, kept apart from the site's (Settings app.layout; '' = as the
+     site). What a section holds is the same in both, so one that is off on the site has nothing to show here either. */
+  var APP_HOME = ['featured', 'voice', 'news', 'games', 'competitions', 'activities', 'bread', 'services', 'church', 'location', 'social', 'contacts', 'support', 'share'];   // Content.gs APP_HOME_SECTIONS
+
+  function appOrderCard() {
+    var site = A.state.layout || [];
+    var at = function (key) { return site.filter(function (s) { return s.key === key; })[0]; };
+    var saved = readOrder('app.layout');
+    var names = { voice: 'صوتك يهمنا', social: 'تابعنا', featured: 'السبيشال (مقترح ليك)', services: 'خدماتنا' };
+    var known = site.map(function (s) { return s.key; }).filter(function (k) { return APP_HOME.indexOf(k) !== -1; });
+    // as the app does it (Site.order): what the site's order does not know of stays where it was
+    var turn = 0;
+    var first = APP_HOME.map(function (k) { return known.indexOf(k) === -1 ? k : known[turn++]; });
+    var rows = saved.concat(first.filter(function (k) { return !saved.some(function (r) { return r.key === k; }); }).map(function (k) { return { key: k, on: true }; }));
+    rows.forEach(function (r) {
+      var s = at(r.key);
+      r.title = (r.key !== 'featured' && s && s.title !== s.key && s.title) || names[r.key] || r.key;
+      // «السبيشال» stands by itself: the site's «الروابط المميزة» switch only closes its links
+      r.shut = !!s && r.key !== 'featured' && !bool(s.enabled);
+      r.small = r.shut ? 'مخفي من ترتيب الموقع، فمفيش محتوى يظهر هنا' : r.on ? 'ظاهر في التطبيق' : 'مخفي من التطبيق بس';
+    });
+    return orderCard({
+      name: 'app.layout', cls: 'p8-layout--app', icon: 'mobile', rows: rows, saved: saved.length,
+      title: 'ترتيب الرئيسية في التطبيق',
+      hint: 'لتطبيق الأندرويد لوحده، ومش بيغيّر ترتيب الموقع. ميعاد الاجتماع والاختصارات ثابتين فوق.',
+      reset: 'زي الموقع', first: 'ماشي على ترتيب الموقع', resetSaid: 'التطبيق رجع يمشي على ترتيب الموقع',
+      foot: 'الترتيب بيبان في التطبيق بعد «راجع وانشر».'
+    });
+  }
+
+  /* one list kept as «key:1,key:0» in a setting: the grip (drag, or ↑ ↓), the number, a switch */
+  function orderCard(o) {
+
+    var rows = o.rows;
+    var save = function (next, said) {
+      var values = {};
+      values[o.name] = next.map(function (r) { return r.key + ':' + (r.on ? 1 : 0); }).join(',');
+      return saveOne(values, said);
+    };
+    var shift = function (from, to, focus) {
+      if (to < 0 || to >= rows.length || from === to) return;
+      var next = rows.slice();
+      next.splice(to, 0, next.splice(from, 1)[0]);
+      save(next, 'الترتيب اتحفظ — بيبان بعد «راجع وانشر»').then(function () {
+        var again = focus && document.querySelector('.' + o.cls + ' [data-key="' + focus + '"] .grip');
+        if (again) again.focus({ preventScroll: true });
+      });
+    };
+
+    var list = el('ol', { class: 'p8-list layout-list p8-layout ' + o.cls }, rows.map(function (r, index) {
+      var live = r.on && !r.shut;
+      var toggle = A.switchInput('ظاهر', r.on, function (checked) {
+        A.dirty = false;
+        save(rows.map(function (x) { return x === r ? { key: x.key, on: checked } : x; }), checked ? '«' + r.title + '» هيظهر بعد النشر' : '«' + r.title + '» هيختفي بعد النشر');
+      });
+      toggle.node.classList.add('p8-switch');
+      return el('li', { class: 'p8-item item' + (live ? '' : ' item--off'), 'data-key': r.key },
+        el('button', { class: 'grip', type: 'button', 'aria-label': 'رتّب «' + r.title + '» (الأسهم لفوق ولتحت)', onkeydown: function (e) {
+          if (e.key === 'ArrowUp') { e.preventDefault(); shift(index, index - 1, r.key); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); shift(index, index + 1, r.key); }
+        } }, icon('grip')),
+        el('span', { class: 'stage__n', 'aria-hidden': 'true', text: A.digits(index + 1) }),
+        r.media || null,
+        el('div', { class: 'p8-item__main' },
+          el('b', { class: 'p8-item__line' }, el('span', { class: 'item__title', text: r.title })),
+          el('small', { text: r.small })),
+        el('div', { class: 'p8-item__acts' },
+          el('span', { class: 'p8-tag chip--state' + (live ? ' p8-tag--ok' : ''), text: live ? 'ظاهر' : 'مخفي' }),
+          r.edit ? el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': 'تعديل ' + r.title, onclick: r.edit }, icon('edit'), 'تعديل') : null,
+          toggle.node));
+    }));
+    dragRows(list, function (key, to) { shift(rows.map(function (r) { return r.key; }).indexOf(key), to); });
+
+    return el('section', { class: 'card p8-card', 'data-card': o.name },
+      el('div', { class: 'p8-card__head' },
+        el('span', { class: 'chipico', 'aria-hidden': 'true' }, icon(o.icon)),
+        el('div', { class: 'p8-card__titles' },
+          el('h2', { class: 'card__title', text: o.title }),
+          el('p', { class: 'card__hint', text: o.hint })),
+        el('div', { class: 'p8-card__acts' },
+          o.saved ? el('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: function () { var v = {}; v[o.name] = ''; saveOne(v, o.resetSaid); } }, o.reset) : el('span', { class: 'p8-tag p8-tag--info', text: o.first }))),
+      list,
+      el('p', { class: 'p8-foot', text: o.foot }));
+  }
+
   /* a drop moves the section step by step (apiMoveSection), so the server keeps one rule for the order */
   function layoutDrag(list, layout) {
 
+    dragRows(list, function (key, now) {
+      var steps = now - layout.map(function (x) { return x.key; }).indexOf(key);
+      var dir = steps > 0 ? 1 : -1;
+      var chain = Promise.resolve();
+      for (var i = 0; i < Math.abs(steps); i++) chain = chain.then(function () { return A.call('apiMoveSection', key, dir); });
+      chain.then(function () { return A.call('apiState'); }).then(function (state) { A.applyState(state); A.toast('الترتيب اتحفظ — بيبان بعد «راجع وانشر»'); })
+        .catch(function (error) { A.fail(error); A.render(); });
+    });
+
+  }
+
+  /* drag by the grip; dropped(key, its new place) only when the place changed */
+  function dragRows(list, dropped) {
+
     var from = null;
+    var start = 0;
     list.addEventListener('pointerdown', function (e) {
       var grip = e.target.closest('.grip');
       if (grip && !grip.closest('.item').classList.contains('is-locked')) grip.closest('.item').draggable = true;
     });
-    list.addEventListener('dragstart', function (e) { from = e.target.closest('.item'); if (from) { from.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; } });
+    list.addEventListener('dragstart', function (e) { from = e.target.closest('.item'); if (from) { start = Array.prototype.indexOf.call(list.children, from); from.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; } });
     list.addEventListener('dragover', function (e) {
       var over = e.target.closest('.item');
       if (!from || !over || over === from) return;
@@ -605,16 +799,8 @@
       moved.classList.remove('is-drag');
       moved.draggable = false;
       from = null;
-      var key = moved.dataset.key;
-      var before = layout.map(function (x) { return x.key; }).indexOf(key);
       var now = Array.prototype.indexOf.call(list.children, moved);
-      var steps = now - before;
-      if (!steps) return;
-      var dir = steps > 0 ? 1 : -1;
-      var chain = Promise.resolve();
-      for (var i = 0; i < Math.abs(steps); i++) chain = chain.then(function () { return A.call('apiMoveSection', key, dir); });
-      chain.then(function () { return A.call('apiState'); }).then(function (state) { A.applyState(state); A.toast('الترتيب اتحفظ — بيبان بعد «راجع وانشر»'); })
-        .catch(function (error) { A.fail(error); A.render(); });
+      if (now !== start) dropped(moved.dataset.key, now);
     });
 
   }
@@ -665,10 +851,10 @@
       el('span', { class: 'stage__n', 'aria-hidden': 'true', text: A.digits(index + 1) }),
       el('div', { class: 'p8-item__main' },
         el('b', { class: 'p8-item__line' }, el('span', { class: 'item__title', text: s.title || info.label })),
-        el('small', { text: when + (s.kind === 'links' ? ' · ' + s.key : '') })),
+        el('small', { text: when + (s.kind === 'links' ? ' · ' + s.key : s.kind === 'featured' ? ' · كروتها في السبيشال فوق' : '') })),
       el('div', { class: 'p8-item__acts' },
         state,
-        locked ? null : el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': 'تعديل ' + s.title, onclick: function () { editSection(s); } }, icon('clock'), 'الميعاد'),
+        locked ? null : el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': 'تعديل ' + s.title, onclick: function () { editSection(s); } }, icon(info.own ? 'edit' : 'clock'), info.own ? 'تعديل' : 'الميعاد'),
         more,
         toggle.node));
 
