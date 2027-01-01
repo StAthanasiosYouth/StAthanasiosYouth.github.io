@@ -478,6 +478,8 @@ html { background: #1a1150; }
 .hc-next .hc-next__t { position: absolute; left: calc(var(--u) * -10); bottom: calc(var(--u) * 1); height: calc(var(--u) * 93); width: auto; }
 .hc-next .qz-stage * { animation: none !important; }
 .hc-next .qz-stage { top: calc(var(--u) * 7); }
+/* the copy of the projector stays in sight while the host goes down the players */
+@media (min-width: 900px) { .gm-body--host[data-step="run"] .hc__main { position: sticky; top: 12px; align-self: start; } }
 .hc-right { display: flex; align-items: center; gap: 14px; }
 .hc-right img { width: 78px; height: auto; flex: none; }
 .hc-right p { display: grid; }
