@@ -127,7 +127,7 @@ for (const dev of ['d', 'm']) test(`${dev}: the admin's «الدردشات»: th
     .bind(at, who, who.startsWith('a:') ? who.slice(2) : null, '/points/', said, reply, rude).run();
   await s.env.DB.prepare('DELETE FROM ordis_talk').run();
   await put(now - 26 * 3600e3, 'v:12ab34cd', 'الاجتماع الجاي إمتى؟', 'يوم الأحد 8 بالليل ⛪');
-  await put(now - 60e3, 'v:12ab34cd', 'إنت غبي', 'براحة عليا 😅 روح ⟦/points/|نقاطي⟧', 1);
+  await put(now - 60e3, 'v:12ab34cd', 'إنت غبي', 'براحة عليا 😅 هتلاقيها في «نقاطي» ⟦/points/|نقاطي⟧ على طول', 1);
   await put(now - 30e3, 'v:99ff', 'معايا كام نقطة؟', 'ادخل حسابك الأول');
   const a = await s.adminPage(dev);
   await a.waitForFunction(() => A.AREAS.some(x => x.key === 'ordis'));
@@ -140,7 +140,12 @@ for (const dev of ['d', 'm']) test(`${dev}: the admin's «الدردشات»: th
   await a.waitForSelector('#sheet[open] .ordis-talk__turn');
   await sleep(700);
   assert.equal((await a.$$('#sheet .ordis-talk__day')).length, 2);
-  assert.match(await a.$eval('#sheet .ordis-talk', n => n.textContent), /«نقاطي»/);
+  // the button's name is not run into the words: it stands under them, once
+  const replies = await a.$$eval('#sheet .ordis-talk__reply', l => l.map(n => n.textContent));
+  assert.equal(replies[1], 'براحة عليا 😅 هتلاقيها في «نقاطي» على طول');
+  assert.deepEqual(await a.$$eval('#sheet .ordis-talk__link', l => l.map(n => n.textContent)), ['نقاطي']);
+  assert.match(await a.$eval('#sheet .ordis-talk__page', n => n.textContent), /كان في: نقاطي/);
+  assert.ok(await a.$eval('#sheet .ordis-talk', n => n.scrollWidth <= n.clientWidth + 1));
   await shot(a, `admin-talk-${dev}`);
   const press = text => a.evaluate(t => { [...document.querySelectorAll('dialog[open] button')].reverse().find(b => b.textContent.trim() === t).click(); }, text);
   await press('امسح الشات ده');

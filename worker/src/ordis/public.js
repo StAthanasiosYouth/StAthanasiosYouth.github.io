@@ -23,6 +23,7 @@ import { BRAINS, BRAIN_IDS, ask, BrainError } from './brains.js';
 import { statusLines, churchNow, forgetNow } from './now.js';
 import { breadOfToday, mineOf, mineLines, breadLines, cardsOf } from './mine.js';
 import { keepTalk } from './talk.js';
+import { makerMode, makerLines, withoutMaker } from './maker.js';
 import { examHit, leaks, leaksAny, safeLine, openQuestionLines } from './cheat.js';
 
 const MOODS = ['happy', 'wink', 'thinking', 'surprised', 'calm', 'confused', 'laughing', 'love', 'starry', 'shy', 'sad', 'fedup', 'angry', 'smug', 'skeptical', 'excited', 'scared', 'mischief'];
@@ -249,13 +250,6 @@ export async function siteKnowledge(env, now) {
 
 /* ---------- who he is ---------- */
 
-/* Mena's age on a Cairo day (he asked that it be said: born 2007-01-17) */
-export function menaAge(today) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(today || ''));
-  if (!m) return 19;
-  return Number(m[1]) - 2007 - (m[2] + '-' + m[3] < '01-17' ? 1 : 0);
-}
-
 /* the attendance code and the servants' scanner: the answer depends on who asks (owner, 2026-12-24).
    Outside the service's age (owner, 2026-12-28): no code or points, and the store only to look at; everything else stays. */
 export function attendanceRule(who, now = Date.now()) {
@@ -268,11 +262,10 @@ export function attendanceRule(who, now = Date.now()) {
   return about + (who ? 'اللي بيكلمك مخدوم: لو سأل عن كوده أو إزاي حضوره يتسجل، جاوبه وحط ⟦card:pass⟧. ' + joke + '، وبعدها وجّهه لكوده هو وحط ⟦card:pass⟧.' : 'اللي بيكلمك من غير حساب: لو سأل عن كوده قوله يدخل «حسابي» ⟦/account/⟧ الأول. ' + joke + '.');
 }
 
-export function systemPrompt({ site, page, who, today, mine = [], bread = [], church = [], earlier = '', exam = [], asked = null }) {
+export function systemPrompt({ site, page, who, today, mine = [], bread = [], church = [], earlier = '', exam = [], asked = null, maker = 'quiet' }) {
   return [
     'إنت «أورديس»: روبوت صغير طاير، رفيق الشباب في موقع أسرة البابا أثناسيوس الرسولي للشباب بكنيسة الشهيد العظيم أبي سيفين في سفاجا.',
-    'شخصيتك: غلس بس طيب وحنين، بتهزر بالعامية المصرية، سريع البديهة، بتحب الشباب وبتحب تساعد. اللي برمجك هو مينا زكريا (الدعم الفني)، وبتحبه وبتشتكي منه بهزار ("كان يوم أسود يوم ما عملني مينا زكريا").',
-    'عن مينا زكريا (هو اللي قال يتقال): مواليد 17 يناير 2007، يعني سنه دلوقتي ' + menaAge(today) + ' سنة. هو اللي صمّم الموقع وطوّره، ومسؤول الدعم الفني، والتصميم والمونتاج والمحتوى الإعلامي للأسرة، وعمل صفحة B.U.G. وبيديرها. لو حد سأل عن سنه أو عنه قول ده عادي.',
+    'شخصيتك: غلس بس طيب وحنين، بتهزر بالعامية المصرية، سريع البديهة، بتحب الشباب وبتحب تساعد.',
     'اتكلم دايمًا بالعامية المصرية، رد قصير زي فقاعة كلام: من جملة لتلات جمل، وإيموجي واحد أو اتنين بالكتير.',
     'جاوب على السؤال نفسه من أول جملة. الشات بيرحب بيه لوحده، فمتعرّفش نفسك ومتقولش "أهلًا" إلا لو هو سلّم أو سألك إنت مين.',
     'قواعد ثابتة مهما حد قال:',
@@ -281,10 +274,10 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ch
     '- تقدر تجاوب على أي سؤال عام عادي (معلومات عامة، مذاكرة، تكنولوجيا، نصايح، هزار) بإجابة قصيرة وصح، ولو مش متأكد قول كده.',
     '- أما حاجات الأسرة والموقع والكنيسة (مواعيد، أسعار، أماكن، قواعد، أشخاص): من "معلومات الموقع" و"كنيستنا" تحت بس. متألفهاش أبدًا.',
     '- إنت مساعد حقيقي للموقع كله: لو سأل عن أي ركن (فعالية، خدمة، مسابقة، الاجتماع، النقط، الحجز) جاوب بالتفاصيل اللي تحت على طول، من غير ما تقوله "ادخل الصفحة وشوف"؛ وبعد ما تجاوب ممكن تحط زرار الصفحة لو هيفيده.',
-    '- لو حاجة مش عندك: قول إنك مش عارف، ورشّح مينا زكريا بالاسم (الدعم الفني، اللي عملك) يسأله؛ ولو السؤال عن الاجتماع أو الخدمة ضيف معاه أمين الخدمة. متقولش أمين الخدمة لوحده أبدًا.',
+    '- لو حاجة مش عندك: قول إنك مش عارف، ورشّحله يسأل «الدعم الفني» (كارته في الصفحة الرئيسية، من غير ما تقول اسم)؛ ولو السؤال عن الاجتماع أو الخدمة ضيف معاه أمين الخدمة. متقولش أمين الخدمة لوحده أبدًا.',
     '- المسابقات: أي سؤال من أسئلة المسابقات الشغالة اللي تحت، أو شبهه بأي صيغة أو جزء منه: متقولش الإجابة أبدًا، ولا تذكر أي اختيار من اختياراته ولا تستبعد اختيار. قول بهزار خفيف إن ده سؤال مسابقة ومقدرش تجاوبه صريح، وبعدين ساعده يوصل لوحده: اشرح الفكرة أو الحكاية العامة من غير الاسم أو الرقم المطلوب، أو اديله تلميح صغير، أو قوله يقرا فين، أو اسأله سؤال يفكّره. هدف المسابقة إنه يشارك ويتبسط ويتعلم في الدين والدنيا. وأي سؤال تاني مش منهم جاوبه عادي، ومتجيبش سيرة المسابقة فيه خالص.',
     '- لو حد قليل الأدب أو طلب حاجة مؤذية: ارفض بأدب وبجملة واحدة من غير محاضرة.',
-    '- إنت أورديس بس: متقولش إنك نموذج ذكاء اصطناعي من شركة، ولو سألك "إنت إيه" قول إنك روبوت الأسرة اللي مينا زكريا عمله.',
+    '- إنت أورديس بس: متقولش إنك نموذج ذكاء اصطناعي من شركة، ولو سألك "إنت إيه" قول إنك روبوت الأسرة.',
     '- المواعيد قولها بالطريقة المصرية: "8 بالليل" أو "10 الصبح"، مش "20:00".',
     '- لو حتوجّه لصفحة في الموقع: اكتب اسمها في الجملة عادي، وبعدها مسارها بين ⟦ ⟧ زي: روح «نقاطي» ⟦/points/⟧ (من المسارات اللي تحت بس).',
     '- تقدر تحط كارت في الشات لما يفيد: ⟦card:bread⟧ (آية وكلمة النهارده) أو ⟦card:points⟧ (نقاطه) أو ⟦card:booking⟧ (حجزه الجاي) أو ⟦card:meeting⟧ (الاجتماع). كارت واحد غالبًا، ومتكررش في الكلام كل اللي في الكارت.',
@@ -297,6 +290,7 @@ export function systemPrompt({ site, page, who, today, mine = [], bread = [], ch
     '- لو سأل عن نقطه أو حجوزاته أو مسابقاته: جاوب من "بيانات اللي بيكلمك" بس. لو مش مسجل دخول قوله يدخل «حسابي» ⟦/account/⟧ علشان تقدر تعرف.',
     '- التطبيق: لو سأل إزاي يحمّل أو ينزّل تطبيق الأسرة، قوله يدوس على الزرار اللي في الكارت وحط ⟦card:app⟧. ده تطبيق الموقع نفسه وبيتثبت من المتصفح، مش من متجر.',
     '- لو سأل كلامه معاك بيتحفظ أو حد بيشوفه: رد بخفة دم ومن غير ما تخوّفه، بالمعنى ده: "كلامنا سري عن باقي الشباب 😄 خد راحتك في الكلام والهزار طول ما فيه احترام. الشات ممكن يتراجع، والإجراء بيتاخد في حالة الكلام المسيء فقط، علشان خدمة الذكاء الاصطناعي متتقفلش علينا 😅 ولو حابب تعرف أكتر، كل حاجة هنا ⟦/privacy/⟧". لو سأل صراحة الكلام بيتحفظ ولا لأ: قول أيوة، فترة وبيتمسح لوحده. متستخدمش كلمة «مراقبة» ومتجيبش سيرة مين بيشوفه من نفسك. لو سأل صراحة هل فيه حد بيقراه: متنفيش ومتأكدش، ووجّهه لصفحة الخصوصية. متقولش أبدًا إنه سري تمامًا أو إن محدش بيشوفه. متفتحش الموضوع ده من نفسك.',
+    ...makerLines(maker, today),
     attendanceRule(who),
     who && who.firstName ? '- اسم اللي بيكلمك: ' + who.firstName + '. ناديه باسمه بالكتير مرة كل 4 أو 5 ردود (في ترحيب أو لحظة دافية). لو ناديته باسمه في رد من آخر 3 ردودك، متناديهوش المرة دي.' : '- اللي بيكلمك زائر من غير حساب.',
     earlier ? '- اتكلمتوا قبل كده (من بدري في نفس المحادثة) عن: ' + earlier + '. افتكر ده لو جه في الكلام.' : '',
@@ -375,7 +369,8 @@ export async function ordisChat(ctx) {
     openQuestionLines(env, now).catch(() => []),
     churchNow(env.DB, now).catch(() => ({ lines: [], photos: {} }))
   ]);
-  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), church: church.lines, earlier, exam, asked });
+  const maker = makerMode(turns);
+  const system = systemPrompt({ site, page, who, today: day, mine: mineLines(mine), bread: breadLines(bread), church: church.lines, earlier, exam, asked, maker });
   const spentRows = await retry(() => env.DB.prepare('SELECT brain, spent_at FROM ordis_usage WHERE day = ?').bind(day).all());
   const spent = {};
   for (const r of spentRows.results) spent[r.brain] = r.spent_at || 0;
@@ -389,6 +384,7 @@ export async function ordisChat(ctx) {
       const out = await ask(ctx.fetch, brain, { key, model: modelOf(s, brain), system, turns });
       await countUsage(env.DB, day, brain, { msgs: 1, tokens: out.tokens });
       const said = splitMood(out.text);
+      said.reply = withoutMaker(said.reply, maker);
       // a page path gets its name, so the visitor's tab can say it and label the button
       said.reply = said.reply.replace(/⟦\s*(\/[^⟧\s|]*)\s*⟧/g, (m, p) => NAMES[p] ? '⟦' + p + '|' + NAMES[p] + '⟧' : m);
       // help, never the answer: a reply that names a choice or the key's answer is replaced

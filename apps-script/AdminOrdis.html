@@ -98,7 +98,23 @@
   }
   function msgs(x) { return x === 1 ? 'رسالة واحدة' : x === 2 ? 'رسالتين' : n(x) + (x <= 10 ? ' رسايل' : ' رسالة'); }
   function labelOf(p) { return p.accountId ? (p.name || 'حساب اتمسح') : 'زائر ' + String(p.who).slice(-4).toUpperCase(); }
-  function plain(text) { return String(text || '').replace(/⟦[^⟧|]*(?:\|([^⟧]*))?⟧/g, function (m, name) { return name ? '«' + name + '»' : ''; }).trim(); }
+  /* the site's pages by name, for «كان في» and for a button whose name was not kept */
+  var PAGES = { '/': 'الصفحة الرئيسية', '/index.html': 'الصفحة الرئيسية', '/account/': 'حسابي', '/points/': 'نقاطي', '/competitions/': 'المسابقات', '/news/': 'الأخبار', '/daily-bread/': 'خبزنا اليومي',
+    '/our-church/': 'حكاية كنيستنا', '/your-voice-matters/': 'صوتك يهمنا', '/black-theatre/': 'المسرح الأسود', '/silenttheatre/': 'المسرح الصامت', '/about/': 'عن الأسرة', '/about-site/': 'عن الموقع',
+    '/privacy/': 'سياسة الخصوصية', '/terms/': 'الشروط' };
+  function pageName(path) {
+    var p = String(path || '/').split('#')[0];
+    return PAGES[p] || (/^\/competition\//.test(p) ? 'صفحة مسابقة' : /^\/events\//.test(p) ? 'صفحة فعالية' : p);
+  }
+  /* his reply as the person saw it: the words, and apart from them the page buttons that came under them (chat.js ordisLine) */
+  function replyParts(text) {
+    var links = [], seen = {};
+    var words = String(text || '').replace(/⟦\s*(\/[^⟧|\s]*)\s*(?:\|\s*([^⟧]*))?⟧/g, function (m, path, name) {
+      if (!seen[path] && links.length < 2) { seen[path] = true; links.push((name || '').trim() || pageName(path)); }
+      return '';
+    }).replace(/⟦[^⟧]*⟧/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([.,،؛!؟])/g, '$1').trim();
+    return { words: words, links: links };
+  }
 
   function loadTalks(before) {
     return api('GET', '/talks?rude=' + (T.rude ? 1 : 0) + (before ? '&before=' + before : '')).then(function (d) {
@@ -116,15 +132,22 @@
   }
   var OURS = 'بيتمسح من عندك بس، ومش بيرجع. الشات اللي على جهاز الشخص مش بيتأثر.';
 
-  function talkLines(lines) {
-    var box = el('div', { class: 'ordis-talk' }), day = '';
+  /* the talk as a chat: each side under its own name, his buttons apart from his words, the page once when it changes */
+  function talkLines(lines, label) {
+    var box = el('div', { class: 'ordis-talk' }), day = '', page = null;
     lines.forEach(function (x) {
       var d = dayOf(x.at);
-      if (d !== day) { day = d; box.append(el('h3', { class: 'ordis-talk__day', text: d })); }
+      if (d !== day) { day = d; page = null; box.append(el('h3', { class: 'ordis-talk__day' }, el('span', { text: d }))); }
+      if (x.page !== page) { page = x.page; box.append(el('p', { class: 'ordis-talk__page' }, 'كان في: ', el('bdi', { text: pageName(page) }))); }
+      var r = replyParts(x.reply);
       box.append(el('div', { class: 'ordis-talk__turn' },
-        el('p', { class: 'ordis-talk__said' + (x.rude ? ' is-rude' : ''), dir: 'auto', text: x.said }),
-        el('p', { class: 'ordis-talk__reply', dir: 'auto', text: plain(x.reply) || 'أورديس مردش (النصيب المجاني كان خلصان).' }),
-        el('small', {}, hour(x.at) + ' · ', el('bdi', { dir: 'ltr', text: x.page }), x.rude ? ' · فيها كلمة مش كويسة' : '')));
+        el('div', { class: 'ordis-talk__msg ordis-talk__msg--said' + (x.rude ? ' is-rude' : '') },
+          el('div', { class: 'ordis-talk__who' }, el('span', { class: 'ordis-talk__ava', 'aria-hidden': 'true' }, icon('user')), el('b', {}, el('bdi', { text: label })), el('small', { text: hour(x.at) }), x.rude ? A.chip('كلام مش كويس', 'danger') : null),
+          el('p', { class: 'ordis-talk__said', dir: 'auto', text: x.said })),
+        el('div', { class: 'ordis-talk__msg ordis-talk__msg--reply' },
+          el('div', { class: 'ordis-talk__who' }, el('span', { class: 'ordis-talk__ava', 'aria-hidden': 'true' }, icon('sparkle')), el('b', { text: 'أورديس' })),
+          x.reply ? (r.words ? el('p', { class: 'ordis-talk__reply', dir: 'auto', text: r.words }) : null) : el('p', { class: 'ordis-talk__reply is-none', text: 'مردش (النصيب المجاني كان خلصان).' }),
+          r.links.length ? el('div', { class: 'ordis-talk__links' }, el('small', { text: r.links.length > 1 ? 'وحطّله زراير:' : 'وحطّله زرار:' }), r.links.map(function (name) { return el('span', { class: 'ordis-talk__link' }, icon('link'), name); })) : null)));
     });
     return box;
   }
@@ -142,7 +165,7 @@
             });
           } }) : null),
         d.more ? el('p', { class: 'note', text: 'الشات طويل: ظاهر آخر ٥٠٠ رسالة.' }) : null,
-        d.lines.length ? talkLines(d.lines) : el('p', { class: 'note', text: 'مفيش كلام محفوظ ليه مع أورديس (المدة: ' + keepText(d.keepHours) + ').' })
+        d.lines.length ? talkLines(d.lines, label) : el('p', { class: 'note', text: 'مفيش كلام محفوظ ليه مع أورديس (المدة: ' + keepText(d.keepHours) + ').' })
       ].filter(Boolean));
     });
   };

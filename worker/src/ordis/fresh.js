@@ -7,7 +7,7 @@
  *   GET /v1/ordis/lines      → { day, lines }   public; empty while the brain is off.
  *   Admin (admin.js): today's lines, drop one, write new ones now.
  *
- * Safety: every line is checked here before it is kept: short, no digits (no invented dates or numbers), no links,
+ * Safety: every line is checked here before it is kept: short, no digits (no invented dates or numbers), no links, no one's name,
  * no sacred words (he never jokes about sacred things, so a fun bubble never names them), no requests for data.
  * One message of the day's free share a day (two at most with a retry).
  */
@@ -26,17 +26,16 @@ const WHAT = {
   points: 'نقاطك في صفحة النقط', bookings: 'حجوزاتك', activities: 'أنشطة الأسرة', idle: 'وهو قاعد فاضي مستني حد يدوس عليه', tap: 'لما حد يدوس عليه'
 };
 const SACRED = /الله|ربنا|(^|\s)رب(\s|$)|يسوع|المسيح|العدرا|العذراء|مريم|قديس|القديس|الشهيد|أبي سيفين|ابو سيفين|صلا|صلّ|إنجيل|الكتاب المقدس|آية|قداس|تناول|صليب|الروح القدس|البابا|أبونا|الأنبا|ملاك|شيطان|جهنم|الجنة|كنيس/;
-const BAD = /https?:|www\.|\.com|@|⟦|⟧|[0-9٠-٩]|رقم|تليفون|موبايل|باسورد|كلمة السر|عنوان|إيميل|ايميل/i;
+const BAD = /مينا(?!ء)|https?:|www\.|\.com|@|⟦|⟧|[0-9٠-٩]|رقم|تليفون|موبايل|باسورد|كلمة السر|عنوان|إيميل|ايميل/i;
 
 export function freshPrompt(site, today) {
   return [
     'إنت «أورديس»: روبوت صغير طاير في موقع أسرة البابا أثناسيوس الرسولي للشباب في سفاجا. شخصيتك غلسة وطيبة وبتهزر بالعامية المصرية، فضولي وبتعلّق على كل حاجة.',
-    'اللي برمجك هو مينا زكريا (الدعم الفني)، وبتحبه وبتشتكي منه بهزار.',
     'اكتب جمل جديدة النهارده (' + today + ') هتظهر في فقاعة فوق راسك لما الزائر يقف عند جزء من الصفحة.',
     'قواعد صارمة لكل جملة:',
     '- عامية مصرية، قصيرة جدًا (من ٣ لـ ١٢ كلمة)، فيها هزار وروح، وفي آخرها إيموجي واحد بيعبّر عن إحساسك (😤 😩 🥺 😭 💛 🤩 😳 😱 😏 🤨 🎉 😈 😂 😎).',
     '- ممنوع تمامًا أي كلمة عن ربنا أو الدين أو الكنيسة أو القديسين أو الصلاة أو الآيات: الفقاعات دي للهزار بس.',
-    '- ممنوع أي رقم أو ميعاد أو تاريخ أو سعر أو اسم شخص غير مينا. متألفش معلومات.',
+    '- ممنوع أي رقم أو ميعاد أو تاريخ أو سعر أو اسم أي شخص، ومتجيبش سيرة اللي برمجك. متألفش معلومات.',
     '- ممنوع تطلب أي بيانات من حد، وممنوع أي لينك.',
     '- متكررش نفس الفكرة، وكل جملة لوحدها مفهومة.',
     'الأجزاء (المفتاح: الجزء):',

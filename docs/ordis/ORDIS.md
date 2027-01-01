@@ -128,6 +128,12 @@ Revert the commit that added `assets/ordis/`. Without `assets/ordis/load.js` the
   choice), and he answers truthfully when asked: never keep talks without them, and no line in the chat may say the
   opposite (`worker/test/ordis.test.mjs` checks). The nightly
   backup leaves the table out; Cloudflare's own D1 Time Travel can still restore its last days.
+- **His maker, in measure (2027-01-01):** `worker/src/ordis/maker.js`. He named him in half his replies, which read as
+  self-praise. The brain now gets the name only when asked about him, when teased, or as one small joke in a long talk;
+  never praise; «الدعم الفني» is who to ask. A quiet reply that names him anyway loses that sentence. Bubbles outside
+  the chat: once a visit at most (`lines.js` `pick`), and the day's fresh lines name nobody. V=41.
+- **The talk in the admin reads as a chat (2027-01-01):** each side under its name, page buttons under the words
+  (not run into them), the page by name and only when it changes (`AdminOrdis.html` `talkLines`).
 - **He says what is not there (2026-12-29):** `worker/src/ordis/now.js` tells him in words that no competition is
   open, no event is up, the next topic isn't set, or «خبزنا اليومي» is closed (an empty list used to be left out, and
   he guessed). It also gives the next meeting's date, the saint of the day with the picture (else the next one), the

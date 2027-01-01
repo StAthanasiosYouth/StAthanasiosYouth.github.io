@@ -29,6 +29,7 @@ export const DAILY = {
 
 const OPENAI_URL = { groq: 'https://api.groq.com/openai/v1/chat/completions', openrouter: 'https://openrouter.ai/api/v1/chat/completions' };
 const GEMINI_URL = m => 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent';
+const OPENROUTER_SPARE = ['nvidia/nemotron-3.5-lightning:free', 'z-ai/glm-5.3:free'];      // free only, always
 const TIMEOUT_MS = 25_000;
 
 export class BrainError extends Error {
@@ -67,7 +68,14 @@ export async function ask(fetch, brain, { key, model, system, turns, max = 1024 
         max_tokens: max,
         temperature: 0.9
       };
-      if (/gpt-oss/.test(model)) { if (brain === 'openrouter') body.reasoning = { effort: 'low' }; else body.reasoning_effort = 'low'; }
+      if (brain === 'openrouter') {
+        // its free models think first, and the thinking counts in max_tokens: with 1024 the reply came back empty
+        // (every one of its tries in December 2026). Little thinking, room for it, and another free model if one is gone.
+        body.reasoning = { effort: 'low' };
+        body.max_tokens = max + 2000;
+        body.models = [model, ...OPENROUTER_SPARE.filter(m => m !== model)];
+        delete body.model;
+      } else if (/gpt-oss/.test(model)) body.reasoning_effort = 'low';
       res = await fetch(OPENAI_URL[brain], {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
