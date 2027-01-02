@@ -22,10 +22,11 @@ END:DAYLIGHT
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:weekly-meeting@st-athanasius-safaga
-DTSTAMP:20270102T022720Z
+DTSTAMP:20270102T172809Z
 DTSTART;TZID=Africa/Cairo:20270103T200000
 DURATION:PT120M
 RRULE:FREQ=WEEKLY;BYDAY=SU
+EXDATE;TZID=Africa/Cairo:20270103T200000
 SUMMARY:اجتماع الشباب — أسرة البابا أثناسيو
  س لخدمة شعب كنيستها الحبيبة في سفاجا
 DESCRIPTION:أسرة البابا أثناسيوس لخدمة شعب كني
