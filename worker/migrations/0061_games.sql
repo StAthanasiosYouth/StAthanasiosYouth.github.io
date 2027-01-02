@@ -36,7 +36,8 @@ CREATE TABLE game_hosts (
   locked_ms INTEGER NOT NULL DEFAULT 0,
   last_ms INTEGER,
   created_ms INTEGER NOT NULL,
-  created_by TEXT
+  created_by TEXT,
+  participant_id TEXT UNIQUE              -- a servant's own account on the site (participants.is_servant): no username or password here, and the name is read from there
 );
 CREATE TABLE game_host_sessions (
   token_hash TEXT PRIMARY KEY,

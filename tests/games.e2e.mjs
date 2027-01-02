@@ -58,7 +58,7 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await check(host, 'host-1-signin');
   await host.type('[name=username]', api.username);
   await host.type('[name=password]', api.password);
-  await press(host, 'ادخل');
+  await host.click('#gm button[type=submit]');
   await see(host, 'الألعاب الجاهزة');
   await check(host, 'host-2-library');
   await press(host, 'افتح');
@@ -131,6 +131,7 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await press(host, 'السؤال اللي بعده');
   await see(wall, 'البطريرك رقم كام');
   await host.waitForFunction(() => document.querySelector('.hc-bar').textContent.includes('اقفل التصويت'), { timeout: 8000 });
+  await sleep(800);
   await host.keyboard.press('PageDown');
   await see(wall, 'محدش جابها');
   await host.setViewport({ width: 390, height: 844 });
@@ -162,7 +163,7 @@ test('two screens: the console and the projector talk, the two swap; one screen:
     await page.reload();
     await see(page, 'إدارة الألعاب');
     await page.type('[name=username]', api.username); await page.type('[name=password]', api.password);
-    await press(page, 'ادخل');
+    await page.click('#gm button[type=submit]');
     await see(page, 'الألعاب الجاهزة');
 
     // a game without a projector: one screen, with what only the host may know beside each name
@@ -210,13 +211,49 @@ test('two screens: the console and the projector talk, the two swap; one screen:
 
     await wall.keyboard.press('PageDown');                                      // the remote, while the projector has the focus
     await see(wall, 'محدش جابها');
+    // the keys: the space bar goes straight on, P holds, the space bar closes the voting (from the projector too), Enter is the big button
+    const main = () => page.$eval('.hc-bar', n => n.textContent), until = w => page.waitForFunction(x => document.querySelector('.hc-bar').textContent.includes(x), { timeout: 9000 }, w);
+    await until('اعرض الترتيب'); await sleep(800); await check(page, 'host-12-keys');
+    await page.keyboard.press('Space'); await see(wall, 'هو البطريرك رقم كام');
+    assert.ok(!(await main()).includes('اعرض الترتيب'));
+    await until('اقفل التصويت'); await sleep(800);
+    await page.keyboard.press('KeyP'); await until('كمّل اللعبة'); await sleep(800);
+    await page.keyboard.press('Space'); await until('اقفل التصويت');
+    await page.keyboard.press('Space'); await sleep(300); assert.ok((await main()).includes('اقفل التصويت'), 'a press right after a change is not taken');
+    await sleep(700); await wall.keyboard.press('Space'); await until('اعرض الترتيب'); await sleep(800);
+    await page.keyboard.press('Enter'); await see(wall, 'النقط دلوقتي'); await sleep(800);
+    await page.keyboard.press('Space'); await see(wall, 'مجمع نيقية'); await until('اقفل التصويت'); await sleep(800);
+    await page.keyboard.press('Space'); await until('اعرض الفايزين'); await sleep(800);
     await press(page, 'بدّل الشاشتين');
     await see(wall, 'ليك إنت بس');
     await see(page, 'محدش جابها');
     await see(wall, 'شاشة المخدومين');
     assert.equal(await page.$('.hc'), null);
-    await press(wall, 'اعرض الترتيب');
-    await see(page, 'النقط دلوقتي');
+    await sleep(800); await wall.keyboard.press('Space');                         // the console is this window now
+    await see(page, 'وصلوا المينا'); await sleep(800);
+    await wall.keyboard.press('Space'); await wall.keyboard.press('Enter'); await sleep(600);
+    assert.ok((await wall.$eval('.hc-bar', n => n.textContent)).includes('خلّص اللعبة'), 'no key ends the game');
     assert.deepEqual(problems.filter(x => !/404|status of 4/.test(x)), []);
   } catch (e) { e.message += ' ' + problems.join(' · '); throw e; } finally { await two.close(); }
+});
+
+test('a signed-in member gets the code box at once; a servant chooses, and runs a game without another sign-in', async () => {
+  const signed = async (who, path) => {
+    const p = await (await browser.createBrowserContext()).newPage();
+    await p.setViewport(PHONE);
+    await p.evaluateOnNewDocument((url, v) => { localStorage.setItem('athanasios.book.api', url); localStorage.setItem('athanasios.account.v1', v); }, api.url.replace('127.0.0.1', 'localhost'), JSON.stringify({ token: api.tokens[who], email: who + '@example.com' }));
+    await p.goto(SITE + path);
+    return p;
+  };
+  const [m, s, no] = await Promise.all([signed('member', '/games/'), signed('servant', '/games/'), signed('member', '/games/host/')]);
+  await m.waitForSelector('[name=code]');
+  assert.ok(!(await m.$eval('#gm', n => n.textContent)).includes('خادم'));
+  await see(no, 'إدارة الألعاب للخدام بس');
+  await see(s, 'هتعمل إيه النهارده؟');
+  await check(s, 'servant-1-choose');
+  await press(s, 'ادخل بالكود'); await s.waitForSelector('[name=code]'); await sleep(500);
+  await check(s, 'servant-2-code');
+  await press(s, 'رجوع'); await see(s, 'هتعمل إيه النهارده؟');
+  await Promise.all([s.waitForNavigation(), s.click('a.gm-way')]);
+  await see(s, 'أهلًا أبانوب سمير'); await see(s, 'الألعاب الجاهزة');
 });

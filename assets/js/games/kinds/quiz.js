@@ -1,6 +1,7 @@
 /** «المنارة», the Quiz, drawn (worker/src/games/kinds/quiz.js): question · choices · who was right · every score now · the winners. */
 import { h } from '../../dom.js';
 import { ar, SIGNS, clock, button, count, playersText } from '../ui.js';
+import { keyed } from '../stage.js';
 import { shipArt, signArt, towerArt } from '../world.js';
 
 const num = n => ar(Number(n).toLocaleString('en-US').replace(/,/g, '٬'));
@@ -126,8 +127,8 @@ export default {
     const main = { ask: ['اقفل التصويت واظهر الإجابة', 'reveal'], shown: [last ? 'اعرض الفايزين' : 'اعرض الترتيب', 'next'], board: ['السؤال اللي بعده', 'next'], podium: ['خلّص اللعبة', 'next'] }[g.step];
     return {
       key: g.at + g.step,
-      main: main && { label: main[0], go: go(main[1]) },
-      more: g.step === 'read' || g.step === 'ask' ? [button('عدّي السؤال', '', go('skip'))] : g.step === 'shown' && !last ? [button('السؤال اللي بعده على طول', '', go('on'))] : [],
+      main: main && { label: main[0], go: go(main[1]), sure: g.step === 'podium' },
+      more: g.step === 'read' || g.step === 'ask' ? [button('عدّي السؤال', '', go('skip'), keyed('S', 'KeyS'))] : g.step === 'shown' && !last ? [button('السؤال اللي بعده على طول', '', go('on'), keyed('مسطرة', 'Space'))] : [],
       steps: { at: g.at, of: g.of, done: g.step === 'podium' },
       side: Object.fromEntries(g.board.map(b => [b.id, { place: b.place, score: num(b.score), gain: b.gain ? '+' + num(b.gain) : '', done: g.step === 'ask' && g.picked.includes(b.id) }])),
       notes: [

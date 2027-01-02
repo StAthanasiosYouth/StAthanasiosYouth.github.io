@@ -46,9 +46,10 @@ function gameRow(g) {
 }
 
 const hostRow = h => ({
-  id: h.id, username: h.username, name: h.name, active: !!h.active, scope: hostScope(h), expiresMs: h.expires_ms, lastMs: h.last_ms, locked: h.locked_ms > Date.now()
+  id: h.id, username: h.participant_id ? '' : h.username, name: h.person || h.name, account: !!h.participant_id, active: !!h.active, scope: hostScope(h), expiresMs: h.expires_ms, lastMs: h.last_ms, locked: h.locked_ms > Date.now()
 });
 
+const HOST = 'SELECT h.*, p.name AS person FROM game_hosts h LEFT JOIN participants p ON p.id = h.participant_id';
 const GAME = 'SELECT g.*, s.created_ms AS published_ms FROM games g LEFT JOIN game_snapshots s ON s.id = g.snapshot_id';
 
 async function gameOf(ctx) {
@@ -63,8 +64,8 @@ export async function adminGames(ctx) {
   const hosts = (await heldScope(ctx, 'games.hosts')) === 'all';
   const [games, people, sessions] = await retry(() => db.batch([
     db.prepare(GAME + ' ORDER BY g.updated_ms DESC LIMIT 300'),
-    db.prepare('SELECT * FROM game_hosts ORDER BY created_ms DESC LIMIT 200'),
-    db.prepare('SELECT s.*, h.name AS host_name FROM game_sessions s LEFT JOIN game_hosts h ON h.id = s.host_id ORDER BY s.created_ms DESC LIMIT 60')
+    db.prepare(HOST + ' ORDER BY h.created_ms DESC LIMIT 200'),
+    db.prepare('SELECT s.*, COALESCE(p.name, h.name) AS host_name FROM game_sessions s LEFT JOIN game_hosts h ON h.id = s.host_id LEFT JOIN participants p ON p.id = h.participant_id ORDER BY s.created_ms DESC LIMIT 60')
   ]));
   return {
     kinds: kindsFor(ctx.env).map(k => ({ kind: k.kind, label: k.label, teams: !!k.teams, phones: !!k.phones })),
@@ -167,7 +168,7 @@ function personName(v) {
 }
 
 async function hostOf(ctx) {
-  const h = await retry(() => ctx.env.DB.prepare('SELECT * FROM game_hosts WHERE id = ?').bind(ctx.params.id).first());
+  const h = await retry(() => ctx.env.DB.prepare(HOST + ' WHERE h.id = ?').bind(ctx.params.id).first());
   if (!h) throw new ApiError('not_found', 'host', { message: 'الحساب ده مش موجود.' });
   return h;
 }
@@ -191,13 +192,13 @@ export async function adminHostSave(ctx) {
   await gate(ctx, 'games.hosts', 30);
   const h = await hostOf(ctx), b = ctx.body;
   const has = k => Object.prototype.hasOwnProperty.call(b, k);
-  const name = has('name') ? personName(b.name) : h.name;
+  const name = has('name') && !h.participant_id ? personName(b.name) : h.name, shown = h.person || name;
   const active = has('active') ? (b.active ? 1 : 0) : h.active;
   const scope = has('scope') ? await scopeOf(ctx, b.scope) : h.scope;
   const expires = has('expiresMs') ? expiryOf(b.expiresMs) : h.expires_ms;
   await ctx.env.DB.batch([
     ctx.env.DB.prepare('UPDATE game_hosts SET name = ?, active = ?, scope = ?, expires_ms = ? WHERE id = ?').bind(name, active, scope, expires, h.id),
-    say(ctx, 'livegame.host.edit', h.id, name, active === h.active ? 'عدّل حساب Host «' + name + '»' : (active ? 'شغّل' : 'وقّف') + ' حساب Host «' + name + '»', 'important')
+    say(ctx, 'livegame.host.edit', h.id, shown, active === h.active ? 'عدّل حساب Host «' + shown + '»' : (active ? 'شغّل' : 'وقّف') + ' حساب Host «' + shown + '»', 'important')
   ]);
   if (h.active && !active) await dropHost(ctx.env, h.id);
   return { host: hostRow(await hostOf(ctx)) };
@@ -206,6 +207,7 @@ export async function adminHostSave(ctx) {
 export async function adminHostReset(ctx) {
   await gate(ctx, 'games.hosts', 30);
   const h = await hostOf(ctx);
+  if (h.participant_id) throw bad('الخادم ده بيدخل بحسابه في الموقع. الباسورد بيتغيّر من «حسابات الشباب».');
   const password = generatePassword();
   await ctx.env.DB.batch([
     ctx.env.DB.prepare('UPDATE game_hosts SET pw_hash = ?, fails = 0, locked_ms = 0 WHERE id = ?').bind(await passwordHash(ctx.env, password), h.id),

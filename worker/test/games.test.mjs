@@ -239,6 +239,46 @@ test('hosts: the password is shown once and kept as a hash; five wrong tries loc
   assert.equal((await w.host(token, '/library')).body.code, 'session');
 });
 
+test('a servant runs games with their own account: the mark is read every time, and taking it away closes their console', async () => {
+  const w = await world();
+  const r = await ready(w), db = w.h.db.raw;
+  const person = async (id, servant) => {
+    const token = 'as1.' + id.repeat(4);
+    db.prepare("INSERT INTO participants (id, name, name_norm, email, email_canon, email_source, phone, phone_norm, birth_date, status, pw_hash, pw_enc, pw_version, pw_issued_at, pw_issued_by, created_via, created_at, updated_at, is_servant) VALUES (?, ?, ?, ?, ?, 'registration', '01000000000', hex(randomblob(6)), '2008-01-01', 'active', 'x', 'x', 1, 0, 'x', 'registration', 0, 0, ?)").run(id, 'اسم ' + id, id, id + '@example.com', id + '@example.com', servant);
+    db.prepare("INSERT INTO account_sessions (id, participant_id, token_hash, pw_version, kind, created_at, last_seen, expires_at) VALUES (?, ?, ?, 1, 'device', 0, ?, ?)").run('ses-' + id, id, await sha256(token), Date.now(), Date.now() + 1e7);
+    return token;
+  };
+  const servant = await person('p-srvaaaaa', 1), member = await person('p-memaaaaa', 0);
+  assert.equal((await w.host(servant, '/library')).body.code, 'accounts_off', 'the accounts are off: no way in through them');
+  Object.assign(w.h.env, { PW_KEY: 'k', OTP_PEPPER: 'o' });
+  db.exec("UPDATE settings SET value = 'on' WHERE key = 'accounts_mode'");
+  assert.deepEqual([(await w.host(servant, '/me')).body.servant, (await w.host(member, '/me')).body.servant], [true, false]);
+  for (const [path, body] of [['/library'], ['/games/' + r.game.id], ['/sessions', { gameId: r.game.id }]]) assert.equal((await w.host(member, path, body)).body.code, 'denied');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM game_hosts').get().n, 1, 'a member leaves no row');
+  const L = (await w.host(servant, '/library')).body;
+  assert.deepEqual([L.host.name, L.host.account, L.games.length], ['اسم p-srvaaaaa', true, 1]);
+  await w.host(servant, '/library');
+  const row = (await w.admin('')).body.hosts.find(h => h.account);
+  assert.deepEqual([row.name, row.username], ['اسم p-srvaaaaa', '']);
+  assert.equal((await w.host('', '/signin', { username: 'account:p-srvaaaaa', password: '-' })).body.code, 'password');
+  assert.equal((await w.admin(`/hosts/${row.id}/reset`, {})).body.code, 'invalid');
+  const s = await session(w, { ...r, token: servant }), other = await session(w, r);
+  assert.equal((await w.host(servant, `/sessions/${other.id}/ticket`, { role: 'host' })).body.code, 'not_found', 'another host\'s session');
+  // the admin stops them, then lets them in again
+  await w.admin('/hosts/' + row.id, { active: false });
+  assert.equal((await w.host(servant, '/library')).body.code, 'denied');
+  assert.notEqual(s.console.readyState, 1);
+  await w.admin('/hosts/' + row.id, { active: true });
+  const again = await s.room.connect((await w.host(servant, `/sessions/${s.id}/ticket`, { role: 'host' })).body.token);
+  assert.equal(again.readyState, 1);
+  // no servant any more
+  assert.equal((await w.admin('/../participants/p-srvaaaaa/role', { servant: false })).status, 200);
+  assert.notEqual(again.readyState, 1);
+  assert.equal((await w.host(servant, '/library')).body.code, 'denied');
+  db.exec("UPDATE participants SET is_servant = 1 WHERE id = 'p-srvaaaaa'; UPDATE account_sessions SET revoked_at = 1 WHERE participant_id = 'p-srvaaaaa'");
+  assert.equal((await w.host(servant, '/library')).body.code, 'session', 'signed out of the site: out of the games');
+});
+
 test('a host is no admin, a player is no host: each token opens only its own doors', async () => {
   const w = await world();
   const r = await ready(w), s = await session(w, r), p = await s.player('مريم');

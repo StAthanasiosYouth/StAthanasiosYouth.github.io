@@ -79,6 +79,7 @@ test('a link\'s destination: own routes only, this tab, 30 minutes, once', () =>
   assert.equal(M.cleanRoute('#me/later/x'), '#me', 'a later section: the first page for now');
   assert.equal(M.cleanReturn('/competition/bible-quiz/'), '/competition/bible-quiz/');
   assert.equal(M.cleanReturn('/points/'), '/points/');
+  assert.deepEqual(['/games/', '/games/host/', '/games/screen/'].map(M.cleanReturn), ['/games/', '/games/host/', '']);
   assert.equal(M.cleanReturn('/events/alex-trip/'), '/events/alex-trip/');
   assert.equal(M.cleanReturn('/'), '/');
   assert.equal(M.cleanReturn('/black-theatre/'), '/black-theatre/');

@@ -24,6 +24,7 @@ import {
 import { generatePassword, passwordHash, passwordEncrypt, passwordDecrypt } from './secret.js';
 import { revokeAllStmt } from './session.js';
 import { removeAvatarByAdmin } from './avatar.js';
+import { dropServant } from '../games/access.js';
 
 const PID = /^p-[a-z2-7]{8}$/;
 const REASON_MAX = 300;
@@ -392,6 +393,7 @@ export async function adminParticipantRole(ctx) {
     auditStmt(db, { id: p.id, at: now, actor: ctx.actor.email, action: 'role', field: 'is_servant', oldValue: p.is_servant ? 'servant' : 'member', newValue: servant ? 'servant' : 'member' }),
     act(ctx, now, 'participant.role', p.id, servant ? 'خلّى حساب خادم' : 'رجّع حساب مخدوم', 'important')
   ]));
+  if (!servant) await dropServant(ctx.env, p.id);
   return adminParticipant(ctx);
 }
 

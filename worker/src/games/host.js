@@ -1,7 +1,9 @@
 /*
- * The host's console (docs/PHASE10-PLAN.md): a username and a password the admin made, never an admin's own sign-in.
+ * The host's console (docs/PHASE10-PLAN.md): a servant's own account on the site, or a username and a
+ * password the admin made; never an admin's own sign-in.
  * A host plays published versions only and changes nothing in the library.
  *
+ *   GET  /v1/games/host/me                              → { servant }   what /games/ offers a signed-in account
  *   POST /v1/games/host/signin { username, password }   → { token, host }
  *   POST /v1/games/host/signout
  *   GET  /v1/games/host/library                         → { host, games, sessions }
@@ -18,6 +20,8 @@ import { sha256, randomId } from '../lib/hash.js';
 import { activityStmt } from '../lib/activity.js';
 import { passwordHash, sameHex } from '../account/secret.js';
 import { kindOf } from './kinds/index.js';
+import { gate } from '../account/routes.js';
+import { requireAccount } from '../account/session.js';
 import { requireGames, requireHost, newToken, digits, callRoom, hostView, hostScope, HOST_SESSION_MS } from './access.js';
 
 const FAILS = 5;
@@ -26,7 +30,7 @@ const OPEN_MAX = 5;             // sessions one host may have open
 const wrong = () => new ApiError('password', 'host', { message: 'اسم المستخدم أو الباسورد مش صحيح.' });
 
 const say = (ctx, h, action, entityId, title, summary) => activityStmt(ctx.env.DB, {
-  actor: 'host:' + h.username, actorName: h.name, action, entityType: 'livegame', entityId, entityTitle: title, summary
+  actor: 'host:' + (h.participant_id || h.username), actorName: h.name, action, entityType: 'livegame', entityId, entityTitle: title, summary
 });
 
 export async function hostSignin(ctx) {
@@ -34,7 +38,7 @@ export async function hostSignin(ctx) {
   await limit(ctx, 'games.signin', clientIp(ctx.request), 30, 600);
   const db = ctx.env.DB, now = Date.now();
   const username = String(ctx.body.username || '').trim().toLowerCase().slice(0, 40);
-  const h = await retry(() => db.prepare('SELECT * FROM game_hosts WHERE username = ?').bind(username).first());
+  const h = await retry(() => db.prepare('SELECT * FROM game_hosts WHERE username = ? AND participant_id IS NULL').bind(username).first());
   const given = await passwordHash(ctx.env, ctx.body.password);
   if (!h) throw wrong();
   if (h.locked_ms > now) throw new ApiError('rate', 'host locked', { message: 'محاولات كتير غلط. جرّب تاني بعد ربع ساعة.', retryAfter: Math.ceil((h.locked_ms - now) / 1000) });
@@ -55,9 +59,15 @@ export async function hostSignin(ctx) {
   return { token, host: hostView(h) };
 }
 
+export async function hostMe(ctx) {
+  await requireGames(ctx);
+  const { account } = await requireAccount(ctx, await gate(ctx));
+  return { servant: !!account.is_servant };
+}
+
 export async function hostSignout(ctx) {
   const h = await requireHost(ctx);
-  await ctx.env.DB.prepare('DELETE FROM game_host_sessions WHERE token_hash = ?').bind(h.tokenHash).run();
+  if (h.tokenHash) await ctx.env.DB.prepare('DELETE FROM game_host_sessions WHERE token_hash = ?').bind(h.tokenHash).run();
   return {};
 }
 
@@ -70,7 +80,8 @@ async function published(env, h, id = null) {
 }
 
 export async function hostLibrary(ctx) {
-  const h = await requireHost(ctx);
+  const h = await requireHost(ctx), now = Date.now();
+  if (h.participant_id && !(h.last_ms > now - 3600e3)) await ctx.env.DB.batch([ctx.env.DB.prepare('UPDATE game_hosts SET last_ms = ? WHERE id = ?').bind(now, h.id), say(ctx, h, 'livegame.signin', h.id, h.name, 'دخل لوحة إدارة الألعاب')]);
   const [games, sessions] = await Promise.all([
     published(ctx.env, h),
     retry(() => ctx.env.DB.prepare("SELECT id, code, title, kind, created_ms FROM game_sessions WHERE host_id = ? AND status = 'open' ORDER BY created_ms DESC").bind(h.id).all())

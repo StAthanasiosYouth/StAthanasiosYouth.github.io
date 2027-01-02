@@ -35711,7 +35711,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   }
 
   function hostSheet(h) {
-    var name = el('input', { class: 'input', maxlength: 40, value: h ? h.name : '', 'aria-label': 'اسم الخادم' });
+    var name = el('input', { class: 'input', maxlength: 40, value: h ? h.name : '', disabled: h && h.account ? true : null, 'aria-label': 'اسم الخادم' });
     var user = h ? null : el('input', { class: 'input', maxlength: 24, dir: 'ltr', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'اسم المستخدم', placeholder: 'mina' });
     var scope = scopePicker(h ? h.scope : null);
     return A.modal({
@@ -35736,10 +35736,10 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   function hostRow(h) {
     var over = h.expiresMs && h.expiresMs <= Date.now();
     var what = h.scope ? (h.scope.length === 1 ? 'لعبة واحدة' : ar(h.scope.length) + ' ألعاب') : 'كل الألعاب';
-    return row(h.name, '@' + h.username + ' · ' + what + (h.lastMs ? ' · آخر دخول ' + when(h.lastMs) : ' · لسه ما دخلش'),
+    return row(h.name, (h.account ? 'بحسابه في الموقع' : '@' + h.username) + ' · ' + what + (h.lastMs ? ' · آخر دخول ' + when(h.lastMs) : ' · لسه ما دخلش'),
       !h.active ? tag('موقوف', 'bad') : over ? tag('انتهى', 'bad') : h.locked ? tag('مقفول ربع ساعة', 'warn') : tag('شغال', 'ok'), [
         btn('عدّل', 'edit', 'btn--sm', function () { hostSheet(h); }, { 'aria-label': 'عدّل ' + h.name }),
-        btn('باسورد جديد', 'key', 'btn--sm', function (e) {
+        h.account ? null : btn('باسورد جديد', 'key', 'btn--sm', function (e) {
           var b = e.currentTarget;
           A.confirm({ title: 'باسورد جديد لـ«' + h.name + '»؟', message: 'القديم هيقف، ولو بيدير لعبة دلوقتي هيخرج ويدخل بالجديد. الجلسة نفسها مش هتقف.', confirmLabel: 'اعمل جديد' }).then(function (ok) {
             if (ok) return A.withBusy(b, api('POST', '/hosts/' + h.id + '/reset', {})).then(function (r) { load(); return showPassword(r.host, r.password); });
@@ -35753,8 +35753,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
   A.views.gamehosts = page(function (D) {
     if (!D.hosts) return [card('lock', 'حسابات الـHost', '', null, empty('lock', 'محتاجة صلاحية', 'اطلبها من الأدمن الأساسي.'))];
-    return [card('user', 'حسابات الـHost', 'اللي بيدير اللعبة في الاجتماع. بيدخل من صفحة «إدارة الألعاب» بحسابه.', [btn('حساب جديد', 'plus', 'btn--primary', function () { hostSheet(null); })],
-      D.hosts.length ? el('ul', { class: 'gmx-list' }, D.hosts.map(hostRow)) : empty('user', 'لسه مفيش حسابات', 'اعمل حساب للخادم اللي هيدير اللعبة.'))];
+    return [card('user', 'حسابات الـHost', 'أي حساب معمول له «خادم» في حسابات الشباب بيدخل لوحده، ويظهر هنا أول ما يستعملها. الحساب الجديد لحد مالوش حساب في الموقع.', [btn('حساب جديد', 'plus', 'btn--primary', function () { hostSheet(null); })],
+      D.hosts.length ? el('ul', { class: 'gmx-list' }, D.hosts.map(hostRow)) : empty('user', 'لسه مفيش حسابات', 'الخدام بيدخلوا بحسابهم في الموقع. اعمل حساب هنا للي مالوش حساب.'))];
   });
 
   /* ---------- الجلسات ---------- */

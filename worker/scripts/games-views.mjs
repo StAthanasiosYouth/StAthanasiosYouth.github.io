@@ -28,7 +28,7 @@ try {
   const shot = (p, name) => p.screenshot({ path: `${OUT}${name}.png` });
   const host = await open(browser.defaultBrowserContext(), '/games/host/', { width: 1440, height: 810 });
   const click = async w => { const b = await host.waitForFunction(x => [...document.querySelectorAll('#gm button:not(:disabled)')].find(n => n.textContent.trim().startsWith(x)), { timeout: 20000 }, w); await b.click(); };
-  await text(host, 'إدارة الألعاب'); await host.type('[name=username]', api.username); await host.type('[name=password]', api.password); await click('ادخل');
+  await text(host, 'إدارة الألعاب'); await host.type('[name=username]', api.username); await host.type('[name=password]', api.password); await host.click('#gm button[type=submit]');
   await text(host, 'الألعاب الجاهزة'); await sleep(900); await shot(host, 'host-1-games');
   await (await host.evaluateHandle(() => [...document.querySelectorAll('.hc-game')].find(g => g.textContent.includes('إسكندرية')).querySelector('button'))).click();
   await text(host, 'يظهر إيه'); await sleep(900); await shot(host, 'host-2-setup');

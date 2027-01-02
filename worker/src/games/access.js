@@ -5,7 +5,9 @@
 
 import { ApiError } from '../lib/http.js';
 import { retry } from '../lib/db.js';
-import { sha256 } from '../lib/hash.js';
+import { sha256, randomId } from '../lib/hash.js';
+import { gate } from '../account/routes.js';
+import { requireAccount } from '../account/session.js';
 
 export const HOST_SESSION_MS = 24 * 3600 * 1000;
 
@@ -57,16 +59,36 @@ export async function openSession(env, rawCode) {
 
 /* ---------- the hosts ---------- */
 
-export const hostView = h => ({ id: h.id, username: h.username, name: h.name });
+export const hostView = h => ({ id: h.id, username: h.participant_id ? '' : h.username, name: h.name, account: !!h.participant_id });
 
 export function hostScope(h) {
   if (!h.scope) return null;
   try { const s = JSON.parse(h.scope); return Array.isArray(s) ? s : []; } catch { return []; }
 }
 
+/*
+ * A servant runs a game with their own account on the site (owner, 2027-01-02): the mark the admin puts on the account
+ * is the permission, read on every request. Their row among the hosts is made the first time, so the admin can stop
+ * them or choose their games like any other.
+ */
+async function servantHost(ctx) {
+  const { account } = await requireAccount(ctx, await gate(ctx));
+  if (!account.is_servant) throw new ApiError('denied', 'host', { message: 'إدارة الألعاب للخدام بس.' });
+  const db = ctx.env.DB, now = Date.now();
+  const find = () => retry(() => db.prepare('SELECT * FROM game_hosts WHERE participant_id = ?').bind(account.id).first());
+  let h = await find();
+  if (!h) {
+    await db.prepare("INSERT OR IGNORE INTO game_hosts (id, username, name, pw_hash, created_ms, participant_id) VALUES (?, ?, 'خادم', '-', ?, ?)").bind(randomId('hst-'), 'account:' + account.id, now, account.id).run();
+    h = await find();
+  }
+  if (!h.active || (h.expires_ms && h.expires_ms <= now)) throw new ApiError('denied', 'host stopped', { message: 'إدارة الألعاب موقوفة لحسابك. كلّم الأدمن.' });
+  return { ...h, name: account.name };
+}
+
 /* the signed-in host, read from D1 on every request: a stopped or expired account is out at once */
 export async function requireHost(ctx) {
   await requireGames(ctx);
+  if (/^Bearer as1\./.test(ctx.request.headers.get('authorization') || '')) return servantHost(ctx);
   const m = /^Bearer (gh1\.[A-Za-z0-9_-]{43})$/.exec(ctx.request.headers.get('authorization') || '');
   if (!m) throw new ApiError('session');
   const hash = await sha256(m[1]);
@@ -76,6 +98,13 @@ export async function requireHost(ctx) {
   ).bind(hash, now, now).first());
   if (!h) throw new ApiError('session');
   return { ...h, tokenHash: hash };
+}
+
+/* the account is no servant's any more: what it runs closes */
+export async function dropServant(env, participantId) {
+  if (!await gamesOn(env)) return;
+  const h = await retry(() => env.DB.prepare('SELECT id FROM game_hosts WHERE participant_id = ?').bind(participantId).first());
+  if (h) await dropHost(env, h.id);
 }
 
 /* every console of this host closes, and every sign-in ends */

@@ -2,15 +2,18 @@
 import { h } from '../dom.js';
 import { call, connect, keep, stayAwake } from './net.js';
 import { ar, questionsText, button, digitsRow, door, link, message, note, runClocks, scene } from './ui.js';
+import { goSignIn, readSession } from '../account/link.js';
 import { drawing } from './kinds/index.js';
-import { onScreens, openOn, screens, screensNow, talk } from './stage.js';
+import { keyed, onKeys, onScreens, openOn, screens, screensNow, talk } from './stage.js';
 import { shipArt, signArt, towerArt, world } from './world.js';
 
 const root = document.getElementById('gm');
 world({ tower: false, fleet: false, moving: false, horizon: .16 });
-let me = keep.get('host'), line = null;
+// the sign-in: one the admin made for the games, or the servant's own account on the site
+const mine = () => { const s = readSession(localStorage, sessionStorage); return s && { token: s.token, account: true }; };
+let me = keep.get('host') || mine(), line = null;
 const api = (path, body) => call('/host' + path, body, me && me.token).catch(err => {
-  if (err.code === 'session' && me) { me = null; keep.drop('host'); signin('الدخول انتهى. ادخل تاني.'); }
+  if (me && (err.code === 'session' || (me.account && err.code === 'denied' && path === '/library'))) { me = null; keep.drop('host'); signin(err.code === 'denied' ? err.message : 'الدخول انتهى. ادخل تاني.'); }
   throw err;
 });
 
@@ -19,10 +22,10 @@ let leave = () => {};       // ends what the open session keeps running on this 
 function signin(say = '') {
   leave();
   const bad = h('p', { class: 'gm-bad', role: 'alert' }, say);
-  const f = h('form', { class: 'gm-card gm-card--door', novalidate: true }, h('h1', { class: 'gm-h' }, 'إدارة الألعاب'), h('p', { class: 'gm-p' }, 'الحساب ده بيعمله الأدمن. لو مش معاك، اطلبه منه.'),
+  const f = h('form', { class: 'gm-card gm-card--door', novalidate: true }, h('h1', { class: 'gm-h' }, 'إدارة الألعاب'), button('ادخل بحسابك في الموقع', 'main', () => goSignIn(new URL('../../', location.href))), h('p', { class: 'gm-p' }, 'لو حسابك حساب خادم، هتدخل على طول. أو بحساب الألعاب اللي عمله لك الأدمن:'),
     h('label', { class: 'gm-field' }, h('span', {}, 'اسم المستخدم'), h('input', { class: 'gm-input', name: 'username', dir: 'ltr', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' })),
     h('label', { class: 'gm-field' }, h('span', {}, 'الباسورد'), h('input', { class: 'gm-input', name: 'password', type: 'password', dir: 'ltr', autocomplete: 'current-password' })),
-    bad, h('button', { class: 'gm-btn gm-btn--main', type: 'submit' }, 'ادخل'));
+    bad, h('button', { class: 'gm-btn', type: 'submit' }, 'ادخل'));
   f.addEventListener('submit', async event => {
     event.preventDefault();
     const data = new FormData(f);
@@ -41,7 +44,7 @@ async function library() {
   leave();
   const L = await api('/library');
   scene(root, 'library',
-    h('header', { class: 'gm-head' }, h('h1', { class: 'gm-h' }, 'أهلًا ' + L.host.name), button('اخرج', 'quiet', async () => { await api('/signout', {}).catch(() => {}); me = null; keep.drop('host'); signin(); })),
+    h('header', { class: 'gm-head' }, h('h1', { class: 'gm-h' }, 'أهلًا ' + L.host.name), me.account ? button('رجوع', 'quiet', () => { location.href = '../'; }) : button('اخرج', 'quiet', async () => { await api('/signout', {}).catch(() => {}); me = null; keep.drop('host'); signin(); })),
     L.sessions.length ? h('section', { class: 'hc-box' }, h('h2', { class: 'gm-h2' }, 'جلسات مفتوحة'), h('ul', { class: 'gm-list' }, L.sessions.map(s => h('li', { class: 'gm-item' }, h('div', {}, h('b', {}, s.title), h('small', {}, 'كود ', h('bdi', { dir: 'ltr' }, s.code))), button('ارجعلها', 'main', () => run(s.id)))))) : null,
     h('section', {}, h('h2', { class: 'gm-h2' }, 'الألعاب الجاهزة'),
       L.games.length ? h('ul', { class: 'hc-games' }, L.games.map(g => h('li', { class: 'hc-game' }, g.kind === 'quiz' ? h('img', { src: towerArt, alt: '', width: 860, height: 1290 }) : null, h('div', {}, h('b', {}, g.title), h('small', {}, g.kindLabel + (g.facts.rounds ? ' · ' + questionsText(g.facts.rounds) : ''))), button('افتح', 'main', () => setup(g)))))
@@ -93,7 +96,7 @@ async function run(id) {
     if (m.t === 'hello') stage.say({ t: 'who' });
     else if (m.t === 'here') { const was = wall; wall = m; fit(); bar(); if (!was || was.full !== m.full) where(); }
     else if (m.t === 'bye') { wall = null; fit(); where(); }
-    else if (m.t === 'press') { if (m.what === 'main') now.main?.go()?.catch?.(tell); else if (m.what === 'pause') act({ type: 'pause' }).catch(tell); else window.focus(); }
+    else if (m.t === 'press') { if (m.what === 'key') byKey(m.code); else if (m.what === 'main') now.main?.go()?.catch?.(tell); else if (m.what === 'pause') act({ type: 'pause' }).catch(tell); else window.focus(); }
   });
   const heard = e => { if (e.origin === location.origin && e.data === 'games-wall') other = e.source; };
   const lend = () => { if (wall && !wall.full && other && !other.closed) try { other.postMessage('games-full', { targetOrigin: location.origin, delegate: 'fullscreen' }); } catch { /* it fills on its own click */ } };
@@ -158,6 +161,14 @@ async function run(id) {
   };
   const closing = () => foot.replaceChildren(button(Date.now() - sure < 5000 ? 'متأكد؟ اقفلها' : 'اقفل الجلسة', 'danger', async () => { if (Date.now() - sure < 5000) return act({ type: 'end' }); sure = Date.now(); closing(); }));
 
+  /* the keys: the space bar is the quick way on, Enter and a presenter's remote are the big button */
+  let fresh = 0;
+  const mainKeys = (d, v) => (d.main.sure && !v.paused ? {} : !v.paused && (d.more || []).some(b => b.dataset.codes === 'Space') ? keyed('Enter', 'Enter', 'PageDown') : keyed('مسطرة', 'Space', 'Enter', 'PageDown', ...(v.paused ? ['KeyP'] : [])));
+  const byKey = code => {
+    if (Date.now() - fresh < 700) return;      // the voting closed by itself as the key went down: that press was meant for the step before
+    nav.querySelector(`[data-codes~="${code}"]:not(:disabled)`)?.click();
+  };
+
   const draw = async v => {
     last = v;
     if (!kind) { kind = await drawing(v.kind); if (last !== v) return; }
@@ -188,17 +199,16 @@ async function run(id) {
     // the same buttons stay the same elements: answers pour in, and a press must not fall on a button that was just replaced
     const same = [d.key, d.main && d.main.label, v.paused, !!v.timer, lobby && !v.players].join();
     if (nav.dataset.same !== same) nav.replaceChildren(...[
-      d.main ? button(d.main.label, 'main', () => now.main.go(), lobby && !v.players ? { disabled: true } : {}) : h('p', { class: 'hc-wait' }, 'الإجابات هتظهر لوحدها…'),
-      h('div', { class: 'hc-bar__more' }, v.timer ? button('زوّد ١٥ ثانية', '', () => act({ type: 'extend', seconds: 15 })) : null, v.paused ? null : d.more, !lobby && !v.paused ? button('وقفة', '', () => act({ type: 'pause' })) : null)]);
+      d.main ? button(d.main.label, 'main', () => now.main.go(), { ...mainKeys(d, v), ...(lobby && !v.players ? { disabled: true } : {}) }) : h('p', { class: 'hc-wait' }, 'الإجابات هتظهر لوحدها…'),
+      h('div', { class: 'hc-bar__more' }, v.timer ? button('زوّد ١٥ ثانية', '', () => act({ type: 'extend', seconds: 15 }), keyed('T', 'KeyT')) : null, v.paused ? null : d.more, !lobby && !v.paused ? button('وقفة', '', () => act({ type: 'pause' }), keyed('P', 'KeyP')) : null)]);
+    if (nav.dataset.same !== same) fresh = Date.now();
     nav.dataset.same = same;
     bar();
   };
 
-  /* a presenter's remote */
-  const keys = e => { if (e.key === 'PageDown' && !e.repeat) { e.preventDefault(); nav.querySelector('.gm-btn--main:not(:disabled)')?.click(); } };
-  addEventListener('keydown', keys);
+  const offKeys = onKeys(byKey);
   onScreens(where);
-  leave = () => { leave = () => {}; delete document.body.dataset.step; line?.close(); line = null; stage.close(); size.disconnect(); removeEventListener('message', heard); removeEventListener('click', lend); removeEventListener('keydown', keys); };
+  leave = () => { leave = () => {}; delete document.body.dataset.step; line?.close(); line = null; stage.close(); size.disconnect(); removeEventListener('message', heard); removeEventListener('click', lend); offKeys(); };
   stage.say({ t: 'who' });
   line = connect({ code, token, onState: draw, onLink: link, onGone: () => { link('on'); if (last && last.phase === 'ended') return; library().catch(tell); } });
 }

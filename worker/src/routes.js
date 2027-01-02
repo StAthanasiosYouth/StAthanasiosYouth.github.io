@@ -69,7 +69,7 @@ import { breadDaily } from './bread/alerts.js';
 import { filmFile, filmsPublicState, filmView } from './films/films.js';
 import { appLatest, appFile } from './app/android.js';
 import { gamesPeek, gamesJoin, gamesScreen, gamesSocket } from './games/public.js';
-import { hostSignin, hostSignout, hostLibrary, hostGame, hostCreate, hostTicket, hostPin } from './games/host.js';
+import { hostMe, hostSignin, hostSignout, hostLibrary, hostGame, hostCreate, hostTicket, hostPin } from './games/host.js';
 import {
   adminGames, adminGame, adminGameCreate, adminGameSave, adminGamePublish, adminGameArchive, adminHostAdd, adminHostSave, adminHostReset, adminSessionEnd, DRAFT_MAX_BYTES
 } from './games/admin.js';
@@ -581,6 +581,7 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/games/join', auth: 'public', maxBytes: 4 * 1024, handler: gamesJoin },
   { method: 'POST', path: '/v1/games/screen', auth: 'public', maxBytes: 512, handler: gamesScreen },
   { method: 'GET', path: '/v1/games/ws', auth: 'public', handler: gamesSocket },
+  { method: 'GET', path: '/v1/games/host/me', auth: 'public', handler: hostMe },
   { method: 'POST', path: '/v1/games/host/signin', auth: 'public', maxBytes: 1024, handler: hostSignin },
   { method: 'POST', path: '/v1/games/host/signout', auth: 'public', maxBytes: 256, handler: hostSignout },
   { method: 'GET', path: '/v1/games/host/library', auth: 'public', handler: hostLibrary },

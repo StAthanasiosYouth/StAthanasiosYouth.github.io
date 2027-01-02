@@ -12,6 +12,27 @@ export const talk = (code, on) => {
   return { say: m => c.postMessage(m), close: () => c.close() };
 };
 
+/* ---------- the keys, the same on both screens ---------- */
+
+/** a button's keys: the first is written on it. codes, not letters, so an Arabic keyboard is the same */
+export const keyed = (shown, ...codes) => ({ 'data-key': shown, 'data-codes': codes.join(' ') });
+const KEYS = ['Space', 'Enter', 'PageDown', 'KeyS', 'KeyT', 'KeyP'];
+
+/** tells which of our keys was pressed; a field, or a button reached with Tab, keeps its own keys */
+export function onKeys(f) {
+  const hear = e => {
+    const code = { ArrowLeft: 'PageDown', NumpadEnter: 'Enter' }[e.code || e.key] || e.code || e.key;
+    if (!KEYS.includes(code) || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, select, textarea, summary, a') || e.target.matches?.('button:focus-visible')) return;
+    e.preventDefault();
+    if (!e.repeat) f(code);
+  };
+  // Firefox presses a button that was clicked before when the space bar comes up
+  const up = e => { if (e.code === 'Space' && e.target.matches?.('button:not(:focus-visible)')) e.preventDefault(); };
+  addEventListener('keydown', hear);
+  addEventListener('keyup', up);
+  return () => { removeEventListener('keydown', hear); removeEventListener('keyup', up); };
+}
+
 /* ---------- on the projector ---------- */
 
 const full = () => !!document.fullscreenElement;
@@ -38,7 +59,7 @@ export function onWall(code) {
   document.body.append(hint, bar);
   addEventListener('click', () => { if (known && !full()) fill(); });
   addEventListener('mousemove', () => { if (!known) return; bar.classList.add('is-on'); document.body.classList.remove('is-calm'); clearTimeout(quiet); quiet = setTimeout(() => { bar.classList.remove('is-on'); document.body.classList.add('is-calm'); }, 2500); });
-  addEventListener('keydown', e => { if (known && !e.repeat && ['PageDown', 'Enter', ' ', 'ArrowLeft'].includes(e.key) && !e.target.closest?.('button, input')) { e.preventDefault(); press('main'); } });
+  onKeys(code => { if (known) line.say({ t: 'press', what: 'key', code }); });
   addEventListener('message', e => { if (e.origin === location.origin && e.data === 'games-full' && !full()) fill(); });     // the console lent its click
   document.addEventListener('fullscreenchange', here);
   addEventListener('resize', here);

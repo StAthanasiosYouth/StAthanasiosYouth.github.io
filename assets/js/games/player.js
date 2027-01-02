@@ -2,22 +2,23 @@
 import { h } from '../dom.js';
 import { call, connect, keep, stayAwake } from './net.js';
 import { button, link, message, note, runClocks, scene, playersText } from './ui.js';
+import { goSignIn, readSession } from '../account/link.js';
 import { drawing } from './kinds/index.js';
-import { shipArt, world } from './world.js';
+import { shipArt, towerArt, world } from './world.js';
 
 const root = document.getElementById('gm');
 const given = new URLSearchParams(location.search).get('c') || '';
-let line = null;
+let line = null, servant = false;       // servant: this signed-in account may run a game too
 const place = world({ horizon: .3, fleet: false });
 const step = name => { document.body.dataset.step = name; };
 
 const field = (label, attrs) => h('label', { class: 'gm-field' }, h('span', {}, label), h('input', { class: 'gm-input', autocomplete: 'off', ...attrs }));
 
-function form(key, title, text, fields, label, send) {
+function form(key, title, text, fields, label, send, more = null) {
   const bad = h('p', { class: 'gm-bad', role: 'alert' });
   const go = h('button', { class: 'gm-btn gm-btn--main', type: 'submit' }, label);
   step('door');
-  const f = h('form', { class: 'gm-card gm-card--door', novalidate: true }, h('h1', { class: 'gm-h' }, title), text ? h('p', { class: 'gm-p' }, text) : null, fields, bad, go);
+  const f = h('form', { class: 'gm-card gm-card--door', novalidate: true }, h('h1', { class: 'gm-h' }, title), text ? h('p', { class: 'gm-p' }, text) : null, fields, bad, go, more);
   f.addEventListener('submit', async event => {
     event.preventDefault();
     go.disabled = true;
@@ -32,7 +33,17 @@ function form(key, title, text, fields, label, send) {
 
 function askCode(say = '') {
   history.replaceState(null, '', location.pathname);
-  form('code', 'يلا نلعب', say || 'اكتب الكود اللي على الشاشة.', field('كود اللعبة', { name: 'code', inputmode: 'numeric', maxlength: 9, class: 'gm-input gm-input--code', dir: 'ltr', placeholder: '------' }), 'ادخل', async data => look(data.get('code')));
+  form('code', 'يلا نلعب', say || 'اكتب الكود اللي على الشاشة.', field('كود اللعبة', { name: 'code', inputmode: 'numeric', maxlength: 9, class: 'gm-input gm-input--code', dir: 'ltr', placeholder: '------' }), 'ادخل', async data => look(data.get('code')),
+    servant ? button('رجوع', 'quiet', choose) : readSession(localStorage, sessionStorage) ? null : button('خادم؟ ادخل بحسابك', 'quiet', () => goSignIn(new URL('../', location.href))));
+}
+
+/* a servant: play with a code like everyone, or run a game */
+function choose() {
+  step('door');
+  const way = (img, title, text, attrs) => h(attrs.href ? 'a' : 'button', { class: 'gm-way', ...attrs }, h('img', { src: img, alt: '' }), h('b', {}, title), h('small', {}, text));
+  const play = way(shipArt(2), 'ادخل بالكود', 'العب زي المخدومين', { type: 'button' });
+  play.addEventListener('click', () => askCode());
+  scene(root, 'choose', h('section', { class: 'gm-card gm-card--door gm-ways' }, h('h1', { class: 'gm-h' }, 'هتعمل إيه النهارده؟'), play, way(towerArt, 'إدارة لعبة', 'اختار لعبة وابدأها', { href: 'host/' })));
 }
 
 async function look(code) {
@@ -85,6 +96,10 @@ runClocks(() => (line ? line.now() : Date.now()));
 (async () => {
   const seat = keep.get('seat');
   if (seat && (!given || given === seat.code)) return play(seat);
-  if (!given) return askCode();
+  if (!given) {
+    const me = readSession(localStorage, sessionStorage);
+    if (me) servant = await call('/host/me', undefined, me.token).then(r => r.servant, () => false);
+    return servant ? choose() : askCode();
+  }
   try { await look(given); } catch (err) { askCode(err.message); }
 })().catch(err => note(err.message, true));

@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { passwordHash, generatePassword } from '../src/account/secret.js';
+import { passwordHash, generatePassword, generateToken } from '../src/account/secret.js';
 import { sha256 } from '../src/lib/hash.js';
 
 const at = p => fileURLToPath(new URL(p, import.meta.url));
@@ -30,7 +30,7 @@ export async function start({ port = 8791, origins = 'http://localhost:8080', on
     host: '127.0.0.1', port, modules: [{ type: 'ESModule', path: 'index.js', contents: out.outputFiles[0].text }],
     compatibilityDate: '2026-10-01', d1Databases: ['DB'], r2Buckets: ['PROOFS', 'MEDIA', 'FILMS', 'TUTORIALS'],
     durableObjects: { GAMES: { className: 'GameRoom', useSQLite: true } },
-    bindings: { ENVIRONMENT: 'staging', ALLOWED_ORIGINS: origins, LOG_SALT: 'local', PW_PEPPER: pepper, ADMIN_EMAILS: '' }
+    bindings: { ENVIRONMENT: 'staging', ALLOWED_ORIGINS: origins, LOG_SALT: 'local', PW_PEPPER: pepper, PW_KEY: 'local', OTP_PEPPER: 'local', ADMIN_EMAILS: '' }
   }));
   await mf.ready;
   const db = await mf.getD1Database('DB');
@@ -56,7 +56,17 @@ export async function start({ port = 8791, origins = 'http://localhost:8080', on
     db.prepare("INSERT INTO game_snapshots (id, game_id, kind, title, content, created_ms) VALUES (?, 'gam-00000001', 'trial', 'تجربة الأساس', ?, ?)").bind(snap, content, now),
     db.prepare("INSERT INTO game_hosts (id, username, name, pw_hash, created_ms) VALUES ('hst-00000001', 'host', 'الخادم', ?, ?)").bind(await passwordHash({ PW_PEPPER: pepper }, password), now)
   ]);
-  return { mf, db, url: 'http://127.0.0.1:' + port, username: 'host', password, gameId: 'gam-00000001', quizId: 'gam-00000002', stop: () => mf.dispose() };
+  // two accounts of the site, signed in: a servant and a member
+  const tokens = {};
+  for (const [who, name, servant] of [['servant', 'أبانوب سمير', 1], ['member', 'مريم عادل', 0]]) {
+    tokens[who] = generateToken();
+    await db.batch([
+      db.prepare("INSERT INTO participants (id, name, name_norm, email, email_canon, email_source, phone, phone_norm, birth_date, status, pw_hash, pw_enc, pw_version, pw_issued_at, pw_issued_by, created_via, created_at, updated_at, is_servant) VALUES (?, ?, ?, ?, ?, 'registration', '01000000000', hex(randomblob(6)), '2008-01-01', 'active', 'x', 'x', 1, ?, 'x', 'registration', ?, ?, ?)").bind('p-' + who, name, name, who + '@example.com', who + '@example.com', now, now, now, servant),
+      db.prepare("INSERT INTO account_sessions (id, participant_id, token_hash, pw_version, kind, created_at, last_seen, expires_at) VALUES (?, ?, ?, 1, 'device', ?, ?, ?)").bind('ses-' + who, 'p-' + who, await sha256(tokens[who]), now, now, now + 86400000)
+    ]);
+  }
+  await db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('accounts_mode', 'on', 0)").run();
+  return { mf, db, tokens, url: 'http://127.0.0.1:' + port, username: 'host', password, gameId: 'gam-00000001', quizId: 'gam-00000002', stop: () => mf.dispose() };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
