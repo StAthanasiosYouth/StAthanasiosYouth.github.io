@@ -9,7 +9,7 @@ opened until every step is finished and verified. So the whole phase lives on a 
 | Step | What | State |
 |---|---|---|
 | 1 | The foundation (10.0): rooms, hosts, three screens, the admin's section | built and tested locally |
-| 2 | Quiz (10.1) | the game and its look are built; still to do: its editor in the admin (+ XLSX), rewards, sounds |
+| 2 | Quiz (10.1) | the game and its look are built; so is its editor in the admin (+ Excel); still to do: rewards, sounds |
 | 3 | الجرس + مين الشخصية (10.2) | |
 | 4 | المتخفي + مين المختلف (10.3); the rules are proposed to the owner first | |
 | 5 | رحلة الاستكشاف (10.4) | |
@@ -38,6 +38,8 @@ Rules: `worker/src/games/kinds/quiz.js`. Drawing: `assets/js/games/kinds/quiz.js
 - The four answers are the circle, square, diamond and triangle (owner's choice), each on its own plaque.
 - **The phones carry the shapes only** (owner, 2027-01-02); the question and the choices are on the screen. The host may put the words on the phones too when opening the session (`settings.phone = 'full'`). With shapes only, the server never sends the words to a phone.
 - The big title is the game's own title, written by whoever makes the game.
+- The editor: `apps-script/AdminGameQuiz.html`, opened by `AdminGames.html`. The preview is the real projector page in a frame (`/games/screen/#preview`), fed by `postMessage` from the same origin only. Time per question, or the game's usual one. A draft may be saved unfinished; publishing needs every question whole.
+- Excel: `admin/game-sheets.js` (template and reader); it also reads the competitions' question sheet. Rows are added after what is there, and each row left out is named.
 - The scene belongs to the Quiz; each later game gets its own.
 - The pictures are made in code: `tools/games-art/` (Blender), exported to `assets/img/games/`.
 - `node --no-warnings worker/scripts/games-show.mjs [players]` plays a whole game with stand-ins and photographs every stage (`PHONE=full`, `FILM=1`).

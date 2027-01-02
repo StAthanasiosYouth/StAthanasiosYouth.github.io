@@ -35529,7 +35529,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
  *   حسابات الـHost   who runs a game in the meeting: make, which games, stop, a new password (shown once)
  *   الجلسات          what is open now, and the last results
  *
- * Each kind of game brings its own editor: A.gameEditors[kind](draft) → { node, read() } (read throws the words to show).
+ * Each kind of game brings its own editor: A.gameEditors[kind](draft) → { node, read() } (read throws the words to show), or,
+ * with .full, its own window: A.gameEditors[kind](game).
  */
 (function () {
 
@@ -35611,6 +35612,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     });
     return G.loading;
   }
+  G.load = load; G.api = api; G.may = may;
   function done(words) { return function () { if (words) A.toast(words); return load(); }; }
   function fail(error) { A.fail(error); }
 
@@ -35648,6 +35650,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
   function edit(game) {
     var make = A.gameEditors[game.kind];
     if (!make) { A.toast('النوع ده محتاج تحديث اللوحة. حدّث الصفحة.', 'info'); return; }
+    if (make.full) return make(game);
     var editor = make(game.draft);
     var title = el('input', { class: 'input', maxlength: 80, value: game.title, 'aria-label': 'اسم اللعبة' });
     return A.modal({
@@ -35737,7 +35740,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     var over = h.expiresMs && h.expiresMs <= Date.now();
     var what = h.scope ? (h.scope.length === 1 ? 'لعبة واحدة' : ar(h.scope.length) + ' ألعاب') : 'كل الألعاب';
     return row(h.name, (h.account ? 'بحسابه في الموقع' : '@' + h.username) + ' · ' + what + (h.lastMs ? ' · آخر دخول ' + when(h.lastMs) : ' · لسه ما دخلش'),
-      !h.active ? tag('موقوف', 'bad') : over ? tag('انتهى', 'bad') : h.locked ? tag('مقفول ربع ساعة', 'warn') : tag('شغال', 'ok'), [
+      !h.active ? tag('موقوف', 'danger') : over ? tag('انتهى', 'danger') : h.locked ? tag('مقفول ربع ساعة', 'warn') : tag('شغال', 'ok'), [
         btn('عدّل', 'edit', 'btn--sm', function () { hostSheet(h); }, { 'aria-label': 'عدّل ' + h.name }),
         h.account ? null : btn('باسورد جديد', 'key', 'btn--sm', function (e) {
           var b = e.currentTarget;
@@ -35789,6 +35792,237 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       }
     };
   };
+}());
+
+/* ---------- AdminGameQuiz.html ---------- */
+/*
+ * The Quiz's editor (docs/PHASE10-PLAN.md, step 2), opened by AdminGames: the questions in a list, the chosen one beside
+ * it under its real look on the projector (the games' own screen page in a frame, /games/screen/#preview), its choices
+ * with their shapes, the right one and its time. Questions come from Excel too (admin/game-sheets.js).
+ * A draft may be saved unfinished; publishing needs every question whole (the Worker checks again).
+ */
+(function () {
+
+  'use strict';
+
+  var A = window.A;
+  var el = A.el;
+  var icon = A.icon;
+  var ar = A.digits;
+  var MAX = 60;
+  var USUAL = 20;
+  var TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+  var SHAPES = ['الدايرة', 'المربع', 'المعين', 'المثلث'];
+
+  function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
+
+  /* four boxes on the page, whatever the question holds */
+  function open(r) {
+    var c = (r.choices || []).slice(0, 4).map(String);
+    while (c.length < 4) c.push('');
+    return { text: String(r.text || ''), choices: c, right: Number.isInteger(r.right) ? r.right : null, seconds: r.seconds || null };
+  }
+  function pack(q) {
+    var full = q.choices.map(clean);
+    var out = { text: clean(q.text), choices: full.filter(Boolean), right: q.right !== null && full[q.right] ? full.slice(0, q.right).filter(Boolean).length : null };
+    if (q.seconds) out.seconds = q.seconds;
+    return out;
+  }
+  function missing(q) {
+    var p = pack(q);
+    // an empty box between two full ones would move the next one to another shape
+    var gap = q.choices.map(clean).slice(0, p.choices.length).some(function (c) { return !c; });
+    return !p.text ? 'اكتب السؤال' : p.choices.length < 2 ? 'محتاج اختيارين على الأقل' : gap ? 'فيه اختيار فاضي في النص' : p.right === null ? 'حدد الإجابة الصح' : '';
+  }
+
+  function questions(n) { return n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالين' : ar(n) + (n <= 10 ? ' أسئلة' : ' سؤال'); }
+
+  function times(value, usual, label, onchange) {
+    var list = value && TIMES.indexOf(value) < 0 ? TIMES.concat(value).sort(function (a, b) { return a - b; }) : TIMES;
+    var node = el('select', { class: 'input', 'aria-label': label }, (usual ? [el('option', { value: '', text: 'العادي (' + ar(usual) + ' ثانية)' })] : []).concat(list.map(function (n) { return el('option', { value: String(n), text: ar(n) + ' ثانية' }); })));
+    node.value = value ? String(value) : '';
+    node.addEventListener('change', function () { onchange(Number(node.value) || null); });
+    return node;
+  }
+
+  function tool(label, iconName, onclick, attrs) {
+    return el('button', Object.assign({ class: 'btn btn--sm', type: 'button', onclick: onclick }, attrs || {}), iconName ? icon(iconName) : null, label);
+  }
+
+  function editor(game) {
+    var G = A.games;
+    var usual = game.draft.seconds || USUAL;
+    var list = (game.draft.rounds || []).map(open);
+    var at = 0;
+    var changed = false;
+    if (!list.length) list.push(open({}));
+
+    var box = A.errorBox();
+    var title = el('input', { class: 'input', maxlength: 80, value: game.title, 'aria-label': 'اسم اللعبة', oninput: touch });
+    var usualBox = el('div', {});
+    var sum = el('p', { class: 'gq-sum', role: 'status' });
+    var rail = el('ol', { class: 'gq-rail', 'aria-label': 'الأسئلة' });
+    var form = el('div', { class: 'gq-form' });
+
+    /* ---------- its look on the projector ---------- */
+    var frame = el('iframe', { title: 'شكل السؤال على شاشة العرض', tabindex: '-1', src: new URL('../games/screen/#preview', location.href).href });
+    var view = el('div', { class: 'gq-view' }, frame);
+    var ready = false;
+    var soon = 0;
+    frame.addEventListener('load', function () { ready = true; show(); });
+    var fit = new ResizeObserver(function () { view.style.setProperty('--k', view.clientWidth / 1600); });
+    fit.observe(view);
+    function show() {
+      clearTimeout(soon);
+      soon = setTimeout(function () {
+        if (!ready || !frame.contentWindow) return;
+        var q = list[at];
+        var words = q.choices.map(clean);
+        var ms = (q.seconds || usual) * 1000;
+        while (words.length > 2 && !words[words.length - 1]) words.pop();
+        frame.contentWindow.postMessage({ games: 'preview', view: { kind: 'quiz', phase: 'live', title: title.value, players: 0, seats: [], timer: { leftMs: ms },
+          game: { step: 'ask', at: at, of: list.length, text: clean(q.text) || 'السؤال هيظهر هنا', choices: words.map(function (w) { return w || '…'; }), total: ms, answered: 0, board: [] } } }, location.origin);
+      }, 120);
+    }
+
+    /* ---------- the list ---------- */
+    function touch() { changed = true; A.markDirty(); count(); }
+    function count() {
+      var bad = list.filter(missing).length;
+      var mins = Math.max(1, Math.round(list.reduce(function (s, q) { return s + (q.seconds || usual) + 20; }, 0) / 60));
+      sum.textContent = questions(list.length) + ' · حوالي ' + (mins === 1 ? 'دقيقة' : mins === 2 ? 'دقيقتين' : ar(mins) + (mins <= 10 ? ' دقايق' : ' دقيقة')) + (bad ? ' · ' + ar(bad) + ' ناقص' : '');
+    }
+    function item(q, i) {
+      var why = missing(q);
+      return el('li', {}, el('button', { class: 'gq-item' + (why ? ' is-short' : ''), type: 'button', 'aria-current': i === at ? 'true' : null, onclick: function () { go(i); } },
+        el('b', { text: ar(i + 1) }), el('span', {}, el('span', { class: 'gq-item__t', text: clean(q.text) || 'سؤال جديد' }), el('small', { text: why || ar(q.seconds || usual) + ' ثانية' }))));
+    }
+    function drawRail() {
+      A.fill(rail, list.map(item));
+      count();
+      var now = rail.querySelector('[aria-current]');
+      if (now) rail.scrollTo({ top: now.offsetTop - rail.clientHeight / 2, left: now.offsetLeft - rail.clientWidth / 2 });
+    }
+    function refresh() { touch(); rail.replaceChild(item(list[at], at), rail.children[at]); show(); }
+    function go(i, field) { at = Math.max(0, Math.min(list.length - 1, i)); drawRail(); drawForm(); show(); if (field) form.querySelector('textarea').focus(); }
+    function add(q) {
+      if (list.length >= MAX) return A.toast('أقصى عدد ٦٠ سؤال.', 'info');
+      list.splice(at + 1, 0, q);
+      touch();
+      go(at + 1, true);
+    }
+    function move(by) { var q = list.splice(at, 1)[0]; at += by; list.splice(at, 0, q); touch(); go(at); var b = form.querySelector('[data-move="' + by + '"]'); if (b && !b.disabled) b.focus(); }
+    function drop() {
+      var q = list[at];
+      var sure = clean(q.text) ? A.confirm({ tone: 'danger', title: 'تمسح السؤال ده؟', message: clean(q.text), confirmLabel: 'امسحه' }) : Promise.resolve(true);
+      sure.then(function (ok) { if (!ok) return; list.splice(at, 1); if (!list.length) list.push(open({})); touch(); go(at); });
+    }
+
+    /* ---------- the chosen question ---------- */
+    function drawForm() {
+      var q = list[at];
+      var name = A.uid('right');
+      var text = el('textarea', { class: 'input', rows: 2, maxlength: 220, 'aria-label': 'السؤال', placeholder: 'اكتب السؤال', value: q.text, oninput: function () { q.text = text.value; refresh(); } });
+      A.fill(form,
+        el('div', { class: 'gq-form__top' }, el('h3', { text: 'سؤال ' + ar(at + 1) }),
+          el('div', { class: 'gq-tools' },
+            tool('', 'chevron-up', function () { move(-1); }, { 'data-move': '-1', disabled: !at, 'aria-label': 'قدّم السؤال' }),
+            tool('', 'chevron', function () { move(1); }, { 'data-move': '1', disabled: at === list.length - 1, 'aria-label': 'أخّر السؤال' }),
+            tool('نسخة', 'copy', function () { add(open(JSON.parse(JSON.stringify(q)))); }),
+            tool('امسح', 'trash', drop))),
+        el('label', { class: 'field' }, el('span', { text: 'السؤال' }), text),
+        el('fieldset', { class: 'gq-choices' }, el('legend', { text: 'الاختيارات، وعلّم على الصح' }), q.choices.map(function (c, i) {
+          var input = el('input', { class: 'input', maxlength: 80, value: c, 'aria-label': 'اختيار ' + SHAPES[i], placeholder: i < 2 ? 'اكتب الاختيار' : 'اختياري', oninput: function () { q.choices[i] = input.value; refresh(); } });
+          var right = el('input', { type: 'radio', name: name, checked: q.right === i, 'aria-label': SHAPES[i] + ' هي الصح', onchange: function () { q.right = i; refresh(); } });
+          return el('div', { class: 'gq-choice' }, el('img', { src: '../assets/img/games/sign-' + i + '.webp', alt: '', width: 40, height: 40 }), input, el('label', { class: 'gq-right' }, right, el('span', { text: 'الصح' })));
+        })),
+        el('label', { class: 'field gq-time' }, el('span', { text: 'وقت السؤال ده' }), times(q.seconds, usual, 'وقت السؤال ده', function (n) { q.seconds = n; refresh(); })));
+    }
+
+    function usualTime() {
+      A.fill(usualBox, el('label', { class: 'field' }, el('span', { text: 'الوقت العادي للسؤال' }), times(usual, 0, 'الوقت العادي للسؤال', function (n) { usual = n; touch(); go(at); })));
+    }
+
+    /* ---------- from Excel ---------- */
+    function sheets() { return Promise.all([A.comp.sheets(), import(new URL('game-sheets.js', location.href).href)]).then(function (m) { return { xlsx: m[0].xlsx, game: m[1] }; }); }
+    function bring() {
+      var area = el('textarea', { class: 'input', rows: 5, 'aria-label': 'الصق الأسئلة', placeholder: 'أو انسخ السطور من إكسل والصقها هنا' });
+      var file = el('input', { class: 'input', type: 'file', accept: '.xlsx,.csv', 'aria-label': 'ملف الأسئلة' });
+      var say = el('div', { class: 'gq-found', role: 'status' });
+      var got = null;
+      function read() {
+        return sheets().then(function (m) {
+          got = area.value.trim() ? m.game.parse(area.value) : null;
+          if (!got) return A.fill(say);
+          var ok = got.rounds.length;
+          A.fill(say, el('b', { text: ok ? 'هيتضاف ' + questions(ok) : 'ملقيناش أسئلة نضيفها' }),
+            got.notes.length ? el('ul', {}, got.notes.slice(0, 30).map(function (n) { return el('li', { text: 'سطر ' + ar(n.line) + ': ' + n.text + (n.out ? ' (مش هيتضاف)' : '') }); })) : null);
+        }).catch(function (e) { got = null; A.fill(say, el('b', { text: e.message })); });
+      }
+      area.addEventListener('input', read);
+      file.addEventListener('change', function () {
+        var f = file.files[0];
+        if (!f) return;
+        if (f.size > 3 * 1024 * 1024) return A.fill(say, el('b', { text: 'الملف كبير قوي.' }));
+        A.comp.readQuestionFile(f).then(function (t) { area.value = t; return read(); }).catch(function (e) { A.fill(say, el('b', { text: e.message })); });
+      });
+      return A.modal({
+        icon: 'upload', title: 'أسئلة من Excel', message: 'بتتضاف بعد الأسئلة الموجودة، ومش بتمسح حاجة.',
+        body: el('div', { class: 'ba-stack gq-bring' },
+          tool('نزّل النموذج الفاضي', 'download', function (e) { A.withBusy(e.currentTarget, sheets().then(function (m) { return A.comp.download(m.xlsx.writeXlsx(m.game.template()), 'أسئلة-اللعبة.xlsx'); })).catch(A.fail); }),
+          el('label', { class: 'field' }, el('span', { text: 'الملف بعد ما تملاه' }), file), area, say),
+        validate: function () { return !got || !got.rounds.length ? 'اختار ملف أو الصق الأسئلة الأول.' : ''; },
+        actions: [{ label: 'ضيفهم', value: true, kind: 'primary' }, { label: 'رجوع', value: false, kind: 'ghost' }]
+      }).then(function (ok) {
+        if (!ok) return;
+        var old = list.filter(function (q) { return clean(q.text) || q.choices.some(clean); });
+        var room = MAX - old.length;
+        var more = got.rounds.slice(0, room).map(open);
+        if (!more.length) return A.toast('اللعبة فيها ٦٠ سؤال، وده أقصى عدد.', 'info');
+        list = old.concat(more);
+        touch();
+        go(old.length);
+        A.toast('اتضاف ' + questions(more.length) + (got.rounds.length > room ? '. الباقي زيادة عن ٦٠.' : ' ✓. دوس «احفظ».'));
+      });
+    }
+
+    /* ---------- save, and give it to the hosts ---------- */
+    function save(button, out) {
+      box.hidden = true;
+      if (title.value.trim().length < 2) { A.fail(new Error('اكتب اسم للعبة.'), box); title.focus(); return; }
+      if (out) {
+        var short = list.findIndex(missing);
+        if (short >= 0) { go(short); A.fail(new Error('سؤال ' + ar(short + 1) + ': ' + missing(list[short]) + '.'), box); return; }
+      }
+      var body = { rev: game.rev, title: title.value.trim(), draft: { seconds: usual, rounds: list.filter(function (q) { return clean(q.text) || q.choices.some(clean); }).map(pack) } };
+      var sent = JSON.stringify(list) + usual + title.value;
+      return A.withBusy(button, G.api('POST', '/' + game.id, body).then(function (r) {
+        game = r.game;
+        if (JSON.stringify(list) + usual + title.value === sent) A.dirty = false;       // (what was typed meanwhile is still unsaved)
+        changed = true;
+        if (!out) { A.toast('اتحفظ ✓'); return; }
+        return G.api('POST', '/' + game.id + '/publish', { rev: game.rev }).then(function () { A.toast('بقت جاهزة للهوست ✓'); return A.closeSheet(); });
+      })).catch(function (e) { A.fail(e, box); });
+    }
+
+    var full = [box,
+      el('div', { class: 'gq-top' }, el('label', { class: 'field' }, el('span', { text: 'اسم اللعبة (العنوان الكبير على الشاشة)' }), title), usualBox),
+      el('div', { class: 'gq' },
+        el('div', { class: 'gq-side' }, sum, rail, el('div', { class: 'gq-add' },
+          tool('سؤال', 'plus', function () { add(open({})); }), tool('صح ولا غلط', 'plus', function () { add(open({ choices: ['صح', 'غلط'] })); }), tool('من Excel', 'upload', bring))),
+        el('div', { class: 'gq-main' }, view, form))];
+    var foot = [el('button', { class: 'btn' + (G.may('games.publish') ? '' : ' btn--primary'), type: 'button', onclick: function (e) { save(e.currentTarget, false); } }, 'احفظ'),
+      G.may('games.publish') ? el('button', { class: 'btn btn--primary', type: 'button', onclick: function (e) { save(e.currentTarget, true); } }, icon('check'), 'احفظ وانشر') : null].filter(Boolean);
+
+    A.dirty = false;
+    usualTime();
+    A.openSheet('أسئلة «' + game.title + '»', full, foot, { size: 'lg', plain: true, icon: 'star', sub: 'الهوست بيشوف آخر نسخة منشورة', className: 'sheet--gq' });
+    document.getElementById('sheet').addEventListener('close', function () { fit.disconnect(); if (changed) G.load(); }, { once: true });
+    go(0);
+  }
+
+  A.gameEditors.quiz = editor;
+  A.gameEditors.quiz.full = true;
 }());
 
 /* ---------- the permission tables (generated from worker/src/lib/perms.js and apps-script/Grants.gs) ---------- */

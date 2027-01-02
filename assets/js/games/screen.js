@@ -1,7 +1,7 @@
 /**
  * /games/screen/ — the projector (docs/PHASE10-PLAN.md). It only watches, and the server sends it nothing secret.
  * Opened from the host's console (#code.token, which no server log ever sees), or on another computer with the number
- * the console shows.
+ * the console shows. #preview = the admin's editor, in a frame: it draws what the editor sends, and no session.
  */
 import { h } from '../dom.js';
 import { call, connect, keep, stayAwake } from './net.js';
@@ -20,7 +20,8 @@ function harbour(seats) {
 }
 const sea = () => (place = place || world({ sharp: copy ? .4 : 1 }));
 const m = /^#(\d{6})\.(gd1\.[\w-]{43})(\.copy)?$/.exec(location.hash);
-const copy = !!(m && m[3]);          // the small copy inside the host's console: it only shows
+const preview = location.hash === '#preview' && parent !== window;
+const copy = preview || !!(m && m[3]);          // the small copy inside the host's console: it only shows
 
 const forget = () => { if (!copy) keep.drop('screen'); };
 
@@ -39,10 +40,9 @@ function pair(say = '') {
   scene(root, 'pair', f);
 }
 
-function show({ code, token }) {
-  if (!copy) { keep.set('screen', { code, token }, 12); stayAwake(); onWall(code); }
+function painter() {
   let kind = null, last = null, way = null;
-  const draw = async v => {
+  return async v => {
     last = v;
     if (!kind) { kind = await drawing(v.kind); if (last !== v) return; }
     sea();
@@ -68,10 +68,18 @@ function show({ code, token }) {
       place.light(d.light || null);
     }
   };
+}
+
+function show({ code, token }) {
+  if (!copy) { keep.set('screen', { code, token }, 12); stayAwake(); onWall(code); }
+  const paint = painter();
+  let last = null;
+  const draw = v => { last = v; return paint(v); };
   line = connect({ code, token, onState: draw, onLink: link, onGone: () => { link('on'); if (copy) return; forget(); if (!last || last.phase !== 'ended') pair('الشاشة دي اتقفلت. هات رقم جديد من الخادم.'); } });
 }
 
 runClocks(() => (line ? line.now() : Date.now()));
 if (m && !copy) history.replaceState(null, '', location.pathname);
 const kept = m ? { code: m[1], token: m[2] } : keep.get('screen');
-if (kept) show(kept); else pair();
+if (preview) { const paint = painter(); addEventListener('message', e => { if (e.origin === location.origin && e.source === parent && e.data && e.data.games === 'preview') paint(e.data.view); }); }
+else if (kept) show(kept); else pair();
