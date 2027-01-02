@@ -35834,8 +35834,8 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         acts ? el('div', { class: 'p8-card__acts' }, acts) : null),
       body);
   }
-  function row(title, small, tags, acts) {
-    return el('li', { class: 'gmx-row' }, el('div', { class: 'gmx-row__txt' }, el('b', { text: title }), el('small', { text: small }), el('span', { class: 'gmx-row__tags' }, tags)), el('div', { class: 'gmx-row__acts' }, acts));
+  function row(title, small, tags, acts, art) {
+    return el('li', { class: 'gmx-row' }, art ? el('img', { class: 'gmx-row__art', src: art, alt: '', width: 84, height: 63 }) : null, el('div', { class: 'gmx-row__txt' }, el('b', { text: title }), el('small', { text: small }), el('span', { class: 'gmx-row__tags' }, tags)), el('div', { class: 'gmx-row__acts' }, acts));
   }
 
   var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -35890,17 +35890,40 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
 
   /* ---------- الألعاب ---------- */
 
+  /* every game of the plan (docs/PHASE10-PLAN.md), in the order they are built. One the Worker does not run yet
+     (G.data.kinds) is shown as «قريبًا» and cannot be chosen; the day it runs, its card opens by itself. */
+  var KINDS = [
+    { kind: 'quiz', art: 'quiz', label: 'أسئلة واختيارات', text: 'سؤال على الشاشة، وكل واحد يجاوب من موبايله. الأسرع ياخد أكتر.' },
+    { kind: 'buzzer', art: 'bell', label: 'الجرس السريع', text: 'مين يدوس الأول؟ أول واحد يضرب الجرس هو اللي يجاوب.' },
+    { kind: 'mystery', art: 'who', label: 'مين الشخصية؟', text: 'تلميح ورا تلميح، واللي يعرف الشخصية بدري يكسب أكتر.' },
+    { kind: 'mafioso', art: 'mafioso', label: 'المافيوسو والمتخفي', text: 'كل واحد له دور سري. اتناقشوا وصوّتوا، واكشفوا المتخفي.' },
+    { kind: 'different', art: 'odd', label: 'مين المختلف؟', text: 'كلهم معاهم نفس السؤال إلا واحد. لاقوه.' },
+    { kind: 'hunt', art: 'hunt', label: 'رحلة الاستكشاف', text: 'لغز ورا لغز في الكنيسة، لحد ما توصلوا للكنز.' }
+  ];
+  function artOf(kind) { var k = KINDS.filter(function (x) { return x.kind === kind; })[0]; return k ? '../assets/img/games/kinds/' + k.art + '.webp' : null; }
+
   function create() {
-    var kind = el('select', { class: 'input', 'aria-label': 'نوع اللعبة' }, G.data.kinds.map(function (k) { return el('option', { value: k.kind, text: k.label }); }));
-    var title = el('input', { class: 'input', maxlength: 80, 'aria-label': 'اسم اللعبة' });
+    var runs = G.data.kinds;
+    var all = KINDS.concat(runs.filter(function (r) { return !artOf(r.kind); }).map(function (r) { return { kind: r.kind, label: r.label, text: 'للتجربة بس.' }; }));
+    var chosen = null;
+    var title = el('input', { class: 'input', maxlength: 80, 'aria-label': 'اسم اللعبة', placeholder: 'مثال: ليلة في إسكندرية' });
+    var board = el('fieldset', { class: 'gmk' }, el('legend', { class: 'visually-hidden', text: 'نوع اللعبة' }), all.map(function (k) {
+      var on = runs.some(function (r) { return r.kind === k.kind; });
+      var pick = el('input', { type: 'radio', name: 'gmk', value: k.kind, disabled: !on });
+      if (on && !chosen) { chosen = k.kind; pick.checked = true; }
+      pick.addEventListener('change', function () { chosen = k.kind; });
+      return el('label', { class: 'gmk-card' + (on ? '' : ' is-soon'), 'data-kind': k.kind }, pick,
+        el('span', { class: 'gmk-art' }, k.art ? el('img', { src: artOf(k.kind), alt: '', width: 560, height: 420 }) : icon('star'), on ? el('span', { class: 'gmk-tick', 'aria-hidden': 'true' }, icon('check')) : el('span', { class: 'gmk-soon', text: 'قريبًا' })),
+        el('b', { text: k.label }), el('small', { text: k.text }));
+    }));
     return A.modal({
-      icon: 'plus', title: 'لعبة جديدة', message: 'مش هتظهر لأي حد غير لما تنشرها.',
-      body: el('div', { class: 'ba-stack' }, el('label', { class: 'field' }, el('span', { text: 'النوع' }), kind), el('label', { class: 'field' }, el('span', { text: 'الاسم' }), title)),
-      validate: function () { return title.value.trim().length < 2 ? 'اكتب اسم للعبة.' : ''; },
+      icon: 'star', title: 'اختار نوع اللعبة', message: 'مش هتظهر لأي حد غير لما تنشرها.',
+      body: el('div', { class: 'gmk-body' }, board, el('label', { class: 'field gmk-name' }, el('span', { text: 'اسم اللعبة' }), title)),
+      validate: function () { return title.value.trim().length < 2 ? { message: 'اكتب اسم للعبة.', field: title } : ''; },
       actions: [{ label: 'كمّل', value: true, kind: 'primary' }, { label: 'رجوع', value: false, kind: 'ghost' }]
     }).then(function (ok) {
       if (!ok) return;
-      return api('POST', '', { kind: kind.value, title: title.value.trim() }).then(function (r) { load(); return edit(r.game); }).catch(fail);
+      return api('POST', '', { kind: chosen, title: title.value.trim() }).then(function (r) { load(); return edit(r.game); }).catch(fail);
     });
   }
 
@@ -35937,7 +35960,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       edits ? btn(g.archived ? 'رجّعها' : 'شيلها', g.archived ? 'retry' : 'trash', 'btn--sm btn--ghost', function (e) {
         A.withBusy(e.currentTarget, api('POST', '/' + g.id + '/archive', { on: !g.archived })).then(done(g.archived ? 'رجعت ✓' : 'اتشالت من عند الـHost. تقدر ترجّعها.')).catch(fail);
       }, { 'aria-label': (g.archived ? 'رجّع ' : 'شيل ') + g.title }) : null
-    ].filter(Boolean));
+    ].filter(Boolean), artOf(g.kind));
   }
 
   A.views.gamelib = page(function (D) {

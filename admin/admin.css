@@ -13520,6 +13520,33 @@ html[data-mode="light"] .whenpick__hour.is-on {
 .gmx-scope { display: grid; max-height: 220px; overflow: auto; }
 .gmx-pass { display: grid; gap: 10px; justify-items: center; }
 .gmx-pass__pw { font-size: 26px; font-weight: 800; letter-spacing: .06em; }
+.gmx-row__art { flex: none; width: 84px; height: 63px; object-fit: contain; border-radius: 14px; background: linear-gradient(160deg, #1b3f78, #081c38); }
+/* «اختار نوع اللعبة»: the games as a board. The picture's stage is dark in both themes, the words are the theme's */
+.modal:has(.gmk) { width: min(960px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 24px 24px 0; }
+.modal:has(.gmk) > .modal__icon { display: none; }
+.gmk-body { display: contents; }
+.gmk { width: 100%; margin-top: 12px !important; text-align: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.gmk-card { position: relative; display: grid; grid-template-rows: auto auto 1fr; gap: 4px; padding: 8px 8px 14px; border: 1px solid var(--p-line-2); border-radius: 22px; background: var(--p-surface-2); cursor: pointer; transition: border-color .2s, transform .2s, box-shadow .2s; }
+.gmk-card > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.gmk-card > b { padding: 8px 8px 0; font-size: 17px; font-weight: 800; }
+.gmk-card > small { padding: 0 8px; font-size: 13.5px; line-height: 1.7; color: var(--text-2); }
+.gmk-art { position: relative; display: grid; place-items: center; height: 168px; border-radius: 16px; overflow: hidden; color: #fff; background: radial-gradient(90% 80% at 50% 40%, var(--stage, #2b5aa8), #07162c 92%); }
+.gmk-art img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 8px; object-fit: contain; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.gmk-card[data-kind="buzzer"] { --stage: #6a3aa0; } .gmk-card[data-kind="mystery"] { --stage: #1b7388; } .gmk-card[data-kind="mafioso"] { --stage: #56508c; } .gmk-card[data-kind="different"] { --stage: #1f7a6c; } .gmk-card[data-kind="hunt"] { --stage: #86603a; }
+.gmk-card:not(.is-soon):hover { transform: translateY(-3px); } .gmk-card:not(.is-soon):hover img { transform: scale(1.05); }
+.gmk-card:has(:checked) { border-color: var(--acc-hi); box-shadow: 0 0 0 2px var(--acc-hi); }
+.gmk-card:has(:focus-visible) { outline: 3px solid var(--acc-hi); outline-offset: 4px; }
+.gmk-card.is-soon { cursor: default; } .is-soon .gmk-art img { opacity: .62; }
+.gmk-tick, .gmk-soon { position: absolute; top: 10px; inset-inline-start: 10px; }
+.gmk-tick { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--acc-ink); background: var(--grad); opacity: 0; transform: scale(.6); transition: opacity .2s, transform .2s; } .gmk-tick svg { width: 17px; height: 17px; }
+.gmk-card:has(:checked) .gmk-tick { opacity: 1; transform: none; }
+.gmk-soon { padding: 5px 13px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #ffe2a6; background: rgb(4 12 26 / .82); }
+/* the name and the buttons stay in sight while the board scrolls under them */
+.modal .gmk-name { position: sticky; bottom: 76px; z-index: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; margin: 0; padding: 14px 0 0; text-align: start; background: var(--p-surface); }
+.gmk-name .input { width: 100%; }
+.modal:has(.gmk) > .modal__actions { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: 2fr 1fr; gap: 10px; width: 100%; height: 76px; margin: 0; padding: 12px 0 20px; background: var(--p-surface); }
+@media (max-width: 720px) { .modal:has(.gmk) { padding: 20px 14px 0; } .gmk { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .gmk-art { height: 116px; } .gmk-card > b { font-size: 15px; } .gmk-card > small { font-size: 12.5px; } }
+@media (prefers-reduced-motion: reduce) { .gmk-card, .gmk-art img, .gmk-tick { transition: none; } }
 .gmr-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
 .gmr-rule { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--p-line-2); border-radius: 16px; }
 .gmr-seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 14px; align-items: start; }

@@ -1017,6 +1017,19 @@ test('Phase 10: «الألعاب» behind GAMES_MODULE (library, publish, a host
       const v = await s.page.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })
         .then(r => r.violations.filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => x.id + ': ' + x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' | '))));
       v.forEach(x => found.push(`[${mode} ${viewport.width}] ${area}${sub ? '/' + sub : ''} ${x}`));
+      if (sub === 'gamelib') {        // the board of games: every theme and size, with axe
+        await s.page.evaluate(() => [...document.querySelectorAll('#view button')].find(b => b.textContent.trim() === 'لعبة جديدة').click());
+        await s.page.waitForSelector('dialog[open] .gmk');
+        await s.page.waitForFunction(() => [...document.querySelectorAll('.gmk img')].every(i => i.complete && i.naturalWidth), { timeout: 6000 });
+        await sleep(500);
+        await s.page.screenshot({ path: `${ROOT}tools/.cache/games/admin-board-${mode}-${viewport.width}.png` });
+        const b = await s.page.evaluate(() => axe.run(document.querySelector('dialog[open]')).then(r => r.violations.filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => x.id + ': ' + x.nodes.map(n => n.target.join(' ')).join(' | '))));
+        b.forEach(x => found.push(`[${mode} ${viewport.width}] board ${x}`));
+        assert.ok(await s.page.$eval('dialog[open]', d => d.scrollWidth <= d.clientWidth), 'nothing wider than the board');
+        assert.ok(await s.page.evaluate(() => { const d = document.querySelector('dialog[open]').getBoundingClientRect(), i = document.querySelector('.gmk-name input').getBoundingClientRect(), b = document.querySelector('dialog[open] .modal__actions').getBoundingClientRect(); return i.top > d.top && i.bottom <= b.top + 1 && b.bottom <= d.bottom + 1; }), 'the name and the buttons are in sight');
+        await s.page.evaluate(() => [...document.querySelectorAll('dialog[open] button')].find(b => b.textContent.trim() === 'رجوع').click());
+        await s.page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      }
       if (open2) await s.page.screenshot({ path: `${ROOT}tools/.cache/games/admin-result-${mode}-${viewport.width}.png`, fullPage: viewport.width < 1000 });
     }
     if (mode === 'dark' && viewport.width > 1000) {
@@ -1048,8 +1061,8 @@ test('Phase 10: «الألعاب» behind GAMES_MODULE (library, publish, a host
       await s.page.evaluate(() => A.go('gamescorner', 'gamelib'));
       await see('لعبة جديدة');
       await press('لعبة جديدة');
-      await s.page.select('dialog[open] select', 'trial');
-      await s.page.type('dialog[open] input', 'تجربة الأساس');
+      await s.page.$eval('dialog[open] [data-kind=trial] input', i => i.click());
+      await s.page.type('dialog[open] [aria-label="اسم اللعبة"]', 'تجربة الأساس');
       await press('كمّل');
       await s.page.waitForSelector('dialog[open] textarea');
       await s.page.type('dialog[open] textarea', 'أول شهيد؟ | استفانوس | يعقوب');
@@ -1157,8 +1170,11 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await p.evaluate(() => A.go('gamescorner', 'gamelib'));
   await see('ابدأ بـ«لعبة جديدة»');
   await press('لعبة جديدة');
-  await p.select('dialog[open] select', 'quiz');
-  await p.type('dialog[open] input', 'ليلة في إسكندرية');
+  assert.deepEqual(await p.$$eval('dialog[open] .gmk-card', l => l.map(x => [x.dataset.kind, x.querySelector('input').disabled, x.textContent.includes('قريبًا')])), [['quiz', false, false], ['buzzer', true, true], ['mystery', true, true], ['mafioso', true, true], ['different', true, true], ['hunt', true, true], ['trial', false, false]], 'the board: what runs can be chosen, the rest is «قريبًا»');
+  await p.click('dialog[open] [data-kind=buzzer]');
+  assert.equal(await p.$eval('dialog[open] .gmk input:checked', i => i.value), 'quiz');
+  await p.click('dialog[open] [data-kind=quiz]');
+  await p.type('dialog[open] [aria-label="اسم اللعبة"]', 'ليلة في إسكندرية');
   await press('كمّل');
   await p.waitForSelector('.gq-form textarea');
   // the look it wears: shown under the question at once, and it goes to the hosts with the game
