@@ -35885,12 +35885,24 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     /* ---------- its look on the projector ---------- */
     var frame = el('iframe', { title: 'شكل السؤال على شاشة العرض', tabindex: '-1', src: new URL('../games/screen/#preview', location.href).href });
     var view = el('div', { class: 'gq-view' }, frame);
-    var hand = el('div', { class: 'gq-hand', role: 'img', 'aria-label': 'شكل الاختيارات على تليفون اللاعب' });
+    /* a player's phone, the games' own page too: what it carries is the host's choice when the session opens, so here it is only looked at */
+    var phone = el('iframe', { title: 'شكل السؤال على موبايل المخدوم', tabindex: '-1', src: new URL('../games/#preview', location.href).href });
+    var glass = el('div', { class: 'gq-phone' }, phone);
+    var withWords = false;
+    var hand = el('div', { class: 'gq-hand' }, glass, el('div', { class: 'gq-hand__say' },
+      el('b', { text: 'موبايل المخدوم' }),
+      el('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'شكل موبايل المخدوم' }, [['signs', 'الأشكال بس'], ['full', 'بالإجابات']].map(function (o) {
+        return el('label', { class: 'seg__opt' }, el('input', { type: 'radio', name: 'gq-phone', value: o[0], checked: o[0] === 'signs', onchange: function () { withWords = o[0] === 'full'; show(); } }), el('span', { text: o[1] }));
+      })),
+      el('small', { text: 'للفرجة بس. الهوست هو اللي بيختار وهو بيفتح الجلسة.' })));
     var ready = false;
     var soon = 0;
     frame.addEventListener('load', function () { ready = true; show(); });
+    phone.addEventListener('load', show);
     var fit = new ResizeObserver(function () { view.style.setProperty('--k', view.clientWidth / 1600); });
     fit.observe(view);
+    var fitPhone = new ResizeObserver(function () { glass.style.setProperty('--k', glass.clientWidth / 390); });
+    fitPhone.observe(glass);
     function show() {
       clearTimeout(soon);
       soon = setTimeout(function () {
@@ -35899,9 +35911,11 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         var words = q.choices.map(clean);
         var ms = (q.seconds || usual) * 1000;
         while (words.length > 2 && !words[words.length - 1]) words.pop();
-        hand.replaceChildren.apply(hand, words.map(function (w, i) { return el('img', { src: '../assets/img/games/frames/' + signs + '/sign-' + i + '.webp', alt: '', width: 520, height: 484 }); }));
         frame.contentWindow.postMessage({ games: 'preview', view: { kind: 'quiz', look: look, frame: frame_ || undefined, phase: 'live', title: title.value, players: 0, seats: [], timer: { leftMs: ms },
           game: { step: 'ask', at: at, of: list.length, text: clean(q.text) || (q.pic ? '' : 'السؤال هيظهر هنا'), pic: q.pic, choices: words.map(function (w) { return w || '…'; }), total: ms, answered: 0, board: [] } } }, location.origin);
+        var game_ = { step: 'ask', at: at, of: list.length, n: words.length, total: ms, mine: null, score: 0 };
+        if (withWords) Object.assign(game_, { text: clean(q.text) || (q.pic ? '' : 'السؤال هيظهر هنا'), pic: q.pic, choices: words.map(function (w) { return w || '…'; }) });
+        if (phone.contentWindow) phone.contentWindow.postMessage({ games: 'preview', view: { kind: 'quiz', look: look, frame: signs, phase: 'live', me: { n: 1, name: '', members: [] }, timer: { leftMs: ms }, game: game_ } }, location.origin);
       }, 120);
     }
 

@@ -129,7 +129,7 @@ export default {
       if (!g.choices) return { key, nodes: [top, h('div', { class: 'qz-signs' }, Array.from({ length: g.n }, (_, i) => h('button', { type: 'button', class: `qz-sign qz-sign--${i}`, 'aria-label': SIGNS[i].name, disabled: v.paused, onclick: () => tap(i) })))] };
       return { key, nodes: [top, g.text ? h('p', { class: 'qz-words', 'data-size': size(g.text, [60, 120]) }, g.text) : null, picture(g), h('div', { class: 'qz-tiles qz-tiles--phone' }, g.choices.map((t, i) => {
         const b = button('', '', () => tap(i), { 'aria-label': SIGNS[i].name + ': ' + t, 'data-size': size(t, [16, 30, 50]) });
-        b.className = `qz-tile qz-tile--${i}`; b.replaceChildren(h('span', { class: 'qz-tile__t' }, t)); b.disabled = v.paused; return b;
+        b.className = `qz-tile qz-tile--${i}`; b.replaceChildren(h('span', { class: 'qz-tile__t' }, t)); b.disabled = v.paused; return fit(b, b.firstChild, x => x.clientHeight * .74);
       }))] };
     }
     if (g.step === 'podium') return { key, nodes: [h('section', { class: 'qz-me' }, h('h1', { class: 'qz-title' }, g.place <= 3 && g.score ? `إنت ${nth(g.place)}!` : words().arrived), boat(), h('p', { class: 'qz-me__pts' }, pts(g.score)), h('p', { class: 'qz-me__say' }, 'ترتيبك ' + nth(g.place)))] };

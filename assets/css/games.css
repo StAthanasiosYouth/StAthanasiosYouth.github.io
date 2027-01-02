@@ -479,7 +479,21 @@ html { background: var(--plum); }
 .qz-top { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 19px; text-shadow: 0 1px 6px var(--plum); }
 .qz-top .gm-clock { width: 104px; height: 104px; }
 .qz-top .gm-clock__n { font-size: 36px; }
-.qz-tiles--phone { grid-template-columns: 1fr; gap: 12px; }
+/* question, picture and every choice on one phone with no scrolling: the choices share what is left, each keeping its drawing's shape */
+.gm-body--player:has(.qz-tiles--phone) { height: 100dvh; }
+.gm-body--player .gm:has(.qz-tiles--phone) { min-height: 0; gap: clamp(8px, 1.6dvh, 18px); padding-block: 6px calc(14px + env(safe-area-inset-bottom)); }
+.gm-body--player .gm:has(.qz-tiles--phone) > * { flex: none; }
+.gm-body--player .gm:has(.qz-tiles--phone) .qz-top .gm-clock { width: clamp(64px, 11dvh, 104px); height: clamp(64px, 11dvh, 104px); }
+.gm-body--player .gm:has(.qz-tiles--phone) .qz-top .gm-clock__n { font-size: clamp(23px, 3.8dvh, 36px); }
+.gm-body--player .gm:has(.qz-tiles--phone) .qz-pic { justify-self: center; align-self: center; }
+.gm-body--player .gm:has(.qz-tiles--phone) .qz-pic img { max-height: 21dvh; }
+/* (the picture stands beside its question, as on the wall) */
+.gm-body--player .gm:has(> .qz-words + .qz-pic) { display: grid; grid-template: auto auto minmax(0, 440px) / minmax(0, 1fr) auto; column-gap: 10px; align-content: center; }
+.gm-body--player .gm:has(> .qz-words + .qz-pic) > :is(.qz-top, .qz-tiles, .gm-paused) { grid-column: 1 / -1; }
+.gm-body--player .gm > .qz-words:has(+ .qz-pic) { align-self: center; padding: 12px; }
+.gm-body--player .gm > .qz-words + .qz-pic img { max-width: 42vw; }
+.gm-body--player .gm > .qz-tiles--phone { flex: 0 1 440px; min-height: 0; grid-template-columns: 1fr; grid-auto-rows: minmax(50px, calc((min(100vw, 560px) - 36px) / 3.68)); gap: clamp(6px, 1.3dvh, 12px); align-content: start; }
+.gm-body--player .qz-tiles--phone > .qz-tile { width: auto; max-width: 100%; height: 100%; justify-self: center; }
 .gm-body--player .qz-tile { --s: 4.7px; cursor: pointer; touch-action: manipulation; }
 .gm-body--player .qz-tile:active { scale: .96; filter: brightness(1.25); }
 .gm-body--player div.qz-tile { cursor: default; max-width: 380px; opacity: 1; }

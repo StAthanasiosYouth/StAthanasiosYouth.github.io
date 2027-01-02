@@ -13554,10 +13554,13 @@ html[data-mode="light"] .whenpick__hour.is-on {
 .gq-item[aria-current] { border-color: rgb(var(--acc-rgb)); background: var(--p-acc-soft); }
 .gq-add, .gq-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .gq-main { display: grid; gap: 16px; min-width: 0; }
-.gq-shown { display: flex; align-items: stretch; justify-content: center; gap: 12px; }
-.gq-hand { flex: 0 1 21%; max-width: 142px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: center; padding: 8px; border: 4px solid #14121f; border-radius: 20px; background: linear-gradient(#2a1f5c, #120c2e); box-sizing: border-box; }
-.gq-hand img { width: 100%; height: auto; }
-.gq-hand img:nth-child(3):last-child { grid-column: 1 / -1; width: calc(50% - 3px); justify-self: center; }
+.gq-shown { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.gq-hand { flex: none; display: grid; justify-items: center; gap: 10px; width: 206px; }
+.gq-phone { --k: .46; position: relative; box-sizing: border-box; width: 186px; aspect-ratio: 390 / 800; overflow: hidden; border: 5px solid #14121f; border-radius: 26px; background: #0b0a24; box-shadow: 0 0 0 1px var(--p-line-3); }
+.gq-phone iframe { position: absolute; top: 0; left: 0; width: 390px; height: 800px; border: 0; transform: scale(var(--k)); transform-origin: 0 0; pointer-events: none; }
+.gq-hand__say { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.gq-hand__say .seg__opt { padding: 0 10px; }
+.gq-hand__say small { color: var(--text-2); font-size: .84rem; line-height: 1.6; }
 .gq-view { --k: .4; position: relative; flex: 1 1 0; min-width: 0; max-width: 540px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; background: #0b0a24; }
 .gq-view iframe { position: absolute; top: 0; left: 0; width: 1600px; height: 900px; border: 0; transform: scale(var(--k)); transform-origin: 0 0; pointer-events: none; }
 .gq-form { display: grid; gap: 14px; }
@@ -13582,6 +13585,10 @@ html[data-mode="light"] .whenpick__hour.is-on {
   .sheet--gq.sheet--lg.sheet--chip .sheet__head { flex-wrap: nowrap; }
   .gq, .gq-top, .gq-looks { grid-template-columns: minmax(0, 1fr); }
   .gq-looks__in { grid-template-columns: 1fr 1fr; }
+  .gq-shown { flex-direction: column; align-items: stretch; }
+  .gq-view { flex: none; }
+  .gq-hand { grid-template-columns: auto minmax(0, 1fr); align-items: center; width: 100%; }
+  .gq-phone { width: 156px; }
   .gq-side { position: static; }
   .gq-rail { display: flex; max-height: none; }
   .gq-rail li { flex: none; width: 168px; }

@@ -1148,7 +1148,11 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await p.type('.gq-form textarea', 'مين أول شهيد في المسيحية؟');
   for (const [i, w] of ['القديس استفانوس', 'القديس يعقوب', '', 'القديس مرقس'].entries()) if (w) await p.type(`.gq-choice:nth-of-type(${i + 1}) .input`, w);
   await drawn('القديس استفانوس');
-  await p.waitForFunction(() => { const all = [...document.querySelectorAll('.gq-hand img')]; return all.length === 4 && all.every(i => i.src.includes('/frames/neon/sign-') && i.naturalWidth); }, { timeout: 4000 });
+  // a player's phone, as the host may set it: the shapes alone, or the question and the answers too
+  const phone = (what, ...a) => p.waitForFunction(new Function('...a', 'const d = document.querySelector(".gq-phone iframe").contentDocument; return (' + what + ')(d, ...a)'), { timeout: 6000 }, ...a).catch(() => { throw new Error('the phone never showed ' + what); });
+  await phone(d => d.documentElement.dataset.frame === 'neon' && d.querySelectorAll('.qz-sign').length === 4 && !d.body.textContent.includes('استفانوس'));
+  await p.evaluate(() => document.querySelector('[name=gq-phone][value=full]').click());
+  await phone(d => d.querySelectorAll('.qz-tile').length === 4 && d.body.textContent.includes('القديس استفانوس') && d.body.textContent.includes('مين أول شهيد'));
   // unfinished: kept as a draft, never published
   await press('احفظ وانشر');
   await see('فيه اختيار فاضي في النص.');
@@ -1212,10 +1216,16 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await drawn('القديس مرقس');
   await sleep(3500);
   await look('editor-1-desktop');
+  await p.$eval('.gq-shown', n => n.scrollIntoView({ block: 'center' }));
+  await look('editor-6-phone-full');
+  await p.evaluate(() => document.querySelector('[name=gq-phone][value=signs]').click());
+  await phone(d => d.querySelectorAll('.qz-sign').length === 4 && !d.querySelector('.qz-tile, .qz-pic'));
+  await look('editor-7-phone-signs');
   await p.setViewport({ width: 1366, height: 641 });
   await look('size-editor-1366x641');
   await p.setViewport(DESKTOP);
   await p.setViewport({ width: 390, height: 844 });
+  await p.$eval('.gq-shown', n => n.scrollIntoView({ block: 'center' }));
   await look('editor-2-phone');
   assert.ok(await p.evaluate(() => document.querySelector('#sheet .sheet__body').scrollWidth <= document.querySelector('#sheet .sheet__body').clientWidth), 'no sideways scroll');
   await p.setViewport(DESKTOP);

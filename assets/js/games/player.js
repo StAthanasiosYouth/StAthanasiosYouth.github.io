@@ -1,4 +1,7 @@
-/** /games/ — who plays: the code, the name, then whatever the server shows this phone (docs/PHASE10-PLAN.md). */
+/**
+ * /games/ — who plays: the code, the name, then whatever the server shows this phone (docs/PHASE10-PLAN.md).
+ * #preview = the admin's editor, in a frame: a player's phone as the editor describes it, and no session.
+ */
 import { h } from '../dom.js';
 import { call, connect, keep, stayAwake } from './net.js';
 import { button, link, message, note, runClocks, scene, playersText } from './ui.js';
@@ -96,8 +99,16 @@ function play({ code, token }) {
   } });
 }
 
+const preview = location.hash === '#preview' && parent !== window;
 runClocks(() => (line ? line.now() : Date.now()));
-(async () => {
+if (preview) addEventListener('message', async e => {
+  if (e.origin !== location.origin || e.source !== parent || e.data?.games !== 'preview') return;
+  const v = e.data.view, kind = await drawing(v.kind);
+  place.look(v.look, v.frame);
+  step(v.game.step);
+  scene(root, 'preview', kind.player(v, () => {}, place).nodes);
+});
+else (async () => {
   const seat = keep.get('seat');
   if (seat && (!given || given === seat.code)) return play(seat);
   if (!given) {

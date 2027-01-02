@@ -333,6 +333,31 @@ test('every screen of the game stays inside the glass, whatever the size of the 
   assert.deepEqual(bad, []);
 });
 
+test('a phone that carries the question, its picture and the answers: all of it seen at once, whatever the phone', async () => {
+  const p = await device('/games/', { width: 500, height: 950 }), bad = [];
+  await p.evaluate(() => { const f = document.createElement('iframe'); f.src = '/games/#preview'; Object.assign(f.style, { position: 'fixed', top: 0, left: 0, zIndex: 999, border: 0 }); document.body.replaceChildren(f); });
+  const frame = await (await p.waitForSelector('iframe')).contentFrame();
+  await frame.waitForSelector('.gm-bar');
+  await sleep(1000);
+  const short = ['نوح', 'موسى', 'إبراهيم', 'داود'], long = ['القديس أثناسيوس الرسولي', 'القديس كيرلس عمود الدين', 'البابا ديسقوروس', 'القديس أنطونيوس الكبير'];
+  const views = { plain: ['مين أول شهيد في المسيحية؟', null, short], pic: ['مين أول شهيد في المسيحية؟', api.pic, short], longer: ['مين القديس اللي قعد خمسة وأربعين سنة بطريرك واتنفى خمس مرات؟', api.pic, long], only: ['', api.pic, long], two: ['يونان قعد في بطن الحوت تلات أيام', api.pic, ['صح', 'غلط']], signs: null };
+  for (const [name, v] of Object.entries(views)) for (const [w, h] of [[390, 800], [390, 664], [360, 640], [412, 915], [375, 553]]) {
+    await p.evaluate((w, h) => { const s = document.querySelector('iframe').style; s.width = w + 'px'; s.height = h + 'px'; }, w, h);
+    await p.evaluate(view => document.querySelector('iframe').contentWindow.postMessage({ games: 'preview', view }, location.origin), { kind: 'quiz', look: 'manara', phase: 'live', me: { n: 1, name: 'مارينا', members: [] }, timer: { leftMs: 20000 }, game: { step: 'ask', at: 0, of: 8, n: 4, mine: null, score: 0, total: 20000, ...(v ? { text: v[0], pic: v[1], choices: v[2] } : {}) } });
+    await sleep(450);
+    if (process.env.SHOOT) await p.screenshot({ path: SHOTS + `hand-${name}-${w}x${h}.png`, clip: { x: 0, y: 0, width: w, height: h } });
+    bad.push(...(await frame.evaluate(() => {
+      const out = [], all = [...document.querySelectorAll('.gm-bar, #gm > *, .qz-tile, .qz-sign')].map(n => [n.className, n.getBoundingClientRect()]);
+      for (const [c, r] of all) if (r.top < -1 || r.bottom > innerHeight + 1 || r.left < -1 || r.right > innerWidth + 1) out.push(c + ' ' + Math.round(r.bottom) + ' of ' + innerHeight);
+      const parts = [...document.querySelectorAll('.gm-bar, #gm > *')].map(n => n.getBoundingClientRect());
+      parts.forEach((r, i) => parts.slice(0, i).forEach(q => { if (r.top < q.bottom - 1 && r.bottom > q.top + 1 && r.left < q.right - 1 && r.right > q.left + 1) out.push('over another: part ' + i); }));
+      for (const n of document.querySelectorAll('.qz-tile')) { const r = n.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(n.querySelector('.qz-tile__t')); const t = g.getBoundingClientRect(); if (r.height < 44) out.push('small to press ' + Math.round(r.height)); if (t.top < r.top || t.bottom > r.bottom || t.left < r.left || t.right > r.right) out.push('words outside ' + n.textContent); }
+      return out;
+    })).map(x => `${name} ${w}x${h} ${x}`));
+  }
+  assert.deepEqual(bad, []);
+});
+
 test('every look: its own pictures and sky, and the two marks of the family seen whole on every screen, under nothing', async () => {
   const p = await device('/games/', WALL);
   await p.setViewport({ width: 1366, height: 768 });
