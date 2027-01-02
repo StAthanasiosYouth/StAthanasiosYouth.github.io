@@ -39,6 +39,7 @@ Rules: `worker/src/games/kinds/quiz.js`. Drawing: `assets/js/games/kinds/quiz.js
 - **The phones carry the shapes only** (owner, 2027-01-02); the question and the choices are on the screen. The host may put the words on the phones too when opening the session (`settings.phone = 'full'`). With shapes only, the server never sends the words to a phone.
 - The big title is the game's own title, written by whoever makes the game.
 - The editor: `apps-script/AdminGameQuiz.html`, opened by `AdminGames.html`. The preview is the real projector page in a frame (`/games/screen/#preview`), fed by `postMessage` from the same origin only. Time per question, or the game's usual one. A draft may be saved unfinished; publishing needs every question whole.
+- Pictures (`worker/src/games/pics.js`): one for a question, made small in the browser, kept in the private media bucket under its SHA-256, never in the site's repository. Shown while the question is read and asked; a phone with the shapes only is not given it. With a picture the question is at most 120 letters. The daily cleanup removes one that no draft and no published version names. Excel does not carry pictures: they are added in the editor.
 - Excel: `admin/game-sheets.js` (template and reader); it also reads the competitions' question sheet. Rows are added after what is there, and each row left out is named.
 - The scene belongs to the Quiz; each later game gets its own.
 - The pictures are made in code: `tools/games-art/` (Blender), exported to `assets/img/games/`.

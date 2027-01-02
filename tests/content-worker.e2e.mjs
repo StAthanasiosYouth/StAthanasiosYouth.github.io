@@ -104,6 +104,8 @@ async function worker(request) {
   const init = { method: request.method(), headers: request.headers() };
   if (request.method() !== 'GET' && request.method() !== 'HEAD' && request.method() !== 'OPTIONS') {
     init.body = request.postData() ?? (request.hasPostData() ? await request.fetchPostData() : undefined);
+    // (puppeteer hands a picture's bytes over as text and breaks them: the page sends this one as base64, see the Quiz's editor)
+    if (request.url().endsWith('/v1/admin/games/pics')) init.body = Buffer.from(init.body, 'base64');
     if (request.url().endsWith('/v1/admin/content/call')) { try { workerCalls.push(JSON.parse(init.body).fn); } catch { /* not JSON */ } }
   }
   if (request.url().includes('/v1/admin/content/review-input')) workerCalls.push('review-input');
@@ -1097,6 +1099,7 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await freshWorld();
   env.DB.raw.exec("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('GAMES_MODULE', '1', 0)");
   env.GAMES = {};
+  env.MEDIA = fakeR2();
   const { writeXlsx } = await import('../admin/xlsx.js');
   const { HEADERS } = await import('../admin/game-sheets.js');
   const quiz = (await import('../worker/src/games/kinds/quiz.js')).default;
@@ -1150,6 +1153,23 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await p.evaluate(() => document.querySelector('.gq-top .gq-secs button').click());
   assert.equal(await p.$eval('.gq-time input', n => n.placeholder), 'العادي: ١٠');
   await p.evaluate(() => document.querySelectorAll('.gq-top .gq-secs button')[1].click());
+  await p.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = async (url, o) => {
+      if (!String(url).endsWith('/v1/admin/games/pics')) return real(url, o);
+      const b = new Uint8Array(await o.body.arrayBuffer());
+      return real(url, { ...o, body: btoa(Array.from(b, c => String.fromCharCode(c)).join('')) });
+    };
+  });
+  // a picture: chosen, seen on the projector's drawing, taken away, and put back
+  const choose = async () => (await p.$('.gq-form input[type=file]')).uploadFile(ROOT + 'assets/img/intro/saint-athanasius.webp');
+  const pictured = () => p.waitForFunction(() => document.querySelector('.gq-view iframe').contentDocument.querySelector('.qz-pic img')?.naturalWidth > 100, { timeout: 6000 });
+  await choose();
+  await pictured();
+  await press('شيل الصورة');
+  await p.waitForFunction(() => !document.querySelector('.gq-view iframe').contentDocument.querySelector('.qz-pic'), { timeout: 4000 });
+  await choose();
+  await pictured();
   await press('صح ولا غلط');
   await p.type('.gq-form textarea', 'يونان قعد في بطن الحوت تلات أيام');
   await p.click('.gq-choice:nth-of-type(1) [type=radio]');
@@ -1178,7 +1198,9 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await see('منشورة للـHost');
   const content = JSON.parse(env.DB.raw.prepare('SELECT content FROM game_snapshots').get().content);
   assert.deepEqual(quiz.check(content), []);
-  assert.deepEqual(content.rounds[0], { text: 'مين أول شهيد في المسيحية؟', choices: ['القديس استفانوس', 'القديس يعقوب', 'القديس بولس', 'القديس مرقس'], right: 3, seconds: 37 });
+  const { pic, ...first } = content.rounds[0];
+  assert.ok(env.MEDIA.objects.has('games/' + pic), 'the published version names the kept picture');
+  assert.deepEqual(first, { text: 'مين أول شهيد في المسيحية؟', choices: ['القديس استفانوس', 'القديس يعقوب', 'القديس بولس', 'القديس مرقس'], right: 3, seconds: 37 });
   assert.deepEqual(content.rounds.map(r => r.right), [3, 0, 0, 1, 2, 0, 1, 2]);
   // opened again: as it was left, and closing without a change asks nothing
   await p.waitForFunction(() => !document.getElementById('sheet').open);

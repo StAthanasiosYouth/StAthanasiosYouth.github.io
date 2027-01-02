@@ -4,6 +4,7 @@
 // The pages: node tools/serve.mjs 8080, then http://localhost:8080/games/host/?api=http://localhost:8791
 // Used by scripts/games-check.mjs and tests/games.e2e.mjs too (start()).
 import { readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
@@ -47,7 +48,10 @@ export async function start({ port = 8791, origins = 'http://localhost:8080', on
     }
   }
   const now = Date.now(), password = generatePassword(), content = JSON.stringify({ ...TRIAL, seconds }), snap = 'snp-' + await sha256(content);
-  const quiz = JSON.stringify({ ...QUIZ, seconds }), qsnap = 'snp-' + await sha256(quiz);
+  // the second question has a picture
+  const photo = readFileSync(at('../../assets/img/intro/saint-athanasius.webp')), pic = createHash('sha256').update(photo).digest('hex');
+  await (await mf.getR2Bucket('MEDIA')).put('games/' + pic, photo, { httpMetadata: { contentType: 'image/webp' } });
+  const quiz = JSON.stringify({ rounds: QUIZ.rounds.map((r, i) => (i === 1 ? { ...r, pic } : r)), seconds }), qsnap = 'snp-' + await sha256(quiz);
   await db.batch([
     db.prepare("INSERT INTO games (id, kind, title, draft, snapshot_id, created_ms, updated_ms) VALUES ('gam-00000002', 'quiz', 'ليلة في إسكندرية', ?, ?, ?, ?)").bind(quiz, qsnap, now, now),
     db.prepare("INSERT INTO game_snapshots (id, game_id, kind, title, content, created_ms) VALUES (?, 'gam-00000002', 'quiz', 'ليلة في إسكندرية', ?, ?)").bind(qsnap, quiz, now),

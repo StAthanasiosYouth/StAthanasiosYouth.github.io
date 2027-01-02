@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
   <!-- The live games: the display screen (docs/PHASE10-PLAN.md). Everything on it comes from the Worker, which answers only while GAMES_MODULE = 1. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://athanasios-api.menazak-lab.workers.dev wss://athanasios-api.menazak-lab.workers.dev http://localhost:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://athanasios-api.menazak-lab.workers.dev http://localhost:*; font-src 'self'; connect-src 'self' https://athanasios-api.menazak-lab.workers.dev wss://athanasios-api.menazak-lab.workers.dev http://localhost:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
 
@@ -32,7 +32,7 @@
 
   <header class="gm-bar">
     <img src="../../assets/img/logo-128.webp" width="36" height="36" alt="">
-    <span>أسرة البابا أثناسيوس</span>
+    <span class="gm-bar__by">أسرة البابا أثناسيوس<small>اتعملت بإيدين خدمة الشباب</small></span>
     <span class="gm-bar__off" role="status">النت قطع، بنرجّعك…</span>
   </header>
 

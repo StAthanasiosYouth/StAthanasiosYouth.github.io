@@ -92,6 +92,7 @@
     return G.loading;
   }
   G.load = load; G.api = api; G.may = may;
+  G.upload = function (path, blob) { return W().upload('/v1/admin/games' + path, blob); };
   function done(words) { return function () { if (words) A.toast(words); return load(); }; }
   function fail(error) { A.fail(error); }
 

@@ -69,6 +69,7 @@ import { breadDaily } from './bread/alerts.js';
 import { filmFile, filmsPublicState, filmView } from './films/films.js';
 import { appLatest, appFile } from './app/android.js';
 import { gamesPeek, gamesJoin, gamesScreen, gamesSocket } from './games/public.js';
+import { PIC_MAX_BYTES, adminGamePic, gamesPic } from './games/pics.js';
 import { hostMe, hostSignin, hostSignout, hostLibrary, hostGame, hostCreate, hostTicket, hostPin } from './games/host.js';
 import {
   adminGames, adminGame, adminGameCreate, adminGameSave, adminGamePublish, adminGameArchive, adminHostAdd, adminHostSave, adminHostReset, adminSessionEnd, DRAFT_MAX_BYTES
@@ -580,6 +581,7 @@ export const ROUTES = [
   { method: 'GET', path: '/v1/games/peek', auth: 'public', handler: gamesPeek },
   { method: 'POST', path: '/v1/games/join', auth: 'public', maxBytes: 4 * 1024, handler: gamesJoin },
   { method: 'POST', path: '/v1/games/screen', auth: 'public', maxBytes: 512, handler: gamesScreen },
+  { method: 'GET', path: '/v1/games/pics/:id', auth: 'public', handler: gamesPic },
   { method: 'GET', path: '/v1/games/ws', auth: 'public', handler: gamesSocket },
   { method: 'GET', path: '/v1/games/host/me', auth: 'public', handler: hostMe },
   { method: 'POST', path: '/v1/games/host/signin', auth: 'public', maxBytes: 1024, handler: hostSignin },
@@ -592,6 +594,7 @@ export const ROUTES = [
   { method: 'GET', path: '/v1/admin/games', auth: 'admin', handler: adminGames },
   { method: 'POST', path: '/v1/admin/games', auth: 'admin', maxBytes: 1024, handler: adminGameCreate },
   // before /:id, which would take «hosts» for a game
+  { method: 'POST', path: '/v1/admin/games/pics', auth: 'admin', raw: true, maxBytes: PIC_MAX_BYTES, handler: adminGamePic },
   { method: 'POST', path: '/v1/admin/games/hosts', auth: 'admin', maxBytes: 8 * 1024, handler: adminHostAdd },
   { method: 'POST', path: '/v1/admin/games/hosts/:id', auth: 'admin', maxBytes: 8 * 1024, handler: adminHostSave },
   { method: 'POST', path: '/v1/admin/games/hosts/:id/reset', auth: 'admin', maxBytes: 256, handler: adminHostReset },

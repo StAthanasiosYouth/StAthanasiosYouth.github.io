@@ -8,6 +8,9 @@ import { bookApiUrl } from '../page/book-config.js';
 
 const API = bookApiUrl();
 
+/* a question's picture (worker/src/games/pics.js) */
+export const picUrl = id => API + '/v1/games/pics/' + id;
+
 export class GameError extends Error {
   constructor(code, message, more = {}) { super(message); this.code = code; Object.assign(this, more); }
 }

@@ -24,19 +24,20 @@
   function open(r) {
     var c = (r.choices || []).slice(0, 4).map(String);
     while (c.length < 4) c.push('');
-    return { text: String(r.text || ''), choices: c, right: Number.isInteger(r.right) ? r.right : null, seconds: r.seconds || null };
+    return { text: String(r.text || ''), choices: c, right: Number.isInteger(r.right) ? r.right : null, seconds: r.seconds || null, pic: r.pic || null };
   }
   function pack(q) {
     var full = q.choices.map(clean);
     var out = { text: clean(q.text), choices: full.filter(Boolean), right: q.right !== null && full[q.right] ? full.slice(0, q.right).filter(Boolean).length : null };
     if (q.seconds) out.seconds = q.seconds;
+    if (q.pic) out.pic = q.pic;
     return out;
   }
   function missing(q) {
     var p = pack(q);
     // an empty box between two full ones would move the next one to another shape
     var gap = q.choices.map(clean).slice(0, p.choices.length).some(function (c) { return !c; });
-    return !p.text ? 'اكتب السؤال' : p.choices.length < 2 ? 'محتاج اختيارين على الأقل' : gap ? 'فيه اختيار فاضي في النص' : p.right === null ? 'حدد الإجابة الصح' : '';
+    return !p.text ? 'اكتب السؤال' : p.pic && p.text.length > 120 ? 'مع الصورة أقصاه ١٢٠ حرف' : p.choices.length < 2 ? 'محتاج اختيارين على الأقل' : gap ? 'فيه اختيار فاضي في النص' : p.right === null ? 'حدد الإجابة الصح' : '';
   }
 
   function questions(n) { return n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالين' : ar(n) + (n <= 10 ? ' أسئلة' : ' سؤال'); }
@@ -97,7 +98,7 @@
         var ms = (q.seconds || usual) * 1000;
         while (words.length > 2 && !words[words.length - 1]) words.pop();
         frame.contentWindow.postMessage({ games: 'preview', view: { kind: 'quiz', phase: 'live', title: title.value, players: 0, seats: [], timer: { leftMs: ms },
-          game: { step: 'ask', at: at, of: list.length, text: clean(q.text) || 'السؤال هيظهر هنا', choices: words.map(function (w) { return w || '…'; }), total: ms, answered: 0, board: [] } } }, location.origin);
+          game: { step: 'ask', at: at, of: list.length, text: clean(q.text) || 'السؤال هيظهر هنا', pic: q.pic, choices: words.map(function (w) { return w || '…'; }), total: ms, answered: 0, board: [] } } }, location.origin);
       }, 120);
     }
 
@@ -128,6 +129,17 @@
       go(at + 1, true);
     }
     function move(by) { var q = list.splice(at, 1)[0]; at += by; list.splice(at, 0, q); touch(); go(at); var b = form.querySelector('[data-move="' + by + '"]'); if (b && !b.disabled) b.focus(); }
+    /* a picture, chosen or pasted: made small here, kept privately by the Worker */
+    function setPic(file, button) {
+      var q = list[at];
+      if (!file || !/^image\//.test(file.type)) return;
+      var kit = A.imageKit;
+      A.withBusy(button, kit.loadBitmap(file).catch(function () { throw new Error('الصورة دي مش بتفتح. جرّب صورة JPG أو PNG.'); })
+        .then(function (b) { return kit.encode(kit.scaled(b, 1280), 220 * 1024); })
+        .then(function (blob) { return G.upload('/pics', blob); })
+        .then(function (r) { q.pic = r.pic; touch(); drawRail(); if (list[at] === q) { drawForm(); show(); } })).catch(function (e) { A.fail(e, box); });
+    }
+
     function drop() {
       var q = list[at];
       var sure = clean(q.text) ? A.confirm({ tone: 'danger', title: 'تمسح السؤال ده؟', message: clean(q.text), confirmLabel: 'امسحه' }) : Promise.resolve(true);
@@ -139,6 +151,9 @@
       var q = list[at];
       var name = A.uid('right');
       var text = el('textarea', { class: 'input', rows: 2, maxlength: 220, 'aria-label': 'السؤال', placeholder: 'اكتب السؤال', value: q.text, oninput: function () { q.text = text.value; refresh(); } });
+      var file = el('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'صورة السؤال', onchange: function () { setPic(file.files[0], pick); } });
+      var pick = tool(q.pic ? 'غيّر الصورة' : 'ضيف صورة', 'photos', function () { file.click(); });
+      text.addEventListener('paste', function (e) { var f = (e.clipboardData && e.clipboardData.files || [])[0]; if (f && /^image\//.test(f.type)) { e.preventDefault(); setPic(f, pick); } });
       A.fill(form,
         el('div', { class: 'gq-form__top' }, el('h3', { text: 'سؤال ' + ar(at + 1) }),
           el('div', { class: 'gq-tools' },
@@ -147,6 +162,7 @@
             tool('نسخة', 'copy', function () { add(open(JSON.parse(JSON.stringify(q)))); }),
             tool('امسح', 'trash', drop))),
         el('label', { class: 'field' }, el('span', { text: 'السؤال' }), text),
+        el('div', { class: 'gq-tools' }, file, pick, q.pic ? tool('شيل الصورة', 'close', function () { q.pic = null; refresh(); drawForm(); }) : el('small', { text: 'اختيارية. تقدر كمان تنسخ صورة وتلصقها في خانة السؤال.' })),
         el('fieldset', { class: 'gq-choices' }, el('legend', { text: 'الاختيارات، وعلّم على الصح' }), q.choices.map(function (c, i) {
           var input = el('input', { class: 'input', maxlength: 80, value: c, 'aria-label': 'اختيار ' + SHAPES[i], placeholder: i < 2 ? 'اكتب الاختيار' : 'اختياري', oninput: function () { q.choices[i] = input.value; refresh(); } });
           var right = el('input', { type: 'radio', name: name, checked: q.right === i, 'aria-label': SHAPES[i] + ' هي الصح', onchange: function () { q.right = i; refresh(); } });
@@ -197,7 +213,7 @@
         actions: [{ label: 'ضيفهم', value: true, kind: 'primary' }, { label: 'رجوع', value: false, kind: 'ghost' }]
       }).then(function (ok) {
         if (!ok) return;
-        var old = list.filter(function (q) { return clean(q.text) || q.choices.some(clean); });
+        var old = list.filter(function (q) { return clean(q.text) || q.pic || q.choices.some(clean); });
         var room = MAX - old.length;
         var more = got.rounds.slice(0, room).map(open);
         if (!more.length) return A.toast('اللعبة فيها ٦٠ سؤال، وده أقصى عدد.', 'info');
@@ -216,7 +232,7 @@
         var short = list.findIndex(missing);
         if (short >= 0) { go(short); A.fail(new Error('سؤال ' + ar(short + 1) + ': ' + missing(list[short]) + '.'), box); return; }
       }
-      var body = { rev: game.rev, title: title.value.trim(), draft: { seconds: usual, rounds: list.filter(function (q) { return clean(q.text) || q.choices.some(clean); }).map(pack) } };
+      var body = { rev: game.rev, title: title.value.trim(), draft: { seconds: usual, rounds: list.filter(function (q) { return clean(q.text) || q.pic || q.choices.some(clean); }).map(pack) } };
       var sent = JSON.stringify(list) + usual + title.value;
       return A.withBusy(button, G.api('POST', '/' + game.id, body).then(function (r) {
         game = r.game;

@@ -2,7 +2,9 @@
 // small stand-in for a Durable Object's storage and sockets; scripts/games-check.mjs runs the same on the real runtime.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { harness, fakeGoogle, ORIGIN } from './helpers.mjs';
+import { harness, fakeGoogle, fakeR2, webpBytes, ORIGIN } from './helpers.mjs';
+import quiz from '../src/games/kinds/quiz.js';
+import { sweepPics } from '../src/games/pics.js';
 import { GameRoom } from '../src/games/room.js';
 import { createRoom, addToken, who, join, due, act, view, nextWake, IDLE_END_MS, PURGE_MS, MAX_SEATS } from '../src/games/engine.js';
 import trial from '../src/games/kinds/trial.js';
@@ -175,7 +177,7 @@ async function world({ on = true } = {}) {
   const auth = { authorization: 'Bearer ' + await g.sign(g.claims()) };
   const admin = (path, body) => h.call('/v1/admin/games' + path, { method: body ? 'POST' : 'GET', body, headers: auth, fetch: g.fetch });
   const host = (token, path, body) => h.call('/v1/games/host' + path, { method: body ? 'POST' : 'GET', body, headers: token ? { authorization: 'Bearer ' + token } : {} });
-  return { h, of, admin, host, play: (path, body) => h.call('/v1/games' + path, { method: body ? 'POST' : 'GET', body }) };
+  return { h, of, admin, host, auth, fetch: g.fetch, play: (path, body) => h.call('/v1/games' + path, { method: body ? 'POST' : 'GET', body }) };
 }
 
 async function ready(w) {
@@ -237,6 +239,45 @@ test('hosts: the password is shown once and kept as a hash; five wrong tries loc
   assert.equal((await w.host(token, '/sessions', { gameId: r.game.id })).body.code, 'not_found');
   await w.admin('/hosts/' + r.made.host.id, { active: false });
   assert.equal((await w.host(token, '/library')).body.code, 'session');
+});
+
+test('a question\'s picture: kept privately, in the published version, given only to who may read the question, swept when nobody names it', async () => {
+  const w = await world();
+  const up = (bytes, auth = w.auth) => w.h.call('/v1/admin/games/pics', { method: 'POST', body: bytes, headers: auth, fetch: w.fetch });
+  const keys = async () => (await w.h.env.MEDIA.list({ prefix: 'games/' })).objects.map(o => o.key);
+  w.h.env.MEDIA = w.h.env.MEDIA || fakeR2();
+  assert.equal((await up(webpBytes(800, 600, 400), {})).status, 401);
+  assert.equal((await up(new TextEncoder().encode('<svg onload=alert(1)>' + ' '.repeat(80)))).body.code, 'invalid');
+  assert.equal((await up(webpBytes(4000, 600, 400))).body.code, 'invalid');
+  const { pic } = (await up(webpBytes(800, 600, 400))).body;
+  assert.match(pic, /^[0-9a-f]{64}$/);
+  assert.equal((await up(webpBytes(800, 600, 400))).body.pic, pic, 'the same picture is kept once');
+  const got = await w.h.call('/v1/games/pics/' + pic);
+  assert.deepEqual([got.status, got.headers.get('content-type'), got.headers.get('cross-origin-resource-policy')], [200, 'image/webp', 'cross-origin']);
+  for (const id of ['0'.repeat(64), 'x', '..%2Favatars']) assert.equal((await w.h.call('/v1/games/pics/' + id)).status, 404);
+  // in a game: the host and the screen are given it, a phone only with the words
+  const rounds = [{ text: 'مين ده؟', choices: ['أ', 'ب'], right: 0 }, { text: 'مين ده كمان؟', choices: ['أ', 'ب'], right: 1, pic }];
+  assert.deepEqual(quiz.check({ rounds }), []);
+  assert.equal(quiz.check({ rounds: [{ ...rounds[1], pic: 'http://x' }] }).length, 1);
+  assert.equal(quiz.check({ rounds: [{ ...rounds[1], text: 'س'.repeat(121) }] }).length, 1);
+  const g = { content: { rounds }, seats: [], settings: {}, mod: { at: 1, step: 'ask', picks: {}, gains: {}, scores: {}, runs: {}, rights: {}, before: {}, total: 1 } };
+  const sees = (role, settings = {}) => JSON.stringify(quiz.view({ ...g, settings }, { role, seat: 'p1' })).includes(pic);
+  assert.deepEqual([sees('host'), sees('display'), sees('player'), sees('player', { phone: 'full' })], [true, true, false, true]);
+  assert.ok(JSON.stringify(quiz.view({ ...g, mod: { ...g.mod, at: 0 } }, { role: 'host' })).includes(pic), 'the host sees the next one');
+  assert.ok(!JSON.stringify(quiz.view({ ...g, mod: { ...g.mod, at: 0 } }, { role: 'display' })).includes(pic), 'the screen does not');
+  // the cleanup: named by a draft or by a published version = stays
+  const late = { now: Date.now() + 3 * 86400e3 };
+  const game = (await w.admin('', { kind: 'quiz', title: 'صور' })).body.game;
+  let saved = (await w.admin('/' + game.id, { rev: 1, title: 'صور', draft: { rounds } })).body.game;
+  await up(webpBytes(700, 600, 400));
+  assert.equal((await sweepPics(w.h.env)).orphans, 0, 'too young');
+  assert.equal((await sweepPics(w.h.env, late)).orphans, 1);
+  assert.deepEqual(await keys(), ['games/' + pic]);
+  saved = (await w.admin('/' + game.id + '/publish', { rev: saved.rev })).body.game;
+  await w.admin('/' + game.id, { rev: saved.rev, title: 'صور', draft: { rounds: [] } });
+  assert.equal((await sweepPics(w.h.env, late)).orphans, 0, 'the published version still shows it');
+  w.h.db.raw.exec("UPDATE settings SET value = '0' WHERE key = 'GAMES_MODULE'");
+  assert.notEqual((await w.h.call('/v1/games/pics/' + pic)).status, 200);
 });
 
 test('a servant runs games with their own account: the mark is read every time, and taking it away closes their console', async () => {

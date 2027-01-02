@@ -73,7 +73,7 @@ test('someone removed while the rest have answered: the question closes', () => 
 
 test('past the scores straight to the next question', () => {
   const g = game(); g.host({ type: 'start' }); g.go(READ_MS); assert.throws(() => g.host({ type: 'on' }));
-  assert.deepEqual(g.see('host').coming, { text: 'س٢', choices: ['أ', 'ب'] }); assert.ok(!('coming' in g.see()) && !('coming' in g.see(0)));
+  assert.deepEqual(g.see('host').coming, { text: 'س٢', choices: ['أ', 'ب'], pic: null }); assert.ok(!('coming' in g.see()) && !('coming' in g.see(0)));
   g.pick(0, 1); g.host({ type: 'reveal' }); g.host({ type: 'on' });
   assert.deepEqual([g.see().step, g.see().text, g.see().board[0].score], ['read', 'س٢', 1000]);
   g.go(READ_MS); g.host({ type: 'reveal' }); assert.throws(() => g.host({ type: 'on' }));

@@ -125,6 +125,8 @@ ul, ol { list-style: none; padding: 0; }
 
 .gm-bar { display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 18px 8px; font-weight: 700; font-size: 15px; color: var(--text-2); }
 .gm-bar img { border-radius: 50%; }
+.gm-bar__by { display: grid; line-height: 1.45; }
+.gm-bar__by small { font-size: .78em; font-weight: 600; }
 .gm-bar__off { margin-inline-start: auto; padding: 4px 14px; border-radius: 99px; background: #5b1d22; color: #ffe3df; font-size: 14px; visibility: hidden; }
 .gm-offline .gm-bar__off { visibility: visible; }
 
@@ -309,8 +311,10 @@ html { background: #1a1150; }
 .qz-title { font: 700 calc(var(--u) * 9)/1.35 var(--ruqaa); color: var(--gold-hi); text-shadow: 0 .05em .25em rgba(8, 4, 40, .8); text-align: center; }
 .gm-body--screen .gm { padding: 0; position: relative; }
 .gm-body--screen .gm-bar { position: absolute; top: 0; inset-inline: 0; z-index: 6; padding: calc(var(--u) * 1.2) calc(var(--u) * 2); font-size: calc(var(--u) * 1.7); }
-.gm-body--screen .gm-bar img { width: calc(var(--u) * 3.6); height: auto; }
-.gm-body--screen[data-step="ask"] .gm-bar > :not(.gm-bar__off), .gm-body--screen[data-step="read"] .gm-bar > :not(.gm-bar__off), .gm-body--screen[data-step="shown"] .gm-bar > :not(.gm-bar__off) { visibility: hidden; }
+.gm-body--screen .gm-bar img { width: calc(var(--u) * 7); height: auto; }
+/* a question fills the right side: the family's mark moves over the tower's */
+.gm-body--screen:is([data-step="ask"], [data-step="read"], [data-step="shown"]) .gm-bar { flex-direction: row-reverse; }
+.gm-body--screen:is([data-step="ask"], [data-step="read"], [data-step="shown"]) .gm-bar__by { display: none; }
 
 /* the way in, on the wall */
 .gm-body--screen .gm-lobby { position: absolute; inset: 0; display: block; }
@@ -338,6 +342,15 @@ html { background: #1a1150; }
 .qz-ask--small .qz-ask__at { display: none; }
 .qz-ask--small .qz-ask__t { font-size: calc(var(--u) * 4.2); line-height: 1.3; }
 .qz-ask--small .qz-ask__t[data-size="3"], .qz-ask--small .qz-ask__t[data-size="4"] { font-size: calc(var(--u) * 2.7); }
+/* a question with a picture: its words in the narrow row, the picture under them, the clock beside it */
+.qz-pic { justify-self: center; max-width: 100%; margin: 0; padding: calc(var(--u) * .5); border-radius: calc(var(--u) * 2.4); background: linear-gradient(160deg, var(--gold-hi), rgb(var(--gold-rgb)) 60%); box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 2.4) rgba(8, 4, 40, .6); }
+.qz-pic img { display: block; width: auto; height: calc(var(--u) * 33); max-width: calc(var(--u) * 78); border-radius: calc(var(--u) * 2); object-fit: cover; background: #0d083c; }
+.qz-stage.is-read .qz-pic img { height: calc(var(--u) * 60); max-width: calc(var(--u) * 106); }
+.qz-stage.has-pic.is-read .qz-ask { margin-top: 0; padding-inline: 9%; }
+.qz-stage.has-pic .qz-dial { top: calc(var(--u) * 19); }
+.gm.is-in .has-pic .qz-pic { animation: gm-pop .6s var(--spring) backwards; }
+.gm-body:not(.gm-body--screen) .gm .qz-words + .qz-pic { padding: 3px; border-radius: 18px; }
+.gm-body:not(.gm-body--screen) .gm .qz-words + .qz-pic img { height: auto; max-width: 100%; max-height: 26vh; border-radius: 15px; }
 .qz-dial { position: absolute; left: calc(var(--u) * -9); top: calc(var(--u) * 4); width: calc(var(--u) * 24); text-align: center; z-index: 2; }
 .gm-body--screen .gm-clock, .qz-top .gm-clock { background: url("../img/games/dial.webp") center / 100% 100% no-repeat; }
 .gm-body--screen .gm-clock { width: 100%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 calc(var(--u) * 1) calc(var(--u) * 1.4) rgba(8, 4, 40, .6)); }

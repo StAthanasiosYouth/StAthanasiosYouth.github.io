@@ -121,6 +121,7 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await check(a, 'phone-4-right');
   await check(b, 'phone-5-wrong');
   await check(wall, 'wall-3-shown');
+  await host.waitForFunction(() => document.querySelector('.hc-next .qz-pic img')?.naturalWidth > 100, { timeout: 5000 });
   await check(host, 'host-5-shown');
 
   await see(wall, 'جاوب صح: ١ من ٢');
@@ -130,6 +131,13 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await check(wall, 'wall-4-board');
   await press(host, 'السؤال اللي بعده');
   await see(wall, 'البطريرك رقم كام');
+  const loaded = p => p.waitForFunction(() => document.querySelector('#gm .qz-pic img')?.naturalWidth > 100, { timeout: 5000 });
+  await loaded(wall);
+  await check(wall, 'wall-5-pic-read');
+  await wall.waitForSelector('.qz-tile');
+  await loaded(wall);
+  await check(wall, 'wall-6-pic-ask');
+  assert.ok(!(await a.$eval('#gm', n => n.innerHTML)).includes('/pics/'), 'a phone with the shapes only is not given the picture');
   await host.waitForFunction(() => document.querySelector('.hc-bar').textContent.includes('اقفل التصويت'), { timeout: 8000 });
   await sleep(800);
   await host.keyboard.press('PageDown');

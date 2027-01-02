@@ -26,6 +26,7 @@ export const PURGE_MS = 24 * 3600 * 1000;       // an ended room is forgotten (i
 const HOST_TOKENS = 3;
 const DISPLAY_TOKENS = 4;
 
+export const PIC = /^[0-9a-f]{64}$/;              // a question's picture: the SHA-256 of its bytes (pics.js)
 export const no = (message, code = 'not_allowed') => new ApiError(code, 'games', { message });
 
 export function createRoom({ id, code, kind, title, settings, hostId, now }) {

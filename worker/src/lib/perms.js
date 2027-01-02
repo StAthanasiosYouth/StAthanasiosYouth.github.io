@@ -239,6 +239,7 @@ export const ROUTE_PERMS = Object.freeze({
   'GET /v1/admin/games': 'games.view',
   'GET /v1/admin/games/:id': 'games.view',
   'POST /v1/admin/games': 'games.edit',
+  'POST /v1/admin/games/pics': 'games.edit',
   'POST /v1/admin/games/:id': 'games.edit',
   'POST /v1/admin/games/:id/archive': 'games.edit',
   'POST /v1/admin/games/:id/publish': 'games.publish',
