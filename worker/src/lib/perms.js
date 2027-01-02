@@ -185,6 +185,7 @@ export const ROUTE_PERMS = Object.freeze({
   'GET /v1/admin/points/seasons': 'points.view',
   'POST /v1/admin/points/seasons': 'points.approve',
   'GET /v1/admin/points/seasons/:id': 'points.view',
+  'GET /v1/admin/points/seasons/:id/part/:part': 'points.view',
   'GET /v1/admin/points/seasons/:id/preview': 'points.view',
   'POST /v1/admin/points/seasons/:id/close': 'points.approve',
   'GET /v1/admin/comp': 'competitions.view',
