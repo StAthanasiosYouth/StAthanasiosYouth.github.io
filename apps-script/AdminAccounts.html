@@ -1068,6 +1068,7 @@
             tile('مشتركين ليهم رصيد', ar(active.participants || 0))),
           el('p', { class: 'field__hint', text: 'أقصى نقاط ممكنة من ' + ar(active.competitions || 0) + ' مسابقة. مفيش حد أقصى للنقاط: الرقم ده بس علشان تسعّر الجوايز.' }),
           el('div', { class: 'actions' },
+            el('button', { class: 'btn btn--small btn--primary', type: 'button', 'data-act': 'season-open', onclick: function () { openSeason(active.id); } }, icon('eye'), 'تفاصيل الموسم'),
             el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'season-edit', onclick: function () { seasonForm(active); } }, 'تعديل'),
             el('button', { class: 'btn btn--small btn--danger', type: 'button', 'data-act': 'season-close', onclick: function (event) { closeForm(active, planned, event.currentTarget); } }, 'اقفل الموسم'))) : null,
         planned.length ? el('p', { class: 'section-label', text: 'مواسم جاية' }) : null,
@@ -1076,9 +1077,152 @@
             el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'season-edit', onclick: function () { seasonForm(s); } }, 'تعديل'));
         })) : null,
         closed.length ? el('p', { class: 'section-label', text: 'مواسم خلصت' }) : null,
-        closed.length ? el('ul', { class: 'admins' }, closed.map(function (s) { return seasonRow(s, [A.chip('اتقفل', 'off')], null); })) : null);
+        closed.length ? el('ul', { class: 'admins' }, closed.map(function (s) { return seasonRow(s, [A.chip('اتقفل', 'off')], el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'season-open', onclick: function () { openSeason(s.id); } }, icon('eye'), 'تفاصيل الموسم')); })) : null);
     }).catch(function (error) { rows.setAttribute('aria-busy', 'false'); A.fill(rows); A.fail(error, box); });
     return [A.card('المواسم', 'الرصيد بتاع الموسم الحالي بس. القفل بيحفظ الأرصدة ومبيمسحش حاجة.', box, rows)];
+  }
+
+  /* =======================================================
+     ONE SEASON (owner 2027-01-02, points/season.js): what happened in it — where the points came from, who has them, its
+     competitions, attendance, prizes and days. The running one or one that ended.
+  ======================================================= */
+
+  function some(n, one, two, few, many) { return n === 1 ? one : n === 2 ? two : ar(n) + ' ' + (n % 100 >= 3 && n % 100 <= 10 ? few : many); }
+  function folk(n) { return n ? some(n, 'شخص واحد', 'شخصين', 'أشخاص', 'شخص') : 'مفيش حد'; }
+  function pts(n) { return some(n, 'نقطة واحدة', 'نقطتين', 'نقط', 'نقطة'); }
+
+  function openSeason(id) {
+    Y.season = id;
+    Y.seasonAll = false;
+    A.render();
+    window.scrollTo(0, 0);
+  }
+
+  function seasonPage() {
+    var id = Y.season;
+    var box = A.errorBox();
+    var main = el('div', { class: 'season', 'aria-busy': 'true' }, el('p', { class: 'skeleton skeleton--line' }));
+    function load() {
+      return api('GET', 'points/seasons/' + encodeURIComponent(id)).then(function (d) {
+        main.setAttribute('aria-busy', 'false');
+        A.fill(main, seasonBody(d, load));
+      }).catch(function (error) { main.setAttribute('aria-busy', 'false'); A.fill(main); A.fail(error, box); });
+    }
+    load();
+    return [
+      el('button', { class: 'btn btn--ghost btn--small y8-back', type: 'button', 'data-act': 'season-back', onclick: function () { Y.season = ''; A.render(); } }, icon('arrow'), 'رجوع للمواسم'),
+      box, main];
+  }
+
+  /* a bar with its words: what, how much, and its part of the whole */
+  function seasonBar(label, value, part, hint) {
+    return el('li', { class: 'season-bar' },
+      el('span', { class: 'season-bar__label' }, el('bdi', { text: label }), hint ? el('small', { text: hint }) : null),
+      el('b', { text: value }),
+      el('progress', { class: 'reach-bar', max: '100', value: String(Math.max(0, Math.min(100, Math.round(part)))), 'aria-label': label + ': ' + value }));
+  }
+
+  function seasonCard(key, iconName, title, hint, body, empty) {
+    // an ended season has nothing more to come: a part with nothing in it is left out
+    if (!body && Y.seasonOver) return null;
+    return el('section', { class: 'card p8-card season-card', 'data-season-part': key }, cardHead(iconName, title, hint), body || el('p', { class: 'field__hint season-empty', text: empty }));
+  }
+
+  function seasonPerson(p, rank, top) {
+    var face = el('span', { class: 'ycard__face season-row__face', 'aria-hidden': 'true' }, el('span', { class: 'ycard__letter', text: String(p.name || '؟').trim().charAt(0) }));
+    if (p.avatar && cardPhotos) {
+      var img = el('img', { class: 'ycard__photo', alt: '', width: '40', height: '40', 'data-youth-card-photo': '', 'data-pid': p.id });
+      face.appendChild(img);
+      cardPhotos.observe(img);
+    }
+    var inside = [
+      el('b', { class: 'season-row__rank', text: ar(rank) }), face,
+      el('span', { class: 'season-row__who' },
+        el('bdi', { text: p.name || 'حساب اتمسح' }),
+        el('small', { text: 'خد ' + ar(p.given) + (p.spent ? '، صرف ' + ar(p.spent) : '') + (p.frozen ? '، متجمد' : '') + (p.servant ? '، خادم' : '') })),
+      el('span', { class: 'season-row__n' }, el('b', { text: ar(p.final) }), el('progress', { class: 'reach-bar', max: '100', value: String(top > 0 ? Math.max(0, Math.round(p.final / top * 100)) : 0), 'aria-hidden': 'true' }))];
+    return el('li', { class: rank <= 3 && p.final > 0 ? 'is-top' : '' }, p.id
+      ? el('button', { class: 'season-row', type: 'button', 'data-season-person': p.id, 'aria-label': 'افتح حساب ' + p.name, onclick: function () { openPerson(p.id); } }, inside)
+      : el('span', { class: 'season-row' }, inside));
+  }
+
+  function seasonPeople(d) {
+    var FIRST = 10;
+    var list = el('ol', { class: 'season-rows' });
+    var more = el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'season-people-all', onclick: function () { Y.seasonAll = !Y.seasonAll; paint(); } });
+    var find = el('input', { class: 'p8-search__input', type: 'search', placeholder: 'دوّر على اسم…', 'aria-label': 'دوّر في الترتيب', oninput: paint });
+    var q = function (v) { return String(v).replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase(); };
+    function paint() {
+      var word = q(find.value.trim());
+      // equal points, equal place
+      var rank = 0;
+      var all = d.people.map(function (p, i) { if (!i || p.final !== d.people[i - 1].final) rank = i + 1; return { p: p, rank: rank }; }).filter(function (x) { return !word || q(x.p.name).indexOf(word) >= 0; });
+      var shown = word || Y.seasonAll ? all : all.slice(0, FIRST);
+      A.fill(list, shown.length ? shown.map(function (x) { return seasonPerson(x.p, x.rank, d.totals.top); }) : el('li', { class: 'field__hint', text: 'مفيش حد بالاسم ده.' }));
+      more.hidden = !!word || all.length <= FIRST;
+      more.textContent = Y.seasonAll ? 'أول ' + ar(FIRST) + ' بس' : 'كل الـ' + ar(all.length);
+    }
+    paint();
+    return el('div', { class: 'season-people' }, d.people.length > FIRST ? el('label', { class: 'p8-search' }, icon('search'), find) : null, list, more,
+      d.totals.people > d.people.length ? el('p', { class: 'field__hint', text: 'ظاهر أول ' + ar(d.people.length) + ' من ' + ar(d.totals.people) + '.' }) : null);
+  }
+
+  /* the days that had something; more than two weeks of them: by month */
+  function seasonDays(days) {
+    if (days.length <= 14) return days.slice().reverse().map(function (x) { return { label: dayText(x.day), given: x.given, spent: x.spent, moves: x.moves }; });
+    var months = [];
+    days.forEach(function (x) {
+      var key = x.day.slice(0, 7), last = months[months.length - 1];
+      if (!last || last.key !== key) months.push(last = { key: key, label: MONTHS[Number(key.slice(5)) - 1] + ' ' + digits(key.slice(0, 4)), given: 0, spent: 0, moves: 0 });
+      last.given += x.given; last.spent += x.spent; last.moves += x.moves;
+    });
+    return months.reverse();
+  }
+
+  function seasonBody(d, load) {
+    var s = d.season, t = d.totals, at = d.attendance;
+    var live = s.status === 'active';
+    Y.seasonOver = s.status === 'closed';
+    var bars = function (rows) { return rows.length ? el('ul', { class: 'season-bars' }, rows) : null; };
+    var most = function (list, key) { return list.reduce(function (m, x) { return Math.max(m, x[key]); }, 0) || 1; };
+    var sources = [['comp', 'المسابقات'], ['attendance', 'الحضور'], ['game', 'الألعاب'], ['admin', 'من الأدمن']].filter(function (x) { return d.sources[x[0]]; });
+    var days = seasonDays(d.days);
+    var seen = at.list.slice(-10).reverse();
+    var ran = (d.ran.from ? 'من ' + dayText(d.ran.from) : s.status === 'planned' ? 'لسه ما بدأش' : live ? 'شغال دلوقتي' : '') + (d.ran.to ? (d.ran.from ? ' لحد ' : 'لحد ') + dayText(d.ran.to) : live && d.ran.from ? ' لحد دلوقتي' : '');
+    var winner = d.people[0];
+    return [
+      el('section', { class: 'card p8-card p8-card--gold season-hero', 'data-season-hero': s.id },
+        cardHead('calendar', s.name, ran, el('div', { class: 'p8-card__acts' },
+          el('button', { class: 'btn btn--small', type: 'button', 'data-act': 'season-refresh', onclick: function (event) { A.withBusy(event.currentTarget, load()); } }, icon('retry'), 'حدّث'))),
+        el('div', { class: 'season-hero__chips' },
+          live ? A.chip('الحالي', 'ok') : s.status === 'planned' ? A.chip('جاي', 'info') : A.chip('خلص', 'off'),
+          s.closedAt ? el('span', { class: 'field__hint', text: 'اتقفل ' + when(s.closedAt) }) : null),
+        el('p', { class: 'season-hero__line', 'data-season-line': '', text: !t.given ? (live ? 'لسه محدش خد نقط في الموسم ده.' : 'محدش خد نقط في الموسم ده.')
+          : folk(t.people) + (t.people === 1 ? ' خد ' : ' خدوا ') + pts(t.given) + (t.spent ? '، واتصرف منهم ' + ar(t.spent) + ' في المتجر' : '') + (t.taken ? '، واتخصم ' + ar(t.taken) : '') + '. ' + (live ? 'الباقي معاهم ' : 'خلص والباقي معاهم ') + ar(t.left) + '.' })),
+      el('div', { class: 'push8__kpis season-kpis' },
+        seasonKpi('star', 'نقط اتوزعت', t.given, t.taken ? 'واتخصم ' + ar(t.taken) : 'من غير أي خصم'),
+        seasonKpi('gift', 'اتصرفت في المتجر', t.spent, d.prizes.length ? some(d.prizes.reduce(function (n, p) { return n + p.orders; }, 0), 'طلب واحد', 'طلبين', 'طلبات', 'طلب') : 'مفيش طلبات'),
+        seasonKpi('users', 'مشتركين ليهم رصيد', t.holders, t.holders ? 'المتوسط ' + pts(t.average) : 'محدش'),
+        seasonKpi('trophy', 'أعلى رصيد', t.top, winner && winner.final > 0 ? winner.name || 'حساب اتمسح' : 'محدش'),
+        seasonKpi('check', 'مرات حضور', at.total, at.days ? 'في ' + some(at.days, 'يوم واحد', 'يومين', 'أيام', 'يوم') : 'مفيش حضور متسجل'),
+        seasonKpi('sparkle', 'حسابات جديدة', t.joined, 'اتعملت أثناء الموسم'),
+        seasonKpi('lock', 'نقط متجمدة', t.frozen, t.frozenPeople ? folk(t.frozenPeople) + ' برا سن الخدمة' : 'مفيش'),
+        seasonKpi('clock', 'حركة في السجل', t.moves, 'كل إضافة أو خصم أو طلب')),
+      el('div', { class: 'season-grid' },
+        seasonCard('people', 'trophy', 'الترتيب', 'الرصيد ' + (live ? 'لحد دلوقتي' : 'وقت القفل') + '. دوس على الاسم تفتح حسابه', d.people.length ? seasonPeople(d) : null, 'لسه محدش ليه نقط.'),
+        el('div', { class: 'season-side' },
+          seasonCard('sources', 'star', 'النقط جت منين', '', bars(sources.map(function (x) { var part = d.sources[x[0]] / t.given * 100; return seasonBar(x[1], ar(d.sources[x[0]]), part, ar(Math.round(part)) + '٪'); })), 'لسه مفيش نقط اتوزعت.'),
+          seasonCard('admins', 'user', 'مين ضاف نقط بإيده', 'من غير نقط الحضور والمسابقات والألعاب', bars(d.admins.map(function (a) { return seasonBar(a.name || 'النظام', ar(a.given), a.given / most(d.admins, 'given') * 100, 'لـ' + folk(a.people) + (a.taken ? '، وخصم ' + ar(a.taken) : '')); })), 'محدش ضاف نقط بإيده.'),
+          seasonCard('comps', 'form', 'المسابقات', 'اللي ادّت نقط في الموسم ده', bars(d.comps.map(function (c) { return seasonBar(c.title || 'مسابقة', ar(c.points), c.points / most(d.comps, 'points') * 100, folk(c.people)); })), 'مفيش مسابقة ادّت نقط في الموسم ده.'),
+          seasonCard('days', 'calendar', d.days.length > 14 ? 'شهر بشهر' : 'يوم بيوم', 'الأيام اللي حصل فيها حاجة', bars(days.map(function (x) { return seasonBar(x.label, x.given || x.spent <= 0 ? ar(x.given) : 'صرف ' + ar(x.spent), x.given / most(days, 'given') * 100, (x.given && x.spent > 0 ? 'اتصرف ' + ar(x.spent) + '، ' : '') + some(x.moves, 'حركة واحدة', 'حركتين', 'حركات', 'حركة')); })), 'لسه محصلش حاجة.'))),
+      el('div', { class: 'season-trio' },
+        seasonCard('attendance', 'check', 'الحضور', at.best ? 'أكتر يوم: ' + dayText(at.best.day) + '، ' + folk(at.best.n) : '', bars(seen.map(function (x) { return seasonBar(dayText(x.day), ar(x.n), x.n / at.best.n * 100); })), 'مفيش حضور اتسجل في الموسم ده.'),
+        seasonCard('prizes', 'gift', 'الجوايز', '', bars(d.prizes.map(function (p) { return seasonBar(p.name, some(p.orders, 'طلب واحد', 'طلبين', 'طلبات', 'طلب'), p.orders / most(d.prizes, 'orders') * 100, [ar(p.points) + ' نقطة', p.done ? 'اتسلّم ' + ar(p.done) : '', p.open ? 'مستني ' + ar(p.open) : '', p.cancelled ? 'اتلغى ' + ar(p.cancelled) : ''].filter(Boolean).join('، ')); })), 'محدش طلب جايزة في الموسم ده.'))
+    ];
+  }
+
+  function seasonKpi(iconName, label, value, hint) {
+    return el('div', { class: 'kpi' }, el('small', {}, el('span', { class: 'ico-sm', 'aria-hidden': 'true' }, icon(iconName)), label), el('b', { text: ar(value) }), el('span', { class: 'reach-kpi__hint' }, el('bdi', { text: hint })));
   }
 
   /* =======================================================
@@ -1546,7 +1690,7 @@
   A.views['youth-review'] = only(reviewView);
   A.views['youth-results'] = only(resultsView);
   A.views['youth-store'] = only(storeView);
-  A.views['youth-seasons'] = only(seasonsView);
+  A.views['youth-seasons'] = only(function () { return Y.season ? seasonPage() : seasonsView(); });
   // Phase 8B (youth-list.png): the area's own tabs; data-act keeps the old buttons' names
   var YOUTH_TABS = [
     { key: 'youth', label: 'حسابات الشباب' },
@@ -1559,7 +1703,7 @@
 
   C.youthTabs = function () {
     return YOUTH_TABS.map(function (t) {
-      return { key: t.key, label: t.label, act: t.act, again: t.key === 'youth' ? function () { if (Y.view !== 'list') { Y.view = 'list'; A.render(); } } : null };
+      return { key: t.key, label: t.label, act: t.act, again: t.key === 'youth' ? function () { if (Y.view !== 'list') { Y.view = 'list'; A.render(); } } : t.key === 'youth-seasons' ? function () { if (Y.season) { Y.season = ''; A.render(); } } : null };
     });
   };
 

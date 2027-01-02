@@ -68,7 +68,7 @@ export async function pointsOf(db, participantId, e) {
 }
 
 /* GET /v1/account/points: «نقاطي» for the signed-in account; the notes it may read, and no one else's */
-const compTitle = meta => {
+export const compTitle = meta => {
   try {
     const m = meta ? JSON.parse(meta) : null;
     return m ? m.shortTitle || m.title || '' : '';
@@ -96,7 +96,7 @@ export async function memberPoints(ctx, account, settings) {
  * from: comp | attendance | game | admin | transfer | store. sums: the active season by the same words (they add up to the balance).
  */
 const LOG_MAX = 1000;
-const fromOf = l => l.kind === 'spend' || l.kind === 'refund' ? 'store' : l.kind === 'transfer' ? 'transfer'
+export const fromOf = l => l.kind === 'spend' || l.kind === 'refund' ? 'store' : l.kind === 'transfer' ? 'transfer'
   : l.kind !== 'manual' ? 'comp' : String(l.ref || '').startsWith('attendance:') ? 'attendance' : String(l.ref || '').startsWith('game:') ? 'game' : 'admin';
 
 export async function adminPointsLog(ctx) {
@@ -228,7 +228,7 @@ export async function adminPointsTransfer(ctx) {
 
 /* ---------- seasons ---------- */
 
-const seasonView = s => ({ id: s.id, name: s.name, startAt: s.start_at || '', endAt: s.end_at || '', status: s.status, notifyDays: s.notify_days || null, closedAt: s.closed_ms || null, closedBy: s.closed_by || '' });
+export const seasonView = s => ({ id: s.id, name: s.name, startAt: s.start_at || '', endAt: s.end_at || '', status: s.status, notifyDays: s.notify_days || null, closedAt: s.closed_ms || null, closedBy: s.closed_by || '' });
 
 /*
  * §18.6 (CompSeasons.gs seasonMaxima_): { seasonId: { max, expected, competitions } } from the drafts: what the

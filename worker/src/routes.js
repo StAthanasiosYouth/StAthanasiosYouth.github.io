@@ -50,6 +50,7 @@ import {
   adminParticipantDob, adminParticipantEligibility, adminParticipantRole, adminParticipantViewPassword, adminParticipantResetPassword, adminParticipantBlock, adminParticipantUnblock, adminParticipantRevoke, adminParticipantAvatarDelete,
   adminParticipantResend, adminParticipantSettings, adminParticipantSettingsSave
 } from './account/admin.js';
+import { adminSeasonDetails } from './points/season.js';
 import { adminPointsAdjust, adminPointsLog, adminPointsTransfer, adminSeasons, adminSeasonSave, adminSeasonPreview, adminSeasonClose } from './points/ledger.js';
 import { adminBookingLink } from './book/account.js';
 import { compStart, compSubmit, compResult, compMe, syncCompLive } from './comp/runtime.js';
@@ -510,6 +511,7 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/admin/participants/:id/transfer', auth: 'admin', maxBytes: 4 * 1024, handler: adminPointsTransfer },
   { method: 'GET', path: '/v1/admin/points/seasons', auth: 'admin', handler: adminSeasons },
   { method: 'POST', path: '/v1/admin/points/seasons', auth: 'admin', maxBytes: 4 * 1024, handler: adminSeasonSave },
+  { method: 'GET', path: '/v1/admin/points/seasons/:id', auth: 'admin', handler: adminSeasonDetails },
   { method: 'GET', path: '/v1/admin/points/seasons/:id/preview', auth: 'admin', handler: adminSeasonPreview },
   { method: 'POST', path: '/v1/admin/points/seasons/:id/close', auth: 'admin', maxBytes: 4 * 1024, handler: adminSeasonClose },
   { method: 'POST', path: '/v1/admin/book/bookings/:id/link', auth: 'admin', maxBytes: 1024, handler: adminBookingLink },
