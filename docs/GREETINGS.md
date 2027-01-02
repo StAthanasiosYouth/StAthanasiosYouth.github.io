@@ -30,15 +30,28 @@ A push to every phone with the site's notifications on, plus the site's bell, on
 - Off unless chosen: `greet_rules.email` per feast (the pencil), `email: true` per message by hand (migration 0057). The push and the bell are unchanged.
 - One `member_outbox` row per active member with a confirmed address (`greet.feast`, `greet.own`), in the member's own name. Counted as `member_bulk`, so bookings and codes keep their room, but not dripped by the hour. A feast's email expires after 24 hours, a message's after 72.
 - A message by hand goes to the site (notification and bell), by email, or both (`site`, `email`; `greet_notes.site`, migration 0060). By email only: no push, not in the bell. A feast always goes to the site; email is beside it.
-- To whom: everyone, or chosen members (`to`: ids; the panel picks by kind — servants, eligible, guests — or by name; `GET /v1/admin/greet/people` needs `participants.view` too). Chosen: one `member_messages` row each and an email, no push, not in the public bell, not counted in the day's five; `greet_notes.chosen` = how many.
+- To whom: everyone, or chosen members (`to`: ids; the panel picks by kind — servants, eligible, guests — or by name; `GET /v1/admin/greet/people` needs `participants.view` too). Chosen: one `member_messages` row each, an email, a push to the phones signed in to their accounts (since 2027-01-02), not in the public bell, not counted in the day's five; `greet_notes.chosen` = how many.
 - Every line around the message is the admin's: subject, badge, greeting, button, closing line, signature (`words`, migration 0059; `mailWords`/`cleanWords` in `notify/templates.js`). Only changed lines are stored; an empty one is not drawn. The header, support block and footer stay. `{الاسم}` in any text is the reader's first name; notifications and the bell, which know nobody, take it out with its «يا» (`fillName`).
 - The panel's picture is the Worker's own HTML (`POST /v1/admin/greet/preview`, `…/participants/:id/message/preview`), drawn by `A.mailKit` in a shadow root.
 - Members turn them off with «تهاني الأعياد ورسايل الأسرة» (`member_prefs` group `family`). Off accounts are not counted in the panel.
 - «اللي اتبعت» shows how many went. Gmail accepting an email is what «اتبعت» means; a bounce is not seen.
 
-A private message to one member is separate: `worker/src/account/messages.js` (table `member_messages`, migration 0058, `participants.edit`), in the site's bell while they are signed in, by email (`msg.own`, never muted), or both. No phone push: a public device is not tied to an account.
+A private message to one member is separate: `worker/src/account/messages.js` (table `member_messages`, migration 0058, `participants.edit`), in the site's bell while they are signed in, by email (`msg.own`, never muted), or both. No phone push.
+
+## Who it reached (owner 2027-01-02)
+
+`worker/src/push/reach.js`, migration 0062, the page «المحتوى ← الإشعارات» (`reachPage` in AdminGreet.html).
+
+- `push_reached`: a row per device for bell items and `greet:` messages. Written by `runPart`; a new token of the same phone keeps the old one's rows. «خبزنا اليومي» and the personal reminders are not kept. 60 days.
+- `reachTick` (minute cron): a device never tried for a message that still holds gets it once. Accounts made later get the email (every 5 minutes) and, for a group, their own bell. At most the 3 newest messages. `PUSH_CATCHUP = '0'` stops it (the page's switch).
+- Holds: a feast on its day; by hand 3 days or until `until_day` (a cancelled meeting's date); a bell item for 3 days while live. Another phone of an account that got it is not told again.
+- The rest: `POST /v1/admin/push/reach/send { ref }`, or the same words to the same people again in `greet/send` (`result.rest`). Refused while the first is still going. Its `push_sends.ref` is `more:<ref>`, outside the bell's daily cap.
+- Groups: `groups: ['eligible', 'guest', 'servant']` (`greet_notes.groups`), by the account as it is at that moment. Devices with no account are only in «الكل».
+- «وصل» = FCM or Gmail accepted it. At the migration, devices older than a send of the last 10 days count as reached.
 
 ## Tests
+
+`worker/test/push-reach.test.mjs`, `tests/reach.e2e.mjs`.
 
 `worker/test/greet.test.mjs`, `tests/greet.e2e.mjs` (real Worker, panel and site; `NODE_PATH` or `tools/node_modules` for puppeteer-core).
 

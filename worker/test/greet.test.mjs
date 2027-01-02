@@ -152,13 +152,16 @@ test('a message by hand: everyone, once per form, also while the automatic ones 
   assert.equal(r.body.result.already, true, 'the same press again');
   assert.equal((await w.sends()).length, 1);
   assert.equal((await w.recent()).body.notes[0].title, msg.title);
-  assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'bbbbbb123456' })).status, 400, 'a minute between two');
+  assert.equal((await w.admin('POST', 'greet/send', { ...msg, title: 'تانية', key: 'bbbbbb123456' })).status, 400, 'a minute between two');
+  // the same words in a new form: not a second message (test/push-reach.test.mjs)
+  assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'bbbbbb123457' })).status, 400, 'the first is still on its way');
+  assert.equal((await w.sends()).length, 1);
   for (let i = 1; i < OWN_PER_DAY; i++) {
     t = at('2026-12-25', '12:' + String(i * 2).padStart(2, '0'));
-    assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'cccccc12345' + i })).status, 200);
+    assert.equal((await w.admin('POST', 'greet/send', { ...msg, title: 'رسالة ' + i, key: 'cccccc12345' + i })).status, 200);
   }
   at('2026-12-25', '13:00');
-  assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'dddddd123456' })).status, 400, 'the day\'s cap');
+  assert.equal((await w.admin('POST', 'greet/send', { ...msg, title: 'زيادة', key: 'dddddd123456' })).status, 400, 'the day\'s cap');
   assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'x' })).status, 400);
   assert.equal((await w.admin('POST', 'greet/send', { ...msg, key: 'eeeeee123456', body: '' })).status, 400);
   const log = await w.h.db.prepare("SELECT COUNT(*) AS n FROM activity WHERE action = 'push'").first();

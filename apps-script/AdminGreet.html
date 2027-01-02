@@ -107,7 +107,7 @@
     crypto.getRandomValues(a);
     return Array.prototype.map.call(a, function (n) { return ('0' + n.toString(16)).slice(-2); }).join('');
   }
-  function draft() { return GR.draft || (GR.draft = { key: newKey(), title: '', body: '', site: true, email: false, words: null, to: 'all', picked: {} }); }
+  function draft() { return GR.draft || (GR.draft = { key: newKey(), title: '', body: '', site: true, email: false, words: null, to: 'all', picked: {}, groups: {} }); }
 
   /* ---------- words ---------- */
   function clock(t) {
@@ -285,28 +285,43 @@
     [ok, el('button', { class: 'btn btn--ghost', type: 'button', text: 'إلغاء', onclick: function () { A.dirty = false; A.closeSheet(); } })],
     { size: 'md', className: 'sheet--people', icon: 'users', sub: 'دوس على الكارت علشان تحدده' });
   }
-  function whoBox(m, onchange) {
+  /* everyone, whole groups (owner 2027-01-02), or members one by one. short: inside another window, so no picking by name */
+  var GROUPS = [['eligible', 'المؤهلين'], ['guest', 'الضيوف (مش مؤهلين)'], ['servant', 'الخدام']];
+  function whoBox(m, onchange, short) {
     var note = el('small', { class: 'who__note' });
     var names = el('ul', { class: 'who__names', 'aria-label': 'اللي هتوصلهم' });
     var openBtn = el('button', { class: 'btn', type: 'button', 'data-act': 'who-open', onclick: function () {
       peoplePicker(m.picked, function (p) { m.picked = p; draw(); onchange(); openBtn.focus(); });
     } }, icon('users'), el('span', {}));
     var some = el('div', { class: 'who__some' }, openBtn, names);
-    var mode = A.segmented([{ value: 'all', label: 'الكل' }, { value: 'some', label: 'ناس أحددهم' }], m.to, 'هتوصل لمين', function (v) {
+    var boxes = GROUPS.map(function (g) {
+      var b = A.checkbox(g[1], !!m.groups[g[0]], ' ');
+      b.node.setAttribute('data-group', g[0]);
+      b.input.addEventListener('change', function () { m.groups[g[0]] = b.input.checked; draw(); onchange(); });
+      return b;
+    });
+    var groups = el('div', { class: 'who__groups' }, boxes.map(function (b) { return b.node; }));
+    var mode = A.segmented([{ value: 'all', label: 'الكل' }, { value: 'group', label: 'فئة معينة' }].concat(short ? [] : [{ value: 'some', label: 'ناس أحددهم' }]), m.to, 'هتوصل لمين', function (v) {
       m.to = v;
       draw();
       onchange();
       if (v === 'some' && GR.people && !picked().length) openBtn.click();
     });
-    var node = el('fieldset', { class: 'mailkit', 'data-act': 'greet-who' }, el('legend', { text: 'هتوصل لمين' }), mode, note, some);
+    var node = el('fieldset', { class: 'mailkit', 'data-act': 'greet-who' }, el('legend', { text: 'هتوصل لمين' }), mode, note, groups, some);
     function all() { return GR.people || []; }
-    function picked() { return all().filter(function (p) { return m.picked[p.id]; }); }
+    function picked() { return all().filter(function (p) { return m.to === 'group' ? m.groups[p.kind] : m.picked[p.id]; }); }
     function draw() {
       var to = picked();
       some.hidden = m.to !== 'some' || !GR.people;
+      groups.hidden = m.to !== 'group' || !GR.people;
+      GROUPS.forEach(function (g, i) {
+        var of = all().filter(function (p) { return p.kind === g[0]; });
+        boxes[i].node.querySelector('small').textContent = !of.length ? 'مفيش حد' : people(of.length) + (linked(of) ? '، و' + phones(linked(of)) + ' داخل بالحساب' : '، ومحدش منهم داخل بحسابه من موبايل مفعّل الإشعارات');
+      });
       note.textContent = GR.peopleError ? 'مقدرناش نجيب الحسابات: ' + (GR.peopleError.code === 'denied' ? 'محتاج صلاحية حسابات الشباب.' : 'حدّث الصفحة وجرّب تاني.')
         : !GR.people ? 'بنجيب الحسابات…'
           : m.to === 'some' ? 'بتوصل للي تحددهم بس، ومحدش غيرهم بيشوفها.'
+          : m.to === 'group' ? 'بتوصل لحسابات الفئة دي بس. اللي مفعّل الإشعارات من غير ما يدخل بحسابه مش هتوصله، لأننا منعرفش فئته.'
             : 'كل اللي مفعّل الإشعارات، وكل الحسابات: ' + [['servant', 'خدام'], ['eligible', 'مؤهلين'], ['guest', 'ضيوف']].map(function (k) { return k[1] + ' ' + ar(all().filter(function (p) { return p.kind === k[0]; }).length); }).join('، ') + '.';
       openBtn.lastChild.textContent = to.length ? 'غيّر الاختيار (' + ar(to.length) + ')' : 'اختار الناس';
       names.replaceChildren.apply(names, to.map(function (p) {
@@ -317,9 +332,11 @@
     if (!GR.people) api('GET', '/people').then(function (r) { GR.people = r.people; GR.peopleError = null; }, function (e) { GR.peopleError = e; }).then(function () { draw(); onchange(); });
     return { node: node, picked: picked };
   }
+  function linked(list) { return list.reduce(function (n, p) { return n + (p.phones || 0); }, 0); }
+  function chosenGroups(m) { return GROUPS.map(function (g) { return g[0]; }).filter(function (g) { return m.groups[g]; }); }
 
   /* ---------- «اكتب رسالة وابعتها» ---------- */
-  function compose() {
+  function compose(done) {
     var d = GR.data;
     var m = draft();
     var left = Math.max(0, d.limits.perDay - d.limits.today);
@@ -335,7 +352,7 @@
     var kit = kitFor(w, true, m.words || d.mail.words.own, function (v) { m.words = v; });
     var send, tryIt, leftText = el('span', { class: 'push8__left' });
     var who = whoBox(m, sync);
-    function some() { return m.to === 'some'; }
+    function some() { return m.to !== 'all'; }
     function mailable() { return some() ? who.picked().filter(function (p) { return p.mail === 'ok'; }).length : d.mail.members; }
     // everyone's notification needs the push sender; chosen members read it in their own account
     function onSite() { return site.input.checked && (some() || d.sender); }
@@ -343,11 +360,10 @@
       if (!send) return;
       var n = who.picked().length;
       site.input.disabled = !some() && !d.sender;
-      site.node.querySelector('strong').textContent = some() ? 'على الموقع' : 'على الموقع والموبايل';
-      site.node.querySelector('small').textContent = some() ? 'في جرس الموقع لما كل واحد يكون داخل بحسابه. من غير إشعار على الموبايل.' : d.sender ? 'إشعار لـ' + phones(d.devices) + '، وبتظهر في جرس الموقع ٣ أيام.' : 'إشعارات الموبايل لسه مش متظبطة';
-      if (d.mail.on) mail.node.querySelector('small').textContent = mailable() ? 'هتوصل لـ' + people(mailable()) + '، كل واحد برسالة باسمه.' : some() && !n ? 'حدد الناس الأول.' : 'مفيش حد منهم بريده شغال.';
+      site.node.querySelector('strong').textContent = 'إشعار على الموبايل والموقع';
+      site.node.querySelector('small').textContent = some() ? 'في جرس كل واحد وهو داخل بحسابه، وإشعار على ' + phones(linked(who.picked())) + ' داخل بالحساب.' : d.sender ? 'إشعار لـ' + phones(d.devices) + '، وبتظهر في جرس الموقع ٣ أيام.' : 'إشعارات الموبايل لسه مش متظبطة';
+      if (d.mail.on) mail.node.querySelector('small').textContent = mailable() ? 'هتوصل لـ' + people(mailable()) + '، كل واحد برسالة باسمه.' : some() && !n ? (m.to === 'group' ? 'حدد الفئة الأول.' : 'حدد الناس الأول.') : 'مفيش حد منهم بريده شغال.';
       look.hidden = !onSite();
-      onPhone.hidden = some();
       bell.hidden = !some();
       var first = who.picked()[0];
       var named = function (v) { return v.trim().split('{الاسم}').join(first ? first.first : 'فلان'); };
@@ -355,7 +371,6 @@
       bellText.textContent = named(w.body.input.value) || 'الكلام بيظهر هنا';
       send.lastChild.textContent = some() ? (n ? 'ابعت لـ' + people(n) : 'ابعت') : 'ابعت للكل';
       send.disabled = !may() || (!some() && !left) || !(some() || d.sender || d.mail.on);
-      tryIt.hidden = some() && !mail.input.checked;
       leftText.hidden = some();
     }
     // where it goes, in words; empty = nowhere
@@ -363,7 +378,7 @@
       return [onSite() ? (some() ? 'حساب ' + people(who.picked().length) + ' على الموقع' : phones(d.devices)) : '', mail.input.checked && mailable() ? 'بريد ' + people(mailable()) : ''].filter(Boolean).join(' و');
     }
     function chosen() {
-      var why = some() && !who.picked().length ? 'حدد هتوصل لمين الأول' : where() ? '' : mail.input.checked ? 'مفيش حد منهم بريده شغال. ابعتها على الموقع.' : 'اختار توصل منين: الموقع أو البريد أو الاتنين';
+      var why = some() && !who.picked().length ? (m.to === 'group' ? 'حدد الفئة الأول' : 'حدد هتوصل لمين الأول') : where() ? '' : mail.input.checked ? 'مفيش حد منهم بريده شغال. ابعتها على الموقع.' : 'اختار توصل منين: الموقع أو البريد أو الاتنين';
       if (why) A.toast(why, 'error');
       return !why;
     }
@@ -389,11 +404,11 @@
         body: el('div', {}, el('div', { class: 'ba-push greet-quote' }, el('b', { text: c.title }), el('p', { text: c.body })),
           to ? el('p', { class: 'who__to', 'data-who-to': '', text: 'لـ: ' + to.slice(0, 12).map(function (p) { return p.name; }).join('، ') + (n > 12 ? '، و' + ar(n - 12) + ' كمان' : '') }) : null), confirmLabel: 'ابعت دلوقتي', cancelLabel: 'لأ، استنى' }).then(function (yes) {
         if (!yes) return;
-        A.withBusy(send, api('POST', '/send', Object.assign({ key: m.key, title: c.title, body: c.body, site: site1, email: mail.input.checked, words: kit.value() }, to ? { to: to.map(function (p) { return p.id; }) } : {}))).then(function (r) {
+        A.withBusy(send, api('POST', '/send', Object.assign({ key: m.key, title: c.title, body: c.body, site: site1, email: mail.input.checked, words: kit.value() }, m.to === 'group' ? { groups: chosenGroups(m) } : to ? { to: to.map(function (p) { return p.id; }) } : {}))).then(function (r) {
           GR.data = r;
           GR.draft = null;
-          A.toast(r.result.already ? 'الرسالة دي اتبعتت قبل كده، فمتبعتتش تاني' : [site1 ? 'اتبعتت لـ' + (to ? people(r.result.people) + ' على الموقع' : phones(r.result.targets)) : '', r.result.mails ? 'بتوصل لبريد ' + people(r.result.mails) : ''].filter(Boolean).join('، و') + ' ✓');
-          A.go(KEY, 'greetsent');
+          A.toast(r.result.already ? 'الرسالة دي اتبعتت قبل كده، فمتبعتتش تاني' : r.result.rest ? restText(r.result) : [site1 ? 'اتبعتت لـ' + (to ? people(r.result.people) + (r.result.targets ? ' و' + phones(r.result.targets) : '') : phones(r.result.targets)) : '', r.result.mails ? 'بتوصل لبريد ' + people(r.result.mails) : ''].filter(Boolean).join('، و') + ' ✓');
+          if (done) done(); else A.go(KEY, 'greetsent');
         }).catch(function (e) { A.fail(e); });
       });
     } });
@@ -401,7 +416,7 @@
       var c = checked(w);
       if (!c) return;
       if (!mail.input.checked && !onSite()) { chosen(); return; }
-      test(c.title, c.body, e.currentTarget, mail.input.checked, kit.value(), true, !some() && onSite());
+      test(c.title, c.body, e.currentTarget, mail.input.checked, kit.value(), true, onSite());
     } });
     leftText.append(icon('alert'), left ? 'باقي ' + ar(left) + ' من ' + ar(d.limits.perDay) + ' للكل النهارده' : 'خلصت رسايل الكل النهارده');
     sync();
@@ -419,6 +434,7 @@
      by notification, by email or both. o: { date(), note: input, sessions() } → { node, show() } */
   A.tellCancelled = function (o) {
     if (!W() || !may()) return null;
+    var m = { to: 'all', picked: {}, groups: {} }, who;
     var key = newKey(), made = false, asked = false, edited = false, titled = false;
     var box = el('div', { class: 'form tell-off', 'data-tell-off': '' });
     var title, body, paint = function () {};
@@ -445,7 +461,8 @@
       made = true;
       title = A.counted('عنوان الإشعار', '', d.limits.title, '');
       body = A.counted('الرسالة', '', d.limits.body, 'نفسها في الموقع والتطبيق والإشعار', { multiline: true, rows: 2 });
-      var site = A.checkbox('إشعار على الموبايل', d.sender, d.sender ? 'لـ' + phones(d.devices) + ': اللي منزّلين التطبيق، والمشتركين في إشعارات الموقع.' : 'إشعارات الموبايل لسه مش متظبطة');
+      who = whoBox(m, function () { paint(); }, true);
+      var site = A.checkbox('إشعار على الموبايل', d.sender, ' ');
       site.input.disabled = !d.sender;
       site.node.setAttribute('data-act', 'tell-site');
       var mail = mailBox(false, true);
@@ -456,25 +473,39 @@
         var c = checked({ title: title, body: body });
         if (!c) return;
         var s = site.input.checked, e = mail.input.checked;
-        var to = [s ? phones(GR.data.devices) : '', e ? 'بريد ' + people(GR.data.mail.members) : ''].filter(Boolean).join(' و');
-        A.confirm({ tone: 'info', icon: 'send', title: 'تبعت لـ' + to + '؟', message: 'هتوصل حالًا، ومينفعش ترجع بعد ما تتبعت.',
+        if (few() && !who.picked().length) { A.toast('حدد الفئة الأول', 'error'); return; }
+        var rest = same().length > 0;
+        var to = [s ? phones(devicesOf()) : '', e ? 'بريد ' + people(mailsOf()) : ''].filter(Boolean).join(' و');
+        A.confirm({ tone: 'info', icon: 'send', title: rest ? 'تبعت للي ما وصلهمش بس؟' : 'تبعت لـ' + to + '؟', message: rest ? 'الرسالة دي اتبعتت قبل كده. اللي وصلته مش هتوصله تاني.' : 'هتوصل حالًا، ومينفعش ترجع بعد ما تتبعت.',
           body: el('div', { class: 'ba-push greet-quote' }, el('b', { text: c.title }), el('p', { text: c.body })), confirmLabel: 'ابعت دلوقتي', cancelLabel: 'لأ، استنى' }).then(function (yes) {
           if (!yes) return;
-          return A.withBusy(send, api('POST', '/send', { key: key, title: c.title, body: c.body, site: s, email: e })).then(function (r) {
+          return A.withBusy(send, api('POST', '/send', Object.assign({ key: key, title: c.title, body: c.body, site: s, email: e, until: o.date() }, few() ? { groups: chosenGroups(m) } : {}))).then(function (r) {
             GR.data = r;
             key = newKey();
             site.input.checked = mail.input.checked = false;
-            A.toast([s ? 'اتبعتت لـ' + phones(r.result.targets) : '', r.result.mails ? 'بتوصل لبريد ' + people(r.result.mails) : ''].filter(Boolean).join('، و') + ' ✓');
+            A.toast(r.result.rest ? restText(r.result) : [s ? 'اتبعتت لـ' + phones(r.result.targets) : '', r.result.mails ? 'بتوصل لبريد ' + people(r.result.mails) : ''].filter(Boolean).join('، و') + ' ✓');
             left = Math.max(0, r.limits.perDay - r.limits.today);
           }).catch(function (x) { A.fail(x); }).then(paint);
         });
       } });
+      function few() { return m.to === 'group'; }
+      function devicesOf() { return few() ? linked(who.picked()) : GR.data.devices; }
+      function mailsOf() { return few() ? who.picked().filter(function (p) { return p.mail === 'ok'; }).length : GR.data.mail.members; }
+      // these very words, already sent to these very people: the Worker sends the rest only (push/reach.js)
+      function same() {
+        var g = few() ? chosenGroups(m).join() : '';
+        return GR.data.sent.filter(function (n) { return n.byHand && n.status === 'sent' && n.title === title.input.value.trim() && n.body === body.input.value.trim() && (g ? n.groups.join() === g : n.chosen === null); });
+      }
       paint = function () {
-        send.disabled = !left || !(site.input.checked || mail.input.checked);
+        site.node.querySelector('small').textContent = !d.sender ? 'إشعارات الموبايل لسه مش متظبطة' : few() ? 'لـ' + phones(devicesOf()) + ' داخل بحساب من الفئة دي، وفي جرس كل واحد على الموقع.' : 'لـ' + phones(d.devices) + ': اللي منزّلين التطبيق، والمشتركين في إشعارات الموقع.';
+        if (d.mail.on) mail.node.querySelector('small').textContent = 'هتوصل لـ' + people(mailsOf()) + '، كل واحد برسالة باسمه.';
+        var rest = same().length > 0;
+        send.lastChild.textContent = rest ? 'ابعت للي ما وصلهمش' : 'ابعت للناس';
+        send.disabled = (!left && !few() && !rest) || !(site.input.checked || mail.input.checked);
         // what already went for this meeting, so it is not said twice by mistake
-        var went = GR.data.sent.filter(function (n) { return n.byHand && n.chosen === null && n.status === 'sent' && n.title.indexOf('ملغي') >= 0 && (n.body === body.input.value.trim() || (n.title + ' ' + n.body).indexOf(day(o.date())) >= 0); });
+        var went = GR.data.sent.filter(function (n) { return n.byHand && (n.chosen === null || n.groups.length) && n.status === 'sent' && n.title.indexOf('ملغي') >= 0 && (n.body === body.input.value.trim() || (n.title + ' ' + n.body).indexOf(day(o.date())) >= 0); });
         var by = [went.some(function (n) { return n.site; }) ? 'إشعار' : '', went.some(function (n) { return n.mail; }) ? 'بريد' : ''].filter(Boolean).join(' و');
-        past.textContent = by ? 'اتبعت قبل كده: ' + by + '.' : left ? '' : 'خلصت رسايل الكل النهارده.';
+        past.textContent = by ? 'اتبعت قبل كده: ' + by + '. ' + (rest ? 'اللي وصلته مش هتوصله تاني.' : 'لو غيّرت الكلام أو الناس بتبقى رسالة جديدة.') : left ? '' : 'خلصت رسايل الكل النهارده.';
         past.hidden = !past.textContent;
       };
       [site.input, mail.input].forEach(function (i) { i.addEventListener('change', paint); });
@@ -484,7 +515,7 @@
         if (!(e instanceof CustomEvent)) { edited = !!body.input.value.trim(); o.note.value = body.input.value.trim(); o.note.dispatchEvent(new CustomEvent('input')); }
         paint();
       });
-      A.fill(box, title.node, body.node, site.node, mail.node, el('div', { class: 'greet-acts' }, send, past));
+      A.fill(box, title.node, body.node, who.node, site.node, mail.node, el('div', { class: 'greet-acts' }, send, past));
       fill();
       // one already told starts with nothing chosen
       if (!past.hidden) site.input.checked = false;
@@ -549,7 +580,7 @@
         el('small', { class: 'greet-row__words', text: n.body }),
         el('small', { text: dayText(n.at.slice(0, 10), true) + ' · ' + clock(n.at.slice(11)) }),
         el('div', { class: 'p8-item__tags' }, K.tag(n.byHand ? 'رسالة بإيدك' : n.name, n.byHand ? 'acc' : 'info'),
-          n.chosen ? K.tag('لـ' + people(n.chosen) + (n.site ? (n.seen ? ' · شافها ' + ar(n.seen) + ' على الموقع' : ' · لسه محدش شافها على الموقع') : ' · بريد بس'), 'info') : n.site === false && ok ? K.tag('بريد بس', 'info') : K.tag(ok ? (n.targets ? 'اتبعتت لـ' + phones(n.targets) : 'في الجرس بس') : n.status === 'sending' ? 'بتتبعت دلوقتي' : 'فشلت: ' + (n.why || ''), ok ? 'ok' : n.status === 'sending' ? 'info' : 'danger'),
+          n.chosen ? K.tag((n.groups.length ? groupText(n.groups) + ': ' : 'لـ') + people(n.chosen) + (n.site ? (n.seen ? ' · شافها ' + ar(n.seen) + ' على الموقع' : ' · لسه محدش شافها على الموقع') : ' · بريد بس'), 'info') : n.site === false && ok ? K.tag('بريد بس', 'info') : K.tag(ok ? (n.targets ? 'اتبعتت لـ' + phones(n.targets) : 'في الجرس بس') : n.status === 'sending' ? 'بتتبعت دلوقتي' : 'فشلت: ' + (n.why || ''), ok ? 'ok' : n.status === 'sending' ? 'info' : 'danger'),
           n.mail ? K.tag(n.mail.sent === null ? 'بريد لـ' + people(n.mail.all) : n.mail.waiting ? 'البريد: اتبعت ' + ar(n.mail.sent) + ' من ' + ar(n.mail.all) : 'اتبعت لبريد ' + people(n.mail.sent), n.mail.waiting ? 'info' : 'ok') : null)));
   }
 
@@ -574,6 +605,114 @@
   A.views.greetsent = view(function (r, d) {
     r.append(K.card('history', 'اللي اتبعت', 'آخر ٣٠ تهنئة ورسالة', null, d.sent.length ? el('ul', { class: 'p8-list greet-list' }, d.sent.map(sentRow)) : el('p', { class: 'ba-no', text: 'لسه مفيش حاجة اتبعتت.' })));
   });
+
+  /* ---------- «الإشعارات» (owner 2027-01-02): the numbers, every message and who it reached, the rest of one, and a new
+     one to everyone, a group or some. Beside the bell's own list (AdminContent). The Worker: push/reach.js ---------- */
+  var RE = A.reach = { data: null, error: null, asked: false, write: false };
+  var NAMES = { eligible: 'المؤهلين', guest: 'الضيوف', servant: 'الخدام' };
+  function groupText(list) { return list.map(function (g) { return 'لل' + NAMES[g].slice(2); }).join(' و'); }
+  function restText(r) {
+    var t = [r.targets || r.phones ? phones(r.targets || r.phones) : '', r.mails ? 'بريد ' + people(r.mails) : ''].filter(Boolean).join(' و');
+    return t ? 'اتبعتت للي ما وصلهمش بس: ' + t + ' ✓' : 'كلهم وصلتهم قبل كده، فمتبعتتش لحد تاني ✓';
+  }
+  function onPage() { return A.area === 'content' && A.sub.content === 'notifications'; }
+  function reachCall(method, path, body) { return W().call(method, '/v1/admin/push/reach' + (path || ''), body, method === 'GET' ? { quiet: true } : undefined); }
+  function reachLoad() {
+    return reachCall('GET').then(function (d) { RE.data = d; RE.error = null; }, function (e) { RE.error = e; }).then(function () {
+      if (onPage() && !RE.write && !(document.getElementById('sheet') || {}).open && !document.querySelector('dialog.modal[open]')) A.render();
+    });
+  }
+  // a send goes in parts: its numbers settle within seconds
+  function reachSoon() { setTimeout(function () { if (onPage()) reachLoad(); }, 7000); }
+
+  function kpi(name, label, value, hint) {
+    return el('div', { class: 'kpi' }, el('small', {}, el('span', { class: 'ico-sm', 'aria-hidden': 'true' }, icon(name)), label), el('b', { text: ar(value) }), el('span', { class: 'reach-kpi__hint', text: hint }));
+  }
+  function stat(name, label, got, all, hint) {
+    var part = all ? Math.round(got / all * 100) : 0;
+    return el('div', { class: 'reach-stat' + (all && got >= all ? ' is-full' : '') },
+      el('span', { class: 'reach-stat__label' }, el('span', { class: 'ico-sm', 'aria-hidden': 'true' }, icon(name)), label),
+      el('b', {}, ar(got), all ? el('small', { text: ' من ' + ar(all) }) : null),
+      all ? el('progress', { class: 'reach-bar', max: '100', value: String(part), 'aria-label': label + ': ' + ar(part) + '٪' }) : null,
+      el('small', { class: 'reach-stat__hint', text: hint || ' ' }));
+  }
+  function reachRow(x) {
+    var p = x.phones, m = x.mail, b = x.bell;
+    var ok = x.status === 'sent';
+    // over: who joined since does not count as missed
+    var waiting = x.holds && p ? p.fresh + p.failed : 0, mails = x.holds && m ? m.left : 0;
+    var stats = el('div', { class: 'reach-stats' },
+      p ? stat('device', 'موبايلات', p.got, x.holds ? p.got + p.fresh + p.failed : 0, [p.known ? 'التطبيق ' + ar(p.app) + '، الموقع ' + ar(p.web) : '', p.gone ? 'اشتراكات قديمة وقفت ' + ar(p.gone) : ''].filter(Boolean).join(' · ')) : null,
+      m ? stat('mail', 'البريد (Gmail وغيره)', m.sent, x.holds ? m.sent + m.waiting + m.left : 0, m.waiting ? 'في الطريق ' + ar(m.waiting) : '') : null,
+      b ? stat('bell', 'شافوها في حسابهم', b.seen, b.all, '') : null,
+      stat('users', 'حسابات وصلتلها', x.accounts.got, x.holds ? x.accounts.all : 0, 'بأي طريقة من دول'));
+    var left = [p && p.fresh && x.holds ? phones(p.fresh) + (p.fresh === 1 ? ' جديد' : ' جداد') : '', p && p.failed && x.holds ? phones(p.failed) + ' الإرسال ليه فشل' : '', mails ? 'بريد ' + people(mails) : ''].filter(Boolean).join('، و');
+    var go = waiting || mails ? K.btn('ابعت للباقي بس', 'send', 'btn--sm', { 'data-act': 'reach-rest', disabled: !may(), onclick: function () {
+      A.confirm({ tone: 'info', icon: 'send', title: 'تبعت للي ما وصلهمش بس؟', message: 'هتوصل لـ' + left + '. اللي وصلته قبل كده مش هتوصله تاني.',
+        body: el('div', { class: 'ba-push greet-quote' }, el('b', { text: x.title }), el('p', { text: x.body })), confirmLabel: 'ابعت دلوقتي', cancelLabel: 'لأ، استنى' }).then(function (yes) {
+        if (!yes) return;
+        A.withBusy(go, reachCall('POST', '/send', { ref: x.ref })).then(function (d) { RE.data = d; A.toast(restText(d.result)); A.render(); reachSoon(); }).catch(function (e) { A.fail(e); });
+      });
+    } }) : null;
+    var byItself = RE.data.on && x.auto;
+    return el('li', { class: 'p8-item reach-item', 'data-reach': x.ref },
+      el('div', { class: 'p8-item__main' },
+        el('b', { text: x.title }), x.body ? el('small', { class: 'greet-row__words', text: x.body }) : null,
+        el('small', { text: dayText(x.at.slice(0, 10), true) + ' · ' + clock(x.at.slice(11)) }),
+        el('div', { class: 'p8-item__tags' },
+          K.tag(x.kind === 'bell' ? 'من الجرس' : x.kind === 'feast' ? 'تهنئة عيد' : 'رسالة بإيدك', x.kind === 'own' ? 'acc' : 'info'),
+          K.tag(x.who === 'all' ? 'للكل' : x.who === 'chosen' ? 'لناس محددين' : groupText(x.who), 'info'),
+          !ok ? K.tag(x.status === 'sending' ? 'بتتبعت دلوقتي' : 'ما اتبعتتش', x.status === 'sending' ? 'info' : 'danger')
+            : x.holds ? K.tag('سارية' + (x.until ? ' لحد ' + dayText(x.until) : ''), 'ok') : K.tag('خلص ميعادها', 'off')),
+        ok ? stats : null,
+        left ? el('div', { class: 'reach-left' }, el('span', { text: 'لسه ما وصلتش لـ' + left + '.' + (byItself && p && p.fresh && !p.failed ? ' الجداد بتوصلهم لوحدها خلال دقايق.' : '') }), go)
+          : ok && x.holds ? el('div', { class: 'reach-left is-done' }, icon('check'), el('span', { text: 'وصلت لكل اللي ينفع توصلهم.' })) : null));
+  }
+  function reachPage(d) {
+    var a = d.accounts;
+    var again = K.btn('حدّث', 'retry', 'btn--ghost', { 'data-act': 'reach-refresh', onclick: function (e) { A.withBusy(e.currentTarget, reachLoad()); } });
+    var write = K.btn('اكتب رسالة', 'edit', 'btn--primary', { 'data-act': 'reach-write', disabled: !may(), onclick: function () { RE.write = true; A.render(); } });
+    return [
+      el('div', { class: 'push8__kpis reach-kpis' },
+        kpi('device', 'موبايلات بتستقبل إشعارات', d.phones.all, 'التطبيق ' + ar(d.phones.app) + '، الموقع ' + ar(d.phones.web)),
+        kpi('mail', 'حسابات بريدها شغال', d.mail.n, d.mail.on ? 'بتوصلها رسايل البريد' : 'البريد مقفول دلوقتي'),
+        kpi('users', 'حسابات على الموقع', a.all, 'مؤهلين ' + ar(a.eligible) + '، ضيوف ' + ar(a.guest) + '، خدام ' + ar(a.servant)),
+        kpi('sparkle', 'موبايلات جديدة', d.phones.fresh, 'فعّلت الإشعارات آخر ٧ أيام')),
+      K.card('send', 'الرسايل ووصلت لمين', 'كل رسالة اتبعتت: وصلت لكام، وفاضل مين', [again, write],
+        el('div', {},
+          setrow('الجداد توصلهم لوحدها', d.on ? 'اللي ينزّل التطبيق أو يفعّل الإشعارات أو يعمل حساب، توصله الرسالة اللي لسه سارية، مرة واحدة.' : 'مقفولة: اللي يفعّل الإشعارات بعد الرسالة مش هتوصله غير لما تدوس «ابعت للباقي بس».',
+            K.sw(d.on, 'الجداد توصلهم لوحدها', function (e) { A.withBusy(e.target, reachCall('POST', '', { on: e.target.checked })).then(function (r) { RE.data = r; A.toast('اتحفظ ✓'); A.render(); }).catch(function (x) { A.fail(x); A.render(); }); }, !may()), { 'data-act': 'reach-auto' }),
+          d.items.length ? el('ul', { class: 'p8-list greet-list reach-list' }, d.items.map(reachRow)) : el('p', { class: 'ba-no', text: 'لسه مفيش حاجة اتبعتت.' })),
+        'reach-card')
+    ];
+  }
+  var bellView = A.views.notifications;
+  A.views.notifications = function () {
+    var bell = bellView.apply(this, arguments);
+    if (!W() || !K.hasPerm('push.view')) return bell;
+    var r = K.root();
+    r.classList.add('reach');
+    if (RE.write) {
+      r.append(el('div', { class: 'reach-back' }, K.btn('رجوع للإشعارات', 'retry', 'btn--ghost', { 'data-act': 'reach-back', onclick: function () { RE.write = false; A.dirty = false; A.render(); } })));
+      if (GR.data) r.append(compose(function () { RE.write = false; RE.data = null; RE.asked = false; A.render(); reachSoon(); }));
+      else {
+        r.append(GR.error ? K.failed(A.errorBox(), GR.error, function () { GR.error = null; A.render(); }) : K.skeleton());
+        if (!GR.error) api('GET').then(function (d) { GR.data = d; }, function (e) { GR.error = e; }).then(function () { if (onPage() && RE.write) A.render(); });
+      }
+      return [r];
+    }
+    if (!RE.asked) { RE.asked = true; reachLoad(); }
+    if (RE.data) r.append.apply(r, reachPage(RE.data));
+    else r.append(RE.error ? K.failed(A.errorBox(), RE.error, function () { RE.error = null; RE.asked = false; A.render(); }) : K.skeleton());
+    r.append.apply(r, bell);
+    return [r];
+  };
+  // fresh numbers each time the page is opened
+  var goTo = A.go;
+  A.go = function (a, s) {
+    if (!onPage() || a !== 'content') { RE.asked = false; RE.write = false; }
+    return goTo.apply(this, arguments);
+  };
 
 })();
 </script>

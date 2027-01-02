@@ -245,6 +245,8 @@
     kind = kind === true ? 'error' : (kind || 'success');
     A.sound(kind === 'error' ? 'nope' : kind === 'success' ? 'success' : 'pop');
 
+    // a dialog that closed with the stack inside took it along: made again
+    if (!document.getElementById('toasts')) toastHost();
     var stack = document.getElementById('toasts');
     var item = el('div', { class: 'toast toast--' + kind + (action ? ' toast--action' : ''), role: kind === 'error' ? 'alert' : 'status' },
       el('span', { class: 'toast__icon', 'aria-hidden': 'true' }, icon(TOAST_ICONS[kind] || 'info')),

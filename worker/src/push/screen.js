@@ -105,9 +105,9 @@ export async function adminPushState(ctx) {
   const now = Date.now();
   const [devices, log, today, last] = await retry(() => db.batch([
     db.prepare("SELECT os, COUNT(*) AS n FROM push_devices WHERE audience = 'public' GROUP BY os"),
-    db.prepare("SELECT * FROM push_sends WHERE audience = 'public' ORDER BY started_ms DESC LIMIT 200"),
-    db.prepare("SELECT COUNT(*) AS n FROM push_sends WHERE audience = 'public' AND started_ms >= ?").bind(cairoDayStart(now)),
-    db.prepare("SELECT MAX(started_ms) AS at FROM push_sends WHERE audience = 'public'")
+    db.prepare("SELECT * FROM push_sends WHERE audience = 'public' AND ref NOT LIKE 'more:%' ORDER BY started_ms DESC LIMIT 200"),
+    db.prepare("SELECT COUNT(*) AS n FROM push_sends WHERE audience = 'public' AND instr(ref, ':') = 0 AND started_ms >= ?").bind(cairoDayStart(now)),
+    db.prepare("SELECT MAX(started_ms) AS at FROM push_sends WHERE audience = 'public' AND instr(ref, ':') = 0")
   ]));
   const platforms = { android: 0, ios: 0, desktop: 0, other: 0 };
   let subscribers = 0;
