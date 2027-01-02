@@ -340,7 +340,7 @@ test('owner 2026-11-25: a dialog stays open on an outside click and says what is
   await d.page.waitForSelector('[data-act="saints-newocc"]', { timeout: 8000 });
   await d.page.click('[data-act="saints-newocc"]');
   await d.page.waitForSelector('dialog .sa-pp');
-  assert.equal(await d.page.evaluate(() => document.documentElement.classList.contains('has-modal')), true, 'the page behind stays still');
+  assert.equal(await d.page.evaluate(() => getComputedStyle(document.documentElement).overflowY === 'hidden'), true, 'the page behind stays still');
   // a click outside (on the backdrop): still open
   await d.page.mouse.click(8, 450);
   await sleep(400);
@@ -373,7 +373,7 @@ test('owner 2026-11-25: a dialog stays open on an outside click and says what is
   const o = fake.state.saints.items.find(r => r.kind === 'occasion' && r.data.headline === 'النهارده عيد ميلاد أبونا فيلوباتير');
   assert.ok(o, 'saved');
   assert.equal(o.data.source, 'owner');
-  assert.equal(await d.page.evaluate(() => document.documentElement.classList.contains('has-modal')), false, 'the page scrolls again');
+  assert.equal(await d.page.evaluate(() => getComputedStyle(document.documentElement).overflowY === 'hidden'), false, 'the page scrolls again');
   assert.deepEqual(d.problems, []);
   await d.context.close();
 });

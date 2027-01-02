@@ -825,6 +825,16 @@ ol {
   opacity: .5;
 }
 
+/* the nearest meeting is cancelled: said in its own colour, and the strip counts to nothing */
+.meeting--off .meeting__headline {
+  color: var(--carmine-hi);
+}
+
+.meeting--off .journey--far .journey__goal,
+.meeting--off .journey__pulse {
+  display: none;
+}
+
 .journey__days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));

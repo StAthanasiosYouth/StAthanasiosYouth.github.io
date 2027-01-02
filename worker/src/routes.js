@@ -67,7 +67,7 @@ import { talkFeed, talkComments, talkFace, talkReact, talkMine, talkComment, tal
 import { adminTalk, adminTalkDelete, adminTalkClear, adminTalkLock, adminTalkStay } from './bread/talk-admin.js';
 import { breadDaily } from './bread/alerts.js';
 import { filmFile, filmsPublicState, filmView } from './films/films.js';
-import { appLatest, appFile } from './app/android.js';
+import { appLatest, appFile, adminApp } from './app/android.js';
 import { gamesPeek, gamesJoin, gamesWith, gamesScreen, gamesSocket } from './games/public.js';
 import { PIC_MAX_BYTES, adminGamePic, gamesPic } from './games/pics.js';
 import { hostMe, hostSignin, hostSignout, hostLibrary, hostGame, hostCreate, hostTicket, hostPin } from './games/host.js';
@@ -578,7 +578,7 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/films/:slug/view', auth: 'public', maxBytes: 256, handler: filmView },
   // the Android app's own versions (app/android.js)
   { method: 'GET', path: '/v1/app/latest', auth: 'public', handler: appLatest },
-  // Phase 10 (docs/PHASE10-PLAN.md): the live games, all closed while GAMES_MODULE is not '1'
+  // Phase 10 (docs/PHASE10-PLAN.md): the live games, closed while GAMES_MODULE is not '1' ('admin' = the admin's section alone)
   { method: 'GET', path: '/v1/games/peek', auth: 'public', handler: gamesPeek },
   { method: 'POST', path: '/v1/games/join', auth: 'public', maxBytes: 4 * 1024, handler: gamesJoin },
   { method: 'POST', path: '/v1/games/with', auth: 'public', maxBytes: 1024, handler: gamesWith },
@@ -609,6 +609,7 @@ export const ROUTES = [
   { method: 'POST', path: '/v1/admin/games/:id/publish', auth: 'admin', maxBytes: 256, handler: adminGamePublish },
   { method: 'POST', path: '/v1/admin/games/:id/archive', auth: 'admin', maxBytes: 256, handler: adminGameArchive },
   { method: 'GET', path: '/app/android/:file', auth: 'public', handler: appFile },
+  { method: 'GET', path: '/v1/admin/app', auth: 'admin', handler: adminApp },
   { method: 'GET', path: '/v1/admin/films', auth: 'admin', handler: adminFilms },
   // Stage 03: the admin's tutorial videos (tutorials/tutorials.js) — the list per permissions, the files by signed link
   { method: 'GET', path: '/v1/admin/tutorials', auth: 'admin', handler: adminTutorials },

@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "revision": "e0c16628ea11",
-  "publishedAt": "2027-01-01T18:37:08.897Z",
+  "revision": "eb7ed7a9151f",
+  "publishedAt": "2027-01-02T17:28:09.654Z",
   "timezone": "Africa/Cairo",
   "site": {
     "name": "أسرة البابا أثناسيوس لخدمة شعب كنيستها الحبيبة في سفاجا",
@@ -15,7 +15,9 @@
     "time": "20:00",
     "durationMinutes": 120,
     "note": "",
-    "skipDates": [],
+    "skipDates": [
+      "2027-01-03"
+    ],
     "ics": "meeting.ics"
   },
   "location": {
@@ -58,7 +60,19 @@
           "badge": "",
           "startAt": "",
           "endAt": "",
-          "experience": "youtube"
+          "experience": "youtube",
+          "gallery": [
+            {
+              "type": "video",
+              "src": "media/2026/vid-10ca85b8.mp4",
+              "poster": "media/2026/vid-10ca85b8-480.webp",
+              "w": 854,
+              "h": 480,
+              "alt": "",
+              "start": 0,
+              "end": 6
+            }
+          ]
         },
         {
           "id": "facebook",
@@ -296,7 +310,21 @@
       }
     }
   ],
-  "sessions": [],
+  "sessions": [
+    {
+      "date": "2027-01-03",
+      "time": "",
+      "topic": "",
+      "speaker": "",
+      "description": "",
+      "image": null,
+      "icon": "",
+      "status": "cancelled",
+      "note": "",
+      "visibleFrom": "",
+      "durationMinutes": null
+    }
+  ],
   "news": [],
   "games": [],
   "notifications": [],

@@ -23,15 +23,16 @@ import { heldScope } from '../lib/perms.js';
 import { cleanName } from '../admin/me.js';
 import { generatePassword, passwordHash } from '../account/secret.js';
 import { kindOf, kindsFor } from './kinds/index.js';
-import { requireGames, callRoom, dropHost, hostScope } from './access.js';
+import { requireGamesAdmin, callRoom, dropHost, hostScope } from './access.js';
 
 export const DRAFT_MAX_BYTES = 256 * 1024;
 const TITLE_MAX = 80;
 const bad = (message, field) => new ApiError('invalid', field || 'games', { message, field });
 
 async function gate(ctx, bucket = 'games.admin', max = 120) {
-  await requireGames(ctx);
+  const open = await requireGamesAdmin(ctx);
   await limit(ctx, bucket, ctx.actor.email, max, 60);
+  return open;
 }
 
 const say = (ctx, action, id, title, summary, severity) => activityStmt(ctx.env.DB, {
@@ -60,7 +61,7 @@ async function gameOf(ctx) {
 }
 
 export async function adminGames(ctx) {
-  await gate(ctx);
+  const open = await gate(ctx);
   const db = ctx.env.DB;
   const hosts = (await heldScope(ctx, 'games.hosts')) === 'all';
   const [games, people, sessions, given] = await retry(() => db.batch([
@@ -70,6 +71,7 @@ export async function adminGames(ctx) {
     db.prepare("SELECT g.session_id AS id, COUNT(*) AS n FROM game_people g JOIN points_ledger l ON l.idem_key = 'game:' || g.session_id || ':' || g.participant_id WHERE g.session_id IN (SELECT id FROM game_sessions ORDER BY created_ms DESC LIMIT 60) GROUP BY g.session_id")
   ]));
   return {
+    open,
     kinds: kindsFor(ctx.env).map(k => ({ kind: k.kind, label: k.label, teams: !!k.teams, phones: !!k.phones })),
     games: games.results.map(gameRow),
     hosts: hosts ? people.results.map(hostRow) : null,

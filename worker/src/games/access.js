@@ -1,6 +1,7 @@
 /*
  * What the games' three groups of routes share: the switch, the room (Durable Object), tokens and the hosts' sign-in.
- * Everything is closed while settings.GAMES_MODULE is not '1' (absent = closed).
+ * settings.GAMES_MODULE: '1' = open; 'admin' = the admin's section alone, while the games are still being built (nobody
+ * plays, hosts or opens a screen); anything else or absent = closed.
  */
 
 import { ApiError } from '../lib/http.js';
@@ -11,14 +12,23 @@ import { requireAccount } from '../account/session.js';
 
 export const HOST_SESSION_MS = 24 * 3600 * 1000;
 
-export async function gamesOn(env) {
-  if (!env.GAMES) return false;
+async function mode(env) {
+  if (!env.GAMES) return null;
   const row = await retry(() => env.DB.prepare("SELECT value FROM settings WHERE key = 'GAMES_MODULE'").first());
-  return !!row && row.value === '1';
+  return row && row.value;
 }
+
+export const gamesOn = async env => await mode(env) === '1';
 
 export async function requireGames(ctx) {
   if (!await gamesOn(ctx.env)) throw new ApiError('disabled', 'games', { message: 'الألعاب لسه مقفولة.' });
+}
+
+/* the admin's routes, and the pictures its preview shows. → is the play itself open? */
+export async function requireGamesAdmin(ctx) {
+  const m = await mode(ctx.env);
+  if (m !== '1' && m !== 'admin') throw new ApiError('disabled', 'games', { message: 'الألعاب لسه مقفولة.' });
+  return m === '1';
 }
 
 /* 256 random bits; whoever keeps it keeps only its SHA-256 */

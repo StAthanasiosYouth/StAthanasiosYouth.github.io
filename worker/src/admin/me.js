@@ -55,8 +55,8 @@ export async function adminMe(ctx) {
     perms,
     // Phase 8 A1: the admin's own look of the panel (prefs.js)
     prefs: await readPrefs(ctx.env, ctx.actor.email),
-    // Phase 8 A7: the games corner's locked «قريبًا» entry (off unless GAMES_MODULE = '1'; no Phase 10 code)
-    modules: { games: !!row && row.games === '1' }
+    // Phase 10: the live games' section ('admin' = here only, the play itself still closed: games/access.js)
+    modules: { games: !!row && (row.games === '1' || row.games === 'admin') }
   };
 }
 

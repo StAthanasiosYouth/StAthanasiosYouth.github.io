@@ -143,6 +143,7 @@ function meetingWidget(content, now, layoutSection = {}) {
 
     detail.textContent = words.detail;
     section.classList.toggle('meeting--live', live);
+    section.classList.toggle('meeting--off', status.skipped.length > 0 && !status.endedToday);
 
     // went live while someone was looking
     if (live && lastState && lastState !== 'live') wake(section);
@@ -151,7 +152,7 @@ function meetingWidget(content, now, layoutSection = {}) {
     if (status.skipped.length) {
       const first = status.skipped[0];
       const cancelled = (content.sessions || []).find(s => s.date === first && s.status === 'cancelled');
-      skipNote.replaceChildren(iconNode('alert'), `مفيش اجتماع ${formatDate(fromDayNumber(dayNumberOf(first)))}${cancelled && cancelled.note ? ` — ${cancelled.note}` : ''}`);
+      skipNote.replaceChildren(iconNode('alert'), (cancelled && cancelled.note) || `مفيش اجتماع ${formatDate(fromDayNumber(dayNumberOf(first)))}`);
       skipNote.hidden = false;
     }
     else {

@@ -5,6 +5,7 @@
  *
  *   the app's screen: the draft as the app draws it (AdminPreview.html A.appScreen, AdminPreviewApp.html)
  *   what runs the app from this panel, each with the way to its own place
+ *   how many downloaded it, and how many phones it is on (GET /v1/admin/app)
  *   the version given out last (worker/src/app/android.js, GET /v1/app/latest)
  */
 (function () {
@@ -63,10 +64,28 @@
     return body;
   }
 
+  function people() {
+    var said = el('p', { class: 'card__hint', role: 'status', text: 'بنعدّ…' });
+    var body = el('div', { class: 'app8-people' }, said);
+    if (!W()) { said.textContent = 'العدد بيظهر من لوحة التحكم الرسمية.'; return body; }
+    function num(n, label, big) { return el('div', { class: 'app8-num' + (big ? ' is-big' : '') }, el('b', { text: A.digits(n) }), el('small', { text: label })); }
+    W().call('GET', '/v1/admin/app', undefined, { quiet: true }).then(function (r) {
+      var d = r.downloads;
+      A.fill(body,
+        el('div', { class: 'app8-nums' },
+          num(d.total, 'مرة تحميل', true), num(r.phones, 'موبايل عليه التطبيق', true),
+          num(d.today, 'تحميل النهارده'), num(d.week, 'تحميل آخر ٧ أيام')),
+        el('p', { class: 'card__hint', text: (d.since ? 'التحميل بيتعدّ من ' + A.formatWall(d.since, false) : 'عدّ التحميل لسه بادئ') + '، من غير تحديثات التطبيق. اللي نزّله مرتين بيتحسب مرتين.' }),
+        el('p', { class: 'card__hint', text: '«موبايل عليه التطبيق» يعني فتحه وسمح بالإشعارات، فالعدد الحقيقي ممكن يكون أكبر.' }));
+    }).catch(function () { said.textContent = 'مقدرناش نجيب العدد دلوقتي.'; });
+    return body;
+  }
+
   A.appHome = function () {
     return el('div', { class: 'app8' },
       card('mobile', 'شكل التطبيق دلوقتي', 'التطبيق نفسه بالمسودة اللي عندك. اتفرج وادخل أي صفحة، ومفيش حاجة بتتبعت.', A.appScreen(), 'app8-look'),
       el('div', { class: 'app8-side' },
+        card('users', 'كام واحد حمّل التطبيق؟', null, people()),
         card('layers', 'بتغيّر التطبيق منين؟', 'المحتوى واحد: أي تعديل بيظهر في التطبيق والموقع مع بعض بعد النشر.', places()),
         card('download', 'آخر نسخة نزلت للناس', null, version())));
   };

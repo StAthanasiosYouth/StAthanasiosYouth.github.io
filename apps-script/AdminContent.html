@@ -449,7 +449,7 @@
 
     var date = A.dateTimeInput(session.date, { dateOnly: true, clearable: false, presets: [
       { label: 'الأحد الجاي', value: function () { return A.nextWeekday(dayIndex(), '20:00').slice(0, 10); } }
-    ], onchange: function () { if (program) program.refresh(); paintAside(); } });
+    ], onchange: function () { if (program) program.refresh(); if (secTell && !secTell.hidden) tell.show(); paintAside(); } });
 
     var time = el('input', { class: 'input', type: 'time', value: session.time || '', oninput: A.markDirty });
     var duration = A.textInput(session.durationMinutes, { type: 'number', inputmode: 'numeric', placeholder: usualLength ? 'فاضية = المعتاد (' + A.digits(usualLength) + ')' : 'مثلاً 120' });
@@ -494,10 +494,19 @@
     var secProgram = A.msec('برنامج الاجتماع', 'layers', 'رتّب الفقرات بالسحب أو بالأسهم. افتح أي فقرة تغيّر ميعادها أو صورتها.', [A.col(program.node, 12)]);
     var visibleField = A.field('الموضوع يظهر في الموقع من', visibleFrom.node, 'سيبه فاضي لو عايز يظهر أول ما تنشر');
 
+    // a cancelled week: tell the people, by notification, by email or both, when the admin chooses (AdminGreet)
+    var tell = A.tellCancelled ? A.tellCancelled({
+      date: function () { return date.value(); }, note: note.input, sessions: function () { return A.state.draft.sessions || []; },
+      // its message is the meeting's note: one field, not two
+      ready: function () { note.node.hidden = status.value === 'cancelled'; if (A.sheetMarks) A.sheetMarks(); }
+    }) : null;
+    var secTell = tell ? A.msec('بلّغ الناس إنه ملغي', 'send', 'الرسالة دي هي اللي بتظهر في الموقع والتطبيق بعد «احفظ» والنشر. و«ابعت للناس» بيوصّلها حالًا.', [A.col(tell.node, 12)], 'بلّغ الناس') : null;
+
     function sync(value) {
       // a cancelled week: no topic, poster or program (the note says why)
       var off = (value || status.value) === 'cancelled';
       [secTopic, secPoster, secProgram, visibleField, notify.node].forEach(function (node) { node.hidden = off; });
+      if (secTell) { secTell.hidden = !off; if (off) tell.show(); else note.node.hidden = false; }
       if (A.sheetMarks) A.sheetMarks();
     }
 
@@ -582,7 +591,8 @@
         A.col(notify.node, 12),
         A.col(note.node, 8),
         A.col(el('div', { class: 'p8-endcol' }, enabled.node), 4)
-      ]));
+      ]),
+      secTell);
 
     var title = isNew ? 'اجتماع جديد' : 'اجتماع ' + A.formatWallLong(session.date).replace(/ [٠-٩]{4}$/, '');
     var meetingName = A.setting('meeting.title') || 'الاجتماع';

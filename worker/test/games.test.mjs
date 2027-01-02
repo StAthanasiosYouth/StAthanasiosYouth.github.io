@@ -204,6 +204,19 @@ test('closed by default: without GAMES_MODULE every route of the games refuses',
   }
 });
 
+test('open for the admin alone: the section works and says so, and nobody plays, hosts or opens a screen', async () => {
+  const w = await world({ on: false });
+  w.h.db.raw.exec("INSERT INTO settings (key, value, updated_at) VALUES ('GAMES_MODULE', 'admin', 0)");
+  const r = await w.admin('');
+  assert.deepEqual([r.status, r.body.open], [200, false]);
+  const me = await w.h.call('/v1/admin/me', { headers: w.auth, fetch: w.fetch });
+  assert.equal(me.body.modules.games, true);
+  const made = (await w.admin('', { kind: 'trial', title: 'تجربة' })).body.game;
+  assert.equal((await w.admin('/' + made.id, { rev: 1, title: 'تجربة', draft: CONTENT })).status, 200);
+  const shut = [await w.play('/peek?code=123456'), await w.play('/join', { code: '123456', name: 'مينا' }), await w.play('/with', { code: '123456', team: 'p1' }), await w.play('/screen', { code: '123456', pin: '1' }), await w.h.call('/v1/games/ws?code=123456', { headers: { upgrade: 'websocket', origin: ORIGIN } }), await w.host('', '/signin', { username: 'a', password: 'b' }), await w.host('x', '/me'), await w.host('x', '/library'), await w.host('x', '/sessions', { gameId: made.id, mode: 'solo' })];
+  for (const s of shut) assert.deepEqual([s.status, s.body.code], [403, 'disabled']);
+});
+
 test('the library: a save on an old copy is refused, a faulty game is not published, the test game is not offered in production', async () => {
   const w = await world();
   const { id } = (await w.admin('', { kind: 'trial', title: 'تجربة' })).body.game;

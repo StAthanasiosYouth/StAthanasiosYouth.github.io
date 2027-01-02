@@ -17144,7 +17144,8 @@ html[data-mode="light"] .sa-viewbar { background: rgb(255 255 255 / .92); }
    DIALOGS (owner 2026-11-25): the page behind stays still, a click outside never closes one (a nudge instead), and a
    form says what is missing in itself (A.modal validate) instead of closing
    ============================================================ */
-html.has-modal, html.has-modal body { overflow: hidden; }
+/* read from the open dialog itself, never a class to take off: one closed over an open sheet left the page locked for good (2027-01-01) */
+html:has(dialog.modal[open]), html:has(dialog.modal[open]) body { overflow: hidden; }
 .modal { overscroll-behavior: contain; }
 .modal.is-nudge { animation: modal-nudge .32s ease; }
 @keyframes modal-nudge { 0%, 100% { translate: 0 0; } 25% { translate: -6px 0; } 50% { translate: 6px 0; } 75% { translate: -3px 0; } }
@@ -17576,6 +17577,11 @@ html[data-rail="closed"] .places8--rail .places8__text { display: none; }
 .app8-place > .icon { width: 18px; height: 18px; flex: none; color: var(--text-2); }
 .app8-place__text { flex: 1; min-width: 0; display: grid; }
 .app8-place__text small { color: var(--text-2); }
+.app8-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.app8-num { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: rgb(var(--tint) / .035); box-shadow: inset 0 0 0 1px var(--line-2); }
+.app8-num b { font-size: 1.3rem; line-height: 1.3; }
+.app8-num.is-big b { font-size: 2rem; }
+.app8-num small { color: var(--text-2); }
 .app8-version__name { display: flex; align-items: center; gap: 10px; margin: 0; }
 .app8-version__name b { font-size: 1.3rem; }
 .app8-news { margin: 10px 0 0; padding-inline-start: 20px; color: var(--text-2); }

@@ -16,6 +16,9 @@ opened until every step is finished and verified. So the whole phase lives on a 
 
 Step 1 is never released alone: it goes out with the games.
 
+**Owner, 2027-01-02:** what is built goes into the live admin now. `GAMES_MODULE = 'admin'` opens the admin's section
+alone; playing, hosting and the projector stay closed (`disabled`) until it is `'1'`.
+
 ## How it works
 
 - **One Durable Object per session** (`worker/src/games/room.js`) holds the game, its clock and its sockets, and is the
@@ -95,5 +98,5 @@ Not checked yet: the delay between Egypt and the Worker (it needs a deployment),
 
 - The user guide, the home tour and the admin's tutorial films (the Definition of Done).
 - The migration `games-v1` creates the Durable Object class: `wrangler rollback` cannot go back past it. To undo, set
-  `GAMES_MODULE` to `0`; the code stays and answers `disabled`. Migration `0061` only adds tables.
+  `GAMES_MODULE` to `0`; the code stays and answers `disabled`. Migration `0062` only adds tables.
 - `/games/` stays out of every menu and is `noindex` until the owner opens it.

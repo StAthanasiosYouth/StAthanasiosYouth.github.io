@@ -100,7 +100,9 @@
   function page(draw) {
     return function () {
       var r = el('div', { class: 'ba ba-stack gmx' });
-      if (G.data) { draw(G.data).forEach(function (n) { r.append(n); }); return [r]; }
+      if (G.data) {
+        if (!G.data.open) r.append(el('p', { class: 'note', text: 'الألعاب لسه بتتجهز: القسم ده مفتوح في الأدمن بس، وصفحة اللعب مقفولة على الكل، حتى الـHost. اللي تجهّزه هنا بيتحفظ.' }));
+        draw(G.data).forEach(function (n) { r.append(n); }); return [r]; }
       if (G.error) {
         var box = A.errorBox();
         A.fail(G.error, box);

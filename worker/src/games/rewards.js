@@ -18,7 +18,7 @@ import { heldScope } from '../lib/perms.js';
 import { activeSeason, ledgerStmt } from '../points/ledger.js';
 import { ageSettings } from '../points/wallet.js';
 import { ageLock, rulesFrom, normName } from '../account/model.js';
-import { requireGames } from './access.js';
+import { requireGamesAdmin } from './access.js';
 
 const PID = /^p-[a-z2-7]{8}$/;
 const MAX_POINTS = 1000;
@@ -32,7 +32,7 @@ const PEOPLE = `SELECT g.seat, g.via, p.id, p.name, p.phone, p.email, p.birth_da
   WHERE g.session_id = ? ORDER BY g.at_ms, p.name`;
 
 async function ended(ctx) {
-  await requireGames(ctx);
+  await requireGamesAdmin(ctx);
   await limit(ctx, 'games.admin', ctx.actor.email, 120, 60);
   const s = await retry(() => ctx.env.DB.prepare(`SELECT s.*, COALESCE(p.name, h.name) AS host_name FROM game_sessions s LEFT JOIN game_hosts h ON h.id = s.host_id LEFT JOIN participants p ON p.id = h.participant_id WHERE s.id = ?`).bind(ctx.params.id).first());
   if (!s) throw new ApiError('not_found', 'session', { message: 'الجلسة دي مش موجودة.' });

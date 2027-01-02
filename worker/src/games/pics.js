@@ -10,7 +10,7 @@ import { limit } from '../lib/ratelimit.js';
 import { sha256Bytes } from '../lib/hash.js';
 import { sniffImage } from '../lib/image.js';
 import { PIC } from './engine.js';
-import { requireGames } from './access.js';
+import { requireGamesAdmin } from './access.js';
 
 export const PIC_MAX_BYTES = 400 * 1024;
 const SIDE = { min: 64, max: 1600 }, PREFIX = 'games/', ORPHAN_AGE_MS = 48 * 3600 * 1000;
@@ -18,7 +18,7 @@ const SIDE = { min: 64, max: 1600 }, PREFIX = 'games/', ORPHAN_AGE_MS = 48 * 360
 const store = env => { if (!env.MEDIA) throw new ApiError('disabled', 'MEDIA not bound'); return env.MEDIA; };
 
 export async function adminGamePic(ctx) {
-  await requireGames(ctx);
+  await requireGamesAdmin(ctx);
   await limit(ctx, 'games.pics', ctx.actor.email, 120, 3600);
   const bytes = new Uint8Array(ctx.raw), image = sniffImage(bytes);
   const fit = n => n >= SIDE.min && n <= SIDE.max;
@@ -29,7 +29,7 @@ export async function adminGamePic(ctx) {
 }
 
 export async function gamesPic(ctx) {
-  await requireGames(ctx);
+  await requireGamesAdmin(ctx);
   const obj = PIC.test(ctx.params.id) ? await store(ctx.env).get(PREFIX + ctx.params.id) : null;
   if (!obj) throw new ApiError('not_found', 'pic');
   return { __response: new Response(obj.body, { headers: {

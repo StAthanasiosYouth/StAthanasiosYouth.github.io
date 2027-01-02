@@ -97,7 +97,15 @@ test('skip dates move to the following week and are reported', () => {
   assert.equal(s.date.iso, '2026-10-18');
   assert.equal(s.daysUntil, 13);
   assert.deepEqual(s.skipped, ['2026-10-11']);
-  assert.deepEqual(say(meeting, '2026-10-05T19:30'), { headline: 'فاضل ١٣ يوم', detail: 'الأحد ١٨ أكتوبر، الساعة ٨ بالليل' });
+  assert.deepEqual(say(meeting, '2026-10-05T19:30'), { headline: 'اجتماع الأحد ملغي', detail: 'الاجتماع الجاي الأحد ١٨ أكتوبر، الساعة ٨ بالليل' });
+});
+
+test('a cancelled meeting is said instead of a countdown, to the end of its day; then the next one counts again', () => {
+  const meeting = { ...SUNDAY_8PM, skipDates: ['2026-10-11'] };
+  assert.equal(say(meeting, '2026-10-11T20:30').headline, 'اجتماع الأحد ملغي');
+  assert.equal(say(meeting, '2026-10-12T00:10').headline, 'فاضل ٦ أيام');
+  // the one before it is still on: it counts as usual
+  assert.equal(say(meeting, '2026-10-04T19:15').headline, 'فاضل ٤٥ دقيقة');
 });
 
 test('across the October DST change the day count stays right', () => {
