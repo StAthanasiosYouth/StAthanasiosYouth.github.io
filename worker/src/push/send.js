@@ -20,6 +20,7 @@ import { cleanLabel } from '../admin/session.js';
 import { serviceAccount, accountProblem, PROBLEM_TEXT, accessToken, forgetAccessToken, model, fcmMessage, sendOne, checkKey } from './fcm.js';
 import { sources, messageFor, deadStmts, backoffMs, MAX_ATTEMPTS } from '../notify/claim.js';
 import { makeJob } from '../jobs.js';
+import { reachStmts } from './reach.js';
 import { isBreadSend, personalize } from '../bread/notify.js';
 
 export const PART_SIZE = 45;
@@ -142,6 +143,7 @@ export async function runPart(env, payload, doFetch = (...a) => fetch(...a), now
   const blamed = out.failed.filter(id => !out.notOurs.has(id));
   const stmts = [];
   if (out.ok.length) stmts.push(db.prepare(`UPDATE push_devices SET fails = 0 WHERE id IN (${inList(out.ok)})`).bind(...out.ok));
+  stmts.push(...reachStmts(db, send, devices, out, now));
   if (blamed.length) stmts.push(db.prepare(`UPDATE push_devices SET fails = fails + 1 WHERE id IN (${inList(blamed)})`).bind(...blamed));
   const worn = blamed.length ? db.prepare(`DELETE FROM push_devices WHERE fails >= ? AND id IN (${inList(blamed)})`).bind(MAX_FAILS, ...blamed) : null;
   const gone = out.dead.length ? db.prepare(`DELETE FROM push_devices WHERE id IN (${inList(out.dead)})`).bind(...out.dead) : null;

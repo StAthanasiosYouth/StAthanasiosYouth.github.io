@@ -18,6 +18,7 @@ import { compImportTick } from './content/compdrafts.js';
 import { pushImportTick } from './push/devices.js';
 import { ageOutNotices } from './account/age-out.js';
 import { staleDevicesStmt } from './push/send.js';
+import { reachTick, reachSweepStmt } from './push/reach.js';
 import { routeSweepStmt } from './route.js';
 import { scheduleTick } from './push/schedule.js';
 import { autoBellTick } from './push/autobell.js';
@@ -61,6 +62,7 @@ export async function housekeeping(env, now = Date.now()) {
     ...accountSweepStmts(env.DB, now),
     // Phase 6: a visitor's device not seen for 270 days
     staleDevicesStmt(env.DB, now),
+    reachSweepStmt(env.DB, now),
     oldRemindersStmt(env.DB, now),
     // Phase 6 Step 5: routes past their 6 hours
     routeSweepStmt(env.DB, now),
@@ -108,7 +110,7 @@ export async function blankPhones(env, now = Date.now(), { eventId = null } = {}
  * and most steps used to read their own switch only to find it off. A step skipped here would have returned at
  * once anyway: each still checks its switch itself, so a switch turned on between the two reads waits a minute.
  */
-const MINUTE_KEYS = ['NOTIFY_ROUTER', 'NOTIFY_EMAIL', 'PUSH_SENDER', 'PUSH_AUTO_BELL', 'COMP_IMPORT', 'PUSH_IMPORT', 'BREAD_MODULE', 'BREAD_PUSH', 'accounts_mode', 'BREAD_NOTIFY', 'bread_note_planned', 'GREET_NOTIFY'];
+const MINUTE_KEYS = ['NOTIFY_ROUTER', 'NOTIFY_EMAIL', 'PUSH_SENDER', 'PUSH_AUTO_BELL', 'COMP_IMPORT', 'PUSH_IMPORT', 'BREAD_MODULE', 'BREAD_PUSH', 'accounts_mode', 'BREAD_NOTIFY', 'bread_note_planned', 'GREET_NOTIFY', 'PUSH_CATCHUP'];
 export const MINUTE_KEYS_FOR_TEST = MINUTE_KEYS;
 export async function minuteSwitches(db) {
   const rows = (await db.prepare(`SELECT key, value FROM settings WHERE key IN (${MINUTE_KEYS.map(() => '?').join(',')})`).bind(...MINUTE_KEYS).all()).results;
@@ -140,6 +142,8 @@ export async function scheduled(controller, env) {
     if (on(s => sender(s) && s.BREAD_MODULE === '1' && s.BREAD_NOTIFY === '1')) await notesTick(env, now, sw).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'bread.notes', err: String(err && err.message).slice(0, 200) }));
     // «الأعياد»: the big feasts' greetings (greet/greet.js); off, or a day with no feast = not one D1 call more
     if (on(s => sender(s) && s.GREET_NOTIFY === '1')) await greetTick(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'greet', err: String(err && err.message).slice(0, 200) }));
+    // who turned notifications on after a message that still holds gets it (push/reach.js)
+    if (on(s => sender(s) && s.PUSH_CATCHUP !== '0')) await reachTick(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'push.reach', err: String(err && err.message).slice(0, 200) }));
     if (on(s => s.accounts_mode === 'on')) await compReleaseTick(env, now).catch(err => logLine({ lvl: 'warn', kind: 'cron', job: 'comp.release', err: String(err && err.message).slice(0, 200) }));
     // Ordis: his talks past the time the Primary Admin chose (ordis/talk.js)
     if (new Date(now).getUTCMinutes() % 10 === 0) {

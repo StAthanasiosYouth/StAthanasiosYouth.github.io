@@ -17551,4 +17551,34 @@ html[data-rail="closed"] .places8--rail .places8__text { display: none; }
 .app8-version__name b { font-size: 1.3rem; }
 .app8-news { margin: 10px 0 0; padding-inline-start: 20px; color: var(--text-2); }
 @media (min-width: 1100px) { .app8 { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+/* ---------- «الإشعارات»: who each message reached (AdminGreet.html reachPage) ---------- */
+.reach { display: grid; gap: 18px; }
+.reach > * { margin: 0; min-width: 0; }
+.reach-kpi__hint { display: block; margin-top: 2px; color: var(--text-3); font-size: 12px; font-weight: 600; }
+.reach-list { margin-top: 14px; }
+.reach-item .p8-item__main { flex: 1; min-width: 0; }
+.reach-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+.reach-stat { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border: 1px solid var(--p-line-2); border-radius: 14px; background: rgb(10 33 64 / .45); }
+html[data-mode="light"] .reach-stat { background: var(--p-surface-2); }
+.reach-stat__label { display: flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 12px; font-weight: 700; }
+.reach-stat__label .icon { width: 15px; height: 15px; }
+.reach-stat b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.reach-stat b small { color: var(--text-3); font-size: 13px; font-weight: 700; }
+.reach-stat .reach-stat__hint { margin: 0; color: var(--text-3); font-size: 11.5px; }
+.reach-bar { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 6px; overflow: hidden; background: var(--p-line-2); }
+.reach-bar::-webkit-progress-bar { background: var(--p-line-2); }
+.reach-bar::-webkit-progress-value { border-radius: 6px; background: var(--acc); }
+.reach-bar::-moz-progress-bar { border-radius: 6px; background: var(--acc); }
+.reach-stat.is-full .reach-bar::-webkit-progress-value { background: var(--ok); }
+.reach-stat.is-full .reach-bar::-moz-progress-bar { background: var(--ok); }
+.reach-left { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 10px 14px; border-radius: 14px; color: var(--warn); background: rgb(var(--warn-rgb) / .1); font-size: 12.5px; font-weight: 700; }
+.reach-left.is-done { justify-content: flex-start; color: var(--ok); background: none; padding: 0; }
+.reach-left .icon { flex: none; width: 16px; height: 16px; }
+.who__groups { display: grid; gap: 8px; }
+.who__groups[hidden] { display: none; }
+@media (max-width: 720px) {
+  .reach-kpis { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .reach-stats { grid-template-columns: 1fr 1fr; }
+  .reach-stat { padding: 10px 12px; }
+}
 </style>

@@ -83,6 +83,7 @@ import {
 } from './bread/saints-admin.js';
 import { greetRecent, adminGreet, adminGreetSave, adminGreetFeast, adminGreetTest, adminGreetPreview, adminGreetPeople, adminGreetSend } from './greet/greet.js';
 import { adminPushState, adminPushSend } from './push/screen.js';
+import { adminReach, adminReachSave, adminReachSend } from './push/reach.js';
 import { adminToolGithub, adminToolMedia, adminToolMaps, adminToolFetchMedia, adminToolLiveStage, adminToolMigration, adminToolMigrate, adminToolAdmins } from './admin/tools.js';
 import { adminPushAuto, adminPushSchedule, adminPushScheduleCancel } from './push/schedule.js';
 import { adminComps, adminCompBadges, adminCompSubmissions, adminCompSubmission, adminCompGrade, adminCompVoid, adminCompRegrade } from './comp/admin.js';
@@ -640,6 +641,9 @@ export const ROUTES = [
   // Phase 6 Step 4c — «إشعارات الموبايل» and the automatic pushes (push/screen.js, push/schedule.js)
   { method: 'POST', path: '/v1/admin/push/state', auth: 'admin', maxBytes: 256, handler: adminPushState },
   { method: 'POST', path: '/v1/admin/push/send', auth: 'admin', maxBytes: 2048, handler: adminPushSend },
+  { method: 'GET', path: '/v1/admin/push/reach', auth: 'admin', handler: adminReach },
+  { method: 'POST', path: '/v1/admin/push/reach', auth: 'admin', maxBytes: 128, handler: adminReachSave },
+  { method: 'POST', path: '/v1/admin/push/reach/send', auth: 'admin', maxBytes: 256, handler: adminReachSend },
   { method: 'POST', path: '/v1/admin/push/auto', auth: 'admin', maxBytes: 256, handler: adminPushAuto },
   { method: 'POST', path: '/v1/admin/push/schedule', auth: 'admin', maxBytes: 256, handler: adminPushSchedule },
   { method: 'POST', path: '/v1/admin/push/schedule/cancel', auth: 'admin', maxBytes: 256, handler: adminPushScheduleCancel },

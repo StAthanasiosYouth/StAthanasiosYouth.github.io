@@ -12,6 +12,7 @@
  * over, a row already here stays as it is, so it can run again for what arrived in between. The token never reaches a log or a report.
  */
 
+import { reachMoveStmt } from './reach.js';
 import { ApiError } from '../lib/http.js';
 import { retry } from '../lib/db.js';
 import { sha256 } from '../lib/hash.js';
@@ -73,7 +74,7 @@ export async function pushSubscribe(ctx) {
       ON CONFLICT(id) DO UPDATE SET platform = excluded.platform, os = excluded.os, app_version = excluded.app_version, last_ms = excluded.last_ms, fails = 0
       WHERE push_devices.audience = 'public' AND push_devices.last_ms < ?`)
       .bind(id, token, f.platform, f.os, f.appVersion, topicsOf(body.topics), now, now, PUBLIC_MAX, id, now - SEEN_MS),
-    ...(oldId ? [db.prepare("DELETE FROM push_devices WHERE id = ? AND audience = 'public'").bind(oldId)] : []),
+    ...(oldId ? [reachMoveStmt(db, oldId, id), db.prepare("DELETE FROM push_devices WHERE id = ? AND audience = 'public'").bind(oldId)] : []),
     db.prepare('SELECT audience FROM push_devices WHERE id = ?').bind(id)
   ]));
   const row = r[r.length - 1].results[0];
