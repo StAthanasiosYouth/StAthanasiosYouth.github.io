@@ -66,7 +66,7 @@ async function setup(g) {
     g.phones ? h('fieldset', { class: 'gm-modes' }, h('legend', { class: 'gm-h2' }, 'يظهر إيه على الموبايلات؟'), pick('phone', 'signs', 'الأشكال بس', 'السؤال والإجابات على الشاشة الكبيرة'), pick('phone', 'full', 'السؤال والإجابات كمان', 'لو الشاشة بعيدة أو مفيش شاشة')) : null,
     h('div', { class: 'gm-acts' }, button('افتح الجلسة', 'main', async () => { const { session } = await api('/sessions', { gameId: g.id, ...set }); await run(session.id); })),
     h('details', { class: 'gm-block' }, h('summary', { class: 'gm-h2' }, 'بص على المحتوى (فيه الإجابات)'),
-      h('ol', { class: 'gm-preview' }, (game.content.rounds || []).map(r => h('li', {}, h('b', {}, r.text), h('ul', {}, r.choices.map((c, i) => h('li', { class: i === r.right ? 'is-right' : '' }, c, i === r.right ? ' ✓' : ''))))))));
+      h('ol', { class: 'gm-preview' }, (game.content.rounds || []).map(r => h('li', {}, h('b', {}, r.text || 'سؤال بصورة'), h('ul', {}, r.choices.map((c, i) => h('li', { class: i === r.right ? 'is-right' : '' }, c, i === r.right ? ' ✓' : ''))))))));
 }
 
 /**
@@ -122,8 +122,13 @@ async function run(id) {
 
   /* ----- the parts of the page; they stay, only what is in them changes ----- */
   const part = (tag, cls, attrs = {}) => h(tag, { class: cls, ...attrs });
-  const steps = part('ol', 'hc-steps'), notes = part('section', 'hc-box hc-notes'), place = part('section', 'hc-box'), people = part('section', 'hc-box hc-people'), foot = part('div', 'hc-foot'), nav = part('nav', 'hc-bar', { 'aria-label': 'التحكم في اللعبة' }), codeTag = part('p', 'hc-code');
+  const steps = part('ol', 'hc-steps'), notes = part('section', 'hc-box hc-notes'), place = part('section', 'hc-box'), people = part('section', 'hc-box hc-people'), foot = part('div', 'hc-foot'), nav = part('nav', 'hc-bar', { 'aria-label': 'التحكم في اللعبة' }), codeTag = part('button', 'hc-code', { type: 'button', onclick: () => flip() });
+  const flip = () => act({ type: 'qr', on: !last?.qr }).catch(tell);
   const frame = h('iframe', { title: 'اللي معروض على الشاشة دلوقتي', tabindex: '-1' }), peek = h('div', { class: 'hc-peek' }, frame);
+  // a press on the code in the copy is a press on the projector's: larger, and small again
+  const onCode = e => { const r = peek.getBoundingClientRect(), k = peek.clientWidth / (wall ? wall.w : 1600); return !!frame.contentDocument?.elementFromPoint((e.clientX - r.left) / k, (e.clientY - r.top) / k)?.closest('.gm-door, .gm-big'); };
+  peek.addEventListener('click', e => { if (onCode(e)) flip(); });
+  peek.addEventListener('mousemove', e => peek.classList.toggle('is-code', onCode(e)));
   let shell = null;
   const alone = () => kind.wall === false, way = part('section', 'hc-box hc-way');       // a game without a projector: the way in is here
   const fit = () => { const w = wall ? wall.w : 1600, t = wall ? wall.h : 900; peek.style.setProperty('--w', w); peek.style.setProperty('--h', t); peek.style.setProperty('--k', peek.clientWidth / w); };
@@ -165,6 +170,7 @@ async function run(id) {
   let fresh = 0;
   const mainKeys = (d, v) => (d.main.sure && !v.paused ? {} : !v.paused && (d.more || []).some(b => b.dataset.codes === 'Space') ? keyed('Enter', 'Enter', 'PageDown') : keyed('مسطرة', 'Space', 'Enter', 'PageDown', ...(v.paused ? ['KeyP'] : [])));
   const byKey = code => {
+    if (code === 'KeyQ') { if (!alone()) flip(); return; }
     if (Date.now() - fresh < 700) return;      // the voting closed by itself as the key went down: that press was meant for the step before
     nav.querySelector(`[data-codes~="${code}"]:not(:disabled)`)?.click();
   };
@@ -190,7 +196,9 @@ async function run(id) {
     if (alone() && lobby && !way.firstChild) way.append(door(v.code).node, h('div', {}, h('p', { class: 'gm-p' }, 'خليهم يصوّروا الكود، أو يكتبوا الرقم:'), digitsRow(v.code)));
     const d = now = lobby ? { key: 'lobby', main: { label: v.players ? 'ابدأ اللعبة' : 'مستنيين حد يدخل', go: () => act({ type: 'start' }) }, notes: null } : { ...kind.host(v, act) };
     if (v.paused) d.main = { label: 'كمّل اللعبة', go: () => act({ type: 'resume' }) };
-    codeTag.replaceChildren('كود الدخول ', h('bdi', { dir: 'ltr' }, v.code));
+    codeTag.replaceChildren('كود الدخول ', h('bdi', { dir: 'ltr' }, v.code), ...(alone() ? [] : [h('small', {}, v.qr ? 'صغّره' : 'كبّره'), h('kbd', {}, 'Q')]));
+    codeTag.disabled = alone();
+    shell.classList.toggle('is-door', !alone() && (v.qr || (lobby && !!wall)));       // who came in so far stands first
     steps.hidden = !d.steps;
     if (d.steps) steps.replaceChildren(...Array.from({ length: d.steps.of }, (_, k) => h('li', { class: k === d.steps.at && !d.steps.done ? 'is-now' : k <= d.steps.at ? 'is-past' : '' }, ar(k + 1))));
     notes.hidden = !d.notes;

@@ -70,7 +70,7 @@ export async function start({ port = 8791, origins = 'http://localhost:8080', on
     ]);
   }
   await db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('accounts_mode', 'on', 0)").run();
-  return { mf, db, tokens, url: 'http://127.0.0.1:' + port, username: 'host', password, gameId: 'gam-00000001', quizId: 'gam-00000002', stop: () => mf.dispose() };
+  return { mf, db, tokens, pic, url: 'http://127.0.0.1:' + port, username: 'host', password, gameId: 'gam-00000001', quizId: 'gam-00000002', stop: () => mf.dispose() };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

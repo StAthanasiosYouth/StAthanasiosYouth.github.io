@@ -34,6 +34,28 @@ export function clock(timer, total) {
   return el;
 }
 
+/**
+ * fit(box, text, room) → box: words never leave the drawing made for them (owner, 2027-01-02). The text keeps its own
+ * size, and gets smaller only as far as it takes to stand inside room(box) pixels. Measured again when the box changes
+ * its width and when the font arrives.
+ */
+const boxes = new ResizeObserver(list => list.forEach(e => shrink(e.target)));
+function shrink(box, again = false) {
+  const f = box._fit, w = box.clientWidth;
+  if (!w || (w === f.w && !again)) return;
+  f.w = w;
+  f.text.style.fontSize = '';
+  const size = parseFloat(getComputedStyle(f.text).fontSize), room = f.room(box);
+  for (let k = 1; k > .3 && (f.text.offsetHeight > room || f.text.scrollWidth > f.text.clientWidth + 1); k -= .04) f.text.style.fontSize = size * k + 'px';
+}
+document.fonts.addEventListener('loadingdone', () => document.querySelectorAll('[data-fit]').forEach(b => shrink(b, true)));
+export function fit(box, text, room) {
+  box._fit = { text, room, w: 0 };
+  box.dataset.fit = '';
+  boxes.observe(box);
+  return box;
+}
+
 export function runClocks(now) {
   const paint = () => {
     for (const el of document.querySelectorAll('[data-clock]')) {

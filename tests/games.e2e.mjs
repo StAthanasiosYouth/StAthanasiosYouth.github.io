@@ -14,7 +14,8 @@ import { start } from '../worker/scripts/games-local.mjs';
 const require = createRequire(`${ROOT}tools/package.json`);
 const puppeteer = require('puppeteer-core');
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const SITE = 'http://localhost:4787', SHOTS = `${ROOT}tools/.cache/games/`;
+const N = Number(process.env.GAMES_PORT || 0);      // parts of this file can run side by side, each on its own ports
+const SITE = 'http://localhost:' + (4787 + N), SHOTS = `${ROOT}tools/.cache/games/`;
 const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(existsSync);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, WALL = { width: 1920, height: 1080 }, LAPTOP = { width: 1280, height: 860 };
@@ -23,11 +24,11 @@ const problems = [], sleep = ms => new Promise(r => setTimeout(r, ms));
 
 test.before(async () => {
   mkdirSync(SHOTS, { recursive: true });
-  api = await start({ port: 8793, origins: SITE });
+  api = await start({ port: 8793 + N, origins: SITE });
   site = createServer(async (req, res) => {
     const path = new URL(req.url, SITE).pathname, file = join(ROOT, path.endsWith('/') ? path + 'index.html' : path);
     try { const body = await readFile(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }); res.end(body); } catch { res.writeHead(404); res.end(); }
-  }).listen(4787);
+  }).listen(4787 + N);
   browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
 });
 test.after(async () => { await browser?.close(); site?.close(); await api?.stop(); });
@@ -123,6 +124,11 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await check(wall, 'wall-3-shown');
   await host.waitForFunction(() => document.querySelector('.hc-next .qz-pic img')?.naturalWidth > 100, { timeout: 5000 });
   await check(host, 'host-5-shown');
+  // the church's laptop: 1366 wide, with the browser's bars taken from its height
+  await host.setViewport({ width: 1366, height: 641 });
+  await check(host, 'size-host-1366x641');
+  assert.deepEqual(await host.evaluate(() => [...document.querySelectorAll('.hc-peek, .hc-bar, .hc-bar button')].filter(n => { const r = n.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight + 1 || r.left < 0 || r.right > innerWidth; }).map(n => n.className)), [], 'the copy and every button are in sight without scrolling');
+  await host.setViewport(LAPTOP);
 
   await see(wall, 'جاوب صح: ١ من ٢');
   await press(host, 'اعرض الترتيب');
@@ -207,6 +213,20 @@ test('two screens: the console and the projector talk, the two swap; one screen:
     const phone = await device('/games/?c=' + (await page.$eval('.hc-code bdi', n => n.textContent)).trim(), PHONE);
     await phone.waitForSelector('[name=name]'); await phone.type('[name=name]', 'مريم'); await press(phone, 'دخّلني');
     await see(page, 'مريم');
+    // the code, large: from the copy in the console, from the projector itself, and with Q
+    const big = on => wall.waitForFunction(x => !!document.querySelector('.gm-big') === x, { timeout: 5000 }, on), copyClick = async sel => { const at = await page.evaluate(s => { const f = document.querySelector('.hc-peek iframe'), r = f.getBoundingClientRect(), q = f.contentDocument.querySelector(s).getBoundingClientRect(), k = r.width / f.contentWindow.innerWidth; return [r.left + (q.left + q.width / 2) * k, r.top + (q.top + q.height / 2) * k]; }, sel); await page.mouse.click(...at); };
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForFunction(() => document.querySelector('.hc-peek iframe').contentDocument.querySelector('.gm-door'));
+    await copyClick('.gm-door'); await big(true); await see(page, 'صغّره'); await sleep(900);
+    await check(page, 'host-13-code-large'); await wall.screenshot({ path: SHOTS + 'wall-9-code-large.png' });
+    assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.hc-people li')].find(l => l.textContent.includes('مريم')).getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }), 'who came in is in sight');
+    const wide = () => wall.$eval('.gm-big__qr', n => n.getBoundingClientRect().width), full = await wide();
+    await copyClick('.gm-big');
+    await wall.waitForFunction(w => { const n = document.querySelector('.gm-big__qr'); const r = n && n.getBoundingClientRect().width; return r && r < w * .95; }, { timeout: 3000, polling: 'raf' }, full);      // it goes back in movement
+    await big(false);
+    await wall.evaluate(() => document.querySelector('.gm-door').click()); await big(true);
+    await wall.evaluate(() => document.querySelector('.gm-big').click()); await big(false);
+    await page.keyboard.press('KeyQ'); await big(true); await page.keyboard.press('KeyQ'); await big(false);
     await page.waitForFunction(() => document.querySelector('.hc-bar .gm-btn--main').textContent === 'ابدأ اللعبة');
     await (await page.$('.hc-bar .gm-btn--main')).click();                       // this click also fills the projector's screen
     await wall.waitForFunction(() => !!document.fullscreenElement, { timeout: 8000 });
@@ -243,6 +263,70 @@ test('two screens: the console and the projector talk, the two swap; one screen:
     assert.ok((await wall.$eval('.hc-bar', n => n.textContent)).includes('خلّص اللعبة'), 'no key ends the game');
     assert.deepEqual(problems.filter(x => !/404|status of 4/.test(x)), []);
   } catch (e) { e.message += ' ' + problems.join(' · '); throw e; } finally { await two.close(); }
+});
+
+test('long words stay inside the drawing made for them: questions, choices and the title, with and without a picture', async () => {
+  const words = (n, one = 'المسيحية') => (one + ' ').repeat(Math.ceil(n / (one.length + 1))).slice(0, n).trim();
+  const p = await device('/games/', WALL);
+  await p.evaluate(() => { const f = document.createElement('iframe'); f.src = '/games/screen/#preview'; Object.assign(f.style, { position: 'fixed', inset: 0, zIndex: 999, width: '1920px', height: '1080px', border: 0 }); document.body.replaceChildren(f); });
+  const frame = await (await p.waitForSelector('iframe')).contentFrame();
+  await frame.waitForSelector('.gm-bar');
+  await sleep(1200);
+  const draw = (view, name) => p.evaluate(v => { const f = document.querySelector('iframe'); f.contentWindow.postMessage({ games: 'preview', view: v }, location.origin); }, view).then(() => sleep(900)).then(async () => {
+    if (name) await p.screenshot({ path: SHOTS + name + '.png' }).catch(() => sleep(1500).then(() => p.screenshot({ path: SHOTS + name + '.png' })));   // a busy computer may drop one
+    return frame.evaluate(() => {
+      const out = [];
+      for (const [box, text, side] of [['.qz-tile', '.qz-tile__t', .06], ['.qz-ask', '.qz-ask__t', .04]]) for (const b of document.querySelectorAll(box)) {
+        const B = b.getBoundingClientRect(), range = document.createRange();
+        range.selectNodeContents(b.querySelector(text));
+        const T = range.getBoundingClientRect();
+        if (T.top < B.top + B.height * .05 || T.bottom > B.bottom - B.height * .05 || T.left < B.left + B.width * side || T.right > B.right - B.width * side) out.push([box, b.textContent.slice(0, 30), [B.top, T.top, T.bottom, B.bottom].map(Math.round), [B.left, T.left, T.right, B.right].map(Math.round)]);
+      }
+      for (const n of document.querySelectorAll('.qz-tile, .qz-ask, .qz-pic, .qz-only, .gm-lobby__n, .gm-title')) { const r = n.getBoundingClientRect(); if (r.bottom > innerHeight || r.top < 0) out.push(['off the wall', n.className, Math.round(r.top), Math.round(r.bottom)]); }
+      return out;
+    });
+  });
+  const pic = api.pic, bad = [];
+  let at = 0;
+  for (const [name, text, choice] of [['long', words(220), words(80)], ['mid', words(120), words(45)], ['one-word', 'م'.repeat(60), 'ن'.repeat(40)], ['two-lines', 'مين أول شهيد في المسيحية؟', 'القديس استفانوس'], ['pic-alone', '', 'القديس استفانوس']]) for (const step of ['read', 'ask', 'shown']) for (const with_ of text ? [null, pic] : [pic]) {
+    const view = { kind: 'quiz', phase: 'live', title: 'لعبة', players: 3, seats: [], timer: { leftMs: 20000 }, game: { step, at: at++, of: 99, text: with_ ? text.slice(0, 120) : text, choices: step === 'read' && !with_ ? null : [choice, choice, choice, choice], pic: with_, total: 20000, answered: 1, right: 1, counts: [1, 20, 3, 4], board: [] } };
+    bad.push(...(await draw(view, name === 'long' || name === 'pic-alone' || (name === 'two-lines' && !with_) ? `fit-${name}-${step}${with_ ? '-pic' : ''}` : '')).map(x => [name, step, !!with_, ...x]));
+  }
+  bad.push(...await draw({ kind: 'quiz', phase: 'lobby', code: '123456', title: words(80), mode: 'solo', players: 0, seats: [] }, 'fit-title'));
+  assert.deepEqual(bad, []);
+});
+
+test('every screen of the game stays inside the glass, whatever the size of the projector, the laptop or the television', async () => {
+  const p = await device('/games/', WALL);
+  await p.evaluate(() => { const f = document.createElement('iframe'); f.src = '/games/screen/#preview'; Object.assign(f.style, { position: 'fixed', top: 0, left: 0, zIndex: 999, border: 0 }); document.body.replaceChildren(f); });
+  const frame = await (await p.waitForSelector('iframe')).contentFrame();
+  const fill = (w, h) => p.evaluate((a, b) => { const s = document.querySelector('iframe').style; s.width = a + 'px'; s.height = b + 'px'; }, w, h);
+  await fill(1366, 768);
+  await frame.waitForSelector('.gm-bar');
+  await frame.evaluate(() => { const s = new CSSStyleSheet(); s.replaceSync('*, *::before, *::after { transition: none !important; animation: none !important; }'); document.adoptedStyleSheets = [s]; });
+  await sleep(1000);
+  const seats = Array.from({ length: 40 }, (_, i) => ({ id: 'p' + i, n: i + 1, name: i % 3 ? 'أبانوب سمير' : 'مارينا جرجس عبد المسيح' }));
+  const board = seats.map((s, i) => ({ ...s, place: i + 1, was: 40 - i, score: 40000 - i * 900, gain: 1000 - i }));
+  const text = 'مين القديس اللي قعد خمسة وأربعين سنة بطريرك واتنفى خمس مرات عشان الإيمان المستقيم؟', choices = ['القديس أثناسيوس الرسولي بابا الإسكندرية العشرين', 'القديس كيرلس عمود الدين', 'البابا ديسقورس', 'نوح'];
+  const live = (step, more = {}) => ({ kind: 'quiz', phase: 'live', title: 'لعبة', players: 40, seats, timer: { leftMs: 20000 }, game: { step, at: 3, of: 20, text, choices, pic: null, total: 20000, answered: 12, right: 0, counts: [31, 4, 3, 2], board, ...more } });
+  const scenes = {
+    lobby: { kind: 'quiz', phase: 'lobby', code: '123456', title: 'ليلة في إسكندرية', mode: 'solo', players: 40, seats },
+    large: { kind: 'quiz', phase: 'lobby', code: '123456', title: 'ليلة في إسكندرية', mode: 'solo', players: 40, seats, qr: true },
+    read: live('read', { choices: null }), ask: live('ask'), pic: live('ask', { pic: api.pic }), only: live('ask', { pic: api.pic, text: '' }), shown: live('shown'), board: live('board'), podium: live('podium'),
+    paused: { ...live('ask'), paused: true }, ended: { kind: 'quiz', phase: 'ended', title: 'لعبة', players: 40, seats: [], game: null }
+  };
+  const sizes = [[1366, 768], [1366, 641], [1336, 768], [1280, 720], [1280, 800], [1024, 768], [800, 600], [1920, 1080], [2560, 1080], [3840, 2160], [1080, 1920]], bad = [];
+  for (const [name, view] of Object.entries(scenes)) {
+    await p.evaluate(v => document.querySelector('iframe').contentWindow.postMessage({ games: 'preview', view: v }, location.origin), view);
+    await sleep(name === 'board' ? 2300 : 700);
+    for (const [w, h] of sizes) {
+      await fill(w, h);
+      await sleep(130);
+      if (w === 1366 && h === 768 || w === 1024) await p.screenshot({ path: SHOTS + `glass-${name}-${w}.png`, clip: { x: 0, y: 0, width: w, height: h } }).catch(() => {});
+      bad.push(...(await frame.evaluate(() => [...document.querySelectorAll('.gm-bar *, #gm *, .gw-ship *, .gm-big *')].filter(n => !n.closest('[aria-hidden], .gm-bar__off') && (/^(IMG|svg)$/.test(n.tagName) || [...n.childNodes].some(c => c.nodeType === 3 && c.data.trim())) && n.checkVisibility({ opacityProperty: true, visibilityProperty: true })).filter(n => { const r = n.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); }).slice(0, 3).map(n => { const r = n.getBoundingClientRect(); return (n.className.baseVal ?? n.className) + ' <' + (n.parentElement.className || '') + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round); }))).map(x => `${name} ${w}x${h}: ${x}`));
+    }
+  }
+  assert.deepEqual(bad, []);
 });
 
 test('a signed-in member gets the code box at once; a servant chooses, and runs a game without another sign-in', async () => {

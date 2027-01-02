@@ -134,8 +134,14 @@ const HOST_ACTIONS = {
     const min = module.minSeats || 1;
     if (g.seats.length < min) throw no(min === 1 ? 'لسه محدش دخل.' : 'اللعبة محتاجة ' + min + ' على الأقل.');
     g.room.phase = 'live';
+    g.room.qr = false;
     g.room.startedMs = g.now;
     module.start(g);
+  },
+  /* the way in, large on the projector, and small again */
+  qr(g, module, a) {
+    if (g.room.phase === 'ended') throw no('الجلسة خلصت.');
+    g.room.qr = a.on === true;
   },
   end(g) {
     if (g.room.phase === 'ended') throw no('الجلسة خلصت خلاص.');
@@ -172,15 +178,16 @@ export function act(room, module, content, me, action, now, rand) {
   if (!me) throw new ApiError('session');
   const a = action && typeof action === 'object' && !Array.isArray(action) ? action : {};
   const type = String(a.type || '');
-  if (me.role === 'display') throw new ApiError('denied', 'display', { message: 'شاشة العرض للفرجة بس.' });
+  if (me.role === 'display' && type !== 'qr') throw new ApiError('denied', 'display', { message: 'شاشة العرض للفرجة بس.' });
   const g = env(room, module, content, now, rand);
   if (Object.prototype.hasOwnProperty.call(HOST_ACTIONS, type)) {
-    if (me.role !== 'host') throw new ApiError('denied', 'host only', { message: 'ده للخادم اللي بيدير اللعبة بس.' });
+    if (me.role !== 'host' && me.role !== 'display') throw new ApiError('denied', 'host only', { message: 'ده للخادم اللي بيدير اللعبة بس.' });
     HOST_ACTIONS[type](g, module, a);
   } else {
     if (room.phase !== 'live') throw no(room.phase === 'lobby' ? 'اللعبة لسه ما بدأتش.' : 'الجلسة خلصت.');
     if (room.paused) throw no('اللعبة واقفة شوية.');
     module.act(g, me, { ...a, type });
+    if (me.role === 'host') room.qr = false;       // the game went on: it does not stay under the code
   }
   room.touchedMs = now;
 }
@@ -195,6 +202,7 @@ export function view(room, module, content, me, { online = new Set(), now = 0 } 
     players: room.seats.length,
     timer: room.timer ? { name: room.timer.name, endsMs: room.paused ? 0 : room.timer.endsMs, leftMs: room.paused ? room.timer.leftMs : 0 } : null
   };
+  if (me.role !== 'player') out.qr = !!room.qr && room.phase !== 'ended';
   if (me.role === 'host') out.seats = room.seats.map(s => ({ id: s.id, n: Number(s.id.slice(1)), name: s.name, members: s.members, online: online.has(s.id) }));
   if (me.role === 'display') out.seats = room.seats.map(s => ({ n: Number(s.id.slice(1)), name: s.name }));
   if (me.role === 'player') {

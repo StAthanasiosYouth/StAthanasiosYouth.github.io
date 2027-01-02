@@ -259,12 +259,16 @@ test('a question\'s picture: kept privately, in the published version, given onl
   const rounds = [{ text: 'مين ده؟', choices: ['أ', 'ب'], right: 0 }, { text: 'مين ده كمان؟', choices: ['أ', 'ب'], right: 1, pic }];
   assert.deepEqual(quiz.check({ rounds }), []);
   assert.equal(quiz.check({ rounds: [{ ...rounds[1], pic: 'http://x' }] }).length, 1);
+  for (const text of ['', undefined]) assert.deepEqual(quiz.check({ rounds: [{ ...rounds[1], text }] }), [], 'a picture alone is a question');
+  assert.equal(quiz.check({ rounds: [{ ...rounds[0], text: '' }] }).length, 1);
   assert.equal(quiz.check({ rounds: [{ ...rounds[1], text: 'س'.repeat(121) }] }).length, 1);
   const g = { content: { rounds }, seats: [], settings: {}, mod: { at: 1, step: 'ask', picks: {}, gains: {}, scores: {}, runs: {}, rights: {}, before: {}, total: 1 } };
   const sees = (role, settings = {}) => JSON.stringify(quiz.view({ ...g, settings }, { role, seat: 'p1' })).includes(pic);
   assert.deepEqual([sees('host'), sees('display'), sees('player'), sees('player', { phone: 'full' })], [true, true, false, true]);
   assert.ok(JSON.stringify(quiz.view({ ...g, mod: { ...g.mod, at: 0 } }, { role: 'host' })).includes(pic), 'the host sees the next one');
   assert.ok(!JSON.stringify(quiz.view({ ...g, mod: { ...g.mod, at: 0 } }, { role: 'display' })).includes(pic), 'the screen does not');
+  const reads = at => quiz.view({ ...g, mod: { ...g.mod, at, step: 'read' } }, { role: 'display' }).choices;
+  assert.deepEqual([reads(0), reads(1)], [undefined, ['أ', 'ب']], 'with a picture the choices are on the screen from the start');
   // the cleanup: named by a draft or by a published version = stays
   const late = { now: Date.now() + 3 * 86400e3 };
   const game = (await w.admin('', { kind: 'quiz', title: 'صور' })).body.game;
@@ -380,6 +384,18 @@ test('two sessions of one game do not mix, and publishing a change leaves a runn
   await three.player('مينا');
   await three.room.act(three.console, { type: 'start' });
   assert.equal(three.console.last.game.text, 'جديد');
+});
+
+test('the way in, large: the host or the screen asks, both see it, a player may not, and the game going on closes it', () => {
+  const now = 1000, room = createRoom({ id: 'ses-x', code: '123456', kind: 'trial', title: 't', settings: { mode: 'solo' }, hostId: 'h', now });
+  const content = { rounds: [{ text: 'س', choices: ['أ', 'ب'], right: 0 }] }, go = (me, a) => act(room, trial, content, me, a, now, () => .5), qr = me => view(room, trial, content, me, { now }).qr;
+  join(room, trial, { name: 'مينا' }, 'h1', now);
+  go(SCREEN, { type: 'qr', on: true });
+  assert.deepEqual([qr(HOST), qr(SCREEN), qr(P(1))], [true, true, undefined]);
+  go(HOST, { type: 'qr', on: false }); assert.equal(qr(SCREEN), false);
+  assert.throws(() => go(P(1), { type: 'qr', on: true }), { code: 'denied' });
+  for (const type of ['start', 'end', 'pause', 'remove', 'pick']) assert.throws(() => go(SCREEN, { type }), { code: 'denied' });
+  go(HOST, { type: 'qr', on: true }); go(HOST, { type: 'start' }); assert.equal(qr(SCREEN), false);
 });
 
 test('the display screen: a number used once, closed after five wrong ones; it only watches', async () => {

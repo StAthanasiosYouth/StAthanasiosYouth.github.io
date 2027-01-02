@@ -5,7 +5,7 @@
  */
 import { h } from '../dom.js';
 import { call, connect, keep, stayAwake } from './net.js';
-import { digitsRow, door, link, message, runClocks, scene, playersText } from './ui.js';
+import { digitsRow, door, fit, link, message, runClocks, scene, playersText } from './ui.js';
 import { drawing } from './kinds/index.js';
 import { world } from './world.js';
 import { onWall } from './stage.js';
@@ -40,24 +40,56 @@ function pair(say = '') {
   scene(root, 'pair', f);
 }
 
+/* the way in, large over everything: a press on the code opens it, a press anywhere closes it (the console does the same) */
+const flip = on => line?.act({ type: 'qr', on }).catch(() => {});
+function large() {
+  let box = null, count = null, moves = [];
+  // it grows out of the code on the arch and goes back into it; with no arch in sight (a game is on) out of the middle
+  const move = out => {
+    moves.forEach(a => a.cancel());
+    const card = box.firstElementChild, to = card.getBoundingClientRect(), small = document.querySelector('.gm-door svg')?.getBoundingClientRect();
+    const at = small ? `translate(${small.left + small.width / 2 - to.left - to.width / 2}px, ${small.top + small.height / 2 - to.top - to.height / 2}px) scale(${small.width / to.width})` : 'scale(.3)';
+    const how = { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : out ? 420 : 620, easing: out ? 'cubic-bezier(.5, 0, .3, 1)' : 'cubic-bezier(.2, .9, .25, 1)', fill: 'both', direction: out ? 'reverse' : 'normal' };
+    moves = [card.animate([{ transform: at }, { transform: 'none' }], how), box.animate([{ backgroundColor: 'rgba(9, 5, 44, 0)' }, {}], how), ...[...box.children].slice(1).map(n => n.animate([{ opacity: 0, transform: 'translateY(30%)' }, {}], how))];
+    return Promise.all(moves.map(a => a.finished));
+  };
+  let on = false;
+  return v => {
+    if (!v.qr) {
+      if (on) { on = false; move(true).then(() => { if (!on) box.remove(); }).catch(() => {}); }      // (pressed again on its way back: it grows again)
+      return;
+    }
+    if (!box) {
+      count = h('p', { class: 'gm-big__n' });
+      box = h('button', { class: 'gm-big', type: 'button', 'aria-label': 'صغّر كود الدخول', onclick: () => flip(false) }, h('span', { class: 'gm-big__qr' }, door(v.code).node.firstElementChild), digitsRow(v.code), count);
+    }
+    count.textContent = v.players ? playersText(v.players, v.mode === 'team') + (v.players === 1 ? ' دخل' : ' دخلوا') : 'مستنيين أول واحد يدخل';
+    if (!box.isConnected) document.body.append(box);
+    if (!on) { on = true; move(false).catch(() => {}); }
+  };
+}
+
 function painter() {
   let kind = null, last = null, way = null;
+  const big = large();
   return async v => {
     last = v;
+    big(v);
     if (!kind) { kind = await drawing(v.kind); if (last !== v) return; }
     sea();
     if (v.phase === 'lobby') {
       step('lobby');
       place.fleet(harbour(v.seats), v.seats.length > 20 ? 'harbour-many' : 'harbour');
-      way = way || door(v.code);
+      if (!way) { way = door(v.code); way.node.addEventListener('click', () => flip(true)); }
+      const title = h('h1', { class: 'gm-title' }, v.title);
       scene(root, 'lobby', h('section', { class: 'gm-lobby' },
         way.node,
-        h('div', { class: 'gm-lobby__in' },
-          h('h1', { class: 'gm-title' }, v.title),
+        fit(h('div', { class: 'gm-lobby__in' },
+          title,
           h('p', { class: 'gm-lobby__how' }, 'صوّر الكود بالموبايل،', h('br'), 'أو افتح ', h('bdi', { dir: 'ltr' }, way.url.host + way.url.pathname.replace(/\/$/, '')), ' واكتب:'),
           digitsRow(v.code),
-          h('p', { class: 'gm-lobby__n' }, v.players ? playersText(v.players, v.mode === 'team') + ' دخلوا' : 'مستنيين أول واحد يدخل')
-        )));
+          h('p', { class: 'gm-lobby__n' }, v.players ? playersText(v.players, v.mode === 'team') + (v.players === 1 ? ' دخل' : ' دخلوا') : 'مستنيين أول واحد يدخل')
+        ), title, b => b.clientWidth * .42)));
     }
     else if (v.phase === 'ended' && v.game && v.game.step === 'podium') forget();       // the winners stay on the wall
     else if (v.phase === 'ended') { forget(); step('ended'); place.light(null); scene(root, 'ended', message('خلصت اللعبة', 'شكرًا لكل اللي لعب.')); }

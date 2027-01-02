@@ -37,7 +37,7 @@
     var p = pack(q);
     // an empty box between two full ones would move the next one to another shape
     var gap = q.choices.map(clean).slice(0, p.choices.length).some(function (c) { return !c; });
-    return !p.text ? 'اكتب السؤال' : p.pic && p.text.length > 120 ? 'مع الصورة أقصاه ١٢٠ حرف' : p.choices.length < 2 ? 'محتاج اختيارين على الأقل' : gap ? 'فيه اختيار فاضي في النص' : p.right === null ? 'حدد الإجابة الصح' : '';
+    return !p.text && !p.pic ? 'اكتب السؤال أو ضيف صورة' : p.pic && p.text.length > 120 ? 'مع الصورة أقصاه ١٢٠ حرف' : p.choices.length < 2 ? 'محتاج اختيارين على الأقل' : gap ? 'فيه اختيار فاضي في النص' : p.right === null ? 'حدد الإجابة الصح' : '';
   }
 
   function questions(n) { return n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالين' : ar(n) + (n <= 10 ? ' أسئلة' : ' سؤال'); }
@@ -98,7 +98,7 @@
         var ms = (q.seconds || usual) * 1000;
         while (words.length > 2 && !words[words.length - 1]) words.pop();
         frame.contentWindow.postMessage({ games: 'preview', view: { kind: 'quiz', phase: 'live', title: title.value, players: 0, seats: [], timer: { leftMs: ms },
-          game: { step: 'ask', at: at, of: list.length, text: clean(q.text) || 'السؤال هيظهر هنا', pic: q.pic, choices: words.map(function (w) { return w || '…'; }), total: ms, answered: 0, board: [] } } }, location.origin);
+          game: { step: 'ask', at: at, of: list.length, text: clean(q.text) || (q.pic ? '' : 'السؤال هيظهر هنا'), pic: q.pic, choices: words.map(function (w) { return w || '…'; }), total: ms, answered: 0, board: [] } } }, location.origin);
       }, 120);
     }
 
@@ -112,7 +112,7 @@
     function item(q, i) {
       var why = missing(q);
       return el('li', {}, el('button', { class: 'gq-item' + (why ? ' is-short' : ''), type: 'button', 'aria-current': i === at ? 'true' : null, onclick: function () { go(i); } },
-        el('b', { text: ar(i + 1) }), el('span', {}, el('span', { class: 'gq-item__t', text: clean(q.text) || 'سؤال جديد' }), el('small', { text: why || ar(q.seconds || usual) + ' ثانية' }))));
+        el('b', { text: ar(i + 1) }), el('span', {}, el('span', { class: 'gq-item__t', text: clean(q.text) || (q.pic ? 'سؤال بصورة' : 'سؤال جديد') }), el('small', { text: why || ar(q.seconds || usual) + ' ثانية' }))));
     }
     function drawRail() {
       A.fill(rail, list.map(item));
@@ -142,7 +142,7 @@
 
     function drop() {
       var q = list[at];
-      var sure = clean(q.text) ? A.confirm({ tone: 'danger', title: 'تمسح السؤال ده؟', message: clean(q.text), confirmLabel: 'امسحه' }) : Promise.resolve(true);
+      var sure = clean(q.text) || q.pic ? A.confirm({ tone: 'danger', title: 'تمسح السؤال ده؟', message: clean(q.text) || 'سؤال بصورة', confirmLabel: 'امسحه' }) : Promise.resolve(true);
       sure.then(function (ok) { if (!ok) return; list.splice(at, 1); if (!list.length) list.push(open({})); touch(); go(at); });
     }
 
@@ -150,7 +150,7 @@
     function drawForm() {
       var q = list[at];
       var name = A.uid('right');
-      var text = el('textarea', { class: 'input', rows: 2, maxlength: 220, 'aria-label': 'السؤال', placeholder: 'اكتب السؤال', value: q.text, oninput: function () { q.text = text.value; refresh(); } });
+      var text = el('textarea', { class: 'input', rows: 2, maxlength: 220, 'aria-label': 'السؤال', placeholder: q.pic ? 'اختياري: الصورة لوحدها تكفي' : 'اكتب السؤال', value: q.text, oninput: function () { q.text = text.value; refresh(); } });
       var file = el('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'صورة السؤال', onchange: function () { setPic(file.files[0], pick); } });
       var pick = tool(q.pic ? 'غيّر الصورة' : 'ضيف صورة', 'photos', function () { file.click(); });
       text.addEventListener('paste', function (e) { var f = (e.clipboardData && e.clipboardData.files || [])[0]; if (f && /^image\//.test(f.type)) { e.preventDefault(); setPic(f, pick); } });
@@ -162,7 +162,7 @@
             tool('نسخة', 'copy', function () { add(open(JSON.parse(JSON.stringify(q)))); }),
             tool('امسح', 'trash', drop))),
         el('label', { class: 'field' }, el('span', { text: 'السؤال' }), text),
-        el('div', { class: 'gq-tools' }, file, pick, q.pic ? tool('شيل الصورة', 'close', function () { q.pic = null; refresh(); drawForm(); }) : el('small', { text: 'اختيارية. تقدر كمان تنسخ صورة وتلصقها في خانة السؤال.' })),
+        el('div', { class: 'gq-tools' }, file, pick, q.pic ? tool('شيل الصورة', 'close', function () { q.pic = null; refresh(); drawForm(); }) : el('small', { text: 'مع الكلام أو لوحدها. تقدر كمان تنسخ صورة وتلصقها في خانة السؤال.' })),
         el('fieldset', { class: 'gq-choices' }, el('legend', { text: 'الاختيارات، وعلّم على الصح' }), q.choices.map(function (c, i) {
           var input = el('input', { class: 'input', maxlength: 80, value: c, 'aria-label': 'اختيار ' + SHAPES[i], placeholder: i < 2 ? 'اكتب الاختيار' : 'اختياري', oninput: function () { q.choices[i] = input.value; refresh(); } });
           var right = el('input', { type: 'radio', name: name, checked: q.right === i, 'aria-label': SHAPES[i] + ' هي الصح', onchange: function () { q.right = i; refresh(); } });

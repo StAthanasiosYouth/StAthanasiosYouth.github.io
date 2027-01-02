@@ -1170,6 +1170,11 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await p.waitForFunction(() => !document.querySelector('.gq-view iframe').contentDocument.querySelector('.qz-pic'), { timeout: 4000 });
   await choose();
   await pictured();
+  // the picture alone is a question too
+  await p.$eval('.gq-form textarea', n => { n.value = ''; n.dispatchEvent(new Event('input')); });
+  await p.waitForFunction(() => document.querySelector('.gq-view iframe').contentDocument.querySelector('.is-pic .qz-only'), { timeout: 4000 });
+  assert.equal(await p.$eval('.gq-item[aria-current]', n => n.className + n.querySelector('.gq-item__t').textContent), 'gq-itemسؤال بصورة');
+  await p.type('.gq-form textarea', 'مين أول شهيد في المسيحية؟');
   await press('صح ولا غلط');
   await p.type('.gq-form textarea', 'يونان قعد في بطن الحوت تلات أيام');
   await p.click('.gq-choice:nth-of-type(1) [type=radio]');
@@ -1190,6 +1195,9 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await drawn('القديس مرقس');
   await sleep(3500);
   await look('editor-1-desktop');
+  await p.setViewport({ width: 1366, height: 641 });
+  await look('size-editor-1366x641');
+  await p.setViewport(DESKTOP);
   await p.setViewport({ width: 390, height: 844 });
   await look('editor-2-phone');
   assert.ok(await p.evaluate(() => document.querySelector('#sheet .sheet__body').scrollWidth <= document.querySelector('#sheet .sheet__body').clientWidth), 'no sideways scroll');

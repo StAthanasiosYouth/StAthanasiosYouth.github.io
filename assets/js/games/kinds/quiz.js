@@ -1,6 +1,6 @@
 /** «المنارة», the Quiz, drawn (worker/src/games/kinds/quiz.js): question · choices · who was right · every score now · the winners. */
 import { h } from '../../dom.js';
-import { ar, SIGNS, clock, button, count, playersText } from '../ui.js';
+import { ar, SIGNS, clock, button, count, fit, playersText } from '../ui.js';
 import { picUrl } from '../net.js';
 import { keyed } from '../stage.js';
 import { shipArt, signArt, towerArt } from '../world.js';
@@ -28,22 +28,36 @@ const isOpen = g => g.step === 'shown';
 
 const size = (text, steps) => steps.findIndex(n => String(text).length <= n) + 1 || steps.length + 1;
 
-const plaque = (g, text, i, tag = 'div', attrs = {}) => h(tag, { class: `qz-tile qz-tile--${i}` + (isOpen(g) ? (i === g.right ? ' is-right' : ' is-out') : ''), 'data-size': size(text, [16, 30, 50]), ...attrs },
-  h('span', { class: 'qz-tile__t' }, text), g.counts && isOpen(g) ? h('b', { class: 'qz-tile__n' }, ar(g.counts[i])) : null);
+const plaque = (g, text, i, tag = 'div', attrs = {}) => {
+  const words = h('span', { class: 'qz-tile__t' }, text);
+  return fit(h(tag, { class: `qz-tile qz-tile--${i}` + (isOpen(g) ? (i === g.right ? ' is-right' : ' is-out') : ''), 'data-size': size(text, [16, 30, 50]), ...attrs },
+    words, g.counts && isOpen(g) ? h('b', { class: 'qz-tile__n' }, ar(g.counts[i])) : null), words, b => b.clientHeight * .7);
+};
 
-/* the question's picture, in its gold frame */
-const picture = g => (g.pic ? h('figure', { class: 'qz-pic' }, h('img', { src: picUrl(g.pic), alt: 'صورة السؤال' })) : null);
+/* the question's picture, in its gold frame: whole, never cut, as large as its place lets its own shape be */
+function picture(g) {
+  if (!g.pic) return null;
+  const img = h('img', { alt: 'صورة السؤال' });
+  img.addEventListener('load', () => img.style.setProperty('--r', img.naturalWidth / img.naturalHeight));
+  img.src = picUrl(g.pic);
+  return h('figure', { class: 'qz-pic' }, img);
+}
 
 /* the next question as the screen will show it, small, for the host */
 function soon(g) {
   const n = { ...g, ...g.coming, at: g.at + 1, step: 'ask', counts: null };
-  return h('div', { class: 'hc-next' }, h('img', { class: 'hc-next__t', src: towerArt, alt: '' }), h('section', { class: 'qz-stage is-ask' + (n.pic ? ' has-pic' : '') }, ask(n, !!n.pic), picture(n), h('div', { class: 'qz-tiles' }, n.choices.map((t, i) => plaque(n, t, i)))));
+  return h('div', { class: 'hc-next' }, h('img', { class: 'hc-next__t', src: towerArt, alt: '' }), h('section', { class: 'qz-stage is-ask' + (n.pic ? ' has-pic' : '') + (n.text ? '' : ' is-pic') }, ask(n), picture(n), h('div', { class: 'qz-tiles' }, n.choices.map((t, i) => plaque(n, t, i)))));
 }
 
 /* one answer on a phone: its words when the host put them there, its shape alone when they are on the screen */
 const mine = (g, i) => (g.choices ? plaque(g, g.choices[i], i) : h('div', { class: `qz-sign qz-sign--${i}`, role: 'img', 'aria-label': SIGNS[i].name }));
 
-const ask = (g, small) => h('div', { class: 'qz-ask' + (small ? ' qz-ask--small' : '') }, h('p', { class: 'qz-ask__at' }, where(g)), h('h1', { class: 'qz-ask__t', 'data-size': size(g.text, [34, 70, 120]) }, g.text));
+/* (a question may be its picture alone: then only its number stands over it) */
+const ask = (g, small) => {
+  if (!g.text && g.step !== 'shown') return h('p', { class: 'qz-only' }, where(g));
+  const at = h('p', { class: 'qz-ask__at' }, where(g)), words = h('h1', { class: 'qz-ask__t', 'data-size': size(g.text || '', [34, 70, 120]) }, g.text || where(g));
+  return fit(h('div', { class: 'qz-ask' + (small ? ' qz-ask--small' : '') }, at, words), words, b => b.clientHeight * (small ? .7 : .76) - at.offsetHeight);
+};
 
 /* the ships: the leader is as far as the questions are, the rest by their share of the leader's score */
 function sail(w, g) {
@@ -92,13 +106,13 @@ let opened = { at: -1, ms: 0 };
 export default {
   world: true,
   screen(v, w) {
-    const g = v.game, key = g.at + g.step;
+    const g = v.game, key = g.at + (g.pic && g.step === 'read' ? 'ask' : g.step);      // a picture's screen is whole from the start: only the clock joins it
     w.dawn(g.step === 'podium' ? 1 : progress(g) * .8);
     sail(w, g);
     if (g.step === 'podium') return { key, nodes: [podium(g)] };
     if (g.step === 'board') return { key, nodes: [h('section', { class: 'qz-scores' }, h('h1', { class: 'qz-title' }, 'النقط دلوقتي'), scores(g))] };
     const shown = isOpen(g), tiles = g.choices ? h('div', { class: 'qz-tiles' }, g.choices.map((t, i) => plaque(g, t, i))) : null;
-    return { key, light: shown ? tiles.children[g.right] : null, nodes: [h('section', { class: 'qz-stage is-' + (shown ? 'shown' : g.step) + (g.pic && !shown ? ' has-pic' : '') }, ask(g, shown || !!g.pic), shown ? null : picture(g),
+    return { key, light: shown ? tiles.children[g.right] : null, nodes: [h('section', { class: 'qz-stage is-' + (shown ? 'shown' : g.step) + (g.pic && !shown ? ' has-pic' + (g.text ? '' : ' is-pic') : '') }, ask(g, shown), shown ? null : picture(g),
       v.timer && g.step === 'ask' ? h('div', { class: 'qz-dial' }, clock(v.timer, g.total), h('p', {}, h('b', {}, ar(g.answered)), ' من ', ar(v.players), ' جاوبوا')) : null,
       tiles, g.step === 'shown' ? winners(g) : null)] };
   },
@@ -107,13 +121,13 @@ export default {
     const g = v.game, key = g.at + g.step, me = v.me;
     w.dawn(g.step === 'podium' ? 1 : progress(g) * .8);
     const boat = () => h('div', { class: 'qz-mine' }, ship(me.n), h('b', {}, me.name));
-    if (g.step === 'read') return { key, nodes: [h('section', { class: 'qz-me' }, h('p', { class: 'qz-me__at' }, where(g)), h('h1', { class: 'qz-title' }, g.text ? 'جاهز؟' : 'بص على الشاشة'), g.text ? h('p', { class: 'qz-words', 'data-size': size(g.text, [60, 120]) }, g.text) : null, boat())] };
+    if (g.step === 'read') return { key, nodes: [h('section', { class: 'qz-me' }, h('p', { class: 'qz-me__at' }, where(g)), h('h1', { class: 'qz-title' }, g.text || g.pic ? 'جاهز؟' : 'بص على الشاشة'), g.text ? h('p', { class: 'qz-words', 'data-size': size(g.text, [60, 120]) }, g.text) : picture(g), boat())] };
     if (g.step === 'ask') {
       if (opened.at !== g.at) opened = { at: g.at, ms: performance.now() };
       if (g.mine !== null) return { key: key + 'mine', nodes: [h('section', { class: 'qz-me' }, h('h1', { class: 'qz-title' }, 'إجابتك وصلت'), mine(g, g.mine), h('p', { class: 'qz-me__say' }, 'مستنيين الباقيين…'), boat())] };
       const tap = i => act({ type: 'pick', choice: i, ms: Math.round(performance.now() - opened.ms) }), top = h('header', { class: 'qz-top' }, h('p', {}, where(g), g.choices ? null : h('small', {}, 'اختار شكل الإجابة')), clock(v.timer, g.total));
       if (!g.choices) return { key, nodes: [top, h('div', { class: 'qz-signs' }, Array.from({ length: g.n }, (_, i) => h('button', { type: 'button', class: `qz-sign qz-sign--${i}`, 'aria-label': SIGNS[i].name, disabled: v.paused, onclick: () => tap(i) })))] };
-      return { key, nodes: [top, h('p', { class: 'qz-words', 'data-size': size(g.text, [60, 120]) }, g.text), picture(g), h('div', { class: 'qz-tiles qz-tiles--phone' }, g.choices.map((t, i) => {
+      return { key, nodes: [top, g.text ? h('p', { class: 'qz-words', 'data-size': size(g.text, [60, 120]) }, g.text) : null, picture(g), h('div', { class: 'qz-tiles qz-tiles--phone' }, g.choices.map((t, i) => {
         const b = button('', '', () => tap(i), { 'aria-label': SIGNS[i].name + ': ' + t, 'data-size': size(t, [16, 30, 50]) });
         b.className = `qz-tile qz-tile--${i}`; b.replaceChildren(h('span', { class: 'qz-tile__t' }, t)); b.disabled = v.paused; return b;
       }))] };

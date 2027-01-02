@@ -16,7 +16,7 @@ export const talk = (code, on) => {
 
 /** a button's keys: the first is written on it. codes, not letters, so an Arabic keyboard is the same */
 export const keyed = (shown, ...codes) => ({ 'data-key': shown, 'data-codes': codes.join(' ') });
-const KEYS = ['Space', 'Enter', 'PageDown', 'KeyS', 'KeyT', 'KeyP'];
+const KEYS = ['Space', 'Enter', 'PageDown', 'KeyS', 'KeyT', 'KeyP', 'KeyQ'];
 
 /** tells which of our keys was pressed; a field, or a button reached with Tab, keeps its own keys */
 export function onKeys(f) {

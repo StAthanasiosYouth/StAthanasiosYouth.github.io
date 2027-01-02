@@ -1,6 +1,6 @@
 /*
  * «المنارة» — the Quiz (docs/PHASE10-PLAN.md, step 2; BACKEND-MIGRATION §22.3.3): the flow of Kahoot.
- * content: { rounds: [{ text, choices: [2..4], right, seconds?, pic? }], seconds }      pic: games/pics.js
+ * content: { rounds: [{ text, choices: [2..4], right, seconds?, pic? }], seconds }      pic: games/pics.js; with one the text may be empty
  *
  *   read    the question alone for a moment, then the choices by themselves
  *   ask     the clock runs; it closes when it rings, when everyone answered, or when the host says
@@ -74,10 +74,10 @@ export default {
     if (!sec(c.seconds)) out.push('وقت السؤال من ٥ لـ١٢٠ ثانية.');
     c.rounds.forEach((r, i) => {
       const n = 'السؤال رقم ' + (i + 1);
-      if (!r || !String(r.text || '').trim()) out.push(n + ' فاضي.');
-      else if (String(r.text).length > 220) out.push(n + ' طويل على الشاشة (أقصاه ٢٢٠ حرف).');
+      if (!r || (!String(r.text || '').trim() && !r.pic)) out.push(n + ' فاضي.');
+      else if (String(r.text || '').length > 220) out.push(n + ' طويل على الشاشة (أقصاه ٢٢٠ حرف).');
       else if (r.pic !== undefined && !PIC.test(r.pic)) out.push(n + ': الصورة مش سليمة. ارفعها تاني.');
-      else if (r.pic && String(r.text).length > 120) out.push(n + ' معاه صورة، فأقصاه ١٢٠ حرف.');
+      else if (r.pic && String(r.text || '').length > 120) out.push(n + ' معاه صورة، فأقصاه ١٢٠ حرف.');
       else if (!Array.isArray(r.choices) || r.choices.length < 2 || r.choices.length > 4 || r.choices.some(x => !String(x || '').trim())) out.push(n + ' محتاج من ٢ لـ٤ اختيارات.');
       else if (r.choices.some(x => String(x).length > 80)) out.push(n + ' فيه اختيار طويل (أقصاه ٨٠ حرف).');
       else if (!Number.isInteger(r.right) || r.right < 0 || r.right >= r.choices.length) out.push(n + ' من غير إجابة صح.');
@@ -133,15 +133,15 @@ export default {
     const out = { step: m.step, at: m.at, of: g.content.rounds.length, n: r.choices.length, total: m.step === 'read' ? READ_MS : m.total };
     if (me.role !== 'player') out.answered = Object.keys(m.picks).length;      // a phone is not redrawn under its owner's finger each time someone answers
     if (me.role !== 'player' || g.settings.phone === 'full') {
-      out.text = r.text;
+      out.text = r.text || '';
       out.pic = r.pic || null;
-      if (m.step !== 'read' || me.role === 'host') out.choices = r.choices;
+      if (m.step !== 'read' || r.pic || me.role === 'host') out.choices = r.choices;
     }
     if (after) {
       out.right = r.right;
       out.counts = counts(r, m.picks);
     }
-    if (me.role === 'host') { out.right = r.right; out.picked = Object.keys(m.picks); const c = g.content.rounds[m.at + 1]; out.coming = c ? { text: c.text, choices: c.choices, pic: c.pic || null } : null; }
+    if (me.role === 'host') { out.right = r.right; out.picked = Object.keys(m.picks); const c = g.content.rounds[m.at + 1]; out.coming = c ? { text: c.text || '', choices: c.choices, pic: c.pic || null } : null; }
     if (me.role !== 'player') out.board = after ? board(g) : g.seats.map(s => ({ id: s.id, n: number(s), name: s.name, score: m.scores[s.id] || 0 }));
     else {
       const p = m.picks[me.seat];
