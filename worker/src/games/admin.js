@@ -11,6 +11,7 @@
  *   POST /v1/admin/games/hosts/:id { name?, active?, scope?, expiresMs? }   games.hosts
  *   POST /v1/admin/games/hosts/:id/reset         games.hosts     → a new password, this once; the old sign-ins end
  *   POST /v1/admin/games/sessions/:id/end        games.hosts
+ *   a finished session's people and points: rewards.js
  */
 
 import { ApiError } from '../lib/http.js';
@@ -62,10 +63,11 @@ export async function adminGames(ctx) {
   await gate(ctx);
   const db = ctx.env.DB;
   const hosts = (await heldScope(ctx, 'games.hosts')) === 'all';
-  const [games, people, sessions] = await retry(() => db.batch([
+  const [games, people, sessions, given] = await retry(() => db.batch([
     db.prepare(GAME + ' ORDER BY g.updated_ms DESC LIMIT 300'),
     db.prepare(HOST + ' ORDER BY h.created_ms DESC LIMIT 200'),
-    db.prepare('SELECT s.*, COALESCE(p.name, h.name) AS host_name FROM game_sessions s LEFT JOIN game_hosts h ON h.id = s.host_id LEFT JOIN participants p ON p.id = h.participant_id ORDER BY s.created_ms DESC LIMIT 60')
+    db.prepare('SELECT s.*, COALESCE(p.name, h.name) AS host_name FROM game_sessions s LEFT JOIN game_hosts h ON h.id = s.host_id LEFT JOIN participants p ON p.id = h.participant_id ORDER BY s.created_ms DESC LIMIT 60'),
+    db.prepare("SELECT g.session_id AS id, COUNT(*) AS n FROM game_people g JOIN points_ledger l ON l.idem_key = 'game:' || g.session_id || ':' || g.participant_id WHERE g.session_id IN (SELECT id FROM game_sessions ORDER BY created_ms DESC LIMIT 60) GROUP BY g.session_id")
   ]));
   return {
     kinds: kindsFor(ctx.env).map(k => ({ kind: k.kind, label: k.label, teams: !!k.teams, phones: !!k.phones })),
@@ -73,7 +75,7 @@ export async function adminGames(ctx) {
     hosts: hosts ? people.results.map(hostRow) : null,
     sessions: sessions.results.map(s => ({
       id: s.id, code: s.status === 'open' ? s.code : null, title: s.title, kind: s.kind, host: s.host_name, mode: JSON.parse(s.settings).mode, status: s.status,
-      createdMs: s.created_ms, startedMs: s.started_ms, endedMs: s.ended_ms, players: s.players, result: s.result ? JSON.parse(s.result) : null
+      createdMs: s.created_ms, startedMs: s.started_ms, endedMs: s.ended_ms, players: s.players, given: (given.results.find(x => x.id === s.id) || { n: 0 }).n, result: s.result ? JSON.parse(s.result) : null
     }))
   };
 }

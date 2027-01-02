@@ -18,7 +18,7 @@ const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const N = Number(process.env.GAMES_PORT || 0);      // parts of this file can run side by side, each on its own ports
 const SITE = 'http://localhost:' + (4787 + N), SHOTS = `${ROOT}tools/.cache/games/`;
 const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(existsSync);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, WALL = { width: 1920, height: 1080 }, LAPTOP = { width: 1280, height: 860 };
 let api, site, browser;
 const problems = [], sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -435,14 +435,16 @@ test('every frame: its own pictures on the wall and on a phone, its words whole 
   assert.deepEqual(bad, []);
 });
 
+const signed = async (who, path, view = PHONE) => {
+  const p = await (await browser.createBrowserContext()).newPage();
+  await p.setViewport(view);
+  p.on('pageerror', e => problems.push(path + ' ' + e.message));
+  await p.evaluateOnNewDocument((url, v) => { localStorage.setItem('athanasios.book.api', url); localStorage.setItem('athanasios.account.v1', v); }, api.url.replace('127.0.0.1', 'localhost'), JSON.stringify({ token: api.tokens[who], email: who + '@example.com' }));
+  await p.goto(SITE + path);
+  return p;
+};
+
 test('a signed-in member gets the code box at once; a servant chooses, and runs a game without another sign-in', async () => {
-  const signed = async (who, path) => {
-    const p = await (await browser.createBrowserContext()).newPage();
-    await p.setViewport(PHONE);
-    await p.evaluateOnNewDocument((url, v) => { localStorage.setItem('athanasios.book.api', url); localStorage.setItem('athanasios.account.v1', v); }, api.url.replace('127.0.0.1', 'localhost'), JSON.stringify({ token: api.tokens[who], email: who + '@example.com' }));
-    await p.goto(SITE + path);
-    return p;
-  };
   const [m, s, no] = await Promise.all([signed('member', '/games/'), signed('servant', '/games/'), signed('member', '/games/host/')]);
   await m.waitForSelector('[name=code]');
   assert.ok(!(await m.$eval('#gm', n => n.textContent)).includes('خادم'));
@@ -454,4 +456,69 @@ test('a signed-in member gets the code box at once; a servant chooses, and runs 
   await press(s, 'رجوع'); await see(s, 'هتعمل إيه النهارده؟');
   await Promise.all([s.waitForNavigation(), s.click('a.gm-way')]);
   await see(s, 'أهلًا أبانوب سمير'); await see(s, 'الألعاب الجاهزة');
+});
+
+test('a team: one phone writes its name, the others press it with their own account; the projector is heard and the host silences it', async () => {
+  const host = await signed('servant', '/games/host/', LAPTOP);
+  await see(host, 'الألعاب الجاهزة');
+  await host.evaluate(() => [...document.querySelectorAll('#gm button')].filter(b => b.textContent.trim() === 'افتح').find(b => b.parentElement.textContent.includes('إسكندرية') || b.closest('li, article')?.textContent.includes('إسكندرية')).click());
+  await see(host, 'هنلعب إزاي؟');
+  await host.click('[name=mode][value=team]');
+  await press(host, 'افتح الجلسة');
+  await host.waitForSelector('.hc-code bdi');
+  const code = (await host.$eval('.hc-code bdi', n => n.textContent)).trim().replace(/\D/g, '');
+  const wall = await (await browser.createBrowserContext()).newPage();
+  await wall.setViewport(WALL);
+  await wall.evaluateOnNewDocument(url => {
+    localStorage.setItem('athanasios.book.api', url);
+    window.heard = [];
+    const names = new WeakMap(), get = window.fetch, decode = AudioContext.prototype.decodeAudioData, start = AudioBufferSourceNode.prototype.start;
+    window.fetch = async (...a) => { const r = await get(...a), m = String(a[0]).match(/games\/(\w+)\.mp3/); if (m) { const b = await r.arrayBuffer(); names.set(b, m[1]); r.arrayBuffer = async () => b; } return r; };
+    AudioContext.prototype.decodeAudioData = async function (b) { const n = names.get(b), out = await decode.call(this, b); names.set(out, n); return out; };
+    AudioBufferSourceNode.prototype.start = function (...a) { window.heard.push(names.get(this.buffer)); return start.apply(this, a); };
+  }, api.url.replace('127.0.0.1', 'localhost'));
+  await wall.goto(SITE + '/games/screen/');
+  await press(host, 'على جهاز تاني');
+  await host.waitForSelector('.gm-pin');
+  await wall.waitForSelector('[name=code]');
+  await wall.type('[name=code]', code);
+  await wall.type('[name=pin]', (await host.$eval('.gm-pin', n => n.textContent)).trim());
+  await wall.click('#gm button[type=submit]');
+  await wall.waitForFunction(() => window.heard.includes('lobby'), { timeout: 8000 });
+
+  const team = await device('/games/?c=' + code, PHONE);
+  await team.waitForSelector('[name=name]');
+  assert.equal(await team.$('[name=members]'), null, 'nobody writes names');
+  await team.type('[name=name]', 'القديسين');
+  await team.click('#gm button[type=submit]');
+  await see(team, 'باقي الفريق؟');
+  await wall.waitForFunction(() => window.heard.includes('join'), { timeout: 8000 });
+  const mate = await signed('member', '/games/?c=' + code);
+  await see(mate, 'فريقك دخل قبلك؟');
+  await check(mate, 'team-1-press');
+  await press(mate, 'القديسين');
+  await see(mate, 'اتسجلت مع القديسين');
+  await see(team, 'اتسجل معاك ١');
+  await check(team, 'team-2-phone');
+  await see(host, 'معاه ١ بحسابهم');
+  await check(host, 'team-3-host');
+
+  await press(host, 'ابدأ');
+  await wall.waitForFunction(() => ['start', 'ask', 'think'].every(x => window.heard.includes(x)), { timeout: 9000 });
+  await press(host, 'اقفل الصوت');
+  await see(host, 'الصوت مقفول');
+  const before = await wall.evaluate(() => window.heard.length);
+  await team.waitForSelector('#gm [data-choice], #gm .qz-pick, #gm .qz-choices button', { timeout: 9000 }).catch(() => {});
+  await sleep(6500);
+  await team.evaluate(() => [...document.querySelectorAll('#gm button')].filter(b => !b.disabled)[0]?.click());
+  await sleep(1500);
+  assert.deepEqual((await wall.evaluate(() => window.heard)).slice(before).filter(x => x !== 'think'), [], 'silent');
+  const ses = await api.db.prepare('SELECT id FROM game_sessions WHERE code = ?').bind(code).first();
+  const late = await signed('member', '/games/?c=' + code);        // the game has begun: a member may still say so
+  await see(late, 'فريقك دخل قبلك؟');
+  await check(late, 'team-4-late');
+  await press(host, 'اقفل الجلسة'); await press(host, 'متأكد؟ اقفلها');
+  for (let i = 0; i < 20 && !(await api.db.prepare('SELECT 1 FROM game_people WHERE session_id = ?').bind(ses.id).first()); i++) await sleep(250);
+  assert.deepEqual(await api.db.prepare('SELECT participant_id, seat, via FROM game_people WHERE session_id = ?').bind(ses.id).first(), { participant_id: 'p-member', seat: 'p1', via: 'phone' });
+  assert.deepEqual(problems, []);
 });

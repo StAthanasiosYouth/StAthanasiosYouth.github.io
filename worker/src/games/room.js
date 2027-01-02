@@ -4,7 +4,7 @@
  * storage ('room', 'content'), and each socket carries its own token's hash.
  *
  * Reached only through the Worker (games/public.js, host.js, admin.js):
- *   POST /create /join /ticket /pair /end /drop-host     JSON in, JSON out ({ ok } or { ok: false, code, … })
+ *   POST /create /join /with /ticket /pair /end /drop-host     JSON in, JSON out ({ ok } or { ok: false, code, … })
  *   GET  /peek                                     what a person who typed the code may know before joining
  *   GET  /ws                                       the socket. First message: { t: 'hello', token }
  *
@@ -18,7 +18,7 @@ import { ApiError } from '../lib/http.js';
 import { sha256 } from '../lib/hash.js';
 import { logLine } from '../lib/log.js';
 import { kindOf } from './kinds/index.js';
-import { createRoom, addToken, who, join, due, nextWake, act, view } from './engine.js';
+import { createRoom, addToken, who, join, due, nextWake, act, view, joinTeam } from './engine.js';
 
 const MAX_MESSAGE = 8 * 1024;
 const BURST = 20;                 // messages a socket may send in a 2 s window
@@ -64,8 +64,12 @@ export class GameRoom {
   async archive() {
     const r = this.room;
     try {
-      await this.env.DB.prepare("UPDATE game_sessions SET status = 'ended', ended_ms = ?, started_ms = ?, players = ?, result = ? WHERE id = ?")
-        .bind(r.endedMs, r.startedMs || null, r.seats.length, r.result ? JSON.stringify(r.result) : null, r.id).run();
+      const db = this.env.DB;
+      await db.batch([
+        db.prepare("UPDATE game_sessions SET status = 'ended', ended_ms = ?, started_ms = ?, players = ?, result = ? WHERE id = ?")
+          .bind(r.endedMs, r.startedMs || null, r.seats.length, r.result ? JSON.stringify(r.result) : null, r.id),
+        ...(r.result ? r.seats.flatMap(s => (s.people || []).map(p => db.prepare("INSERT OR IGNORE INTO game_people (session_id, participant_id, seat, via, at_ms) VALUES (?, ?, ?, 'phone', ?)").bind(r.id, p, s.id, r.endedMs))) : [])
+      ]);
       r.archived = true;
       await this.state.storage.put('room', r);
     } catch (err) {
@@ -228,13 +232,20 @@ const CALLS = {
 
   async '/peek'() {
     const r = this.room;
-    return { title: r.title, kind: r.kind, mode: r.settings.mode, look: r.settings.look, frame: r.settings.frame, phase: r.phase, open: r.phase === 'lobby' || (r.phase === 'live' && !!this.module.lateJoin) };
+    return { title: r.title, kind: r.kind, mode: r.settings.mode, look: r.settings.look, frame: r.settings.frame, phase: r.phase, open: r.phase === 'lobby' || (r.phase === 'live' && !!this.module.lateJoin),
+      ...(r.settings.mode === 'team' && r.phase !== 'ended' ? { teams: r.seats.map(s => ({ id: s.id, name: s.name })) } : {}) };
   },
 
   async '/join'(b, now) {
     const seat = join(this.room, this.module, b, b.hash, now);
     await this.settle(now);
     return { seat: { name: seat.name, members: seat.members } };
+  },
+
+  async '/with'(b, now) {
+    const seat = joinTeam(this.room, b);
+    await this.settle(now);
+    return { team: seat.name };
   },
 
   /* the console's or a screen's token; role display + pin: a number typed on the screen instead (used once) */

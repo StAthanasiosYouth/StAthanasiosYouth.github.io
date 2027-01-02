@@ -117,6 +117,12 @@ export default {
       tiles, g.step === 'shown' ? winners(g) : null)] };
   },
 
+  /* what the projector plays when the view changes: { play: [[sound, seconds later]], loop } */
+  hear(was, g) {
+    const fresh = !was || was.at !== g.at || was.step !== g.step, play = !fresh ? [] : g.step === 'read' ? [['ask']] : g.step === 'shown' ? [['right']] : g.step === 'board' ? [['scores']] : g.step === 'podium' ? [['win'], ['cheer', .9]] : [];
+    return { play, loop: g.step === 'read' || g.step === 'ask' ? 'think' : null };
+  },
+
   player(v, act, w) {
     const g = v.game, key = g.at + g.step, me = v.me;
     w.dawn(g.step === 'podium' ? 1 : progress(g) * .8);

@@ -102,7 +102,7 @@ async function run(id) {
   const bar = () => stage.say({ t: 'bar', main: now.main ? now.main.label : '', live: last && last.phase === 'live', paused: !!(last && last.paused) });
   const stage = talk(code, m => {
     if (m.t === 'hello') stage.say({ t: 'who' });
-    else if (m.t === 'here') { const was = wall; wall = m; fit(); bar(); if (!was || was.full !== m.full) where(); }
+    else if (m.t === 'here') { const was = wall; wall = m; fit(); bar(); if (!was || was.full !== m.full || was.heard !== m.heard) where(); }
     else if (m.t === 'bye') { wall = null; fit(); where(); }
     else if (m.t === 'press') { if (m.what === 'key') byKey(m.code); else if (m.what === 'main') now.main?.go()?.catch?.(tell); else if (m.what === 'pause') act({ type: 'pause' }).catch(tell); else window.focus(); }
   });
@@ -144,8 +144,9 @@ async function run(id) {
   size.observe(peek);
 
   /* where it is shown */
+  const sound = () => act({ type: 'sound', on: last?.sound === false }).catch(tell);
   const where = () => {
-    const n = screensNow();
+    const n = screensNow(), on = last?.sound !== false;
     const elsewhere = button('على جهاز تاني', 'quiet', async () => { pin = (await api(`/sessions/${id}/pin`, {})).pin; where(); });
     place.replaceChildren(h('h2', { class: 'gm-h2' }, 'شاشة المخدومين'), ...(wall ? [
       h('p', { class: 'hc-live' }, wall.full ? 'شغالة ومالية الشاشة' : 'مفتوحة. هتملى الشاشة مع أول دوسة ليك هنا'),
@@ -155,7 +156,8 @@ async function run(id) {
       : n === 1 ? [h('p', { class: 'gm-p' }, 'متوصل شاشة واحدة بس. العرض هيملاها، وتكمّل بالمسطرة أو الريموت، ولو حرّكت الماوس الزراير تظهر.'),
         h('div', { class: 'gm-acts' }, button('اعرض', 'main', () => project()), elsewhere)]
       : [h('p', { class: 'gm-p' }, 'افتحها واسحبها للشاشة التانية.'), h('div', { class: 'gm-acts' }, button('افتح شاشة العرض', 'main', () => project()), elsewhere)]),
-    ...(pin && !wall ? [h('p', { class: 'gm-p' }, 'على الجهاز التاني افتح ', h('bdi', { dir: 'ltr' }, new URL('../screen', location.href).href.replace(/^https?:\/\//, '')), '، واكتب كود اللعبة ورقم الشاشة ده. بيتستعمل مرة واحدة، في خلال ١٠ دقايق.'), h('bdi', { class: 'gm-pin', dir: 'ltr' }, pin)] : []));
+    ...(pin && !wall ? [h('p', { class: 'gm-p' }, 'على الجهاز التاني افتح ', h('bdi', { dir: 'ltr' }, new URL('../screen', location.href).href.replace(/^https?:\/\//, '')), '، واكتب كود اللعبة ورقم الشاشة ده. بيتستعمل مرة واحدة، في خلال ١٠ دقايق.'), h('bdi', { class: 'gm-pin', dir: 'ltr' }, pin)] : []),
+    h('div', { class: 'hc-sound' }, h('p', { class: 'gm-p' }, !on ? 'الصوت مقفول' : wall && !wall.heard ? 'الصوت مستني دوسة واحدة على شاشة العرض' : 'الصوت بيطلع من شاشة العرض'), button(on ? 'اقفل الصوت' : 'شغّل الصوت', '', sound, keyed('M', 'KeyM'))));
   };
 
   /* everyone in the room, in the order of their places once there are any */
@@ -165,7 +167,7 @@ async function run(id) {
       h('ul', {}, all.map(s => { const k = of(s); return h('li', { class: (s.online ? 'is-on' : 'is-away') + (k.done ? ' is-done' : '') },
         k.place ? h('span', { class: 'hc-place' }, ar(k.place)) : null,
         h('img', { src: shipArt(s.n), alt: '', width: 40, height: 40 }),
-        h('span', { class: 'hc-name' }, h('b', {}, s.name), !s.online ? h('small', {}, 'النت قاطع عنده') : k.done ? h('small', { class: 'is-ok' }, 'جاوب') : s.members.length ? h('small', {}, s.members.join('، ')) : null, k.tag ? h('small', { class: 'hc-tag' }, k.tag) : null),
+        h('span', { class: 'hc-name' }, h('b', {}, s.name), !s.online ? h('small', {}, 'النت قاطع عنده') : k.done ? h('small', { class: 'is-ok' }, 'جاوب') : s.with ? h('small', {}, 'معاه ' + ar(s.with) + ' بحسابهم') : s.members.length ? h('small', {}, s.members.join('، ')) : null, k.tag ? h('small', { class: 'hc-tag' }, k.tag) : null),
         k.score ? h('span', { class: 'hc-score' }, h('b', {}, k.score), k.gain ? h('small', {}, k.gain) : null) : null,
         button(Date.now() - (out[s.id] || 0) < 5000 ? 'متأكد؟' : 'خرّجه', 'quiet', async b => {
           if (Date.now() - (out[s.id] || 0) < 5000) return act({ type: 'remove', seat: s.id });
@@ -178,13 +180,16 @@ async function run(id) {
   let fresh = 0;
   const mainKeys = (d, v) => (d.main.sure && !v.paused ? {} : !v.paused && (d.more || []).some(b => b.dataset.codes === 'Space') ? keyed('Enter', 'Enter', 'PageDown') : keyed('مسطرة', 'Space', 'Enter', 'PageDown', ...(v.paused ? ['KeyP'] : [])));
   const byKey = code => {
+    if (code === 'KeyM') return sound();
     if (code === 'KeyQ') { if (!alone()) flip(); return; }
     if (Date.now() - fresh < 700) return;      // the voting closed by itself as the key went down: that press was meant for the step before
     nav.querySelector(`[data-codes~="${code}"]:not(:disabled)`)?.click();
   };
 
   const draw = async v => {
+    const loud = last && last.sound;
     last = v;
+    if (shell && loud !== v.sound) where();
     behind.look(v.look, v.frame);
     if (!kind) { kind = await drawing(v.kind); if (last !== v) return; }
     if (v.phase === 'ended') {

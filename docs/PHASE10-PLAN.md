@@ -9,7 +9,7 @@ opened until every step is finished and verified. So the whole phase lives on a 
 | Step | What | State |
 |---|---|---|
 | 1 | The foundation (10.0): rooms, hosts, three screens, the admin's section | built and tested locally |
-| 2 | Quiz (10.1) | the game and its look are built; so is its editor in the admin (+ Excel); still to do: rewards, sounds |
+| 2 | Quiz (10.1) | the game and its look are built; so is its editor in the admin (+ Excel); so are its sounds and the points from a game |
 | 3 | الجرس + مين الشخصية (10.2) | |
 | 4 | المتخفي + مين المختلف (10.3); the rules are proposed to the owner first | |
 | 5 | رحلة الاستكشاف (10.4) | |
@@ -29,6 +29,19 @@ Step 1 is never released alone: it goes out with the games.
 - **The display** (`/games/screen/`) opens from the console, or on another computer with a six-digit number that works
   once. It holds no secret.
 - **Players** open `/games/?c=CODE` and give a name. No account. Team mode is one phone for each team.
+- **Who played, and their points** (owner, 2027-01-02: the same way as «الحضور»; `worker/src/games/rewards.js`). The
+  score in a game is never points. A finished session opens in the admin («الجلسات» → «النتيجة والنقط»): the places, the
+  people under each, a number for each place, one person's own number, and the press that gives them, once per person per
+  session, never to a servant or outside the service's age. The host has no part in it. This replaces §22.3.4's switch
+  per quiz.
+  - Alone: a phone signed in to an account brings it (a ticked box, since phones are shared). Nobody must sign in.
+  - Teams: nobody writes the members' names. One writes the team's name; each of the others scans the same code on a phone
+    signed in to their account and presses the team, before or during the game. The admin adds the rest from that day's
+    attendance (`game_people`; one person is in one team). **Who neither pressed nor is known to the admin stays unknown.**
+  - No view of the game carries an account; the team's phone and the host are told only how many.
+- **Sound** comes from the projector alone (`assets/js/games/sound.js`; files in `assets/audio/games/`, made with earshot).
+  A game says what to play in its drawing's `hear()`. The host turns it on and off (M). A browser may wait for one press on
+  the projector first; the console says so.
 
 ## The Quiz, «المنارة»
 

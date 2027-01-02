@@ -988,6 +988,14 @@ test('Phase 10: «الألعاب» behind GAMES_MODULE (library, publish, a host
   env.DB.raw.exec("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('GAMES_MODULE', '1', 0)");
   env.GAMES = {};               // the binding is there; no session is opened here (tests/games.e2e.mjs plays them)
   env.PW_PEPPER = env.PW_PEPPER || 'pepper';
+  // a finished game of two teams: one of them has a member who said so from their own phone, and the day has attendance
+  const noon = Date.now(), day = new Date(noon - 5 * 3600000).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), people = [['p-aaaaaaaa', 'مينا جرجس عبده'], ['p-bbbbbbbb', 'بولا عماد نصيف'], ['p-cccccccc', 'رفعت سمير حنا'], ['p-eeeeeeee', 'كيرلس ماهر']];
+  for (const [id, name] of people) {
+    env.DB.raw.prepare("INSERT INTO participants (id, name, name_norm, email, email_canon, email_source, phone, phone_norm, birth_date, status, pw_hash, pw_enc, pw_version, pw_issued_at, pw_issued_by, created_via, created_at, updated_at, is_servant) VALUES (?, ?, ?, ?, ?, 'registration', '01000000000', ?, ?, 'active', 'x', 'x', 1, 0, 'x', 'self', 0, 0, 0)").run(id, name, name, id + '@example.com', id + '@example.com', 'g' + id, (new Date().getUTCFullYear() - 20) + '-01-01');
+    env.DB.raw.prepare("INSERT INTO attendance (id, day, participant_id, by_admin, via, scanned_ms, received_ms) VALUES (?, ?, ?, 'a', 'admin', ?, ?)").run('att-g' + id, day, id, noon, noon);
+  }
+  env.DB.raw.prepare("INSERT INTO game_sessions (id, code, game_id, snapshot_id, kind, title, host_id, settings, status, created_ms, ended_ms, players, result) VALUES ('ses-g', '111111', 'gam-1', 'snp', 'quiz', 'ليلة في إسكندرية', 'hst-1', '{\"mode\":\"team\"}', 'ended', ?, ?, 2, ?)").run(noon, noon, JSON.stringify({ rounds: 10, places: [{ id: 'p1', name: 'القديسين', members: [], place: 1, score: 8420, rights: 9 }, { id: 'p2', name: 'الشهداء', members: [], place: 2, score: 6100, rights: 7 }] }));
+  env.DB.raw.prepare("INSERT INTO game_people (session_id, participant_id, seat, via, at_ms) VALUES ('ses-g', 'p-aaaaaaaa', 'p1', 'phone', 1), ('ses-g', 'p-eeeeeeee', 'p2', 'phone', 1)").run();
   const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
   const found = [];
   for (const [mode, viewport] of [['dark', DESKTOP], ['light', DESKTOP], ['dark', { width: 390, height: 844, isMobile: true, hasTouch: true }], ['light', { width: 390, height: 844, isMobile: true, hasTouch: true }]]) {
@@ -1000,8 +1008,8 @@ test('Phase 10: «الألعاب» behind GAMES_MODULE (library, publish, a host
     await s.page.waitForFunction(() => !document.querySelector('.welcome') && A.access, { timeout: 8000 });
     // Phase 10: the live games' area (AdminGames.html)
     await s.page.waitForFunction(() => A.AREAS.some(a => a.key === 'gamescorner'), { timeout: 5000 });
-    for (const [area, sub] of [['home'], ['content', 'news'], ['comps', 'comps'], ['pages', 'events'], ['media'], ['activity'], ['settings'], ['gamescorner', 'gamelib'], ['gamescorner', 'gamehosts'], ['gamescorner', 'gameruns']]) {
-      await s.page.evaluate((a, b) => A.go(a, b), area, sub);
+    for (const [area, sub, open2] of [['home'], ['content', 'news'], ['comps', 'comps'], ['pages', 'events'], ['media'], ['activity'], ['settings'], ['gamescorner', 'gamelib'], ['gamescorner', 'gamehosts'], ['gamescorner', 'gameruns'], ['gamescorner', 'gameruns', 'open']]) {
+      if (open2) { await s.page.evaluate(() => [...document.querySelectorAll('#view button')].find(b => b.textContent.trim() === 'النتيجة والنقط').click()); await s.page.waitForSelector('[data-gmr-person]', { timeout: 6000 }); } else await s.page.evaluate((a, b) => A.go(a, b), area, sub);
       await sleep(700);
       // (the screen's entrance has to end first: a half-faded row reads as low contrast)
       await s.page.evaluate(() => Promise.all(document.getAnimations().filter(x => x.effect && x.effect.getComputedTiming().iterations !== Infinity).map(x => x.finished.catch(() => {}))));
@@ -1009,6 +1017,30 @@ test('Phase 10: «الألعاب» behind GAMES_MODULE (library, publish, a host
       const v = await s.page.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })
         .then(r => r.violations.filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => x.id + ': ' + x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' | '))));
       v.forEach(x => found.push(`[${mode} ${viewport.width}] ${area}${sub ? '/' + sub : ''} ${x}`));
+      if (open2) await s.page.screenshot({ path: `${ROOT}tools/.cache/games/admin-result-${mode}-${viewport.width}.png`, fullPage: viewport.width < 1000 });
+    }
+    if (mode === 'dark' && viewport.width > 1000) {
+      // the team's others come from that day's attendance, then the numbers, then the press that gives them
+      await s.page.click('[data-gmr-seat="p1"] [data-act="gmr-add"]');
+      await s.page.waitForSelector('dialog[open] .gmr-pick__row');
+      await sleep(400);
+      assert.match(await s.page.$eval('dialog[open] .gmr-pick', n => n.textContent), /كيرلس ماهرمع الشهداء/);
+      await s.page.evaluate(() => [...document.querySelectorAll('dialog[open] .gmr-pick__row')].filter(r => /بولا|رفعت/.test(r.textContent)).forEach(r => r.querySelector('input').click()));
+      await s.page.screenshot({ path: `${ROOT}tools/.cache/games/admin-result-pick.png` });
+      await s.page.click('dialog[open] [data-act="gmr-pick-ok"]');
+      await s.page.waitForFunction(() => document.querySelectorAll('[data-gmr-seat="p1"] [data-gmr-person]').length === 3 && !document.querySelector('dialog[open]'), { timeout: 6000 });
+      await s.page.$eval('.gmr-rule input', i => { i.value = '٣٠'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+      await s.page.$eval('[data-gmr-person="p-cccccccc"] input', i => { i.value = '15'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+      assert.equal(await s.page.$eval('[data-gmr-total]', n => n.textContent), '٨٥');
+      await sleep(500);
+      await s.page.screenshot({ path: `${ROOT}tools/.cache/games/admin-result-ready.png`, fullPage: true });
+      assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM points_ledger WHERE ref = 'game:ses-g'").get().n, 0, 'nothing before the press');
+      await s.page.click('[data-act="gmr-give"]');
+      await s.page.waitForSelector('dialog.modal[open] .modal__actions');
+      await s.page.evaluate(() => [...document.querySelectorAll('dialog.modal[open] button')].find(b => b.textContent.trim() === 'ضيف النقط').click());
+      await s.page.waitForFunction(() => /أخد ٣٠ نقطة/.test(document.querySelector('#view').textContent), { timeout: 8000 });
+      assert.deepEqual(env.DB.raw.prepare("SELECT participant_id AS p, amount AS n FROM points_ledger WHERE ref = 'game:ses-g' ORDER BY 1").all().map(r => [r.p, r.n]), [['p-aaaaaaaa', 30], ['p-bbbbbbbb', 30], ['p-cccccccc', 15], ['p-eeeeeeee', 10]]);
+      env.DB.raw.exec("DELETE FROM points_ledger WHERE ref = 'game:ses-g'");
     }
     if (mode === 'light' && viewport.width > 1000) {
       const press = words => s.page.evaluate(w => { const all = [...document.querySelectorAll('dialog[open] button, #view button')].filter(b => b.textContent.trim() === w); (all.find(b => b.closest('dialog')) || all[0]).click(); }, words);

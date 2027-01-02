@@ -9,6 +9,7 @@ import { digitsRow, door, fit, link, message, runClocks, scene, playersText } fr
 import { drawing } from './kinds/index.js';
 import { world } from './world.js';
 import { onWall } from './stage.js';
+import { speaker, ears } from './sound.js';
 
 const root = document.getElementById('gm');
 let line = null, place = null;
@@ -69,13 +70,14 @@ function large() {
   };
 }
 
-function painter() {
+function painter(ear = null) {
   let kind = null, last = null, way = null;
   const big = large();
   return async v => {
     last = v;
     big(v);
     if (!kind) { kind = await drawing(v.kind); if (last !== v) return; }
+    ear?.(v, kind);
     sea(v.look, v.frame);
     if (v.phase === 'lobby') {
       step('lobby');
@@ -104,8 +106,14 @@ function painter() {
 }
 
 function show({ code, token }) {
-  if (!copy) { keep.set('screen', { code, token }, 12); stayAwake(); onWall(code); }
-  const paint = painter();
+  let ear = null;
+  if (!copy) {
+    keep.set('screen', { code, token }, 12);
+    stayAwake();
+    const wall = onWall(code);
+    try { ear = ears(speaker(wall.sound), () => (line ? line.now() : Date.now())); } catch { /* a browser with no sound plays the game all the same */ }
+  }
+  const paint = painter(ear);
   let last = null;
   const draw = v => { last = v; return paint(v); };
   line = connect({ code, token, onState: draw, onLink: link, onGone: () => { link('on'); if (copy) return; forget(); if (!last || last.phase !== 'ended') pair('الشاشة دي اتقفلت. هات رقم جديد من الخادم.'); } });

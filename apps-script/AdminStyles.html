@@ -13483,6 +13483,30 @@ html[data-mode="light"] .whenpick__hour.is-on {
 .gmx-scope { display: grid; max-height: 220px; overflow: auto; }
 .gmx-pass { display: grid; gap: 10px; justify-items: center; }
 .gmx-pass__pw { font-size: 26px; font-weight: 800; letter-spacing: .06em; }
+.gmr-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.gmr-rule { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--p-line-2); border-radius: 16px; }
+.gmr-seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 14px; align-items: start; }
+.gmr-seat { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--p-line-2); border-radius: 20px; background: rgb(255 255 255 / .03); }
+.gmr-seat.is-top { border-color: var(--p-acc-line); }
+.gmr-seat__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.gmr-seat__head h3 { margin: 0; font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
+.gmr-seat__head p { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
+.gmr-place { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-size: 20px; font-weight: 800; background: rgb(255 255 255 / .08); }
+.is-top > .gmr-seat__head .gmr-place { color: var(--acc-ink); background: var(--grad); }
+.gmr-people { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.gmr-p { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding-top: 8px; border-top: 1px solid var(--p-line-2); }
+.gmr-p .gmr-face { width: 48px; height: 48px; font-size: 18px; }
+.gmr-p__who bdi { font-weight: 700; } .gmr-p__who > bdi { display: block; }
+.gmr-p__who small { font-size: 13px; color: var(--text-2); }
+.gmr-x { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; color: var(--text-2); background: none; cursor: pointer; }
+.gmr-x:hover { color: var(--text); background: rgb(255 255 255 / .08); } .gmr-x svg { width: 18px; height: 18px; }
+.gmr-maybe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.gmr-pick { display: grid; max-height: 46vh; overflow: auto; }
+.gmr-pick__row { min-height: 48px; } .gmr-pick__row small { margin-inline-start: auto; color: var(--text-2); }
+.gmr-give { position: sticky; bottom: 12px; z-index: 2; padding: 14px 18px; border: 1px solid var(--p-acc-line); border-radius: 18px; background: var(--p-surface-2); }
+.gmx .att-step { background: var(--p-surface-2); }
+@media (max-width: 900px) { .gmr-give { bottom: calc(96px + env(safe-area-inset-bottom)); } }
+@media (max-width: 560px) { .gmr-p { grid-template-columns: auto minmax(0, 1fr) auto; } .gmr-p > .att-step, .gmr-p > .chip { grid-column: 1 / -1; grid-row: 2; justify-self: start; } .gmr-seat__head { grid-template-columns: auto minmax(0, 1fr); } .gmr-seat__head .btn { grid-column: 1 / -1; } }
 /* the Quiz's editor (AdminGameQuiz.html): the questions' list, and the chosen one under its look on the projector */
 .sheet--gq .sheet__body { grid-column: 1 / -1; }
 .gq-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; margin-bottom: 16px; }
@@ -17472,7 +17496,9 @@ html[data-mode="light"] .sa-pp__list { background: #fffdf7; }
 .att-gate h3 { margin: 0; font-size: 16px; font-weight: 800; }
 .att-gate p { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
 .att-hero h2 { margin: 0; font-size: 24px; font-weight: 800; }
-.att-hero p { margin: 4px 0 0; color: var(--text-2); }
+/* the head is navy in both themes, so its words are light in both */
+.att-hero h2, .att-facts span { color: #fff; } .att-hero .att-ring span { color: #c3d3e8; }
+.att-hero p { margin: 4px 0 0; color: #c3d3e8; }
 .att-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .att-facts span { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: rgb(255 255 255 / .08); }
 .att-hero__acts { display: grid; gap: 10px; }

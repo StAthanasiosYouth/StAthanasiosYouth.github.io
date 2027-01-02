@@ -16,7 +16,7 @@ export const talk = (code, on) => {
 
 /** a button's keys: the first is written on it. codes, not letters, so an Arabic keyboard is the same */
 export const keyed = (shown, ...codes) => ({ 'data-key': shown, 'data-codes': codes.join(' ') });
-const KEYS = ['Space', 'Enter', 'PageDown', 'KeyS', 'KeyT', 'KeyP', 'KeyQ'];
+const KEYS = ['Space', 'Enter', 'PageDown', 'KeyS', 'KeyT', 'KeyP', 'KeyQ', 'KeyM'];
 
 /** tells which of our keys was pressed; a field, or a button reached with Tab, keeps its own keys */
 export function onKeys(f) {
@@ -44,8 +44,8 @@ export function onWall(code) {
   const main = h('button', { type: 'button', class: 'gm-btn gm-btn--main' }), hold = h('button', { type: 'button', class: 'gm-btn' });
   const back = h('button', { type: 'button', class: 'gm-btn' }, 'لوحة التحكم');
   const bar = h('div', { class: 'st-bar' }, main, hold, back);
-  let quiet = 0, known = false;
-  const here = () => { hint.hidden = full() || !known; line.say({ t: 'here', w: innerWidth, h: innerHeight, full: full() }); };
+  let quiet = 0, known = false, heard = false;
+  const here = () => { hint.hidden = full() || !known; line.say({ t: 'here', w: innerWidth, h: innerHeight, full: full(), heard }); };
   const line = talk(code, m => {
     if (m.t === 'who') { known = true; here(); }
     else if (m.t === 'bar') { main.textContent = m.main || ''; main.hidden = !m.main; hold.textContent = m.paused ? 'كمّل' : 'وقفة'; hold.hidden = !m.live || m.paused; }
@@ -66,6 +66,7 @@ export function onWall(code) {
   addEventListener('pagehide', () => line.say({ t: 'bye' }));
   if (opener) opener.postMessage('games-wall', location.origin);
   line.say({ t: 'hello' });
+  return { sound: yes => { heard = yes; here(); } };      // the browser lets the page be heard, or waits for a press on it
 }
 
 /* ---------- in the console ---------- */

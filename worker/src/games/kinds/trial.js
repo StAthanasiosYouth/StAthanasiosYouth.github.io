@@ -72,5 +72,5 @@ export default {
     return out;
   },
 
-  result: g => ({ places: g.seats.map(s => ({ name: s.name, members: s.members, wins: g.mod.wins[s.id] || 0 })).sort((a, b) => b.wins - a.wins) })
+  result: g => ({ places: g.seats.map(s => ({ id: s.id, name: s.name, members: s.members, wins: g.mod.wins[s.id] || 0 })).sort((a, b) => b.wins - a.wins) })
 };

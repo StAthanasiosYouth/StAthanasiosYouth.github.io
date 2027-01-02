@@ -65,3 +65,15 @@ CREATE TABLE game_sessions (
 CREATE UNIQUE INDEX game_sessions_code ON game_sessions (code) WHERE status = 'open';
 CREATE INDEX game_sessions_host ON game_sessions (host_id, created_ms);
 CREATE INDEX game_sessions_created ON game_sessions (created_ms);
+-- who a session's players are on the site: a signed-in phone, a team's member who said so, or an admin. Names only are
+-- what the game itself knows; this is for the admin, who gives points from it (worker/src/games/rewards.js)
+CREATE TABLE game_people (
+  session_id TEXT NOT NULL,
+  participant_id TEXT NOT NULL,
+  seat TEXT NOT NULL,                     -- the player or the team: places[].id of the session's result
+  via TEXT NOT NULL,                      -- phone | admin
+  at_ms INTEGER NOT NULL,
+  by_admin TEXT,
+  PRIMARY KEY (session_id, participant_id)
+);
+CREATE INDEX game_people_person ON game_people (participant_id);

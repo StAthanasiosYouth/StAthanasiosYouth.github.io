@@ -4,7 +4,7 @@
  */
 import { h } from '../dom.js';
 import { call, connect, keep, stayAwake } from './net.js';
-import { button, link, message, note, runClocks, scene, playersText } from './ui.js';
+import { ar, button, link, message, note, runClocks, scene, playersText } from './ui.js';
 import { goSignIn, readSession } from '../account/link.js';
 import { drawing } from './kinds/index.js';
 import { markArt, shipArt, words, world } from './world.js';
@@ -51,19 +51,40 @@ function choose() {
   scene(root, 'choose', h('section', { class: 'gm-card gm-card--door gm-ways' }, h('h1', { class: 'gm-h' }, 'هتعمل إيه النهارده؟'), play, way(markArt(), 'إدارة لعبة', 'اختار لعبة وابدأها', { href: 'host/' })));
 }
 
+/* this phone's account, if it is signed in: { servant, name }. Asked once; the game never needs it */
+let asked = null;
+const account = () => asked ||= (me => (me ? call('/host/me', undefined, me.token).then(r => ({ ...r, token: me.token }), () => null) : Promise.resolve(null)))(readSession(localStorage, sessionStorage));
+
 async function look(code) {
-  const game = await call('/peek?code=' + encodeURIComponent(code));
+  const [game, me] = await Promise.all([call('/peek?code=' + encodeURIComponent(code)), account()]);
   place.look(game.look, game.frame);
+  const team = game.mode === 'team', again = () => look(game.code);
+  const signIn = words => button(words, 'quiet', () => { history.replaceState(null, '', '?c=' + game.code); goSignIn(new URL('../', location.href)); });
+  // a member whose team plays from another phone: one press, nothing to write; also after the game has begun
+  const mates = team && game.teams ? h('div', { class: 'gm-with' },
+    h('h2', { class: 'gm-h2' }, game.teams.length ? 'فريقك دخل قبلك؟' : 'مستني فريقك؟'),
+    !me ? [h('p', { class: 'gm-p' }, 'سجّل نفسك معاه، عشان الخدام يعرفوا إنك كنت فيه.'), signIn('ادخل بحسابك')]
+      : [h('p', { class: 'gm-p' }, game.teams.length ? 'دوس على اسمه وخلاص، من غير كتابة.' : 'أول ما حد منكم يدخّل الفريق، اسمه هيظهر هنا.'),
+        h('div', { class: 'gm-acts' }, game.teams.map(t => button(t.name, '', () => beWith(game, t, me))), button('حدّث الفرق', 'quiet', again))]) : null;
+  if (!game.open && mates) return scene(root, 'late', h('section', { class: 'gm-card gm-card--door' }, h('h1', { class: 'gm-h' }, game.title), mates));
   if (!game.open) return scene(root, 'late', message('اللعبة بدأت خلاص', 'استنى الجلسة الجاية، وادخل بالكود الجديد.', button('كود تاني', '', () => askCode())));
-  const team = game.mode === 'team';
   const fields = team
-    ? [field('اسم الفريق', { name: 'name', maxlength: 24 }), h('label', { class: 'gm-field' }, h('span', {}, 'مين في الفريق؟'), h('textarea', { class: 'gm-input', name: 'members', rows: 4, placeholder: 'كل اسم في سطر' }))]
-    : field('اسمك', { name: 'name', maxlength: 24, autocomplete: 'given-name' });
-  form('name', game.title, team ? 'موبايل واحد للفريق كله، واسم الفريق هو اللي هيظهر.' : 'الاسم ده هيظهر على الشاشة.', fields, 'دخّلني', async data => {
-    const got = await call('/join', { code: game.code, name: data.get('name'), members: String(data.get('members') || '').split(/[\n،,]/) });
+    ? [mates, h('h2', { class: 'gm-h2' }, 'أو دخّل فريق جديد'), field('اسم الفريق', { name: 'name', maxlength: 24 }), h('p', { class: 'gm-p' }, 'واحد بس يعملها، والفريق كله يلعب من موبايله.')]
+    : [field('اسمك', { name: 'name', maxlength: 24, autocomplete: 'given-name', value: me ? me.name.split(/\s+/).slice(0, 2).join(' ').slice(0, 24) : '' })];
+  // whose points they may become is the admin's to say: here the account only says who is playing
+  if (me) fields.push(h('label', { class: 'gm-mine' }, h('input', { type: 'checkbox', name: 'mine', value: '1', checked: true }), h('span', {}, 'سجّل إني لعبت بحسابي ', h('b', {}, me.name))));
+  const more = team || me ? null : signIn('عندك حساب؟ ادخل بيه عشان الخدام يعرفوا إنك لعبت');
+  form('name', game.title, team ? null : 'الاسم ده هيظهر على الشاشة.', fields, 'دخّلني', async data => {
+    const mine = !!(me && data.get('mine'));
+    const got = await call('/join', { code: game.code, name: data.get('name'), ...(mine ? { mine } : {}) }, mine ? me.token : undefined);
     keep.set('seat', { code: got.code, token: got.token, look: game.look, frame: game.frame }, 12);
     play(got);
-  });
+  }, more);
+}
+
+async function beWith(game, t, me) {
+  try { await call('/with', { code: game.code, team: t.id }, me.token); } catch (err) { return note(err.message, true); }
+  scene(root, 'with', message('اتسجلت مع ' + t.name, 'العبوا سوا من موبايل الفريق، وبص على الشاشة الكبيرة.', button('ده مش فريقي', 'quiet', () => look(game.code).catch(err => note(err.message, true)))));
 }
 
 function play({ code, token }) {
@@ -77,7 +98,8 @@ function play({ code, token }) {
       step('lobby');
       scene(root, 'lobby', h('section', { class: 'qz-me' }, h('p', { class: 'qz-me__at' }, v.title), h('h1', { class: 'qz-title' }, words().ready), h('div', { class: 'qz-mine' }, h('img', { class: 'qz-ship', src: shipArt(v.me.n), alt: '', width: 420, height: 420 }), h('b', {}, v.me.name)),
         v.me.members.length ? h('p', { class: 'gm-p' }, v.me.members.join('، ')) : null,
-        h('p', { class: 'qz-me__say' }, `إنت جوه. في الجلسة ${playersText(v.players, v.mode === 'team')}، ومستنيين البداية.`)));
+        h('p', { class: 'qz-me__say' }, `إنت جوه. في الجلسة ${playersText(v.players, v.mode === 'team')}، ومستنيين البداية.`),
+        v.mode === 'team' ? h('p', { class: 'gm-mates' }, h('b', {}, v.me.with ? `اتسجل معاك ${ar(v.me.with)}` : 'باقي الفريق؟'), ' كل واحد يصوّر نفس الكود من موبايله ويدوس على اسم الفريق.') : null));
     }
     else if (v.phase === 'ended') {
       keep.drop('seat');
@@ -112,8 +134,7 @@ else (async () => {
   const seat = keep.get('seat');
   if (seat && (!given || given === seat.code)) return play(seat);
   if (!given) {
-    const me = readSession(localStorage, sessionStorage);
-    if (me) servant = await call('/host/me', undefined, me.token).then(r => r.servant, () => false);
+    servant = !!(await account())?.servant;
     return servant ? choose() : askCode();
   }
   try { await look(given); } catch (err) { askCode(err.message); }

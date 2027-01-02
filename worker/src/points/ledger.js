@@ -93,11 +93,11 @@ export async function memberPoints(ctx, account, settings) {
 /*
  * GET /v1/admin/participants/:id/points: «سجل النقط» (owner 2026-12-29): every move of this person's points, all seasons,
  * newest first: where it came from, who did it, the reason, and the balance after it.
- * from: comp | attendance | admin | transfer | store. sums: the active season by the same words (they add up to the balance).
+ * from: comp | attendance | game | admin | transfer | store. sums: the active season by the same words (they add up to the balance).
  */
 const LOG_MAX = 1000;
 const fromOf = l => l.kind === 'spend' || l.kind === 'refund' ? 'store' : l.kind === 'transfer' ? 'transfer'
-  : l.kind !== 'manual' ? 'comp' : String(l.ref || '').startsWith('attendance:') ? 'attendance' : 'admin';
+  : l.kind !== 'manual' ? 'comp' : String(l.ref || '').startsWith('attendance:') ? 'attendance' : String(l.ref || '').startsWith('game:') ? 'game' : 'admin';
 
 export async function adminPointsLog(ctx) {
   const db = ctx.env.DB;
@@ -122,7 +122,7 @@ export async function adminPointsLog(ctx) {
     if (a) return { name: a.name || a.email.split('@')[0], email: a.email, role: !a.active ? 'gone' : isFounder(a) ? 'founder' : a.role === 'primary' ? 'primary' : 'admin' };
     return String(actor || '').includes('@') ? { name: actor.split('@')[0], email: actor, role: 'gone' } : { name: '', email: '', role: actor === 'account' ? 'self' : 'system' };
   };
-  const totals = { comp: 0, attendance: 0, admin: 0, transfer: 0, store: 0 };
+  const totals = { comp: 0, attendance: 0, game: 0, admin: 0, transfer: 0, store: 0 };
   for (const s of sums.results) totals[fromOf(s)] += s.n;
   return {
     person: { id, name: person.results[0].name },

@@ -97,7 +97,7 @@ test('joining: names are cleaned and unique as they read; teams bring members; f
   assert.throws(() => add({ name: ' مـينا ' }), code('conflict'), 'tatweel and spaces make no new name');
   for (const name of ['', 'م', 'ا'.repeat(25), '!!', null]) assert.throws(() => add({ name }), code('invalid'), String(name));
   const t = room('team', ['النسور']);
-  assert.throws(() => join(t, trial, { name: 'الأسود' }, 'x', 1000), e => e.code === 'invalid' && e.extra.field === 'members');
+  assert.deepEqual(join(t, trial, { name: 'الصقور' }, 'y', 1000).members, [], 'a team need not write who is in it');
   assert.deepEqual(join(t, trial, { name: 'الأسود', members: ['مارك', '', 'x', 'جون'] }, 'x', 1000).members, ['مارك', 'جون']);
   const full = room('solo', []);
   for (let i = 0; i < MAX_SEATS; i++) join(full, trial, { name: 'لاعب ' + i }, 'f' + i, 1000);

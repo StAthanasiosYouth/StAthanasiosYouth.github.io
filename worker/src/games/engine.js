@@ -80,7 +80,7 @@ export function who(room, hash) {
 }
 
 /* a name only, no account (§22.3.1). team: the team's name + its members' names, once. → the seat */
-export function join(room, module, { name, members }, hash, now) {
+export function join(room, module, { name, members, person }, hash, now) {
   if (room.phase === 'ended') throw no('الجلسة دي خلصت.', 'closed');
   if (room.phase === 'live' && !module.lateJoin) throw no('اللعبة بدأت خلاص. استنى الجلسة الجاية.', 'closed');
   if (room.seats.length >= MAX_SEATS) throw no('العدد كمل في الجلسة دي.', 'full');
@@ -93,12 +93,28 @@ export function join(room, module, { name, members }, hash, now) {
   let people = [];
   if (team) {
     people = (Array.isArray(members) ? members : []).slice(0, MEMBERS_MAX).map(m => cleanName(m).slice(0, NAME_MAX)).filter(m => m.length >= 2);
-    if (!people.length) throw new ApiError('invalid', 'members', { field: 'members', message: 'اكتب أسماء اللي في الفريق.' });
   }
   const seat = { id: 'p' + room.nextSeat++, name: clean, members: people, joinedMs: now };
   room.seats.push(seat);
+  if (person) sit(room, seat, person);
   room.tokens[hash] = { role: 'player', seat: seat.id, at: now };
   room.touchedMs = now;
+  return seat;
+}
+
+/* an account is in one seat, the last it chose. No view ever shows it: only the admin reads it, after the game */
+function sit(room, seat, person) {
+  for (const s of room.seats) if (s.people) s.people = s.people.filter(p => p !== person);
+  seat.people = [...(seat.people || []), person];
+}
+
+/* a member of a team that plays from another phone says so with their own account */
+export function joinTeam(room, { team, person }) {
+  const seat = seatOf(room, String(team || ''));
+  if (room.phase === 'ended') throw no('الجلسة دي خلصت.', 'closed');
+  if (room.settings.mode !== 'team' || !seat) throw no('الفريق ده مش موجود.', 'not_found');
+  if ((seat.people || []).length >= MEMBERS_MAX && !seat.people.includes(person)) throw no('العدد كمل في الفريق ده.', 'full');
+  sit(room, seat, person);
   return seat;
 }
 
@@ -147,6 +163,8 @@ const HOST_ACTIONS = {
     if (g.room.phase === 'ended') throw no('الجلسة خلصت خلاص.');
     g.finish();
   },
+  /* the projector's sound, on and off */
+  sound(g, module, a) { g.room.mute = a.on !== true; },
   pause(g) {
     if (g.room.phase !== 'live' || g.room.paused) throw no('مفيش حاجة تقف دلوقتي.');
     g.room.paused = true;
@@ -202,12 +220,12 @@ export function view(room, module, content, me, { online = new Set(), now = 0 } 
     players: room.seats.length, ...(room.settings.look ? { look: room.settings.look, frame: room.settings.frame } : {}),
     timer: room.timer ? { name: room.timer.name, endsMs: room.paused ? 0 : room.timer.endsMs, leftMs: room.paused ? room.timer.leftMs : 0 } : null
   };
-  if (me.role !== 'player') out.qr = !!room.qr && room.phase !== 'ended';
-  if (me.role === 'host') out.seats = room.seats.map(s => ({ id: s.id, n: Number(s.id.slice(1)), name: s.name, members: s.members, online: online.has(s.id) }));
+  if (me.role !== 'player') { out.qr = !!room.qr && room.phase !== 'ended'; out.sound = !room.mute; }
+  if (me.role === 'host') out.seats = room.seats.map(s => ({ id: s.id, n: Number(s.id.slice(1)), name: s.name, members: s.members, online: online.has(s.id), ...(room.settings.mode === 'team' ? { with: (s.people || []).length } : {}) }));
   if (me.role === 'display') out.seats = room.seats.map(s => ({ n: Number(s.id.slice(1)), name: s.name }));
   if (me.role === 'player') {
     const s = seatOf(room, me.seat);
-    out.me = { n: Number(s.id.slice(1)), name: s.name, members: s.members };
+    out.me = { n: Number(s.id.slice(1)), name: s.name, members: s.members, ...(room.settings.mode === 'team' ? { with: (s.people || []).length } : {}) };
   }
   out.game = room.mod ? module.view(g, me) : null;
   return out;

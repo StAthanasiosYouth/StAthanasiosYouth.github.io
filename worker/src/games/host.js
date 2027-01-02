@@ -3,7 +3,7 @@
  * password the admin made; never an admin's own sign-in.
  * A host plays published versions only and changes nothing in the library.
  *
- *   GET  /v1/games/host/me                              → { servant }   what /games/ offers a signed-in account
+ *   GET  /v1/games/host/me                              → { servant, name }   what /games/ offers a signed-in account
  *   POST /v1/games/host/signin { username, password }   → { token, host }
  *   POST /v1/games/host/signout
  *   GET  /v1/games/host/library                         → { host, games, sessions }
@@ -63,7 +63,7 @@ export async function hostSignin(ctx) {
 export async function hostMe(ctx) {
   await requireGames(ctx);
   const { account } = await requireAccount(ctx, await gate(ctx));
-  return { servant: !!account.is_servant };
+  return { servant: !!account.is_servant, name: account.name };
 }
 
 export async function hostSignout(ctx) {

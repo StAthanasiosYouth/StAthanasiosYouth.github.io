@@ -6,7 +6,8 @@
  *
  *   الألعاب          the library: make, write, publish (a frozen version for the hosts), take away
  *   حسابات الـHost   who runs a game in the meeting: make, which games, stop, a new password (shown once)
- *   الجلسات          what is open now, and the last results
+ *   الجلسات          what is open now, and the last results; a finished one opens: who played, and their points, given
+ *                    here only and by the admin's press, like «الحضور» (the Worker: worker/src/games/rewards.js)
  *
  * Each kind of game brings its own editor: A.gameEditors[kind](draft) → { node, read() } (read throws the words to show), or,
  * with .full, its own window: A.gameEditors[kind](game).
@@ -246,6 +247,7 @@
     var live = s.status === 'open';
     var first = s.result && s.result.places && s.result.places[0];
     var words = (s.host || 'حساب اتمسح') + ' · ' + when(s.createdMs) + (live ? '' : ' · ' + ar(s.players) + (s.mode === 'team' ? ' فريق' : ' لاعب')) + (first ? ' · الأول: ' + first.name : '');
+    if (!live && first) return row(s.title, words, [tag('خلصت', 'info'), s.given ? tag('اتضافت نقط لـ ' + ar(s.given), 'ok') : null], [btn('النتيجة والنقط', 'star', 'btn--sm btn--primary', function () { openRun(s.id); }, { 'aria-label': 'نتيجة ونقط ' + s.title })]);
     return row(s.title, words, live ? [tag('مفتوحة', 'ok'), tag('كود ' + s.code, 'info')] : tag('خلصت', 'info'), live && may('games.hosts') ? [btn('اقفلها', 'lock', 'btn--sm', function (e) {
       var b = e.currentTarget;
       A.confirm({ title: 'تقفل الجلسة؟', message: 'اللعبة هتخلص عند كل اللي فيها دلوقتي.', confirmLabel: 'اقفلها' }).then(function (ok) {
@@ -254,7 +256,150 @@
     }, { 'aria-label': 'اقفل جلسة ' + s.title })] : []);
   }
 
+  /* one finished session: R = { id, data, error, give } while it is open in place of the list */
+  var R = null;
+  var DAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+  var PLACES = ['الأول', 'التاني', 'التالت'];
+  var USUAL = 10;
+  var MOST = 1000;
+  function dayWords(day) { var p = day.split('-').map(Number); return DAYS[new Date(day + 'T12:00:00Z').getUTCDay()] + ' ' + ar(p[2]) + ' ' + MONTHS[p[1] - 1]; }
+  function number(v) { return Math.min(MOST, Number(String(v).replace(/[٠-٩]/g, function (x) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(x); }).replace(/\D/g, ''))); }
+
+  function openRun(id) {
+    R = { id: id, data: null, error: null, give: { places: [USUAL, USUAL, USUAL], rest: USUAL, each: {} } };
+    A.render();
+    return readRun();
+  }
+  function readRun() {
+    var mine = R;
+    return api('GET', '/sessions/' + mine.id).then(function (d) { mine.data = d; mine.error = null; }, function (e) { mine.error = e; }).then(function () { if (R === mine) A.render(); });
+  }
+
+  /* a number typed in either digits, with + and − for the usual steps */
+  function stepper(label, get, set) {
+    var out = el('input', { class: 'att-step__n', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', 'aria-label': 'اكتب ' + label });
+    function show() { out.value = ar(get()); }
+    out.addEventListener('focus', function () { out.select(); });
+    out.addEventListener('input', function () { set(number(out.value)); });
+    out.addEventListener('blur', show);
+    out.addEventListener('keydown', function (e) { if (e.key === 'Enter') out.blur(); });
+    function move(by) { set(Math.max(0, Math.min(MOST, get() + by))); show(); }
+    show();
+    var node = el('span', { class: 'att-step', role: 'group', 'aria-label': label },
+      el('button', { type: 'button', 'aria-label': 'زوّد', onclick: function () { move(5); } }, '+'), out,
+      el('button', { type: 'button', 'aria-label': 'قلّل', onclick: function () { move(-5); } }, '−'));
+    node.refresh = show;
+    return node;
+  }
+
+  function face(p) {
+    var f = el('span', { class: 'att-p__face gmr-face', 'aria-hidden': 'true' }, el('span', { text: String(p.name || '؟').trim().charAt(0) }));
+    if (p.avatar) W().blob('/v1/admin/participants/' + encodeURIComponent(p.id) + '/avatar').then(function (blob) {
+      var img = el('img', { alt: '', width: '48', height: '48' });
+      img.addEventListener('load', function () { URL.revokeObjectURL(img.src); f.appendChild(img); }, { once: true });
+      img.src = URL.createObjectURL(blob);
+    }).catch(function () { /* the letter stays */ });
+    return f;
+  }
+
+  function runView() {
+    var back = btn('كل الجلسات', 'arrow', '', function () { R = null; A.render(); load(); });
+    if (R.error) { var box = A.errorBox(); A.fail(R.error, box); return [el('div', {}, back), box]; }
+    if (!R.data) return [el('div', {}, back), el('div', { class: 'skeleton skeleton--card' }), el('div', { class: 'skeleton skeleton--card' })];
+    var d = R.data, s = d.session, team = s.mode === 'team', give = R.give, steps = [];
+    var people = d.seats.reduce(function (all, x) { return all.concat(x.people.map(function (p) { return { p: p, seat: x }; })); }, []);
+    function amountOf(o) { var own = give.each[o.p.id]; return own !== undefined ? own : o.seat.place <= 3 ? give.places[o.seat.place - 1] : give.rest; }
+    var waiting = people.filter(function (o) { return !o.p.servant && !o.p.locked && o.p.points === null; });
+
+    function put(seat, ids, from) {
+      return api('POST', '/sessions/' + s.id + '/people', { seat: seat, personIds: ids }).then(function (r) { R.data = r; return from ? A.closeSheet() : null; }).then(function () { A.render(); });
+    }
+
+    var hero = el('section', { class: 'att-hero' },
+      el('div', { class: 'att-ring' }, el('span', {}, el('b', { text: ar(people.length) }), 'بحسابهم')),
+      el('div', {}, el('h2', { text: s.title }), el('p', { text: dayWords(s.day) + (s.host ? '، مع ' + s.host : '') }),
+        el('div', { class: 'att-facts' }, el('span', { text: (team ? 'الفرق: ' : 'اللاعبين: ') + ar(d.seats.length) }), s.rounds ? el('span', { text: 'الأسئلة: ' + ar(s.rounds) }) : null)),
+      el('div', { class: 'att-hero__acts' }, back));
+    if (!d.can.people) return [hero, seatsCard()];
+
+    var total = el('b', { 'data-gmr-total': '' });
+    var go = el('button', { class: 'btn btn--primary', type: 'button', 'data-act': 'gmr-give', onclick: givePoints });
+    function items() { return waiting.filter(function (o) { return amountOf(o) > 0; }).map(function (o) { return { personId: o.p.id, amount: amountOf(o) }; }); }
+    function sum() { var l = items(); total.textContent = ar(l.reduce(function (n, x) { return n + x.amount; }, 0)); go.textContent = 'ضيف النقط لـ ' + ar(l.length); go.disabled = !l.length; }
+    function givePoints() {
+      var l = items();
+      A.confirm({ title: 'تضيف النقط لـ ' + ar(l.length) + '؟', message: 'إجمالي ' + ar(l.reduce(function (n, x) { return n + x.amount; }, 0)) + ' نقطة على لعبة «' + s.title + '». كل واحد بياخد نقط اللعبة دي مرة واحدة بس.', confirmLabel: 'ضيف النقط', icon: 'star' }).then(function (yes) {
+        if (yes) return A.withBusy(go, api('POST', '/sessions/' + s.id + '/points', { items: l })).then(function (r) { A.toast('اتضافت النقط لـ ' + ar(r.given) + ' ✓'); return readRun(); });
+      }).catch(fail);
+    }
+
+    function rule(label, get, set) {
+      return el('div', { class: 'gmr-rule' }, el('b', { text: label }), stepper('نقط ' + label, get, function (n) { set(n); give.each = {}; steps.forEach(function (x) { x.refresh(); }); sum(); }));
+    }
+    var rules = d.can.points && waiting.length ? card('star', 'النقط', team ? 'الرقم بيروح لكل واحد في الفريق. وتقدر تغيّر رقم أي حد لوحده تحت.' : 'الرقم بيتحط لكل واحد حسب مركزه. وتقدر تغيّر رقم أي حد لوحده تحت.', null,
+      el('div', { class: 'gmr-rules' }, PLACES.slice(0, d.seats.length).map(function (w, i) { return rule('المركز ' + w, function () { return give.places[i]; }, function (n) { give.places[i] = n; }); }),
+        d.seats.length > 3 ? rule('الباقي', function () { return give.rest; }, function (n) { give.rest = n; }) : null)) : null;
+
+    function personRow(o) {
+      var p = o.p, step = null;
+      if (!p.servant && !p.locked && p.points === null && d.can.points) { step = stepper('نقط ' + p.name, function () { return amountOf(o); }, function (n) { give.each[p.id] = n; sum(); }); steps.push(step); }
+      return el('li', { class: 'gmr-p', 'data-gmr-person': p.id }, face(p),
+        el('div', { class: 'gmr-p__who' }, el('bdi', { text: p.name }), el('small', {}, p.phone ? el('bdi', { dir: 'ltr', text: p.phone }) : null, p.phone ? ' · ' : null, p.via === 'phone' ? 'سجّل من موبايله' : 'ضافه الأدمن')),
+        p.servant ? A.chip('خادم، من غير نقط') : p.points !== null ? A.chip('أخد ' + ar(p.points) + ' نقطة', 'ok') : p.locked ? A.chip(p.locked === 'held' ? 'النقط موقوفة للحساب' : 'خارج سن الخدمة، من غير نقط') : step,
+        d.can.points && p.points === null ? el('button', { class: 'gmr-x', type: 'button', 'aria-label': 'شيل ' + p.name, onclick: function (e) { A.withBusy(e.currentTarget, put(null, [p.id])).catch(fail); } }, icon('close')) : null);
+    }
+    function seatBox(x) {
+      var facts = [x.score === null ? null : ar(x.score) + ' في اللعبة', x.rights === null ? null : ar(x.rights) + (s.rounds ? ' من ' + ar(s.rounds) : '') + ' صح'].filter(Boolean).join(' · ');
+      var free = d.can.points && (team || !x.people.length);
+      return el('section', { class: 'gmr-seat' + (x.place <= 3 ? ' is-top' : ''), 'data-gmr-seat': x.id },
+        el('header', { class: 'gmr-seat__head' }, el('span', { class: 'gmr-place', 'aria-label': 'المركز ' + ar(x.place), text: ar(x.place) }), el('div', {}, el('h3', {}, el('bdi', { text: x.name })), el('p', { text: facts })),
+          free ? btn(team ? 'ضيف من الحضور' : 'ده مين؟', 'plus', 'btn--sm', function () { pickSheet(x); }, { 'data-act': 'gmr-add' }) : null),
+        x.people.length ? el('ul', { class: 'gmr-people' }, x.people.map(function (p) { return personRow({ p: p, seat: x }); })) : d.can.people ? el('p', { class: 'note', text: team ? 'محدش من الفريق سجّل بحسابه. ضيف اللي تعرفهم من الحضور.' : 'لعب باسمه بس، من غير حساب.' }) : null,
+        d.can.points ? x.maybe.map(function (m) {
+          return el('div', { class: 'gmr-maybe' }, el('span', {}, 'ممكن «', el('bdi', { text: m.typed }), '» يكون:'), m.people.map(function (p) { return btn(p.name + (p.came ? ' · حضر' : ''), 'plus', 'btn--sm btn--ghost', function (e) { A.withBusy(e.currentTarget, put(x.id, [p.id])).catch(fail); }); }));
+        }) : null);
+    }
+    function seatsCard() { return card('users', team ? 'الفرق' : 'اللاعبين', team ? 'تحت كل فريق: مين كان فيه.' : 'بترتيب اللعبة.', null, el('div', { class: 'gmr-seats' }, d.seats.map(seatBox))); }
+
+    /* who was in this team: the day's attendance to tick, or anyone by name */
+    function pickSheet(x) {
+      var errors = A.errorBox(), list = el('div', { class: 'gmr-pick' }, el('p', { class: 'skeleton skeleton--line' })), chosen = {}, came = [], turn = 0, timer = null;
+      var search = el('input', { class: 'p8-search__input', type: 'search', placeholder: 'دوّر بالاسم…', 'aria-label': 'دوّر بالاسم' });
+      var ok = el('button', { class: 'btn btn--primary', type: 'button', 'data-act': 'gmr-pick-ok', onclick: function () { A.withBusy(ok, put(x.id, Object.keys(chosen), true)).catch(function (e) { A.fail(e, errors); }); } });
+      function count() { var n = Object.keys(chosen).length; ok.textContent = n ? 'ضيف ' + ar(n) : 'اختار الأول'; ok.disabled = !n; }
+      var where = {};
+      people.forEach(function (o) { where[o.p.id] = o; });
+      function line(p) {
+        var at = where[p.id], tick = el('input', { type: team ? 'checkbox' : 'radio', name: 'gmr-who', checked: !!chosen[p.id], disabled: !!at && (at.seat.id === x.id || at.p.points !== null) });
+        tick.addEventListener('change', function () { if (!team) chosen = {}; if (tick.checked) chosen[p.id] = true; else delete chosen[p.id]; count(); });
+        return el('label', { class: 'gmx-check gmr-pick__row' }, tick, el('bdi', { text: p.name }), at ? el('small', { text: at.seat.id === x.id ? 'هنا ✓' : 'مع ' + at.seat.name }) : p.small ? el('small', { text: p.small }) : null);
+      }
+      function draw(rows, none) { A.fill(list, rows.length ? rows.map(line) : el('p', { class: 'note', text: none })); }
+      function day() { draw(came, 'مفيش حضور متسجل يوم ' + dayWords(s.day) + '. دوّر بالاسم.'); }
+      search.addEventListener('input', function () {
+        clearTimeout(timer);
+        var mine = ++turn, q = search.value.trim();
+        if (q.length < 2) return day();
+        timer = setTimeout(function () {
+          W().call('GET', '/v1/admin/participants?q=' + encodeURIComponent(q) + '&offset=0', undefined, { quiet: true }).then(function (r) { if (mine === turn) draw(r.people.slice(0, 12).map(function (p) { return { id: p.id, name: p.name, small: ar(p.phone || '') }; }), 'مفيش حد بالاسم ده.'); }).catch(function (e) { A.fail(e, errors); });
+        }, 300);
+      });
+      count();
+      A.dirty = false;
+      A.openSheet(team ? 'مين كان في «' + x.name + '»؟' : 'مين «' + x.name + '»؟', [errors, el('p', { class: 'note', text: 'اللي حضروا ' + dayWords(s.day) + ':' }), el('label', { class: 'p8-search' }, icon('filter'), search), list], A.sheetFooter(ok));
+      W().call('GET', '/v1/admin/attendance?day=' + s.day, undefined, { quiet: true }).then(function (r) {
+        came = r.people.filter(function (p) { return !p.servant; }).map(function (p) { return { id: p.personId, name: p.name }; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
+        if (search.value.trim().length < 2) day();
+      }).catch(function (e) { A.fill(list); A.fail(e, errors); });
+    }
+
+    var seats = seatsCard();
+    sum();
+    return [hero, rules, seats, d.can.points && waiting.length ? el('div', { class: 'att-give gmr-give' }, el('span', {}, 'إجمالي النقط: ', total), go) : null];
+  }
+
   A.views.gameruns = page(function (D) {
+    if (R) return runView().filter(Boolean);
     return [card('clock', 'الجلسات', 'المفتوحة دلوقتي وآخر اللي خلص.', [btn('حدّث', 'retry', '', function (e) { A.withBusy(e.currentTarget, load()); })],
       D.sessions.length ? el('ul', { class: 'gmx-list' }, D.sessions.map(runRow)) : empty('clock', 'لسه مفيش جلسات', 'أول ما Host يفتح لعبة هتظهر هنا.'))];
   });

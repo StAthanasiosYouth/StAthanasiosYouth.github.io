@@ -363,7 +363,7 @@ test('the points log: the source, who and why of every move; it adds up to the b
   const r = await w.call(A, 'GET', '/v1/admin/participants/' + a.id + '/points');
   assert.equal(r.status, 200);
   assert.equal(r.body.balance, 73);
-  assert.deepEqual(r.body.sums, { comp: 8, attendance: 5, admin: 70, transfer: -10, store: 0 });
+  assert.deepEqual(r.body.sums, { comp: 8, attendance: 5, game: 0, admin: 70, transfer: -10, store: 0 });
   const by = Object.fromEntries(r.body.entries.map(l => [l.amount, l]));
   assert.deepEqual([by[40].from, by[40].note, by[40].by.email, by[40].by.role], ['admin', 'حضور الرحلة', A, 'admin']);
   assert.deepEqual([by[30].from, by[30].note, by[30].by.role], ['admin', '', 'founder']);

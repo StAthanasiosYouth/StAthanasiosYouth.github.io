@@ -155,5 +155,5 @@ export default {
     return out;
   },
 
-  result: g => ({ rounds: g.content.rounds.length, places: board(g).map(b => { const s = g.seats.find(x => x.id === b.id); return { name: s.name, members: s.members, place: b.place, score: b.score, rights: g.mod.rights[s.id] || 0 }; }) })
+  result: g => ({ rounds: g.content.rounds.length, places: board(g).map(b => { const s = g.seats.find(x => x.id === b.id); return { id: s.id, name: s.name, members: s.members, place: b.place, score: b.score, rights: g.mod.rights[s.id] || 0 }; }) })
 };

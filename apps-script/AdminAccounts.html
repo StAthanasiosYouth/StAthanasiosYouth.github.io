@@ -520,10 +520,11 @@
    * «سجل النقط» (owner 2026-12-29): where every point came from: a competition, attendance, an admin (which one, and the
    * reason they wrote), the store. All seasons, the newest first, with the balance after each move.
    */
-  var FROM = { comp: 'المسابقات', attendance: 'الحضور', admin: 'من الأدمن', transfer: 'نقل بين حسابين', store: 'المتجر' };
+  var FROM = { comp: 'المسابقات', attendance: 'الحضور', game: 'الألعاب', admin: 'من الأدمن', transfer: 'نقل بين حسابين', store: 'المتجر' };
   var ROLE = { founder: 'صاحب المشروع', primary: 'أدمن أساسي', admin: 'أدمن', gone: 'مش أدمن دلوقتي' };
   function signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + ar(Math.abs(n)); }
   function logTitle(l) {
+    if (l.from === 'game') return (l.note || 'نقط لعبة').replace(/\d{4}-\d{2}-\d{2}/, dayText);
     if (l.from === 'attendance') return (l.note || 'نقط حضور').replace(/\d{4}-\d{2}-\d{2}/, dayText);
     if (l.from === 'comp') return (l.kind === 'correction' ? 'تصحيح نتيجة' : 'مسابقة') + (l.title ? ': ' + l.title : '');
     if (l.from === 'store') return (l.kind === 'refund' ? 'رجوع نقط طلب' : 'طلب من المتجر') + (l.title ? ': ' + l.title : '');
