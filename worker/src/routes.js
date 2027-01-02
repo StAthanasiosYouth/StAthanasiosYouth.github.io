@@ -67,7 +67,7 @@ import { talkFeed, talkComments, talkFace, talkReact, talkMine, talkComment, tal
 import { adminTalk, adminTalkDelete, adminTalkClear, adminTalkLock, adminTalkStay } from './bread/talk-admin.js';
 import { breadDaily } from './bread/alerts.js';
 import { filmFile, filmsPublicState, filmView } from './films/films.js';
-import { appLatest, appFile } from './app/android.js';
+import { appLatest, appFile, adminApp } from './app/android.js';
 import { adminTutorials, tutorialFile } from './tutorials/tutorials.js';
 import { adminFilms, adminFilmSave, adminFilmUpload, adminFilmFiles, FILM_UPLOAD_MAX_BYTES } from './films/admin.js';
 import { notesRecent, notesOptout, adminNotify, adminNotifySave, adminNotifyRule, adminNotifyTest } from './bread/notes.js';
@@ -572,6 +572,7 @@ export const ROUTES = [
   // the Android app's own versions (app/android.js)
   { method: 'GET', path: '/v1/app/latest', auth: 'public', handler: appLatest },
   { method: 'GET', path: '/app/android/:file', auth: 'public', handler: appFile },
+  { method: 'GET', path: '/v1/admin/app', auth: 'admin', handler: adminApp },
   { method: 'GET', path: '/v1/admin/films', auth: 'admin', handler: adminFilms },
   // Stage 03: the admin's tutorial videos (tutorials/tutorials.js) — the list per permissions, the files by signed link
   { method: 'GET', path: '/v1/admin/tutorials', auth: 'admin', handler: adminTutorials },

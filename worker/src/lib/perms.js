@@ -216,6 +216,8 @@ export const ROUTE_PERMS = Object.freeze({
   'POST /v1/admin/tools/migrate': 'system.manage',
   'POST /v1/admin/tools/admins': 'accounts.view',
   // «خبزنا اليومي» (bread/admin.js); the module / push switches inside the settings are the Primary Admin's
+  // how many downloaded the Android app (app/android.js): numbers only
+  'GET /v1/admin/app': ANY_ADMIN,
   'GET /v1/admin/films': 'films.manage',
   'POST /v1/admin/films/:slug': 'films.manage',
   'GET /v1/admin/films/:slug/files': 'films.manage',

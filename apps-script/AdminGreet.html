@@ -415,6 +415,93 @@
   }
 
   /* ---------- the feasts: one line each; the words are in «عدّل» ---------- */
+  /* «بلّغ الناس إنه ملغي» in a cancelled meeting's own window (owner 2027-01-02): the same message by hand, its words ready,
+     by notification, by email or both. o: { date(), note: input, sessions() } → { node, show() } */
+  A.tellCancelled = function (o) {
+    if (!W() || !may()) return null;
+    var key = newKey(), made = false, asked = false, edited = false, titled = false;
+    var box = el('div', { class: 'form tell-off', 'data-tell-off': '' });
+    var title, body, paint = function () {};
+
+    function day(iso) { return A.formatWallLong(iso).replace(/ [٠-٩]{4}$/, ''); }
+    function nextOn(iso) {
+      var off = {};
+      o.sessions().forEach(function (s) { if (s.status === 'cancelled') off[s.date] = true; });
+      var at = new Date(iso + 'T12:00:00Z');
+      do { at.setUTCDate(at.getUTCDate() + 7); } while (off[at.toISOString().slice(0, 10)]);
+      return at.toISOString().slice(0, 10);
+    }
+    // what the site and the app say with nothing written
+    function plain() { return 'مفيش اجتماع ' + day(o.date()) + '. مستنيينك ' + day(nextOn(o.date())) + '.'; }
+    function fill() {
+      if (!title || !o.date()) return;
+      if (!titled) title.input.value = 'اجتماع ' + day(o.date()).split(' ')[0] + ' ملغي';
+      if (!edited) body.input.value = o.note.value.trim() || plain();
+      [title.input, body.input].forEach(function (i) { i.dispatchEvent(new CustomEvent('input')); });
+      paint();
+    }
+    function build() {
+      var d = GR.data, left = Math.max(0, d.limits.perDay - d.limits.today);
+      made = true;
+      title = A.counted('عنوان الإشعار', '', d.limits.title, '');
+      body = A.counted('الرسالة', '', d.limits.body, 'نفسها في الموقع والتطبيق والإشعار', { multiline: true, rows: 2 });
+      var site = A.checkbox('إشعار على الموبايل', d.sender, d.sender ? 'لـ' + phones(d.devices) + ': اللي منزّلين التطبيق، والمشتركين في إشعارات الموقع.' : 'إشعارات الموبايل لسه مش متظبطة');
+      site.input.disabled = !d.sender;
+      site.node.setAttribute('data-act', 'tell-site');
+      var mail = mailBox(false, true);
+      mail.node.setAttribute('data-act', 'tell-mail');
+      if (!d.mail.members) mail.input.disabled = true;
+      var past = el('p', { class: 'field__hint', 'data-tell-past': '' });
+      var send = K.btn('ابعت للناس', 'send', 'btn--primary', { 'data-act': 'tell-send', onclick: function () {
+        var c = checked({ title: title, body: body });
+        if (!c) return;
+        var s = site.input.checked, e = mail.input.checked;
+        var to = [s ? phones(GR.data.devices) : '', e ? 'بريد ' + people(GR.data.mail.members) : ''].filter(Boolean).join(' و');
+        A.confirm({ tone: 'info', icon: 'send', title: 'تبعت لـ' + to + '؟', message: 'هتوصل حالًا، ومينفعش ترجع بعد ما تتبعت.',
+          body: el('div', { class: 'ba-push greet-quote' }, el('b', { text: c.title }), el('p', { text: c.body })), confirmLabel: 'ابعت دلوقتي', cancelLabel: 'لأ، استنى' }).then(function (yes) {
+          if (!yes) return;
+          return A.withBusy(send, api('POST', '/send', { key: key, title: c.title, body: c.body, site: s, email: e })).then(function (r) {
+            GR.data = r;
+            key = newKey();
+            site.input.checked = mail.input.checked = false;
+            A.toast([s ? 'اتبعتت لـ' + phones(r.result.targets) : '', r.result.mails ? 'بتوصل لبريد ' + people(r.result.mails) : ''].filter(Boolean).join('، و') + ' ✓');
+            left = Math.max(0, r.limits.perDay - r.limits.today);
+          }).catch(function (x) { A.fail(x); }).then(paint);
+        });
+      } });
+      paint = function () {
+        send.disabled = !left || !(site.input.checked || mail.input.checked);
+        // what already went for this meeting, so it is not said twice by mistake
+        var went = GR.data.sent.filter(function (n) { return n.byHand && n.chosen === null && n.status === 'sent' && n.title.indexOf('ملغي') >= 0 && (n.body === body.input.value.trim() || (n.title + ' ' + n.body).indexOf(day(o.date())) >= 0); });
+        var by = [went.some(function (n) { return n.site; }) ? 'إشعار' : '', went.some(function (n) { return n.mail; }) ? 'بريد' : ''].filter(Boolean).join(' و');
+        past.textContent = by ? 'اتبعت قبل كده: ' + by + '.' : left ? '' : 'خلصت رسايل الكل النهارده.';
+        past.hidden = !past.textContent;
+      };
+      [site.input, mail.input].forEach(function (i) { i.addEventListener('change', paint); });
+      title.input.addEventListener('input', function (e) { if (!(e instanceof CustomEvent)) titled = true; paint(); });
+      body.input.addEventListener('input', function (e) {
+        // written by hand: it is the meeting's note; left as it is, the site and the app say their own line
+        if (!(e instanceof CustomEvent)) { edited = !!body.input.value.trim(); o.note.value = body.input.value.trim(); o.note.dispatchEvent(new CustomEvent('input')); }
+        paint();
+      });
+      A.fill(box, title.node, body.node, site.node, mail.node, el('div', { class: 'greet-acts' }, send, past));
+      fill();
+      // one already told starts with nothing chosen
+      if (!past.hidden) site.input.checked = false;
+      paint();
+    }
+    return { node: box, show: function () {
+      if (made) { fill(); o.ready(); return; }
+      if (asked) return;
+      asked = true;
+      A.fill(box, K.skeleton());
+      api('GET').then(function (d) { GR.data = d; build(); o.ready(); }, function () {
+        asked = false;
+        A.fill(box, el('p', { class: 'field__hint', text: 'مقدرناش نجيب بيانات الإرسال. اقفل الشباك وافتحه تاني.' }));
+      });
+    } };
+  };
+
   function row(f, i) {
     var today = GR.data.today.slice(0, 4);
     var tags = [i === 0 ? K.tag(daysLeft(f.day), 'info') : null, f.on ? null : K.tag('موقوف', 'off'), f.on && f.notKept ? K.tag('مش السنة دي', 'warn') : null, f.changed ? K.tag('بكلامك', 'acc') : null, f.email ? K.tag('إشعار وبريد', 'ok') : null].filter(Boolean);

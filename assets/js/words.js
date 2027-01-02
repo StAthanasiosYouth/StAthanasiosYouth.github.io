@@ -131,6 +131,7 @@ export function formatDate(date, withWeekday = true) {
  *   الاجتماع النهارده        later today (with the hours left)
  *   فاضل ٤٥ دقيقة           the last hour
  *   الاجتماع بدأ             started (live while within its duration)
+ *   اجتماع الأحد ملغي       the nearest one is cancelled: no countdown until its day is over (owner 2027-01-02)
  */
 export function describeMeeting(status, remaining = status.minutesUntil) {
 
@@ -164,6 +165,14 @@ export function describeMeeting(status, remaining = status.minutesUntil) {
         return {
           headline: 'الاجتماع خلص ✓ مستنيكم في الجاي',
           detail: `${day}، الساعة ${time} (فاضل ${countDays(status.daysUntil)})`
+        };
+      }
+
+      if (status.skipped && status.skipped.length) {
+        const off = new Date(`${status.skipped[0]}T00:00:00Z`).getUTCDay();
+        return {
+          headline: `اجتماع ${DAY_NAMES[off]} ملغي`,
+          detail: `الاجتماع الجاي ${formatDate(status.date)}، الساعة ${time}`
         };
       }
 
