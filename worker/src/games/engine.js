@@ -199,7 +199,7 @@ export function view(room, module, content, me, { online = new Set(), now = 0 } 
   const g = env(room, module, content, now, null);
   const out = {
     phase: room.phase, kind: room.kind, title: room.title, code: room.code, mode: room.settings.mode, paused: room.paused,
-    players: room.seats.length,
+    players: room.seats.length, ...(room.settings.look ? { look: room.settings.look, frame: room.settings.frame } : {}),
     timer: room.timer ? { name: room.timer.name, endsMs: room.paused ? 0 : room.timer.endsMs, leftMs: room.paused ? room.timer.leftMs : 0 } : null
   };
   if (me.role !== 'player') out.qr = !!room.qr && room.phase !== 'ended';

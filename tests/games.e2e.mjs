@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ROOT } from '../tools/lib/gs.mjs';
 import { start } from '../worker/scripts/games-local.mjs';
+import { FRAMES, LOOKS } from '../worker/src/games/looks.js';
 
 const require = createRequire(`${ROOT}tools/package.json`);
 const puppeteer = require('puppeteer-core');
@@ -65,6 +66,8 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await press(host, 'افتح');
   await see(host, 'هنلعب إزاي؟');
   await check(host, 'host-3-setup');
+  await host.click('[name=look][value=ark]');       // (the host's own two choices for tonight)
+  await host.click('[name=frame][value=neon]');
   await press(host, 'افتح الجلسة');
   await see(host, 'لسه محدش دخل');
   const code = (await host.$eval('.hc-code bdi', n => n.textContent)).trim();
@@ -78,6 +81,7 @@ test('a whole game: the host opens it, the projector shows the way in, phones jo
   await see(wall, 'مستنيين أول واحد يدخل');
 
   const a = await device('/games/?c=' + code, PHONE);
+  for (const page of [host, wall, a]) await page.waitForFunction(() => document.documentElement.dataset.look === 'ark' && document.documentElement.dataset.frame === 'neon', { timeout: 6000 });
   await see(a, 'الاسم ده هيظهر على الشاشة');
   await check(a, 'phone-1-name');
   await a.type('[name=name]', 'مريم');
@@ -325,6 +329,83 @@ test('every screen of the game stays inside the glass, whatever the size of the 
       if (w === 1366 && h === 768 || w === 1024) await p.screenshot({ path: SHOTS + `glass-${name}-${w}.png`, clip: { x: 0, y: 0, width: w, height: h } }).catch(() => {});
       bad.push(...(await frame.evaluate(() => [...document.querySelectorAll('.gm-bar *, #gm *, .gw-ship *, .gm-big *')].filter(n => !n.closest('[aria-hidden], .gm-bar__off') && (/^(IMG|svg)$/.test(n.tagName) || [...n.childNodes].some(c => c.nodeType === 3 && c.data.trim())) && n.checkVisibility({ opacityProperty: true, visibilityProperty: true })).filter(n => { const r = n.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); }).slice(0, 3).map(n => { const r = n.getBoundingClientRect(); return (n.className.baseVal ?? n.className) + ' <' + (n.parentElement.className || '') + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round); }))).map(x => `${name} ${w}x${h}: ${x}`));
     }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('every look: its own pictures and sky, and the two marks of the family seen whole on every screen, under nothing', async () => {
+  const p = await device('/games/', WALL);
+  await p.setViewport({ width: 1366, height: 768 });
+  await p.evaluate(() => { const f = document.createElement('iframe'); f.src = '/games/screen/#preview'; Object.assign(f.style, { position: 'fixed', inset: 0, width: '100%', height: '100%', zIndex: 999, border: 0 }); document.body.replaceChildren(f); });
+  const frame = await (await p.waitForSelector('iframe')).contentFrame();
+  await frame.waitForSelector('.gm-bar');
+  const seats = Array.from({ length: 12 }, (_, i) => ({ id: 'p' + i, n: i + 1, name: i % 3 ? 'أبانوب سمير' : 'مارينا جرجس' })), board = seats.map((s, i) => ({ ...s, place: i + 1, was: i + 1, score: 9000 - i * 600, gain: i % 2 ? 0 : 700 - i }));
+  const live = (step, more = {}) => ({ phase: 'live', game: { step, at: 3, of: 8, text: 'مين اللي بنى الفلك بأمر ربنا؟', choices: ['نوح', 'موسى', 'إبراهيم', 'داود'], pic: null, total: 20000, answered: 5, right: 0, counts: [6, 2, 3, 1], board, ...more } });
+  const scenes = { lobby: { phase: 'lobby', code: '123456', mode: 'solo' }, ask: live('ask'), pic: live('ask', { pic: api.pic }), shown: live('shown'), board: live('board'), podium: live('podium') }, bad = [];
+  for (const look of process.env.LOOKS ? process.env.LOOKS.split(',') : LOOKS) for (const [name, view] of Object.entries(scenes)) {
+    await p.evaluate(v => document.querySelector('iframe').contentWindow.postMessage({ games: 'preview', view: v }, location.origin), { kind: 'quiz', title: 'ليلة التحدي', players: 12, seats, timer: { leftMs: 15000 }, look, ...view });
+    if (name === 'lobby') await frame.waitForFunction(id => document.documentElement.dataset.look === id && [...document.images].every(i => i.complete && i.naturalWidth), { timeout: 8000 }, look);
+    await sleep(name === 'lobby' ? 1500 : name === 'board' ? 900 : 650);
+    if (process.env.SHOOT) await p.screenshot({ path: SHOTS + `look-${look}-${name}.png` });
+    bad.push(...(await frame.evaluate(() => {
+      const out = [], marks = [...document.querySelectorAll('.gm-bar img')].map(n => n.getBoundingClientRect());
+      if (marks.length !== 2) out.push('marks: ' + marks.length);
+      if (document.querySelector('.gw').classList.contains('is-flat')) out.push('no sky');
+      for (const r of marks) {
+        if (r.width < 50 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push('mark outside');
+        for (const n of document.querySelectorAll('#gm *')) { const q = n.getBoundingClientRect(); if ((n.tagName === 'IMG' || [...n.childNodes].some(c => c.nodeType === 3 && c.data.trim())) && q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) out.push('mark under ' + n.className + ' ' + n.textContent.slice(0, 20)); }
+      }
+      return out;
+    })).map(x => look + ' ' + name + ': ' + x));
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('every frame: its own pictures on the wall and on a phone, its words whole in it and clear on it', async () => {
+  const game = (text, choices, more = {}) => ({ step: 'ask', at: 3, of: 8, text, choices, n: 4, mine: null, pic: null, total: 20000, answered: 5, right: 0, counts: [6, 2, 3, 1], board: [], ...more });
+  const long = 'مين الملك اللي أمر ببناء الهيكل الأول في أورشليم بعد ما أبوه جمع الدهب والفضة والخشب، وكان معروف بحكمته؟', seats = Array.from({ length: 12 }, (_, i) => ({ id: 'p' + i, n: i + 1, name: i % 3 ? 'أبانوب سمير' : 'مارينا جرجس' }));
+  const board = seats.map((s, i) => ({ ...s, place: i + 1, was: i + 1, score: 9000 - i * 600, gain: i % 2 ? 0 : 700 - i }));
+  const wall = { ask: game('مين اللي بنى الفلك بأمر ربنا؟', ['نوح', 'موسى', 'إبراهيم', 'داود']), long: game(long, ['سليمان الحكيم ابن داود النبي', 'رحبعام ابن سليمان الملك', 'شاول أول ملك على بني إسرائيل كلها', 'حزقيا الملك الصالح']), board: { ...game('', []), step: 'board', board } };
+  const phone = { signs: game('', null), full: game('مين اللي بنى الفلك بأمر ربنا؟', ['نوح', 'موسى', 'سليمان الحكيم ابن داود النبي', 'داود']) };
+  /* (how far each word is from what is behind it: the page drawn without its words, then the light of every spot under them) */
+  const clear = async (p, where) => {
+    const words = await where.evaluate(() => [...document.querySelectorAll('.qz-ask__t, .qz-tile__t, .qz-row__t, .qz-row__s')].flatMap(n => { const g = document.createRange(); g.selectNodeContents(n); const box = n.closest('.qz-ask, .qz-tile, .qz-row').getBoundingClientRect(), c = getComputedStyle(n).color.match(/\d+/g).map(Number); n.style.webkitTextFillColor = 'transparent'; return [...g.getClientRects()].map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height, c, t: n.textContent.slice(0, 20), out: r.left < box.left + box.height * .1 || r.right > box.right - box.height * .1 || r.top < box.top || r.bottom > box.bottom })); }).filter(r => r.w > 2));
+    const shot = await p.screenshot({ encoding: 'base64' });
+    return p.evaluate(async (shot, words) => {
+      const i = new Image(); i.src = 'data:image/png;base64,' + shot; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }), k = i.width / innerWidth; x.drawImage(i, 0, 0);
+      const lum = (r, g, b) => [r, g, b].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, j) => s + v * [.2126, .7152, .0722][j], 0), bad = [];
+      for (const w of words) {
+        if (w.out) bad.push('outside: ' + w.t);
+        const d = x.getImageData(w.x * k, (w.y + w.h * .2) * k, Math.max(1, w.w * k), Math.max(1, w.h * .6 * k)).data, ink = lum(...w.c), all = [];
+        for (let j = 0; j < d.length; j += 28) { const l = lum(d[j], d[j + 1], d[j + 2]); all.push((Math.max(l, ink) + .05) / (Math.min(l, ink) + .05)); }
+        const low = all.sort((a, b) => a - b)[Math.floor(all.length * .1)];
+        if (low < 3) bad.push('faint (' + low.toFixed(1) + '): ' + w.t);
+      }
+      return bad;
+    }, shot, words);
+  };
+  const p = await device('/games/', { width: 1366, height: 768 }), hand = await device('/games/', PHONE), bad = [];
+  await p.evaluate(() => { const f = document.createElement('iframe'); f.src = '/games/screen/#preview'; Object.assign(f.style, { position: 'fixed', inset: 0, width: '100%', height: '100%', zIndex: 999, border: 0 }); document.body.replaceChildren(f); });
+  const frame = await (await p.waitForSelector('iframe')).contentFrame();
+  await frame.waitForSelector('.gm-bar');
+  await hand.evaluate(async () => { const [{ world }, { default: quiz }] = await Promise.all([import('/assets/js/games/world.js'), import('/assets/js/games/kinds/quiz.js')]); document.querySelector('.gw')?.remove(); window.place = world({ horizon: .3, fleet: false, look: 'manara' }); window.quiz = quiz; });
+  for (const id of process.env.FRAMES ? process.env.FRAMES.split(',') : FRAMES) {
+    const onWall = async () => { for (const [name, g] of Object.entries(wall)) {
+      await p.evaluate(v => document.querySelector('iframe').contentWindow.postMessage({ games: 'preview', view: v }, location.origin), { kind: 'quiz', title: 'ليلة التحدي', players: 12, seats, timer: { leftMs: 15000 }, look: 'manara', frame: id, phase: 'live', game: { ...g, at: g.at + (name === 'long') } });
+      await frame.waitForFunction(id => document.documentElement.dataset.frame === id, { timeout: 8000 }, id);
+      await frame.waitForFunction(words => (words ? document.querySelector('.qz-ask__t')?.textContent === words : document.querySelector('.qz-row')), { timeout: 8000 }, g.text);
+      await sleep(name === 'board' ? 2600 : 1000);
+      if (process.env.SHOOT) await p.screenshot({ path: SHOTS + `frame-${id}-${name}.png` });
+      bad.push(...(await clear(p, frame)).map(x => `${id} ${name} ${x}`));
+    } };
+    const onPhone = async () => { for (const [name, g] of Object.entries(phone)) {
+      await hand.evaluate((g, id) => { place.look('manara', id); document.querySelector('#gm').replaceChildren(...quiz.player({ me: { n: 1, name: 'مارينا' }, timer: { leftMs: 15000, until: Date.now() + 15000 }, game: g }, () => {}, place).nodes.filter(Boolean)); }, g, id);
+      await hand.waitForFunction(id => document.documentElement.dataset.frame === id, { timeout: 8000 }, id);
+      await sleep(900);
+      if (process.env.SHOOT) await hand.screenshot({ path: SHOTS + `frame-${id}-phone-${name}.png` });
+      bad.push(...(await clear(hand, hand)).map(x => `${id} phone ${name} ${x}`));
+    } };
+    await Promise.all([onWall(), onPhone()]);
   }
   assert.deepEqual(bad, []);
 });

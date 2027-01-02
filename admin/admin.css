@@ -13523,6 +13523,16 @@ html[data-mode="light"] .whenpick__hour.is-on {
 /* the Quiz's editor (AdminGameQuiz.html): the questions' list, and the chosen one under its look on the projector */
 .sheet--gq .sheet__body { grid-column: 1 / -1; }
 .gq-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; margin-bottom: 16px; }
+.gq-looks { display: grid; gap: 12px; min-width: 0; margin: 0 0 18px; }
+.gq-looks fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.gq-looks legend { padding: 0 0 8px; font-weight: 700; font-size: .92rem; }
+.gq-looks__in { display: flex; gap: 10px; padding: 4px 4px 10px; overflow-x: auto; }
+.gq-look { position: relative; flex: none; width: 148px; overflow: hidden; border: 1px solid var(--p-line-2); border-radius: 14px; cursor: pointer; }
+.gq-look:has(:checked) { border-color: rgb(var(--acc-rgb)); box-shadow: 0 0 0 2px rgb(var(--acc-rgb)); background: var(--p-acc-soft); }
+.gq-look:has(:focus-visible) { outline: 3px solid rgb(var(--acc-rgb)); outline-offset: 2px; }
+.gq-look input { position: absolute; top: 8px; inset-inline-start: 8px; width: 20px; height: 20px; accent-color: rgb(var(--acc-rgb)); }
+.gq-look img { display: block; width: 100%; height: auto; }
+.gq-look b { display: block; padding: 6px 10px 8px; font-size: .9rem; }
 .gq { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 20px; align-items: start; }
 .gq-side { display: grid; gap: 10px; position: sticky; top: 0; }
 .gq-sum { margin: 0; font-weight: 700; font-size: .92rem; }

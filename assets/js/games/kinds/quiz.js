@@ -3,7 +3,7 @@ import { h } from '../../dom.js';
 import { ar, SIGNS, clock, button, count, fit, playersText } from '../ui.js';
 import { picUrl } from '../net.js';
 import { keyed } from '../stage.js';
-import { shipArt, signArt, towerArt } from '../world.js';
+import { markArt, shipArt, signArt, words } from '../world.js';
 
 const num = n => ar(Number(n).toLocaleString('en-US').replace(/,/g, '٬'));
 const pts = n => num(n) + ' نقطة';
@@ -46,7 +46,7 @@ function picture(g) {
 /* the next question as the screen will show it, small, for the host */
 function soon(g) {
   const n = { ...g, ...g.coming, at: g.at + 1, step: 'ask', counts: null };
-  return h('div', { class: 'hc-next' }, h('img', { class: 'hc-next__t', src: towerArt, alt: '' }), h('section', { class: 'qz-stage is-ask' + (n.pic ? ' has-pic' : '') + (n.text ? '' : ' is-pic') }, ask(n), picture(n), h('div', { class: 'qz-tiles' }, n.choices.map((t, i) => plaque(n, t, i)))));
+  return h('div', { class: 'hc-next' }, h('img', { class: 'hc-next__t', src: markArt(), alt: '' }), h('section', { class: 'qz-stage is-ask' + (n.pic ? ' has-pic' : '') + (n.text ? '' : ' is-pic') }, ask(n), picture(n), h('div', { class: 'qz-tiles' }, n.choices.map((t, i) => plaque(n, t, i)))));
 }
 
 /* one answer on a phone: its words when the host put them there, its shape alone when they are on the screen */
@@ -95,7 +95,7 @@ function scores(g, max = 20) {
 
 function podium(g) {
   const top = g.board.filter(b => b.score > 0).slice(0, 3);
-  return h('section', { class: 'qz-podium' }, h('h1', { class: 'qz-title' }, 'وصلوا المينا'),
+  return h('section', { class: 'qz-podium' }, h('h1', { class: 'qz-title' }, words().all),
     h('ol', { class: 'qz-stand' }, top.map((b, i) => h('li', { class: 'qz-win qz-win--' + (i + 1) }, ship(b.n), h('div', {}, h('b', {}, b.name), h('span', {}, pts(b.score)))))),
     h('div', { class: 'qz-sparks', 'aria-hidden': 'true' }, Array.from({ length: 36 }, (_, i) => { const s = h('i'); s.style.setProperty('--x', (i * 37) % 100); s.style.setProperty('--d', ((i * 53) % 40) / 10 + 's'); return s; })));
 }
@@ -132,7 +132,7 @@ export default {
         b.className = `qz-tile qz-tile--${i}`; b.replaceChildren(h('span', { class: 'qz-tile__t' }, t)); b.disabled = v.paused; return b;
       }))] };
     }
-    if (g.step === 'podium') return { key, nodes: [h('section', { class: 'qz-me' }, h('h1', { class: 'qz-title' }, g.place <= 3 && g.score ? `إنت ${nth(g.place)}!` : 'وصلت المينا'), boat(), h('p', { class: 'qz-me__pts' }, pts(g.score)), h('p', { class: 'qz-me__say' }, 'ترتيبك ' + nth(g.place)))] };
+    if (g.step === 'podium') return { key, nodes: [h('section', { class: 'qz-me' }, h('h1', { class: 'qz-title' }, g.place <= 3 && g.score ? `إنت ${nth(g.place)}!` : words().arrived), boat(), h('p', { class: 'qz-me__pts' }, pts(g.score)), h('p', { class: 'qz-me__say' }, 'ترتيبك ' + nth(g.place)))] };
     const ok = g.mine === g.right;
     return { key: g.at + 'after', nodes: [h('section', { class: 'qz-me ' + (ok ? 'is-right' : 'is-wrong') },
       h('h1', { class: 'qz-title' }, ok ? 'صح!' : g.mine === null ? 'الوقت سبقك' : 'المرة الجاية'),

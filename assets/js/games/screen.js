@@ -18,7 +18,7 @@ function harbour(seats) {
   const many = seats.length > 20, wide = many ? 15 : 10;
   return seats.slice(-45).map((s, i) => ({ id: s.n, n: s.n, name: s.name, at: (i % wide) / wide, row: Math.floor(i / wide), tag: true }));
 }
-const sea = () => (place = place || world({ sharp: copy ? .4 : 1 }));
+const sea = (look, frame) => { if (!place) place = world({ sharp: copy ? .4 : 1, look: look || undefined, frame }); else if (look) place.look(look, frame); return place; };
 const m = /^#(\d{6})\.(gd1\.[\w-]{43})(\.copy)?$/.exec(location.hash);
 const preview = location.hash === '#preview' && parent !== window;
 const copy = preview || !!(m && m[3]);          // the small copy inside the host's console: it only shows
@@ -76,9 +76,10 @@ function painter() {
     last = v;
     big(v);
     if (!kind) { kind = await drawing(v.kind); if (last !== v) return; }
-    sea();
+    sea(v.look, v.frame);
     if (v.phase === 'lobby') {
       step('lobby');
+      place.dawn(0);
       place.fleet(harbour(v.seats), v.seats.length > 20 ? 'harbour-many' : 'harbour');
       if (!way) { way = door(v.code); way.node.addEventListener('click', () => flip(true)); }
       const title = h('h1', { class: 'gm-title' }, v.title);

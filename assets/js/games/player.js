@@ -4,12 +4,13 @@ import { call, connect, keep, stayAwake } from './net.js';
 import { button, link, message, note, runClocks, scene, playersText } from './ui.js';
 import { goSignIn, readSession } from '../account/link.js';
 import { drawing } from './kinds/index.js';
-import { shipArt, towerArt, world } from './world.js';
+import { markArt, shipArt, words, world } from './world.js';
 
 const root = document.getElementById('gm');
 const given = new URLSearchParams(location.search).get('c') || '';
 let line = null, servant = false;       // servant: this signed-in account may run a game too
-const place = world({ horizon: .3, fleet: false });
+const before = keep.get('seat');
+const place = world({ horizon: .3, fleet: false, look: given && given !== before?.code ? null : before?.look, frame: before?.frame });      // (the code's own look comes with its name)
 const step = name => { document.body.dataset.step = name; };
 
 const field = (label, attrs) => h('label', { class: 'gm-field' }, h('span', {}, label), h('input', { class: 'gm-input', autocomplete: 'off', ...attrs }));
@@ -32,6 +33,7 @@ function form(key, title, text, fields, label, send, more = null) {
 }
 
 function askCode(say = '') {
+  place.look();
   history.replaceState(null, '', location.pathname);
   form('code', 'يلا نلعب', say || 'اكتب الكود اللي على الشاشة.', field('كود اللعبة', { name: 'code', inputmode: 'numeric', maxlength: 9, class: 'gm-input gm-input--code', dir: 'ltr', placeholder: '------' }), 'ادخل', async data => look(data.get('code')),
     servant ? button('رجوع', 'quiet', choose) : readSession(localStorage, sessionStorage) ? null : button('خادم؟ ادخل بحسابك', 'quiet', () => goSignIn(new URL('../', location.href))));
@@ -43,11 +45,12 @@ function choose() {
   const way = (img, title, text, attrs) => h(attrs.href ? 'a' : 'button', { class: 'gm-way', ...attrs }, h('img', { src: img, alt: '' }), h('b', {}, title), h('small', {}, text));
   const play = way(shipArt(2), 'ادخل بالكود', 'العب زي المخدومين', { type: 'button' });
   play.addEventListener('click', () => askCode());
-  scene(root, 'choose', h('section', { class: 'gm-card gm-card--door gm-ways' }, h('h1', { class: 'gm-h' }, 'هتعمل إيه النهارده؟'), play, way(towerArt, 'إدارة لعبة', 'اختار لعبة وابدأها', { href: 'host/' })));
+  scene(root, 'choose', h('section', { class: 'gm-card gm-card--door gm-ways' }, h('h1', { class: 'gm-h' }, 'هتعمل إيه النهارده؟'), play, way(markArt(), 'إدارة لعبة', 'اختار لعبة وابدأها', { href: 'host/' })));
 }
 
 async function look(code) {
   const game = await call('/peek?code=' + encodeURIComponent(code));
+  place.look(game.look, game.frame);
   if (!game.open) return scene(root, 'late', message('اللعبة بدأت خلاص', 'استنى الجلسة الجاية، وادخل بالكود الجديد.', button('كود تاني', '', () => askCode())));
   const team = game.mode === 'team';
   const fields = team
@@ -55,7 +58,7 @@ async function look(code) {
     : field('اسمك', { name: 'name', maxlength: 24, autocomplete: 'given-name' });
   form('name', game.title, team ? 'موبايل واحد للفريق كله، واسم الفريق هو اللي هيظهر.' : 'الاسم ده هيظهر على الشاشة.', fields, 'دخّلني', async data => {
     const got = await call('/join', { code: game.code, name: data.get('name'), members: String(data.get('members') || '').split(/[\n،,]/) });
-    keep.set('seat', { code: got.code, token: got.token }, 12);
+    keep.set('seat', { code: got.code, token: got.token, look: game.look, frame: game.frame }, 12);
     play(got);
   });
 }
@@ -65,10 +68,11 @@ function play({ code, token }) {
   let kind = null, last = null;
   const draw = async v => {
     last = v;
+    place.look(v.look, v.frame);
     if (v.phase === 'live' && !kind) { kind = await drawing(v.kind); if (last !== v) return; }
     if (v.phase === 'lobby') {
       step('lobby');
-      scene(root, 'lobby', h('section', { class: 'qz-me' }, h('p', { class: 'qz-me__at' }, v.title), h('h1', { class: 'qz-title' }, 'مركبك جاهز'), h('div', { class: 'qz-mine' }, h('img', { class: 'qz-ship', src: shipArt(v.me.n), alt: '', width: 420, height: 420 }), h('b', {}, v.me.name)),
+      scene(root, 'lobby', h('section', { class: 'qz-me' }, h('p', { class: 'qz-me__at' }, v.title), h('h1', { class: 'qz-title' }, words().ready), h('div', { class: 'qz-mine' }, h('img', { class: 'qz-ship', src: shipArt(v.me.n), alt: '', width: 420, height: 420 }), h('b', {}, v.me.name)),
         v.me.members.length ? h('p', { class: 'gm-p' }, v.me.members.join('، ')) : null,
         h('p', { class: 'qz-me__say' }, `إنت جوه. في الجلسة ${playersText(v.players, v.mode === 'team')}، ومستنيين البداية.`)));
     }

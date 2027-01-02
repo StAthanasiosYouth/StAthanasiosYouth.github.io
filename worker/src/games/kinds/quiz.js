@@ -17,6 +17,7 @@
  */
 
 import { no, PIC } from '../engine.js';
+import { isFrame, isLook } from '../looks.js';
 
 export const READ_MS = 3500;
 export const SLACK_MS = 1500;
@@ -65,12 +66,14 @@ function board(g) {
 }
 
 export default {
-  kind: 'quiz', label: 'المنارة · أسئلة', lateJoin: true, teams: true, phones: true,
+  kind: 'quiz', label: 'أسئلة واختيارات', lateJoin: true, teams: true, phones: true, looks: true,
 
   check(c) {
     const out = [], sec = s => s === undefined || (Number.isInteger(s) && s >= SECONDS.min && s <= SECONDS.max);
     if (!Array.isArray(c.rounds) || !c.rounds.length) return ['محتاجة سؤال واحد على الأقل.'];
     if (c.rounds.length > 60) return ['أقصى عدد ٦٠ سؤال.'];
+    if (c.look !== undefined && !isLook(c.look)) out.push('خلفية اللعبة مش موجودة. اختار واحدة تانية.');
+    if (c.frame !== undefined && !isFrame(c.frame)) out.push('شكل السؤال والاختيارات مش موجود. اختار واحد تاني.');
     if (!sec(c.seconds)) out.push('وقت السؤال من ٥ لـ١٢٠ ثانية.');
     c.rounds.forEach((r, i) => {
       const n = 'السؤال رقم ' + (i + 1);

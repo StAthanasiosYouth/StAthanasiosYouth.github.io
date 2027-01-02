@@ -16,6 +16,7 @@
 import { ApiError } from '../lib/http.js';
 import { limit, clientIp } from '../lib/ratelimit.js';
 import { retry } from '../lib/db.js';
+import { looksOf } from './looks.js';
 import { sha256, randomId } from '../lib/hash.js';
 import { activityStmt } from '../lib/activity.js';
 import { passwordHash, sameHex } from '../account/secret.js';
@@ -88,7 +89,7 @@ export async function hostLibrary(ctx) {
   ]);
   return {
     host: hostView(h),
-    games: games.map(r => { const k = kindOf(r.kind); return { id: r.id, kind: r.kind, kindLabel: k.label, title: r.title, teams: !!k.teams, phones: !!k.phones, facts: k.facts(JSON.parse(r.content)) }; }),
+    games: games.map(r => { const k = kindOf(r.kind), content = JSON.parse(r.content); return { id: r.id, kind: r.kind, kindLabel: k.label, title: r.title, teams: !!k.teams, phones: !!k.phones, facts: k.facts(content), ...(k.looks ? looksOf(content) : {}) }; }),
     sessions: sessions.results.map(s => ({ id: s.id, code: s.code, title: s.title, kind: s.kind, createdMs: s.created_ms }))
   };
 }
@@ -112,10 +113,10 @@ export async function hostCreate(ctx) {
   const module = kindOf(r.kind);
   const mode = ctx.body.mode === 'team' ? 'team' : 'solo';
   if (mode === 'team' && !module.teams) throw new ApiError('invalid', 'mode', { message: 'اللعبة دي مش بالفرق.' });
-  const db = ctx.env.DB, now = Date.now();
+  const db = ctx.env.DB, now = Date.now(), content = JSON.parse(r.content);
   const open = await db.prepare("SELECT COUNT(*) AS n FROM game_sessions WHERE host_id = ? AND status = 'open'").bind(h.id).first();
   if (open.n >= OPEN_MAX) throw new ApiError('limit', 'sessions', { message: 'عندك ٥ جلسات مفتوحة. اقفل واحدة الأول.' });
-  const id = randomId('ses-', 8), settings = { mode, phone: module.phones && ctx.body.phone === 'full' ? 'full' : 'signs' };
+  const id = randomId('ses-', 8), settings = { mode, phone: module.phones && ctx.body.phone === 'full' ? 'full' : 'signs', ...(module.looks ? looksOf(ctx.body, content) : {}) };
   let code = '';
   for (let i = 0; !code; i++) {
     const tryCode = digits(6);
@@ -126,7 +127,7 @@ export async function hostCreate(ctx) {
     else if (i >= 8) throw new ApiError('busy');
   }
   try {
-    await callRoom(ctx.env, id, '/create', { session: { id, code, kind: r.kind, title: r.title, settings, hostId: h.id }, content: JSON.parse(r.content) });
+    await callRoom(ctx.env, id, '/create', { session: { id, code, kind: r.kind, title: r.title, settings, hostId: h.id }, content });
   } catch (err) {
     await db.prepare('DELETE FROM game_sessions WHERE id = ?').bind(id).run();   // no room behind it: the code goes back
     throw err;

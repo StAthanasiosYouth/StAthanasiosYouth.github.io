@@ -228,7 +228,7 @@ const CALLS = {
 
   async '/peek'() {
     const r = this.room;
-    return { title: r.title, kind: r.kind, mode: r.settings.mode, phase: r.phase, open: r.phase === 'lobby' || (r.phase === 'live' && !!this.module.lateJoin) };
+    return { title: r.title, kind: r.kind, mode: r.settings.mode, look: r.settings.look, frame: r.settings.frame, phase: r.phase, open: r.phase === 'lobby' || (r.phase === 'live' && !!this.module.lateJoin) };
   },
 
   async '/join'(b, now) {

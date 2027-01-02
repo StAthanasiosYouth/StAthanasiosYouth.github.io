@@ -1,15 +1,17 @@
+# The first frame («مينا ودهب», assets/img/games/frames/enamel/; the others: frames.py), and each look's door and digits.
 # The Quiz's pieces, as jewellery: each answer is a different plaque of engraved enamel in a gold frame, with its own outline,
 # engraving and raised sign; the question's panel; the clock's dial. The words are live text on top, never in the picture.
 #   blender -b -P tools/games-art/plaques.py -- <0|1|2|3|s0|s1|s2|s3|panel|dial|digit|row|door> <out.png> <signs.json> [scale %]
-import bpy, math, json, sys
+import bpy, math, json, os, sys
 from mathutils import Vector
 what, out, signs, *more = sys.argv[sys.argv.index('--') + 1:]
+DEEP, LIGHT, METAL = (os.environ.get('LOOK') or '#0b0e45,#5b54e0,#f0b64c').split(',')     # a look's own enamel and metal
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene
 
 def lin(h):
     h = h.lstrip('#'); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     return tuple(((x + .055) / 1.055) ** 2.4 if x > .04045 else x / 12.92 for x in c) + (1,)
-def gold(rough=.22, color='#f0b64c'):
+def gold(rough=.22, color=METAL):
     m = bpy.data.materials.new('gold'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = lin(color); b.inputs['Metallic'].default_value = 1; b.inputs['Roughness'].default_value = rough; return m
 class E:                                                                # small maths on node sockets
@@ -78,12 +80,12 @@ elif what[0] == 's':                                                    # the ph
     i = int(what[1]); W, H = 2.05, 1.9; kind, deep, light, cut = LOOK[i]
     piece(kind, W, H, enamel(deep, light, cut, 0), G); medallion(0, 1.22, enamel(deep, deep, 'plain', 0, .1), G, i); frame = (4.34, 4.04, 640)
 elif what == 'digit':
-    piece('scoop', 1, 1.36, enamel('#0b0e45', '#5b54e0', 'rings', 0, .3), G); frame = (2.24, 2.96, 380)
+    piece('scoop', 1, 1.36, enamel(DEEP, LIGHT, 'rings', 0, .3), G); frame = (2.24, 2.96, 380)
 elif what == 'row':
-    piece('step', 5.6, .62, enamel('#120f52', '#4a3fc0', 'waves', 5, .22), G); frame = (11.44, 1.48, 1500)
+    piece('step', 5.6, .62, enamel(DEEP, LIGHT, 'waves', 5, .22), G); frame = (11.44, 1.48, 1500)
 elif what == 'door':                                                    # the way in: an arch, its plate for the QR, lamps on its shoulders
     def gate(w, h, k=40): return arc(0, h, w, 0, 180, k) + [(-w, -2), (w, -2)]
-    curve([gate(1.9, .1)], enamel('#0b0e45', '#5b54e0', 'rings', 0, .35), 0, .1, .03); curve([gate(1.87, .1)], G, .12, bevel=.08, fill=False); curve([gate(1.66, .1)], G, .13, bevel=.02, fill=False)
+    curve([gate(1.9, .1)], enamel(DEEP, LIGHT, 'rings', 0, .35), 0, .1, .03); curve([gate(1.87, .1)], G, .12, bevel=.08, fill=False); curve([gate(1.66, .1)], G, .13, bevel=.02, fill=False)
     for i in range(17):
         a = math.radians(9 + i * 162 / 16); bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=.036, location=(1.765 * math.cos(a), .1 + 1.765 * math.sin(a), .13)); bpy.context.object.data.materials.append(G); bpy.ops.object.shade_smooth()
     wh = bpy.data.materials.new('plate'); wh.use_nodes = True; q = wh.node_tree.nodes['Principled BSDF']; q.inputs['Base Color'].default_value = lin('#fffaf0'); q.inputs['Roughness'].default_value = .5; q.inputs['Emission Color'].default_value = lin('#fffaf0'); q.inputs['Emission Strength'].default_value = .55
@@ -91,12 +93,13 @@ elif what == 'door':                                                    # the wa
     for a, b, w, h in ((0, 1.52, .035, .2), (0, 1.57, .12, .035)): curve([[(a + w, b + h), (a - w, b + h), (a - w, b - h), (a + w, b - h)]], G, .2, .03, .012)
     frame = (4.04, 4.24, 1000)
 elif what == 'panel':
-    W, H = 6.6, 2; piece('plain', W, H, enamel('#0b0e45', '#3a38a8', 'lattice', 0, .28), G); curve([outline('scoop', W, H, .34)], G, .13, bevel=.016, fill=False)
+    W, H = 6.6, 2; piece('plain', W, H, enamel(DEEP, LIGHT, 'lattice', 0, .28), G)
+    curve([outline('scoop', W, H, .34)], G, .13, bevel=.016, fill=False)
     for x in (-1, 1):
         for y in (-1, 1): curve([[(x * (W - .5) + .13 * math.cos(a * math.pi / 2 + math.pi / 4) * (1 if a % 1 == 0 else .3), y * (H - .5) + .13 * math.sin(a * math.pi / 2 + math.pi / 4) * (1 if a % 1 == 0 else .3)) for a in [j / 2 for j in range(8)]]], G, .16, .02, .012)
     frame = (13.44, 4.24, 1900)
 else:
-    curve([circle(1)], enamel('#0b0e45', '#4a45c8', 'rings', 0, .35), 0, .1, .03); curve([circle(.98)], G, .12, bevel=.07, fill=False); curve([circle(.74)], G, .12, bevel=.02, fill=False)
+    curve([circle(1)], enamel(DEEP, LIGHT, 'rings', 0, .35), 0, .1, .03); curve([circle(.98)], G, .12, bevel=.07, fill=False); curve([circle(.74)], G, .12, bevel=.02, fill=False)
     for i in range(60):
         a = i * math.pi / 30; big = i % 5 == 0; bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=.03 if big else .014, location=(.86 * math.cos(a), .86 * math.sin(a), .13)); bpy.context.object.data.materials.append(G); bpy.ops.object.shade_smooth()
     frame = (2.2, 2.2, 560)
@@ -111,5 +114,13 @@ k = frame[0] / 8
 light((-1.5 * k, 5 * k, 5 * k), 520 * k * k, '#fff0d8', 9 * k, 1.4 * k); light((6 * k, 2, 4 * k), 240 * k * k, '#ffc27a', 2 * k, 4 * k); light((-6 * k, -4 * k, 4 * k), 200 * k * k, '#8f9bff', 5 * k, 2 * k)
 d = bpy.data.cameras.new('c'); d.type = 'ORTHO'; d.ortho_scale = max(frame[0], frame[1]); c = bpy.data.objects.new('c', d); c.location = (0, 0, 20); S.collection.objects.link(c); S.camera = c
 R = S.render; R.resolution_x = frame[2]; R.resolution_y = round(frame[2] * frame[1] / frame[0]); R.resolution_percentage = int(more[0]) if more else 100
-R.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.cycles.samples = 110; S.cycles.use_denoising = True; R.threads_mode = 'FIXED'; R.threads = 4; R.film_transparent = True; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGBA'; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - High Contrast'; S.view_settings.exposure = .35
+R.engine = 'CYCLES'; S.cycles.device = 'CPU'
+p = bpy.context.preferences.addons['cycles'].preferences                # the graphics card, when there is one
+try:
+    p.compute_device_type = 'OPTIX'; p.get_devices()
+    if any(d.type == 'OPTIX' for d in p.devices):
+        for d in p.devices: d.use = d.type == 'OPTIX'
+        S.cycles.device = 'GPU'
+except TypeError: pass
+S.cycles.samples = 110; S.cycles.use_denoising = True; R.threads_mode = 'FIXED'; R.threads = 4; R.film_transparent = True; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGBA'; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - High Contrast'; S.view_settings.exposure = .35
 R.filepath = out; bpy.ops.render.render(write_still=True)

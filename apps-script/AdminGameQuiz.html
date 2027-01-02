@@ -70,6 +70,9 @@
     var G = A.games;
     var usual = game.draft.seconds || USUAL;
     var list = (game.draft.rounds || []).map(open);
+    var look = game.draft.look || 'manara';
+    var frame_ = game.draft.frame || '';      // ('' = the background's own)
+    var signs = 'enamel';
     var at = 0;
     var changed = false;
     if (!list.length) list.push(open({}));
@@ -77,6 +80,7 @@
     var box = A.errorBox();
     var title = el('input', { class: 'input', maxlength: 80, value: game.title, 'aria-label': 'اسم اللعبة', oninput: touch });
     var usualBox = el('div', {});
+    var looks = el('div', { class: 'gq-looks' });
     var sum = el('p', { class: 'gq-sum', role: 'status' });
     var rail = el('ol', { class: 'gq-rail', 'aria-label': 'الأسئلة' });
     var form = el('div', { class: 'gq-form' });
@@ -97,10 +101,31 @@
         var words = q.choices.map(clean);
         var ms = (q.seconds || usual) * 1000;
         while (words.length > 2 && !words[words.length - 1]) words.pop();
-        frame.contentWindow.postMessage({ games: 'preview', view: { kind: 'quiz', phase: 'live', title: title.value, players: 0, seats: [], timer: { leftMs: ms },
+        frame.contentWindow.postMessage({ games: 'preview', view: { kind: 'quiz', look: look, frame: frame_ || undefined, phase: 'live', title: title.value, players: 0, seats: [], timer: { leftMs: ms },
           game: { step: 'ask', at: at, of: list.length, text: clean(q.text) || (q.pic ? '' : 'السؤال هيظهر هنا'), pic: q.pic, choices: words.map(function (w) { return w || '…'; }), total: ms, answered: 0, board: [] } } }, location.origin);
       }, 120);
     }
+
+    /* ---------- the first two choices: what is behind, and what the words stand in (the games' own list of both) ----------
+       The second follows the first until it is chosen on its own. */
+    import(new URL('../assets/js/games/looks.js', location.href).href).then(function (m) {
+      look = m.lookOf(look);
+      signs = m.frameOf(frame_, look);
+      function row(name, title, list, now, dir, take) {
+        return el('fieldset', {}, el('legend', { text: title }), el('div', { class: 'gq-looks__in' }, Object.keys(list).map(function (id) {
+          return el('label', { class: 'gq-look' }, el('input', { type: 'radio', name: name, value: id, checked: id === now, onchange: function () {
+            take(id);
+            signs = m.frameOf(frame_, look);
+            looks.querySelector('[name="gq-frame"][value="' + signs + '"]').checked = true;
+            touch(); drawForm(); show();
+          } }), el('img', { src: '../assets/img/games/' + dir + id + '/thumb.webp', alt: '', width: 640, height: 360, loading: 'lazy' }), el('b', { text: list[id].name }));
+        })));
+      }
+      looks.append(
+        row('gq-look', '١. خلفية اللعبة', m.LOOKS, look, '', function (id) { look = id; }),
+        row('gq-frame', '٢. شكل السؤال والاختيارات', m.FRAMES, signs, 'frames/', function (id) { frame_ = id; }));
+      drawForm();
+    });
 
     /* ---------- the list ---------- */
     function touch() { changed = true; A.markDirty(); count(); }
@@ -166,7 +191,7 @@
         el('fieldset', { class: 'gq-choices' }, el('legend', { text: 'الاختيارات، وعلّم على الصح' }), q.choices.map(function (c, i) {
           var input = el('input', { class: 'input', maxlength: 80, value: c, 'aria-label': 'اختيار ' + SHAPES[i], placeholder: i < 2 ? 'اكتب الاختيار' : 'اختياري', oninput: function () { q.choices[i] = input.value; refresh(); } });
           var right = el('input', { type: 'radio', name: name, checked: q.right === i, 'aria-label': SHAPES[i] + ' هي الصح', onchange: function () { q.right = i; refresh(); } });
-          return el('div', { class: 'gq-choice' }, el('img', { src: '../assets/img/games/sign-' + i + '.webp', alt: '', width: 40, height: 40 }), input, el('label', { class: 'gq-right' }, right, el('span', { text: 'الصح' })));
+          return el('div', { class: 'gq-choice' }, el('img', { src: '../assets/img/games/frames/' + signs + '/sign-' + i + '.webp', alt: '', width: 40, height: 40 }), input, el('label', { class: 'gq-right' }, right, el('span', { text: 'الصح' })));
         })),
         el('div', { class: 'field gq-time' }, el('span', { text: 'وقت السؤال ده (سيبه فاضي ياخد العادي)' }), times(q.seconds, usual, 'وقت السؤال ده', function (n) { q.seconds = n; refresh(); })));
     }
@@ -232,11 +257,11 @@
         var short = list.findIndex(missing);
         if (short >= 0) { go(short); A.fail(new Error('سؤال ' + ar(short + 1) + ': ' + missing(list[short]) + '.'), box); return; }
       }
-      var body = { rev: game.rev, title: title.value.trim(), draft: { seconds: usual, rounds: list.filter(function (q) { return clean(q.text) || q.pic || q.choices.some(clean); }).map(pack) } };
-      var sent = JSON.stringify(list) + usual + title.value;
+      var body = { rev: game.rev, title: title.value.trim(), draft: { look: look, frame: frame_ || undefined, seconds: usual, rounds: list.filter(function (q) { return clean(q.text) || q.pic || q.choices.some(clean); }).map(pack) } };
+      var sent = JSON.stringify(list) + usual + look + frame_ + title.value;
       return A.withBusy(button, G.api('POST', '/' + game.id, body).then(function (r) {
         game = r.game;
-        if (JSON.stringify(list) + usual + title.value === sent) A.dirty = false;       // (what was typed meanwhile is still unsaved)
+        if (JSON.stringify(list) + usual + look + frame_ + title.value === sent) A.dirty = false;       // (what was typed meanwhile is still unsaved)
         changed = true;
         if (!out) { A.toast('اتحفظ ✓'); return; }
         return G.api('POST', '/' + game.id + '/publish', { rev: game.rev }).then(function () { A.toast('بقت جاهزة للهوست ✓'); return A.closeSheet(); });
@@ -245,6 +270,7 @@
 
     var full = [box,
       el('div', { class: 'gq-top' }, el('label', { class: 'field' }, el('span', { text: 'اسم اللعبة (العنوان الكبير على الشاشة)' }), title), usualBox),
+      looks,
       el('div', { class: 'gq' },
         el('div', { class: 'gq-side' }, sum, rail, el('div', { class: 'gq-add' },
           tool('سؤال', 'plus', function () { add(open({})); }), tool('صح ولا غلط', 'plus', function () { add(open({ choices: ['صح', 'غلط'] })); }), tool('من Excel', 'upload', bring))),

@@ -5,10 +5,11 @@ import { ar, questionsText, button, digitsRow, door, link, message, note, runClo
 import { goSignIn, readSession } from '../account/link.js';
 import { drawing } from './kinds/index.js';
 import { keyed, onKeys, onScreens, openOn, screens, screensNow, talk } from './stage.js';
-import { shipArt, signArt, towerArt, world } from './world.js';
+import { artOf, frameArt, markArt, shipArt, signArt, tileArt, world } from './world.js';
+import { FRAMES, LOOKS, frameOf } from './looks.js';
 
 const root = document.getElementById('gm');
-world({ tower: false, fleet: false, moving: false, horizon: .16 });
+const behind = world({ tower: false, fleet: false, moving: false, horizon: .16 });
 // the sign-in: one the admin made for the games, or the servant's own account on the site
 const mine = () => { const s = readSession(localStorage, sessionStorage); return s && { token: s.token, account: true }; };
 let me = keep.get('host') || mine(), line = null;
@@ -43,25 +44,32 @@ function signin(say = '') {
 async function library() {
   leave();
   const L = await api('/library');
+  behind.look();
   scene(root, 'library',
     h('header', { class: 'gm-head' }, h('h1', { class: 'gm-h' }, 'أهلًا ' + L.host.name), me.account ? button('رجوع', 'quiet', () => { location.href = '../'; }) : button('اخرج', 'quiet', async () => { await api('/signout', {}).catch(() => {}); me = null; keep.drop('host'); signin(); })),
     L.sessions.length ? h('section', { class: 'hc-box' }, h('h2', { class: 'gm-h2' }, 'جلسات مفتوحة'), h('ul', { class: 'gm-list' }, L.sessions.map(s => h('li', { class: 'gm-item' }, h('div', {}, h('b', {}, s.title), h('small', {}, 'كود ', h('bdi', { dir: 'ltr' }, s.code))), button('ارجعلها', 'main', () => run(s.id)))))) : null,
     h('section', {}, h('h2', { class: 'gm-h2' }, 'الألعاب الجاهزة'),
-      L.games.length ? h('ul', { class: 'hc-games' }, L.games.map(g => h('li', { class: 'hc-game' }, g.kind === 'quiz' ? h('img', { src: towerArt, alt: '', width: 860, height: 1290 }) : null, h('div', {}, h('b', {}, g.title), h('small', {}, g.kindLabel + (g.facts.rounds ? ' · ' + questionsText(g.facts.rounds) : ''))), button('افتح', 'main', () => setup(g)))))
+      L.games.length ? h('ul', { class: 'hc-games' }, L.games.map(g => h('li', { class: 'hc-game' }, g.look ? h('img', { src: artOf(g.look, 'thumb'), alt: '', width: 640, height: 360 }) : null, h('div', {}, h('b', {}, g.title), h('small', {}, g.kindLabel + (g.facts.rounds ? ' · ' + questionsText(g.facts.rounds) : ''))), button('افتح', 'main', () => setup(g)))))
         : h('p', { class: 'gm-p' }, 'لسه مفيش ألعاب منشورة لحسابك. الأدمن بينشرها من «الألعاب».')));
 }
 
 async function setup(g) {
   const { game } = await api('/games/' + g.id);
-  const set = { mode: 'solo', phone: 'signs' };
+  const set = { mode: 'solo', phone: 'signs', look: g.look, frame: g.frame };
   const pad = (cls, kids) => () => h('i', { class: 'hc-phone ' + cls, 'aria-hidden': 'true' }, kids());
   const phoneArt = {
     phonesigns: pad('', () => [0, 1, 2, 3].map(i => h('img', { src: signArt(i), alt: '' }))),
-    phonefull: pad('is-full', () => [h('u'), ...[0, 1, 2, 3].map(i => h('img', { src: new URL(`../../img/games/tile-${i}.webp`, import.meta.url).href, alt: '' }))])
+    phonefull: pad('is-full', () => [h('u'), ...[0, 1, 2, 3].map(i => h('img', { src: tileArt(i), alt: '' }))])
   };
   const pick = (name, key, label, text) => h('label', { class: 'gm-mode' }, phoneArt[name + key] ? phoneArt[name + key]() : null, h('input', { type: 'radio', name, value: key, checked: key === set[name], onchange: () => { set[name] = key; } }), h('span', {}, h('b', {}, label), h('small', {}, text)));
+  // the two looks: what is behind, and what the words stand in (the first one's own, until another is chosen)
+  const shown = () => frameOf(set.frame, set.look);
+  const looks = (name, title, list, now, art, take) => h('fieldset', { class: 'gm-modes hc-looks' }, h('legend', { class: 'gm-h2' }, title), Object.entries(list).map(([id, k]) => h('label', { class: 'hc-look' },
+    h('input', { type: 'radio', name, value: id, checked: id === now, onchange: () => { take(id); root.querySelector(`[name=frame][value=${shown()}]`).checked = true; behind.look(set.look, set.frame); } }),
+    h('img', { src: art(id), alt: '', width: 640, height: 360, loading: 'lazy' }), h('span', {}, h('b', {}, k.name), k.line ? h('small', {}, k.line) : null))));
   scene(root, 'setup',
     h('header', { class: 'gm-head' }, h('h1', { class: 'gm-h' }, game.title), button('رجوع', 'quiet', library)),
+    ...(g.look ? [looks('look', 'خلفية اللعبة', LOOKS, set.look, id => artOf(id, 'thumb'), id => { set.look = id; }), looks('frame', 'شكل السؤال والاختيارات', FRAMES, shown(), id => frameArt(id, 'thumb'), id => { set.frame = id; })] : []),
     g.teams ? h('fieldset', { class: 'gm-modes' }, h('legend', { class: 'gm-h2' }, 'هنلعب إزاي؟'), pick('mode', 'solo', 'فردي', 'كل واحد بموبايله'), pick('mode', 'team', 'فرق', 'موبايل واحد لكل فريق')) : null,
     g.phones ? h('fieldset', { class: 'gm-modes' }, h('legend', { class: 'gm-h2' }, 'يظهر إيه على الموبايلات؟'), pick('phone', 'signs', 'الأشكال بس', 'السؤال والإجابات على الشاشة الكبيرة'), pick('phone', 'full', 'السؤال والإجابات كمان', 'لو الشاشة بعيدة أو مفيش شاشة')) : null,
     h('div', { class: 'gm-acts' }, button('افتح الجلسة', 'main', async () => { const { session } = await api('/sessions', { gameId: g.id, ...set }); await run(session.id); })),
@@ -177,6 +185,7 @@ async function run(id) {
 
   const draw = async v => {
     last = v;
+    behind.look(v.look, v.frame);
     if (!kind) { kind = await drawing(v.kind); if (last !== v) return; }
     if (v.phase === 'ended') {
       shell = null; now = {}; bar(); delete document.body.dataset.step;
@@ -187,7 +196,7 @@ async function run(id) {
       shell = h('div', { class: 'hc' }, ...(alone()
         ? [h('div', { class: 'hc__main' }, steps, way, notes), h('div', { class: 'hc__side' }, people, foot)]
         : [h('div', { class: 'hc__main' }, h('h2', { class: 'gm-h2' }, 'المعروض دلوقتي على الشاشة'), peek, steps), h('div', { class: 'hc__side' }, notes, place, people, foot)]));
-      scene(root, 'run', h('header', { class: 'gm-head' }, h('h1', { class: 'hc-title' }, v.title), codeTag, button('كل الألعاب', 'quiet', library)), shell, nav);
+      scene(root, 'run', h('header', { class: 'gm-head' }, h('span', { class: 'hc-marks' }, ...[...document.querySelectorAll('.gm-bar img')].map(n => n.cloneNode())), h('h1', { class: 'hc-title' }, v.title), codeTag, button('كل الألعاب', 'quiet', library)), shell, nav);
       if (!alone()) frame.src = copyAt;
       where(); closing(); fit();
     }
