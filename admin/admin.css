@@ -17646,6 +17646,46 @@ html[data-mode="light"] .reach-stat { background: var(--p-surface-2); }
 .reach-left { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 10px 14px; border-radius: 14px; color: var(--warn); background: rgb(var(--warn-rgb) / .1); font-size: 12.5px; font-weight: 700; }
 .reach-left.is-done { justify-content: flex-start; color: var(--ok); background: none; padding: 0; }
 .reach-left .icon { flex: none; width: 16px; height: 16px; }
+/* one season's page (AdminAccounts.html seasonPage) */
+.season { display: grid; gap: 16px; }
+[data-act="season-back"] { justify-self: start; align-self: start; width: auto; }
+.season > *, .season-grid > *, .season-side > *, .season-trio > * { margin: 0; min-width: 0; }
+.season-hero__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.season-hero__line { margin: 10px 0 0; font-size: 15px; font-weight: 700; line-height: 1.8; }
+.season-kpis .kpi bdi { overflow-wrap: anywhere; }
+.season-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.season-side { display: grid; gap: 16px; }
+.season-trio { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.season-grid:empty, .season-side:empty, .season-trio:empty { display: none; }
+.season-empty { margin: 0; }
+.season-bars, .season-rows { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.season-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; }
+.season-bar__label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
+.season-bar__label small { color: var(--text-3); font-size: 12px; font-weight: 600; }
+.season-bar b { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.season-bar .reach-bar { grid-column: 1 / -1; }
+.season-people { display: grid; gap: 12px; justify-items: start; }
+.season-people > .season-rows, .season-people > .p8-search { width: 100%; max-width: none; }
+.season-rows { gap: 6px; }
+.season-row { display: grid; grid-template-columns: 30px 40px minmax(0, 1fr) minmax(72px, 120px); align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 7px 12px; border: 1px solid var(--p-line-2); border-radius: 14px; color: var(--text); background: rgb(10 33 64 / .45); font: inherit; text-align: start; }
+html[data-mode="light"] .season-row { background: var(--p-surface-2); }
+button.season-row { cursor: pointer; }
+button.season-row:hover { border-color: var(--p-acc-line); }
+.is-top > .season-row { border-color: var(--p-acc-line); }
+.season-row__rank { color: var(--text-3); font-size: 15px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.is-top .season-row__rank { color: var(--acc); font-size: 18px; }
+.season-row__face { width: 40px; height: 40px; border-radius: 50%; }
+.season-row__face .ycard__letter { font-size: 1.15rem; }
+.season-row__who { display: grid; gap: 1px; min-width: 0; }
+.season-row__who bdi { font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+.season-row__who small { color: var(--text-3); font-size: 12px; font-weight: 600; }
+.season-row__n { display: grid; gap: 5px; }
+.season-row__n b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .season-grid, .season-trio { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .season-kpis { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .season-row { grid-template-columns: 22px 40px minmax(0, 1fr) 64px; gap: 10px; padding: 7px 10px; }
+}
 .who__groups { display: grid; gap: 8px; }
 .who__groups[hidden] { display: none; }
 @media (max-width: 720px) {
