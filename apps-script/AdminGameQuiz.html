@@ -15,7 +15,7 @@
   var ar = A.digits;
   var MAX = 60;
   var USUAL = 20;
-  var TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+  var TIMES = [10, 20, 30, 60];
   var SHAPES = ['الدايرة', 'المربع', 'المعين', 'المثلث'];
 
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
@@ -41,12 +41,24 @@
 
   function questions(n) { return n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالين' : ar(n) + (n <= 10 ? ' أسئلة' : ' سؤال'); }
 
+  /* seconds typed by hand (Arabic digits too), or one of the quick ones; usual = an empty box takes the game's time */
   function times(value, usual, label, onchange) {
-    var list = value && TIMES.indexOf(value) < 0 ? TIMES.concat(value).sort(function (a, b) { return a - b; }) : TIMES;
-    var node = el('select', { class: 'input', 'aria-label': label }, (usual ? [el('option', { value: '', text: 'العادي (' + ar(usual) + ' ثانية)' })] : []).concat(list.map(function (n) { return el('option', { value: String(n), text: ar(n) + ' ثانية' }); })));
-    node.value = value ? String(value) : '';
-    node.addEventListener('change', function () { onchange(Number(node.value) || null); });
-    return node;
+    var last = value || null;
+    var input = el('input', { class: 'input', type: 'text', inputmode: 'numeric', maxlength: 3, autocomplete: 'off', 'aria-label': label, value: last ? ar(last) : '', placeholder: usual ? 'العادي: ' + ar(usual) : '' });
+    function read() {
+      var s = input.value.replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).trim();
+      if (!s) return usual ? null : undefined;
+      return /^\d+$/.test(s) && Number(s) >= 5 && Number(s) <= 120 ? Number(s) : undefined;
+    }
+    function take(n) { last = n; onchange(n); }
+    input.addEventListener('input', function () { var n = read(); if (n !== undefined && n !== last) take(n); });
+    input.addEventListener('change', function () {
+      if (read() === undefined) A.toast('الوقت من ٥ لـ١٢٠ ثانية.', 'info');
+      input.value = last ? ar(last) : '';
+    });
+    return el('div', { class: 'gq-secs' }, el('span', { class: 'gq-secs__in' }, input, el('span', { text: 'ثانية' })), TIMES.map(function (n) {
+      return el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': label + ': ' + ar(n) + ' ثانية', text: ar(n), onclick: function () { input.value = ar(n); take(n); } });
+    }));
   }
 
   function tool(label, iconName, onclick, attrs) {
@@ -140,11 +152,17 @@
           var right = el('input', { type: 'radio', name: name, checked: q.right === i, 'aria-label': SHAPES[i] + ' هي الصح', onchange: function () { q.right = i; refresh(); } });
           return el('div', { class: 'gq-choice' }, el('img', { src: '../assets/img/games/sign-' + i + '.webp', alt: '', width: 40, height: 40 }), input, el('label', { class: 'gq-right' }, right, el('span', { text: 'الصح' })));
         })),
-        el('label', { class: 'field gq-time' }, el('span', { text: 'وقت السؤال ده' }), times(q.seconds, usual, 'وقت السؤال ده', function (n) { q.seconds = n; refresh(); })));
+        el('div', { class: 'field gq-time' }, el('span', { text: 'وقت السؤال ده (سيبه فاضي ياخد العادي)' }), times(q.seconds, usual, 'وقت السؤال ده', function (n) { q.seconds = n; refresh(); })));
     }
 
     function usualTime() {
-      A.fill(usualBox, el('label', { class: 'field' }, el('span', { text: 'الوقت العادي للسؤال' }), times(usual, 0, 'الوقت العادي للسؤال', function (n) { usual = n; touch(); go(at); })));
+      A.fill(usualBox, el('div', { class: 'field' }, el('span', { text: 'الوقت العادي للسؤال' }), times(usual, 0, 'الوقت العادي للسؤال', function (n) {
+        usual = n;
+        touch();
+        drawRail();
+        show();
+        form.querySelector('.gq-time input').placeholder = 'العادي: ' + ar(n);
+      })));
     }
 
     /* ---------- from Excel ---------- */

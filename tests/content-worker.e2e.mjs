@@ -1140,8 +1140,16 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await see('اتحفظ ✓');
   assert.equal(JSON.parse(rows()[0].draft).rounds[0].right, null);
   await p.click('.gq-choice:nth-of-type(4) [type=radio]');
-  await p.select('.gq-time select', '45');
-  await drawn('٤٥');
+  await p.type('.gq-time input', '300');
+  await p.click('.gq-form textarea');
+  await see('الوقت من ٥ لـ١٢٠ ثانية.');
+  assert.equal(await p.$eval('.gq-time input', n => n.value), '٣٠', 'what was last right stays');
+  await p.$eval('.gq-time input', n => { n.value = ''; });
+  await p.type('.gq-time input', '٣٧');
+  await drawn('٣٧');
+  await p.evaluate(() => document.querySelector('.gq-top .gq-secs button').click());
+  assert.equal(await p.$eval('.gq-time input', n => n.placeholder), 'العادي: ١٠');
+  await p.evaluate(() => document.querySelectorAll('.gq-top .gq-secs button')[1].click());
   await press('صح ولا غلط');
   await p.type('.gq-form textarea', 'يونان قعد في بطن الحوت تلات أيام');
   await p.click('.gq-choice:nth-of-type(1) [type=radio]');
@@ -1170,7 +1178,7 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await see('منشورة للـHost');
   const content = JSON.parse(env.DB.raw.prepare('SELECT content FROM game_snapshots').get().content);
   assert.deepEqual(quiz.check(content), []);
-  assert.deepEqual(content.rounds[0], { text: 'مين أول شهيد في المسيحية؟', choices: ['القديس استفانوس', 'القديس يعقوب', 'القديس بولس', 'القديس مرقس'], right: 3, seconds: 45 });
+  assert.deepEqual(content.rounds[0], { text: 'مين أول شهيد في المسيحية؟', choices: ['القديس استفانوس', 'القديس يعقوب', 'القديس بولس', 'القديس مرقس'], right: 3, seconds: 37 });
   assert.deepEqual(content.rounds.map(r => r.right), [3, 0, 0, 1, 2, 0, 1, 2]);
   // opened again: as it was left, and closing without a change asks nothing
   await p.waitForFunction(() => !document.getElementById('sheet').open);

@@ -13522,7 +13522,7 @@ html[data-mode="light"] .whenpick__hour.is-on {
 .gmx-pass__pw { font-size: 26px; font-weight: 800; letter-spacing: .06em; }
 /* the Quiz's editor (AdminGameQuiz.html): the questions' list, and the chosen one under its look on the projector */
 .sheet--gq .sheet__body { grid-column: 1 / -1; }
-.gq-top { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 14px; margin-bottom: 16px; }
+.gq-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; margin-bottom: 16px; }
 .gq { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 20px; align-items: start; }
 .gq-side { display: grid; gap: 10px; position: sticky; top: 0; }
 .gq-sum { margin: 0; font-weight: 700; font-size: .92rem; }
@@ -13540,7 +13540,7 @@ html[data-mode="light"] .whenpick__hour.is-on {
 .gq-view iframe { position: absolute; top: 0; left: 0; width: 1600px; height: 900px; border: 0; transform: scale(var(--k)); transform-origin: 0 0; pointer-events: none; }
 .gq-form { display: grid; gap: 14px; }
 .gq-form textarea.input { min-height: 78px; }
-.sheet--gq select.input, .gq-bring [type="file"].input { height: 50px; padding-block: 0; line-height: 48px; }
+.gq-bring [type="file"].input { height: 50px; padding-block: 0; line-height: 48px; }
 .gq-form__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .gq-form__top h3 { margin: 0; }
 .gq-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -13551,7 +13551,9 @@ html[data-mode="light"] .whenpick__hour.is-on {
 .gq-choice > .input { flex: 1; min-width: 0; }
 .gq-right { display: flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding-inline: 4px; font-weight: 700; font-size: .88rem; cursor: pointer; }
 .gq-right input { width: 22px; height: 22px; accent-color: var(--ok); }
-.gq-time { max-width: 260px; }
+.gq-secs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gq-secs__in { display: flex; align-items: center; gap: 8px; }
+.gq-secs__in .input { width: 118px; text-align: center; }
 .gq-bring { width: 100%; text-align: start; }
 .gq-found ul { max-height: 150px; margin: 6px 0 0; padding-inline-start: 20px; overflow: auto; font-size: .9rem; }
 @media (max-width: 899px) {
