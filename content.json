@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "revision": "e0c16628ea11",
-  "publishedAt": "2027-01-01T18:37:08.897Z",
+  "revision": "626f529d0468",
+  "publishedAt": "2027-01-02T02:27:20.549Z",
   "timezone": "Africa/Cairo",
   "site": {
     "name": "أسرة البابا أثناسيوس لخدمة شعب كنيستها الحبيبة في سفاجا",
@@ -58,7 +58,19 @@
           "badge": "",
           "startAt": "",
           "endAt": "",
-          "experience": "youtube"
+          "experience": "youtube",
+          "gallery": [
+            {
+              "type": "video",
+              "src": "media/2026/vid-10ca85b8.mp4",
+              "poster": "media/2026/vid-10ca85b8-480.webp",
+              "w": 854,
+              "h": 480,
+              "alt": "",
+              "start": 0,
+              "end": 6
+            }
+          ]
         },
         {
           "id": "facebook",
