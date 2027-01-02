@@ -35885,6 +35885,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     /* ---------- its look on the projector ---------- */
     var frame = el('iframe', { title: 'شكل السؤال على شاشة العرض', tabindex: '-1', src: new URL('../games/screen/#preview', location.href).href });
     var view = el('div', { class: 'gq-view' }, frame);
+    var hand = el('div', { class: 'gq-hand', role: 'img', 'aria-label': 'شكل الاختيارات على تليفون اللاعب' });
     var ready = false;
     var soon = 0;
     frame.addEventListener('load', function () { ready = true; show(); });
@@ -35898,6 +35899,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
         var words = q.choices.map(clean);
         var ms = (q.seconds || usual) * 1000;
         while (words.length > 2 && !words[words.length - 1]) words.pop();
+        hand.replaceChildren.apply(hand, words.map(function (w, i) { return el('img', { src: '../assets/img/games/frames/' + signs + '/sign-' + i + '.webp', alt: '', width: 520, height: 484 }); }));
         frame.contentWindow.postMessage({ games: 'preview', view: { kind: 'quiz', look: look, frame: frame_ || undefined, phase: 'live', title: title.value, players: 0, seats: [], timer: { leftMs: ms },
           game: { step: 'ask', at: at, of: list.length, text: clean(q.text) || (q.pic ? '' : 'السؤال هيظهر هنا'), pic: q.pic, choices: words.map(function (w) { return w || '…'; }), total: ms, answered: 0, board: [] } } }, location.origin);
       }, 120);
@@ -35908,19 +35910,29 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
     import(new URL('../assets/js/games/looks.js', location.href).href).then(function (m) {
       look = m.lookOf(look);
       signs = m.frameOf(frame_, look);
-      function row(name, title, list, now, dir, take) {
-        return el('fieldset', {}, el('legend', { text: title }), el('div', { class: 'gq-looks__in' }, Object.keys(list).map(function (id) {
-          return el('label', { class: 'gq-look' }, el('input', { type: 'radio', name: name, value: id, checked: id === now, onchange: function () {
-            take(id);
-            signs = m.frameOf(frame_, look);
-            looks.querySelector('[name="gq-frame"][value="' + signs + '"]').checked = true;
-            touch(); drawForm(); show();
-          } }), el('img', { src: '../assets/img/games/' + dir + id + '/thumb.webp', alt: '', width: 640, height: 360, loading: 'lazy' }), el('b', { text: list[id].name }));
-        })));
+      var steps = {};
+      function step(name, title, list, now, dir, take) {
+        var pic = el('img', { alt: '', width: 640, height: 360 });
+        var said = el('b', {});
+        var s = steps[name] = { box: el('details', { class: 'gq-step', name: 'gq-step' }, el('summary', {}, pic, el('span', {}, el('small', { text: title }), said), el('span', { class: 'gq-step__go', text: 'غيّر' })),
+          el('div', { class: 'gq-looks__in', role: 'radiogroup', 'aria-label': title }, Object.keys(list).map(function (id) {
+            return el('label', { class: 'gq-look' }, el('input', { type: 'radio', name: name, value: id, checked: id === now, onchange: function () {
+              take(id);
+              signs = m.frameOf(frame_, look);
+              steps['gq-frame'].wear(signs);
+              s.wear(id);
+              touch(); drawForm(); show();
+            } }), el('img', { src: '../assets/img/games/' + dir + id + '/thumb.webp', alt: '', width: 640, height: 360, loading: 'lazy' }), el('b', { text: list[id].name }));
+          }))),
+          wear: function (id) { pic.src = '../assets/img/games/' + dir + id + '/thumb.webp'; said.textContent = list[id].name; s.box.querySelector('[value="' + id + '"]').checked = true; } };
+        s.wear(now);
+        return s.box;
       }
       looks.append(
-        row('gq-look', '١. خلفية اللعبة', m.LOOKS, look, '', function (id) { look = id; }),
-        row('gq-frame', '٢. شكل السؤال والاختيارات', m.FRAMES, signs, 'frames/', function (id) { frame_ = id; }));
+        step('gq-look', '١. خلفية اللعبة', m.LOOKS, look, '', function (id) { look = id; }),
+        step('gq-frame', '٢. شكل السؤال والاختيارات', m.FRAMES, signs, 'frames/', function (id) { frame_ = id; }));
+      steps['gq-look'].box.open = !game.draft.look;      // (a new game starts with choosing them)
+      show();
       drawForm();
     });
 
@@ -36071,7 +36083,7 @@ window.adminResolveExperience = function (link) { return resolveExperience(link,
       el('div', { class: 'gq' },
         el('div', { class: 'gq-side' }, sum, rail, el('div', { class: 'gq-add' },
           tool('سؤال', 'plus', function () { add(open({})); }), tool('صح ولا غلط', 'plus', function () { add(open({ choices: ['صح', 'غلط'] })); }), tool('من Excel', 'upload', bring))),
-        el('div', { class: 'gq-main' }, view, form))];
+        el('div', { class: 'gq-main' }, el('div', { class: 'gq-shown' }, view, hand), form))];
     var foot = [el('button', { class: 'btn' + (G.may('games.publish') ? '' : ' btn--primary'), type: 'button', onclick: function (e) { save(e.currentTarget, false); } }, 'احفظ'),
       G.may('games.publish') ? el('button', { class: 'btn btn--primary', type: 'button', onclick: function (e) { save(e.currentTarget, true); } }, icon('check'), 'احفظ وانشر') : null].filter(Boolean);
 

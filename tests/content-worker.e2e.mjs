@@ -1131,14 +1131,24 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await p.waitForSelector('.gq-form textarea');
   // the look it wears: shown under the question at once, and it goes to the hosts with the game
   await p.waitForSelector('[name=gq-frame][value=pixel]');
+  assert.equal(await p.$eval('.gq-step[open] small', n => n.textContent), '١. خلفية اللعبة', 'a new game starts with choosing them');
   await p.evaluate(() => document.querySelector('[name=gq-look][value=church]').click());
   await p.waitForFunction(() => document.querySelector('.gq-view iframe').contentDocument.documentElement.dataset.look === 'church', { timeout: 6000 });
   assert.equal(await p.$eval('[name=gq-frame]:checked', n => n.value), 'stained', 'the frame goes with the background until it is chosen on its own');
   await p.evaluate(() => document.querySelector('[name=gq-frame][value=neon]').click());
   await p.waitForFunction(() => { const d = document.querySelector('.gq-view iframe').contentDocument.documentElement.dataset; return d.look === 'church' && d.frame === 'neon'; }, { timeout: 6000 });
+  assert.deepEqual(await p.$$eval('.gq-step summary b', n => n.map(x => x.textContent)), ['جوه الكنيسة', 'نيون']);
+  await p.click('.gq-step:nth-child(2) summary');
+  assert.equal(await p.$$eval('.gq-step[open]', n => n.length), 1);
+  await look('editor-4-choices');
+  await p.setViewport({ width: 390, height: 844 });
+  await look('editor-5-choices-phone');
+  await p.setViewport(DESKTOP);
+  await p.click('.gq-step:nth-child(2) summary');
   await p.type('.gq-form textarea', 'مين أول شهيد في المسيحية؟');
   for (const [i, w] of ['القديس استفانوس', 'القديس يعقوب', '', 'القديس مرقس'].entries()) if (w) await p.type(`.gq-choice:nth-of-type(${i + 1}) .input`, w);
   await drawn('القديس استفانوس');
+  await p.waitForFunction(() => { const all = [...document.querySelectorAll('.gq-hand img')]; return all.length === 4 && all.every(i => i.src.includes('/frames/neon/sign-') && i.naturalWidth); }, { timeout: 4000 });
   // unfinished: kept as a draft, never published
   await press('احفظ وانشر');
   await see('فيه اختيار فاضي في النص.');
@@ -1222,7 +1232,7 @@ test('Phase 10: the Quiz\'s editor — write, see it as the projector shows it, 
   await p.waitForFunction(() => !document.getElementById('sheet').open);
   await press('عدّل');
   await p.waitForFunction(() => document.getElementById('sheet').open && document.querySelector('.gq-form textarea').value === 'مين أول شهيد في المسيحية؟' && document.querySelectorAll('.gq-item').length === 8);
-  await p.waitForFunction(() => document.querySelector('[name=gq-look]:checked')?.value === 'church' && document.querySelector('[name=gq-frame]:checked').value === 'neon', { timeout: 4000 });
+  await p.waitForFunction(() => document.querySelector('[name=gq-look]:checked')?.value === 'church' && document.querySelector('[name=gq-frame]:checked').value === 'neon' && !document.querySelector('.gq-step[open]'), { timeout: 4000 });
   await p.evaluate(() => A.closeSheet());
   await p.waitForFunction(() => !document.getElementById('sheet').open && !document.querySelector('dialog.modal[open]'), { timeout: 4000 });
   assert.deepEqual(s.problems, []);
